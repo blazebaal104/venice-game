@@ -252,7 +252,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val near = ArrayList<FloatArray>()
     /** the boats at the police stations (core/Station) */
     private var kept: IntArray? = null
-    private var atStations: List<FloatArray>? = null; private var onDuty = false
+    private var atStations: List<FloatArray>? = null; private var onDuty = false; private var usedWas: BooleanArray? = null
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
     private val model = FloatArray(16)
     private val paint = FloatArray(24)
@@ -342,7 +342,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
         for (b in parade) near.add(b)
-        val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep) { onDuty = duty; kept = Station.keep; atStations = Station.moored(catalog, duty) }
+        val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep || usedWas !== Station.used) { onDuty = duty; usedWas = Station.used; kept = Station.keep; atStations = Station.moored(catalog, duty) }
         atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()

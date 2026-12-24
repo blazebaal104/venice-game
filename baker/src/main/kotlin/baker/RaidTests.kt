@@ -95,9 +95,9 @@ fun callTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> Stri
     need(calls >= 4) { "only $calls calls" }; need(two < 30) { "two of them ran it for $two frames" }; "$calls calls, at most ${"%.1f".format(worst)} s without anybody, two at once for $two frames"
 }
 
-private class Mates(seed: Long, n: Int, val cuts: Double) {
+private class Mates(seed: Long, n: Int, val cuts: Double, val wheel: Boolean = true) {
     var now = 0.0; val room = PostRoom({ now }, 78); val rnd = Random(seed); var seats = 0; val all = ArrayList<P>()
-    inner class P(val n: Int, secret: Long) { val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val crews = Crews(post) { now }; val evs = ArrayList<Crews.Ev>(); val me get() = post.me
+    inner class P(val n: Int, secret: Long) { val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val crews = Crews(post, wheel) { now }; val berths = Berths(post) { now }; val evs = ArrayList<Crews.Ev>(); val me get() = post.me
         fun open() { id = ++seats; val k = id; post.linked { b -> if (id == k) up.addLast(max(up.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) }; room.join(id, post.secret, post.epoch, post.heard) { b -> if (id == k) down.addLast(max(down.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) } }
         fun cut(ms: Double) { if (id == 0) return; room.leave(id); id = 0; post.linked(null); up.clear(); down.clear(); back = now + ms } }
     init { repeat(n) { all.add(P(it, seed * 50 + it)) } }
@@ -162,4 +162,31 @@ fun gangwayTest(test: (String, () -> String) -> Unit, need: (Boolean, () -> Stri
         while (!w.done && n++ < 1500) { w.step(1 / 60f, men); w.eye(to, o); if (!w.over) need(w.ashore(o)) { "${s.id}: off the planks at ${w.t}" }; for (m in men) near = min(near, hypot(o[0] - m[0], o[1] - m[1])); p?.let { val v = hypot(hypot(o[0] - it[0], o[1] - it[1]), o[2] - it[2]) * 60f; top = max(top, v) }; p = o.copyOf() }
         need(w.done && hypot(o[0] - to[0], o[1] - to[1]) < 0.05f && abs(o[2] - to[2]) < 0.02f) { "${s.id}: not in place" }; long = max(long, n / 60f) }
     need(top < 4f) { "$top m/s" }; need(near > 0.55f) { "through somebody: $near m" }; "$n0 ways, at most ${"%.1f".format(long)} s and ${"%.1f".format(top)} m/s, never nearer than ${"%.2f".format(near)} m to anybody"
+}
+
+/** a berth for each: everybody starts in the same second, on bad lines; and the berths themselves */
+fun berthTests(world: WorldMap, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) {
+    fun box(q: FloatArray, r: FloatArray) = (-4..4).any { i -> (-1..1).any { j -> val x = r[0] + cos(r[2]) * i * 1.02f - sin(r[2]) * j * 1.28f - q[0]; val y = r[1] + sin(r[2]) * i * 1.02f + cos(r[2]) * j * 1.28f - q[1]; abs(x * cos(q[2]) + y * sin(q[2])) < 4.1f && abs(-x * sin(q[2]) + y * cos(q[2])) < 1.28f } }
+    test("berths: each station has several for the launches: in the water, off the pontoon, clear of each other, of the seized boats and of the neighbours on the way out") {
+        val said = ArrayList<String>()
+        for (s in Station.sites) { val l = Station.berths(s, world).map { s.world(it) }; need(l.size >= 12) { "${s.id}: ${l.size}" }; val held = s.seized.map { s.world(it) }
+            for ((n, q) in l.withIndex()) { for (i in -4..4) for (j in -1..1) { val x = q[0] + cos(q[2]) * i - sin(q[2]) * j * 1.2f; val y = q[1] + sin(q[2]) * i + cos(q[2]) * j * 1.2f; need(world.solid(x, y) < 0.3f) { "${s.id} $n ashore" }; if (n > 0) need(s.blocks().none { b -> val dx = x - b[0]; val dy = y - b[1]; abs(dx * cos(b[2]) + dy * sin(b[2])) < b[3] && abs(-dx * sin(b[2]) + dy * cos(b[2])) < b[4] }) { "${s.id} $n in the pontoon" } }
+                for ((m, r) in l.withIndex()) if (m != n) need(!box(q, r) && !box(r, q)) { "${s.id}: $n in $m" }; for (h in held) need(!box(q, h) && !box(h, q)) { "${s.id}: $n in a seized boat" }
+                // out sideways, as Mooring.pushOff does, with everybody else in their berths
+                if (n < 5) for (k in 0..10) { val o = Mooring.pushOff(k / 10f); val p = floatArrayOf(q[0] - sin(s.rot) * o[0], q[1] + cos(s.rot) * o[0], q[2] + o[1]); for (m in 0 until 5) if (m != n) need(!box(p, l[m]) && !box(l[m], p)) { "${s.id}: leaving $n touches $m" }; for (h in held) need(!box(p, h)) { "${s.id}: leaving $n touches a seized boat" } } }
+            said.add("${s.id} ${l.size}") }
+        said.joinToString() }
+    test("berths: up to eight officers starting in the same second each get their own, bad lines or not; one who leaves or drops out gives his back") {
+        var most = 0
+        for (seed in 1L..40L) { val n = 2 + (seed % 7).toInt(); val m = Mates(seed + 500, n, if (seed % 2 == 0L) 0.002 else 0.0); while (m.all.any { !it.post.ready }) m.step(); val got = HashMap<Int, Int>(); val s = (seed % 2).toInt()
+            for ((i, p) in m.all.withIndex()) p.berths.want(s, (0 until 12).toList(), { false }) { b -> got[i] = b?.n ?: -1 }; var k = 0; while (got.size < n && k++ < 400) { m.step(); for (p in m.all) p.berths.tick() }
+            need(got.size == n && got.values.toSet().size == n && got.values.none { it < 0 }) { "$seed: $got" }; most = max(most, k); m.step(60); val hold = m.all[0].post.under("berth/").associate { it.topic to it.owner }; need(hold.size == n) { "$seed: ${hold.size} held by $n" }
+            val g = m.all[0]; val was = g.berths.mine!!; g.berths.drop(); m.step(if (seed % 2 == 0L) 200 else 20); need(m.all[1].berths.holder(s, was.n) == 0) { "$seed: still held" }; if (n > 2) { val d = m.all[2]; val w = d.berths.mine!!; d.gone = true; d.cut(1e12); m.step(200); need(m.all[1].berths.holder(s, w.n) == 0) { "$seed: held by one who is gone" } } }
+        "40 stations full of people, the slowest had to wait ${"%.1f".format(most * 0.033f)} s" }
+    test("crew: in the game: from the yes on nobody sees a boat of whoever is carried; when the driver leaves or drops out they are told, once, and no one is left aboard") {
+        for (seed in 1L..20L) { val m = Mates(seed + 900, 3, if (seed % 3 == 0L) 0.001 else 0.0, false); while (m.all.any { !it.post.ready }) m.step(); val (d, a, b) = m.all; fun cards(of: Mates.P) = m.all.filter { it !== of }.map { Card(it.me, it.n + 1, "", Role.OFFICER, if (it.crews.state == Crews.State.SEATED) it.crews.id else "", "", "", 1f, 0f, 0f) }
+            a.crews.ask(d.me); var i = 0; while (d.crews.asks.isEmpty() && i++ < 300) m.step(); repeat(900) { d.crews.hold(); m.step() }; need(a.crews.state == Crews.State.ASKED && d.crews.asks.size == 1) { "$seed: a question that had to wait half a minute is gone: ${a.crews.state}" }; d.crews.reply(d.crews.asks[0], true, "", ""); i = 0
+            while (a.crews.state != Crews.State.SEATED && i++ < 300) m.step(); need(a.crews.state == Crews.State.SEATED) { "$seed: ${a.crews.state}" }; m.step(8); for (p in listOf(d, b)) need(2 in Crews.carried(p.post, cards(p).map { c -> Card(c.who, c.seat, "", c.role, "", "", "", 1f, 0f, 0f) })) { "$seed: seen as a boat by ${p.n}" }
+            if (seed % 2 == 0L) d.crews.leave() else { d.gone = true; d.cut(1e12) }; i = 0; while (a.crews.state != Crews.State.ALONE && i++ < 600) m.step(); need(a.crews.state == Crews.State.ALONE && a.evs.count { it is Crews.Ev.Over } == 1 && a.crews.own.isEmpty()) { "$seed: ${a.crews.state}, ${a.evs.size}" }; m.step(150); need(b.post.under("crew/").isEmpty()) { "$seed: something left: ${b.post.under("crew/").map { it.topic }}" } }
+        "20 rides" }
 }
