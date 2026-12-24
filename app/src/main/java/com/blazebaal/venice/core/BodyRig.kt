@@ -144,6 +144,16 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         // a slice without a point, or a narrow one between two wide ones (a coarse skin): as its neighbours
         if (trunk) for (q in 0 until slices) if (wide[q] == 0f || fore0[q] > 8f) { val k = (0 until slices).filter { wide[it] > 0f && fore0[it] < 8f }.minByOrNull { abs(it - q) } ?: return; wide[q] = wide[k]; fore0[q] = fore0[k]; aft[q] = aft[k] }
     }
+    // ---- how thick the limbs are, skin and clothes: at the upper and the lower end of the upper arm, the forearm, the thigh, the calf (left), of the head half its width, depth and height
+    private val limbs = Array(4) { Array(2) { ArrayList<Float>() } }
+    /** [limb * 2 + end], m of height 1 */ val thick = floatArrayOf(0.050f, 0.040f, 0.042f, 0.028f, 0.080f, 0.056f, 0.056f, 0.040f)
+    fun measureLimbs(verts: ByteBuffer, count: Int) {
+        if (!ok) return; val ends = arrayOf(upper to fore, fore to hand, thigh to calf, calf to foot); val which = IntArray(n) { -1 }; for (l in 0..3) for (s in 0..1) which[ends[l].first[s]] = l * 2 + s
+        for (v in 0 until count step 2) { val o = v * 32; var best = 0; for (k in 1..3) if ((verts.get(o + 28 + k).toInt() and 255) > (verts.get(o + 28 + best).toInt() and 255)) best = k; val jt = verts.get(o + 24 + best).toInt() and 255; if (jt >= n || which[jt] < 0) continue
+            val l = which[jt] shr 1; val s = which[jt] and 1; val a = ends[l].first[s]; val b = ends[l].second[s]; val ln = len(a, b); var t = 0f; val p = FloatArray(3) { verts.getFloat(o + it * 4) - rest[a * 3 + it] }; for (q in 0..2) t += p[q] * d(a, b, q) / ln; val f = t / ln
+            val e = if (f in 0.12f..0.42f) 0 else if (f in 0.62f..0.95f) 1 else continue; var r = 0f; for (q in 0..2) { val c = p[q] - d(a, b, q) / ln * t; r += c * c }; limbs[l][e].add(sqrt(r)) }
+        for (l in 0..3) for (e in 0..1) { val x = limbs[l][e]; if (x.size >= 8) { x.sort(); thick[l * 2 + e] = x[(x.size * 0.55f).toInt()].coerceIn(0.022f, 0.12f) } }
+    }
     /** the face's skin: where the ears and the lips are */
     fun measureHead(verts: ByteBuffer, count: Int) {
         if (!ok) return
@@ -274,7 +284,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         sh.splay = 0f
         val flat = kind == Grip.Kind.FLAT
         when (kind) {
-            Grip.Kind.WRAP -> at(s, (0.016f - 0.35f * r).coerceAtLeast(0f), palm[s] + r, h)
+            Grip.Kind.WRAP, Grip.Kind.GUN -> at(s, (0.016f - 0.35f * r).coerceAtLeast(0f), palm[s] + r, h)
             // the edge lies in the bend of the fingers, not in the palm
             Grip.Kind.HOOK -> { val a = 38f * rad; var l = 0f; var fl = 0f; for (f in 1..4) { l += boneLen[s * 15 + f * 3] / 4f; fl += flesh[s * 15 + f * 3] / 4f }
                 val u = l * 0.72f; at(s, u * cos(a) - (r + fl) * sin(a), u * sin(a) + (r + fl) * cos(a), h) }
@@ -301,10 +311,24 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 for (m in k..2) sh.a[i + m] = a
             }
         }
+        if (kind == Grip.Kind.GUN) trigger(s, r, sh)
         thumb(s, kind, r, sh)
         return sh
     }
 
+    /** the index off the grip and its pad on the trigger: the two bends that bring it nearest, without going into the grip */
+    private fun trigger(s: Int, r: Float, sh: Shape) {
+        val hf = handFrame[s]; val h = sh.hold; val q = FloatArray(3); val f = FloatArray(3); val u = FloatArray(3); val to = FloatArray(3); val fl = flesh[s * 15 + 5]
+        // the gun as core/GunHold.hang lays it in this hand
+        val y0 = -hf[3]; val y1 = -hf[4]; val y2 = -hf[5]; q[0] = y1 * hf[2] - y2 * hf[1]; q[1] = y2 * hf[0] - y0 * hf[2]; q[2] = y0 * hf[1] - y1 * hf[0]
+        for (i in 0..2) { f[i] = GunHold.RAKE_U * q[i] - GunHold.RAKE_F * hf[i]; u[i] = GunHold.RAKE_F * q[i] + GunHold.RAKE_U * hf[i] }
+        for (i in 0..2) to[i] = h[i] + f[i] * (GunHold.TRIGGER_X + fl - GunHold.PALM_X) + u[i] * (GunHold.TRIGGER_Z + GunHold.PALM_Z)
+        var best = Float.MAX_VALUE; var b0 = 0f; var b1 = 0f
+        for (i in -4..30) for (j in 0..40) { val a0 = i * 3f * rad; val a1 = a0 + j * 3f * rad; sh.a[0] = a0; sh.a[1] = a1; sh.a[2] = a1 + (a1 - a0) * 0.45f; fingerPoints(s, 1, sh, fp); var c = 0f
+            for (k in 0..2) { val v = fp[6 + k] * 0.45f + fp[9 + k] * 0.55f - to[k]; c += v * v }; for (k in 1..2) { val g = barGap(fp, k * 3, s, h) - r - flesh[s * 15 + 3 + k]; if (g < 0f) c += g * g * 4f }; c += (a1 - a0) * (a1 - a0) * 2e-6f
+            if (c < best) { best = c; b0 = a0; b1 = a1 } }
+        sh.a[0] = b0; sh.a[1] = b1; sh.a[2] = b1 + (b1 - b0) * 0.45f
+    }
     /** piece [k], or the straight rest of the finger beyond it (round a thick bar the tip gets there first) */
     private fun touches(s: Int, f: Int, k: Int, sh: Shape, flat: Boolean, r: Float): Boolean { for (m in k..(if (k == 0) 0 else 2)) if (gap(s, f, m, sh, flat, r) < 0f) return true; return false }
     /** how far piece [k] of finger [f] is from touching (negative: inside) */
@@ -368,7 +392,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         val tx = fp[9] - h[0]; val ty = fp[10] - h[1]; val tz = fp[11] - h[2]
         val across = tx * hf[0] + ty * hf[1] + tz * hf[2]; val deep = -(tx * hf[3] + ty * hf[4] + tz * hf[5]); val fwd = tx * al[0] + ty * al[1] + tz * al[2]
         when (kind) {
-            Grip.Kind.WRAP -> {
+            Grip.Kind.WRAP, Grip.Kind.GUN -> {
                 c += touch(barGap(fp, 3, s, h) - r - flesh[k0 + 1], 300f) + touch(barGap(fp, 6, s, h) - r - flesh[k0 + 2], 3e4f) + touch(barGap(fp, 0, s, h) - r - flesh[k0] * 0.8f, 0f)
                 // over the far side of the bar, beside the index
                 val ixa = (ip[0] - h[0]) * hf[0] + (ip[1] - h[1]) * hf[1] + (ip[2] - h[2]) * hf[2]
@@ -406,6 +430,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 skins?.add(Skin(kind, tex, nv, v, ix))
                 if (kind == 2 || kind == 11) rig.measure(v, nv)
                 if (kind == 2 || kind == 7 || kind == 11) rig.measureFront(v, nv)
+                if (kind == 2 || kind == 7 || kind == 8 || kind == 10 || kind == 11) rig.measureLimbs(v, nv)
                 if (kind == 2 || kind == 7 || kind == 8 || kind == 10 || kind == 11) rig.measureTrunk(v, nv) else if (kind == 1 || kind == 12) rig.measureHead(v, nv)
             }
             return rig

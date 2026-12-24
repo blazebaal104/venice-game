@@ -12,7 +12,7 @@ class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the
      *  (the head's own directions: x to the person's left, y backwards, z up), so that a phone lies on this person's ear however tall and however they look round */
     enum class Face { EAR, MOUTH }
     var face = 0f; var faceAt = Face.EAR; val facePt = FloatArray(3); val faceAxis = floatArrayOf(0f, 0f, 1f); val faceBack = floatArrayOf(-1f, 0f, 0f)
-    enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT }
+    enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT, /** three fingers round a gun's grip, the index on the trigger (its place: core/GunHold) */ GUN }
 }
 
 class Act {
