@@ -16,7 +16,7 @@ class RaidScene(private val ctx: Context) {
     private val hulls = HashMap<String, HullModel?>(); private var outboard: Mesh? = null; private var crate: Mesh? = null; private var asked = false; private var bad = false; private var idle = 0f; private var time = 0f
     private val xf = Mat4.HullTransform()
     /** a boat in the picture: its frame, the frame of its mesh, how far */
-    private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; var on = false }
+    private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; var on = false; val holes = ArrayList<ArmedScene.Hole>() }
     private val boats = ArrayList<Seen>()
     /** somebody in the picture: whose, his body, how he moves */
     private inner class One(val key: Long, val of: Raid.Man?, val at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; var used = true; var frame = at.m }
@@ -39,8 +39,19 @@ class RaidScene(private val ctx: Context) {
             if (c.police) { s.on = s.d < 420f; continue }
             val h = hull(c.spec.mesh); if (h != null && s.model !== h) { s.model = h; val e = h.engines(1); s.helm = Helms.forBoat(c.spec.id, h.centre, e[0], e[2], h.engineScale(c.spec.maxHp / max(1, c.spec.engines))); s.helm?.seat?.copyInto(c.seat) }
             s.on = h != null && s.d < 440f; xf.set(b.x, b.y, b.z + b.porpZ, b.heading, -(b.pitch + b.porpPitch), b.roll, 1f, h?.centre ?: 0f, s.hull) }
-        people(dt, guns)
+        dent(guns); people(dt, guns)
     }
+    /** the rounds that went in: on the hull itself, not on the box the shot is reckoned with; they stay with the boat */
+    private fun dent(guns: ArmedScene?) {
+        val l = RaidRun.dents; if (l.isEmpty()) return; val g = guns
+        if (g != null) for (k in l.takeLast(4)) { val o = floatArrayOf(k[0], k[1], k[2]); val d = floatArrayOf(k[3], k[4], k[5]); var best: FloatArray? = null; var of: Seen? = null; var kind = 0
+            for (s in boats) { val h = s.model ?: continue; if (!s.on || abs(hypot(s.c.boat.x - o[0], s.c.boat.y - o[1]) - k[6]) > s.c.len) continue
+                RayMesh.hit(h.data, s.hull, o, d, k[6] + 12f)?.let { q -> if (best == null || q[0] < best!![0]) { best = q; of = s; kind = 0 } }; h.glass?.let { RayMesh.hit(it, s.hull, o, d, k[6] + 12f) }?.let { q -> if (best == null || q[0] < best!![0]) { best = q; of = s; kind = 1 } } }
+            val q = best ?: continue; g.pierce(of!!.holes, of!!.hull, o, d, q, kind) }
+        l.clear()
+    }
+    /** the boats with holes in them, for ArmedScene.holes */
+    fun holed(): List<Pair<List<ArmedScene.Hole>, FloatArray>> = if (boats.none { it.on && it.holes.isNotEmpty() && it.d < 90f }) emptyList() else boats.filter { it.on && it.holes.isNotEmpty() && it.d < 90f }.map { it.holes to it.hull }
     /** who is near enough to be somebody: the nearest first, no more than the phone can carry; he stays himself as long as he is there */
     private fun people(dt: Float, guns: ArmedScene?) {
         for (o in folk.values) o.used = false; var room = this.room

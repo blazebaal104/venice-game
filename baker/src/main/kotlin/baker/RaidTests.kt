@@ -65,6 +65,17 @@ fun raidTests(world: WorldMap, points: List<CallPoint>, test: (String, () -> Str
     }
 }
 
+/** the last picture as a phone sees it: both boats close, on the water, nothing between them and the eye; what is wrong with it, or null */
+private fun filmed(world: WorldMap, r: Raid, o: FloatArray): String? { val p = r.prize?.boat ?: return "no boat"; val t = r.tug?.boat ?: return "nobody to tow it"; if (!r.picture(((r.stageT - 0.7f) / 11f).coerceIn(0f, 1f), o)) return "no picture, ${hypot(p.x - t.x, p.y - t.y).toInt()} m apart"; if (world.solid(o[0], o[1]) > 0.5f && o[2] < 5f) return "the eye in a wall"
+    if (world.solid(p.x, p.y) > 0.5f || world.solid(t.x, t.y) > 0.5f) return "a boat ashore"; if (hypot(p.x - o[0], p.y - o[1]) > 30f || hypot(t.x - o[0], t.y - o[1]) > 30f) return "too far"; return if (o[2] > 5f) "" else null }
+fun towTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: the last picture has the patrol towing their boat in it, on every phone, wherever it ended") {
+    val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var seen = 0; var bad = 0; var high = 0; val o = FloatArray(6); val why = LinkedHashMap<String, Int>(); var scenes = 0
+    for (seed in 1L..24L) { val n = if (seed % 3 == 0L) 2 else 1; val b = Beat(world, seed + 300, n, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed * 11).nextInt(quays.size)]; repeat(n) { b.Phone(it, seed * 900 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }
+        while (b.all.any { !it.post.ready }) b.step(); b.all[0].raids.report(7, q.name, q.cx, q.cy, seed.toInt()); var k = 0; while (k++ < 200 && b.all.any { it.raids.offers.isEmpty() }) b.step(); for (p in b.all) p.raids.answer(p.raids.offers[0]); var i = 0; var one = false
+        while (i++ < 30 * 600 && b.all.any { it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step(); for (p in b.all) { val r = p.raids.cases.firstOrNull()?.raid ?: continue; if (r.stage != Raid.Stage.TOW || r.stageT < 1.0f || r.stageT > 11.5f || r.men.none { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }) continue; one = true; seen++; val w = filmed(world, r, o); if (w == "") high++ else if (w != null) { bad++; why.merge("$seed: $w", 1, Int::plus) } } }; if (one) scenes++ }
+    need(scenes >= 18) { "only $scenes scenes" }; need(bad * 200 <= seen) { "$bad of $seen pictures wrong: $why" }; "$scenes scenes, $bad of $seen pictures wrong $why, $high from above"
+}
+
 fun callTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: a phone call on the phone that runs it: another goes on within five seconds, and when he is back there is one still, and the same end") {
     val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var worst = 0f; var calls = 0; var two = 0
     for (seed in 1L..6L) { val b = Beat(world, seed + 90, 3, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed).nextInt(quays.size)]; repeat(3) { b.Phone(it, seed * 700 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }
@@ -119,4 +130,19 @@ fun changeTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> St
             r.craft.firstOrNull { it.spare }?.let { o -> val g = hypot(o.boat.x - t.x, o.boat.y - t.y); if (g < near) { near = g; gap = hypot(cop.x - t.x, cop.y - t.y) } }
             if (r.men[0].craft != 0 && at < 0) { at = i; over++ }; if (at >= 0 && i == at + 300 && abs(r.craft[r.men[0].craft].boat.surge) > 4f) on++; if (at >= 0 && i > at + 310) break }; why.append(" [$seed ${r.men[0].craft} spare ${near.toInt()} m, cop ${gap.toInt()} m, ${r.stage}]"); need(r.men[0].craft == 0 || r.men[0].craft == 1) { "$seed: in boat ${r.men[0].craft}" } }
     need(tried >= 3) { "only $tried of them" }; need(over * 2 >= tried) { "$over of $tried changed$why" }; "$over of $tried changed boat, $on of them away at speed ten seconds later"
+}
+
+/** both hands of somebody carried on a friend's launch really are on the rifle, whichever way he looks, leaning out too */
+fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: both hands on the rifle, standing and leaning out, whichever way he looks") {
+    for (f in listOf("jobs/ambulance/mocap.bin", "jobs/police_mocap.bin", "jobs/walk.bin", "jobs/people.bin", "jobs/police/mocap.bin", "jobs/police/fight.bin")) java.io.File(assets, f).takeIf { it.exists() }?.inputStream()?.use { Mocap.load(it) }
+    val rig = java.io.File(assets, "characters/mhp_mateo.chr").inputStream().use { BodyRig.read(it) }; var worst = 0f; var lean = 0f; var cases = 0
+    for (yaw in listOf(0f, 0.5f, 1.2f, 2.4f, 3.1f, -0.5f, -1.2f, -2.4f)) for (sd in listOf(1f, -1f)) for (out in listOf(0f, Fighter.LEAN)) { if (out > 0f && abs(yaw) > 0.8f) continue; cases++
+        val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.WRAP, slips = false); val l = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
+        val b = BodyPose(rig); val f = Fighter(3); val eye = FloatArray(3); val c = cos(yaw); val s = sin(yaw); val gun = FloatArray(3)
+        fun set(o: FloatArray, x: Float, y: Float, z: Float, at: FloatArray?, one: Boolean) { o[0] = c * x - s * y + (at?.get(0) ?: 0f); o[1] = s * x + c * y + (at?.get(1) ?: 0f); o[2] = z + (at?.get(2) ?: 0f); if (one) { val n = hypot(hypot(o[0], o[1]), o[2]); for (k in 0..2) o[k] /= n } }
+        for (i in 0 until 120) { f.deck(1 / 60f, -1.95f, (0.58f + 0.16f * out / Fighter.LEAN) * sd, 0.36f, yaw, false, false, out * sd); f.blade(); if (i > 0) { val e = b.eye; val p = cos(b.yaw); val q = sin(b.yaw); eye[0] = b.x - e[1] * p - e[0] * q + c * 0.09f; eye[1] = b.y - e[1] * q + e[0] * p + s * 0.09f; eye[2] = b.z + e[2] }
+            if (i > 5) { set(gun, Fighter.HIP_X, -0.115f, -0.225f, eye, false); set(r.p, 0.004f, 0f, -0.016f, gun, false); set(r.axis, -0.28f, 0f, 0.96f, null, true); set(r.back, 0f, -1f, 0f, null, true); set(l.p, Guns.FORE_X, 0f, Guns.FORE_Z - 0.004f, gun, false); val a = Fighter.FORE_AXIS; set(l.axis, a[0], a[1], a[2], null, true); val k = Fighter.FORE_BACK; set(l.back, k[0], k[1], k[2], null, true); f.act.right = r; f.act.left = l; f.act.reach = 0.08f }
+            b.update(f.act, 1 / 60f, 1f)
+            if (i > 60) for ((h, g) in listOf(0 to l, 1 to r)) { val p = b.hands[h]; val d = hypot(hypot(p[0] - g.p[0], p[1] - g.p[1]), p[2] - g.p[2]); if (out > 0f) lean = max(lean, d) else worst = max(worst, d) } } }
+    need(worst < 0.01f && lean < 0.02f) { "off by ${worst * 100} cm, leaning ${lean * 100} cm" }; "$cases ways to stand, at most ${"%.1f".format(worst * 100)} cm off, leaning ${"%.1f".format(lean * 100)} cm"
 }

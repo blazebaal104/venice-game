@@ -49,7 +49,9 @@ class Fighter(seed: Int) {
         // the lean is the boat's sideways, whichever way he faces
         a.clipSide = out * cos(yaw); a.clipLean = out * sin(yaw)
     }
+    /** how a rifle is held on foot: the left shoulder forward (or the hand doesn't get to the front of it), the eyes ahead */
+    fun blade() { act.yaw -= BLADE; act.lookYaw += BLADE }
     /** seated beside the wheel */
     fun sits(dt: Float, x: Float, y: Float, seat: Float, floor: Float, to: Float) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; clip("f_sit", t, 0f, 0.8f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.4f, 1.4f); a.twist = a.lookYaw * 0.3f; armed = false }
-    companion object { private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
+    companion object { const val BLADE = 0.30f; /** the hip hold: how far the rifle is before the eye */ const val HIP_X = 0.20f; /** the other hand under it: which way the knuckles run and the back faces (ahead, left, up) */ val FORE_AXIS = floatArrayOf(0.267f, 0.964f, 0f); val FORE_BACK = floatArrayOf(-0.25f, 0.07f, -0.94f); /** as far as he leans out */ const val LEAN = 0.40f; private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
 }

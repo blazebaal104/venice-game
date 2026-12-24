@@ -32,6 +32,7 @@ object RaidRun {
     @Volatile var marks: List<Mark> = emptyList()
     /** engines that have just gone: x, y, z, vx, vy (the renderer empties it); water thrown up: x, y, how much */
     val bursts = ArrayList<FloatArray>(); val splashes = ArrayList<FloatArray>()
+    /** rounds that went into one of their boats, mine and the colleagues': from, which way, how far (render/RaidScene looks where on the hull) */ val dents = ArrayList<FloatArray>()
     /** colleagues who have just fired (render/CrewScene empties it) */ val shooters = ArrayList<Int>()
     @Volatile var black = 0f; private set; /** seconds into the last picture, -1: none */ @Volatile var scene = -1f; private set
     /** the wheel isn't yours: you are down, or it is the last picture */ val still get() = down || scene >= 0f
@@ -62,7 +63,7 @@ object RaidRun {
         q.clerk = Wire.others().none { it.who < Wire.me }; if (on) dispatch(dt, q, boat, world)
         q.tick(dt, ::cop) { c -> paid(c, ctx) }; if (on || HeliLink.mine) HeliOps.ready(world); HeliLink.tick(dt, q.mine?.boss == true); if (!on && HeliLink.mine) HeliOps.fly(dt, world)
         for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
-        for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
+        for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); if (f.on == 3 || f.on == 4) { val ex = f.tx - f.x; val ey = f.ty - f.y; val ez = f.tz - f.z; val l = max(0.1f, hypot(hypot(ex, ey), ez)); dents.add(floatArrayOf(f.x, f.y, f.z, ex / l, ey / l, ez / l, l)) }; strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
         if (!on) { marks = emptyList(); pins = emptyList(); return }
         words(dt, boat)
         alert(dt, q, boat); val c = q.mine; val rd = c?.raid
@@ -182,6 +183,7 @@ object RaidRun {
             3 -> { ArmedRun.mark(false); val k = rd.craft[m.n].boat; if ((m.x - k.x) * cos(k.heading) + (m.y - k.y) * sin(k.heading) < -rd.craft[m.n].len * 0.3f) q.hitMotor(c, m.n, 0.05f * p) }
             5 -> if (rd.men[m.n].does == Raid.Does.HANDS) wrong("Si è arreso: non sparare!") else { q.hitMan(c, m.n, 0.36f * p); ArmedRun.mark(false) }
             6 -> wrong("Attento, c'è gente!") }
+        if (m.what == 3 || m.what == 4) dents.add(floatArrayOf(o[0], o[1], o[2], d[0], d[1], d[2], m.t))
         strike(m.what, m.x, m.y, m.z, m.nx, m.ny, m.nz, true); q.shot(c, o[0] + d[0] * 0.6f, o[1] + d[1] * 0.6f, o[2] - 0.05f, m.x, m.y, m.z, g.arm.ordinal, m.what)
     }
     private fun wrong(t: String) { civil++; if (warnT <= 0f) { warnT = 5f; say(t) } }
@@ -224,9 +226,7 @@ object RaidRun {
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return null; val rd = raid ?: return null; val p = rd.prize?.boat ?: return null; val t = rd.tug?.boat ?: return null; val k = (scene - 0.7f) / (SCENE_S - 1.3f); val h = atan2(t.y - p.y, t.x - p.x); val mx = (p.x + t.x) / 2f; val my = (p.y + t.y) / 2f
-        fun at(sd: Float): Float { val a = h + sd * (2.35f - 1.15f * k); val d = 13.5f - 2.5f * k; cam[0] = mx + cos(a) * d; cam[1] = my + sin(a) * d; return rd.world.solid(cam[0], cam[1]) }
-        if (at(1f) > 0.2f) at(-1f); cam[2] = 1.9f + 0.9f * k; cam[3] = mx + cos(h) * 1.5f; cam[4] = my + sin(h) * 1.5f; cam[5] = 0.9f; me?.let { hides = hypot(it.x - cam[0], it.y - cam[1]) < 12f }; return cam
+        hides = false; if (!filming) return null; val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam)) return null; me?.let { hides = hypot(it.x - cam[0], it.y - cam[1]) < 12f }; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
