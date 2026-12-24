@@ -18,13 +18,17 @@ object NetTie {
         override fun cast(topic: String, data: ByteArray) { Wire.post.cast("b!$topic", data) }
         override fun keep(topic: String, data: ByteArray?) { val t = "b/$topic/${Post.hex(Wire.me)}"; if (data == null || data.isEmpty()) Wire.post.drop(t) else Wire.post.set(t, data, ttl = 3) }
     }
+    private var anew = false
+    private fun shelf(topic: String, d: ByteArray) { val p = topic.split('/'); if (p.size != 3) return; val w = try { Integer.parseUnsignedInt(p[2], 16) } catch (_: NumberFormatException) { 0 }; if (w != 0 && w != Wire.me) Others.hear(w, p[1], d, true) }
     /** GL thread, every frame, after the post has been read */
     fun refresh(n: NetSession?) {
         if (n == null || !Wire.shared) { if (in_) { in_ = false; names = emptyMap(); seats = emptyMap(); here = emptySet(); Others.join(Others.Alone) }; return }
         val l = Wire.others(); seats = l.associate { it.seat to it.who }; val m = HashMap<Int, String>(); for (c in l) m[c.who] = n.names[c.seat] ?: c.name; for ((id, nm) in n.names) if (id != n.myId && id !in seats) m[who(id)] = nm; names = m; here = m.keys + Wire.me
-        if (!in_) { in_ = true; Others.join(Link) }
+        if (!in_) { in_ = true; anew = true; Others.join(Link) }
         if (!wired) { wired = true
             Wire.post.on("b!") { m -> if (in_ && m.who != Wire.me) Others.hear(m.who, m.topic.substring(2), m.data, false) }
-            Wire.post.on("b/") { m -> val p = m.topic.split('/'); if (p.size == 3) { val w = try { Integer.parseUnsignedInt(p[2], 16) } catch (_: NumberFormatException) { 0 }; if (w != 0 && w != Wire.me) Others.hear(w, p[1], if (m.isGone) ByteArray(0) else m.data, true) } } }
+            Wire.post.on("b/") { m -> shelf(m.topic, if (m.isGone) ByteArray(0) else m.data) } }
+        // a link made again: what lies there is read anew
+        if (anew) { anew = false; for (q in Wire.post.under("b/")) shelf(q.topic, q.data) }
     }
 }
