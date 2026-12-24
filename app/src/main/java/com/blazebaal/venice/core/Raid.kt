@@ -33,6 +33,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         /** seconds since its engine went, -1: it runs */ var burst = -1f; internal set; /** left alone, nobody aboard */ var empty = false; internal set
         /** a way it wants found (from x, y to x, y), off the thread; [route] brings it */ @Volatile var want: FloatArray? = null; internal var planT = 0f
         /** where a patrol lies in the ring */ internal var slot: FloatArray? = null; var set = false; internal set; internal var shotT = 2f; var aim = 0f; internal set; var shot = 9f; internal set
+        /** it closes the canal here, lying across it (x, y, heading), until they are stopped */ internal var block: FloatArray? = null
         internal var lost = 0f; internal var stillT = 0f; internal var hideT = 0f; internal var goal = 24f
         /** what the last word from the boss said: x, y, heading, surge, turn; and how old it is */ internal val told = FloatArray(6); internal var age = -1f
         val spec = BoatModels.ALL.firstOrNull { it.id == model } ?: BoatModels.STARTER
@@ -205,6 +206,11 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     private fun roomy(x: Float, y: Float): Boolean { for (k in 0 until 8) if (world.solid(x + cos(k * 0.785f) * 5f, y + sin(k * 0.785f) * 5f) > 0.1f) return false; return world.marsh(x, y) < 0.1f }
 
     // ---- the patrols that come to help
+    /** a roadblock asked for, waiting for a boat: x, y */ var barrier: FloatArray? = null; private set; private var barriers = 0
+    /** true: a boat is coming to close the canal at (x, y) */
+    fun block(x: Float, y: Float): Boolean { if (barriers >= 2 || barrier != null || stage !in Stage.LOADING..Stage.SHOOTOUT || !roomy(x, y)) return false; barriers++; barrier = floatArrayOf(x, y); return true }
+    fun close(x: Float, y: Float, h: Float, ev: MutableList<Ev>) { val b = barrier ?: return; barrier = null; val c = Craft(craft.size, "polizia", true, x, y, h, world); tune(c); c.block = floatArrayOf(b[0], b[1], Pilot.wrap(bow(world, b[0], b[1]) + PI.toFloat() / 2f)); craft.add(c); ev.add(Ev.Patrol(c.n)); ev.add(Ev.Say("block")) }
+    fun noBarrier() { barrier = null; barriers-- }
     fun patrol(x: Float, y: Float, h: Float, ev: MutableList<Ev>) { help = max(0, help - 1); helped++; val c = Craft(craft.size, "polizia", true, x, y, h, world); tune(c); craft.add(c); ev.add(Ev.Patrol(c.n)); say("patrol", ev) }
     /** nowhere to put one: ask again later, don't wait for it */ fun noPatrol() { help = max(0, help - 1) }
     private fun patrol(c: Craft, dt: Float, cops: List<Cop>, ev: MutableList<Ev>) {
@@ -212,13 +218,13 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         if (stage == Stage.TOW) { lead(c, dt); return }
         val t = prey.boat; val d = hypot(t.x - b.x, t.y - b.y); c.planT -= dt; val halt = prey.burst >= 0f && abs(t.surge) < 2.5f || stage >= Stage.STOPPED
         if (halt && c.slot == null) c.slot = ring(c, prey, cops); if (!halt) { c.slot = null; c.set = false }
-        val s = c.slot; c.aim = atan2(t.y - b.y, t.x - b.x)
+        if (halt) c.block = null; val s = c.block ?: c.slot; c.aim = atan2(t.y - b.y, t.x - b.x)
         if (s != null && hypot(b.x - s[0], b.y - s[1]) < 30f && Pilot.sees(world, b.x, b.y, s[0], s[1])) {
             val e = hypot(s[0] - b.x, s[1] - b.y); val v = min(7f, 0.35f + e * 0.45f).coerceAtMost(abs(b.surge) + dt * 3f + 0.2f); val a = atan2(s[1] - b.y, s[0] - b.x); val face = if (e > 5f) a else s[2]
             b.heading = Pilot.wrap(b.heading + Pilot.wrap(face - b.heading) * min(1f, dt * (if (e > 5f) 1.4f else 0.8f))); if (e > 0.05f) { val g = min(e, v * dt); b.x += cos(a) * g; b.y += sin(a) * g }; b.surge = if (e > 0.6f) v else b.surge * (1f - min(1f, dt * 2f)); b.pitch *= 1f - min(1f, dt); b.roll = 0.02f * sin(clock * 1.2f + c.n * 2f); b.z *= 1f - min(1f, dt * 2f); b.time += dt; c.set = e < 2.5f
         } else {
             if (c.planT <= 0f && c.want == null) { c.planT = if (d > 200f) 4f else 2f; val g = s ?: floatArrayOf(t.x - cos(t.heading) * 14f, t.y - sin(t.heading) * 14f); c.want = if (world.solid(g[0], g[1]) < 0.3f) floatArrayOf(b.x, b.y, g[0], g[1]) else floatArrayOf(b.x, b.y, t.x, t.y) }
-            c.pilot.extra = boxes(c, cops); c.pilot.drive(dt, b, if (halt) min(20f, 3f + d * 0.3f) else if (d < 30f) abs(t.surge) else 27f); for (k in 0 until 2) b.update(dt / 2f, c.pilot.throttle, c.pilot.steer, world); calm(b)
+            c.pilot.extra = boxes(c, cops); c.pilot.drive(dt, b, if (c.block != null) min(24f, 3f + hypot(c.block!![0] - b.x, c.block!![1] - b.y) * 0.35f) else if (halt) min(20f, 3f + d * 0.3f) else if (d < 30f) abs(t.surge) else 27f); for (k in 0 until 2) b.update(dt / 2f, c.pilot.throttle, c.pilot.steer, world); calm(b)
         }
         // they shoot back at those who shoot, at the engine
         c.shotT -= dt; if (c.shotT <= 0f && stage == Stage.SHOOTOUT && d < 70f && prey.burst < 0f && men.any { it.craft == prey.n && it.shot < 6f } && Pilot.sees(world, b.x, b.y, t.x, t.y)) { c.shotT = 1.2f + 2.4f * r.nextFloat(); c.shot = 0f; if (r.nextFloat() < 0.3f) hurt(prey, 0.10f, ev) }

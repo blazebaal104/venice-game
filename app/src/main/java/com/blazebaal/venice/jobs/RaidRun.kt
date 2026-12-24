@@ -63,7 +63,8 @@ object RaidRun {
         q.tick(dt, ::cop) { c -> paid(c, ctx) }
         for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
         for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
-        if (!on) { marks = emptyList(); return }
+        if (!on) { marks = emptyList(); pins = emptyList(); return }
+        words(dt, boat)
         alert(dt, q, boat); val c = q.mine; val rd = c?.raid
         if (tapLeave) { tapLeave = false; c?.let { q.leave(it); reset(); Events.post("INTERVENTO LASCIATO", Events.WARN, "ci pensano le altre pattuglie", cooldownMs = 0) } }
         if (c == null || rd == null) { if (gun != null || pinned) reset(); return }
@@ -97,6 +98,7 @@ object RaidRun {
     private fun run(c: Raids.Case, world: WorldMap) {
         val rd = c.raid ?: return
         for (o in rd.craft) { val w = o.want ?: continue; if (ways >= 2) break; o.want = null; ways++; exec.execute { val p = try { fit(w, world) } catch (t: Throwable) { android.util.Log.e("Venice", "raid way", t); null }; back.add { ways--; o.route(p) } } }
+        rd.barrier?.let { g -> if (!placing) { placing = true; val eyes = c.officers.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y) }; val sd = r.nextLong(); val gx = g[0]; val gy = g[1]; exec.execute { val p = try { place(world, gx, gy, eyes, java.util.Random(sd)) } catch (e: Throwable) { null }; back.add { placing = false; if (p != null) { val l = ArrayList<Raid.Ev>(); rd.close(p[0], p[1], p[2], l); c.out.addAll(l) } else rd.noBarrier() } } } }
         if (rd.help > 0 && !placing) { val t = rd.craft.filter { !it.police && !it.empty }.minByOrNull { o -> c.officers.mapNotNull { cop(it) }.minOfOrNull { hypot(it.x - o.boat.x, it.y - o.boat.y) } ?: 0f }?.boat ?: return; placing = true; val x = t.x; val y = t.y; val eyes = c.officers.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y) }; val sd = r.nextLong()
             exec.execute { val p = try { place(world, x, y, eyes, java.util.Random(sd)) } catch (e: Throwable) { android.util.Log.e("Venice", "raid patrol", e); null }; back.add { placing = false; if (p != null) { val l = ArrayList<Raid.Ev>(); rd.patrol(p[0], p[1], p[2], l); c.out.addAll(l) } else rd.noPatrol() } } }
     }
@@ -129,6 +131,25 @@ object RaidRun {
         }
     }
     private fun say(t: String) { Events.post(t, android.graphics.Color.WHITE, "Collega", cooldownMs = 0, life = 2400L + t.length * 40L, speech = true); PoliceVoice.say(t, PoliceVoice.MATE_HOT, PoliceVoice.NOW, PoliceVoice.MATE) }
+
+    // ---------------------------------------------------------------- a word to the others, and a mark on their map
+    /** the lines one can say with a tap; [ping]: it leaves a mark where you are, or where they are */
+    enum class Word(val short: String, val text: String, val ping: Ping.Kind?) { GO("Vado io", "Vado io, sono il più vicino.", null), HELP("Aiuto!", "Mi serve aiuto qui, subito!", Ping.Kind.HELP), SEEN("Li vedo", "Li ho in vista, sono qui.", Ping.Kind.SUSPECT), HERE("Vieni qui", "Raggiungetemi in questo punto.", Ping.Kind.HERE), BLOCK("Blocco", "Chiudete il canale davanti a loro.", Ping.Kind.BLOCK), OK("Ricevuto", "Ricevuto.", null) }
+    @Volatile var tapWord = -1; class Pin(val x: Float, val y: Float, val name: String, val kind: Ping.Kind, val until: Double)
+    /** the marks on everybody's map */ @Volatile var pins: List<Pin> = emptyList(); private set; private var ears = false; private var wordT = 0f
+    private fun words(dt: Float, boat: Boat) {
+        wordT -= dt; if (!ears) { ears = true
+            Wire.post.on("radio") { m -> if (m.isEvent && m.who != Wire.me && PoliceRun.on && m.data.isNotEmpty()) Word.values().getOrNull(m.data[0].toInt())?.let { w -> val n = Wire.of(m.who)?.name ?: "Un collega"; Audio.event(Audio.EV_RADIO, 1f); Events.post(w.text, android.graphics.Color.WHITE, n, cooldownMs = 0, life = 3600L, speech = true); PoliceVoice.say(w.text, PoliceVoice.MATE_HOT, PoliceVoice.CALL, PoliceVoice.MATE) } }
+            Wire.post.on(Ping.TOPIC) { m -> if (m.isEvent) Ping.read(m.data)?.let { p -> val n = if (m.who == Wire.me) "Tu" else Wire.of(m.who)?.name ?: "Un collega"; pins = pins.filter { it.name != n } + Pin(p.x, p.y, n, p.kind, Wire.now() + 25000) } } }
+        if (pins.any { it.until < Wire.now() }) pins = pins.filter { it.until >= Wire.now() }
+        val w = Word.values().getOrNull(tapWord); tapWord = -1; if (w == null || wordT > 0f) return; wordT = 1.2f; val c = case; val rd = raid; val t = rd?.craft?.filter { !it.police && !it.empty && it.burst < 0f }?.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }
+        Wire.post.event("radio", byteArrayOf(w.ordinal.toByte())); PoliceRun.onAir(PatrolRadio.YOU, w.text)
+        if (w == Word.BLOCK) { if (c == null || t == null) { Events.post("NESSUNO DA BLOCCARE", Events.INFO, "", cooldownMs = 0); return }
+            // on their way, far enough ahead for a boat to get there first
+            val r = t.pilot.route; var x = t.boat.x + cos(t.boat.heading) * 170f; var y = t.boat.y + sin(t.boat.heading) * 170f; if (r != null && r.size >= 6) { var l = 0f; var k = (0 until r.size / 2).minByOrNull { hypot(r[it * 2] - t.boat.x, r[it * 2 + 1] - t.boat.y) } ?: 0; while (k + 1 < r.size / 2 && l < 190f) { l += hypot(r[k * 2 + 2] - r[k * 2], r[k * 2 + 3] - r[k * 2 + 1]); k++ }; x = r[k * 2]; y = r[k * 2 + 1] }
+            raids?.block(c, x, y); Wire.post.event(Ping.TOPIC, Ping(Ping.Kind.BLOCK, x, y).write()); return }
+        w.ping?.let { k -> val at = if (k == Ping.Kind.SUSPECT && t != null) t.boat else boat; Wire.post.event(Ping.TOPIC, Ping(k, at.x, at.y).write()) }
+    }
 
     // ---------------------------------------------------------------- you
     /** which gun: the pistol at the wheel; whoever is carried may take the rifle */ @Volatile var arm = Arm.PISTOL
@@ -218,5 +239,5 @@ object RaidRun {
     private val GOOD = listOf("Ottimo lavoro. Davvero.", "Bel lavoro, tutti quanti.", "Presi. Ottimo lavoro!")
     private val THEIRS = setOf("yield", "bluff")
     private val LINES = mapOf("flee" to listOf("Eccoli, partono! Stagli dietro!", "Hanno mollato gli ormeggi, vai!"), "shots" to listOf("Ci sparano addosso! Tieni giù la testa!", "Spari! Sono armati!"), "burst" to listOf("Motore andato! Sono fermi!", "Colpito il motore, non vanno più da nessuna parte!"),
-        "yield" to listOf("Basta, basta! Mi arrendo!", "Non sparate! Ci arrendiamo!"), "bluff" to listOf("Fossi matto!", "Mai, avete capito?"), "down" to listOf("Uno è a terra. Chiama l'ambulanza.", "È ferito, ma respira."), "escaped" to listOf("Una barca l'abbiamo persa.", "Li abbiamo persi, accidenti."), "stop" to listOf("Fermo! Ha le mani alzate!"))
+        "yield" to listOf("Basta, basta! Mi arrendo!", "Non sparate! Ci arrendiamo!"), "bluff" to listOf("Fossi matto!", "Mai, avete capito?"), "down" to listOf("Uno è a terra. Chiama l'ambulanza.", "È ferito, ma respira."), "escaped" to listOf("Una barca l'abbiamo persa.", "Li abbiamo persi, accidenti."), "stop" to listOf("Fermo! Ha le mani alzate!"), "block" to listOf("Ricevuto: una pattuglia chiude il canale nel punto indicato."), "noblock" to listOf("Lì non possiamo mettere un blocco."))
 }

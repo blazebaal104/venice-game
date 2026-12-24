@@ -331,7 +331,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); raid.lost(); crew.lost(); fuelBoats.lost(); heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); raid.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         Etc.halveBig = Settings.texQuality == 0
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
@@ -1713,7 +1713,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val headP = FloatArray(4); private val headD = FloatArray(4); private val blGlowP = FloatArray(4); private val blGlowC = FloatArray(3)
     private val subP = FloatArray(4); private val subC = FloatArray(4); private val head2P = FloatArray(4); private val head2D = FloatArray(4); private var beamCut = 0f
     private val gunfight by lazy { ArmedScene(ctx).also { police.armed = it } }; private val aimPull = FloatArray(2); private var cutShot = false; private var holesT = -1f
-    private val raid by lazy { RaidScene(ctx) }; private var raidBad = false; /** the others' boats, with those of whoever is carried by somebody else */ private val everybody = ArrayList<Pair<Int, FloatArray>>(); private val crew by lazy { CrewScene(ctx) }; private var camYawNow = 0f; private val raidP = Array(8) { FloatArray(6 + NpcBoats.RIDER_F) }; private val raidS = Array(8) { FloatArray(2) }
+    private val raid by lazy { RaidScene(ctx) }; private var raidBad = false; /** the others' boats, with those of whoever is carried by somebody else */ private val everybody = ArrayList<Pair<Int, FloatArray>>(); private val crew by lazy { CrewScene(ctx) }; private val folk by lazy { NearFolk(ctx).also { police.folkNear = it } }; private var camYawNow = 0f; private val raidP = Array(8) { FloatArray(6 + NpcBoats.RIDER_F) }; private val raidS = Array(8) { FloatArray(2) }
     /** a fault in the robberies ends the robbery, not the game */
     private inline fun raidSafe(what: String, f: () -> Unit) { if (raidBad) return; try { f() } catch (e: Throwable) { raidBad = true; android.util.Log.e("Venice", "raid $what", e) } }
     private val heli by lazy { HeliScene(ctx) }; private val shaft = FloatArray(6); private val shaftA = FloatArray(3); private val shaftB = FloatArray(3)
@@ -3769,6 +3769,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         Bench.sec(18)
         updateNet()
+        raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else if (Settings.simple) 3 else 6); mb.bodied = folk.shown } }
         raidSafe("crew") { if (!paused) com.blazebaal.venice.jobs.CrewRun.tick(sdt, boat, everybody, remotes); if (com.blazebaal.venice.jobs.CrewRun.jump) { com.blazebaal.venice.jobs.CrewRun.jump = false; GameState.black = 1f; respawnHold = 6f; cameraHome() }; crewFrame(if (paused) 0f else dt) }
         raidSafe("run") { if (!paused) com.blazebaal.venice.jobs.RaidRun.tick(sdt, boat, world, ctx, everybody); raid.update(if (paused) 0f else dt, camX, camY, if (police.on) gunfight else null); if (!paused) raid.smokes { x, y, z, vx, vy -> if (hypot(x - camX, y - camY) < 400f) blast.engineSmoke(sdt, x, y, z, vx, vy, 20f) } }
         Bench.sec(0)
@@ -4264,7 +4265,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             fishing.faces(vp, litCam(), sk, DayCycle.night, 0.85f * k); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0)
         }
         if (station.on) stationSafe("people") { val k = lowK(); station.draw(vp, sunDir, litSun(k), litSky(k), litCam(), DayCycle.night, k / max(0.6f, nightExposure), seenFn); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
-        raidSafe("people") { crew.draw(vp, Controls.cameraMode == 2 && !cutShot, sunDir, litSun(lowK()), litSky(lowK()), litCam(), seenFn); raid.people(vp, sunDir, litSun(lowK()), litSky(lowK()), litCam(), 0f, seenFn); resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0) }
+        raidSafe("people") { folk.draw(vp, sunDir, litSun(lowK()), litSky(lowK()), litCam(), seenFn); crew.draw(vp, Controls.cameraMode == 2 && !cutShot, sunDir, litSun(lowK()), litSky(lowK()), litCam(), seenFn); raid.people(vp, sunDir, litSun(lowK()), litSky(lowK()), litCam(), 0f, seenFn); resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0) }
         if (police.on) policeSafe("people and glass") {
             val k = lowK()
             moored?.catalog?.variants?.let { vs -> com.blazebaal.venice.jobs.PoliceRun.watch(npcIds, npcPoses, vp, boat.x, boat.y, world, vs, dt) }
@@ -5197,6 +5198,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }
 
         GameState.players = GameState.players + n.indoors.map { (id, q) -> GameState.Player(q.x, q.y, 0f, nm[id] ?: "Giocatore", q.name) }
+        com.blazebaal.venice.jobs.RaidRun.pins.let { l -> if (l.isNotEmpty()) GameState.players = GameState.players + l.map { GameState.Player(it.x, it.y, 0f, (when (it.kind) { com.blazebaal.venice.core.net.Ping.Kind.HELP -> "AIUTO"; com.blazebaal.venice.core.net.Ping.Kind.SUSPECT -> "SOSPETTI"; com.blazebaal.venice.core.net.Ping.Kind.BLOCK -> "BLOCCO"; com.blazebaal.venice.core.net.Ping.Kind.DANGER -> "PERICOLO"; else -> "QUI" }) + " · " + it.name) } }
         // the other players' boats are solid too, with their velocity (a ram imparts its knock: Boat.collide);
         // a wrecked one is not (it used to stay solid while invisible)
         if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.filter { it.second[9] <= 0.5f }

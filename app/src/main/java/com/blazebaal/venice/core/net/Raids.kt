@@ -60,11 +60,12 @@ class Raids(private val world: WorldMap, private val post: Post, private val now
     fun hitMotor(c: Case, craft: Int, k: Float) = act(c.id) { writeByte(0); writeByte(craft); writeFloat(k) }
     fun hitMan(c: Case, man: Int, k: Float) = act(c.id) { writeByte(1); writeByte(man); writeFloat(k) }
     fun cuff(c: Case, man: Int) = act(c.id) { writeByte(2); writeByte(man) }
+    fun block(c: Case, x: Float, y: Float) = act(c.id) { writeByte(4); writeFloat(x); writeFloat(y) }
     fun pick(c: Case, n: Int) = act(c.id) { writeByte(3); writeByte(n) }
     fun shot(c: Case, x: Float, y: Float, z: Float, tx: Float, ty: Float, tz: Float, arm: Int, on: Int) = post.cast("inc/${c.id}/f", Post.build { writeFloat(x); writeFloat(y); writeFloat(z); writeFloat(tx); writeFloat(ty); writeFloat(tz); writeByte(arm); writeByte(on) })
     private fun act(c: Case, m: Mail) { val r = c.raid ?: return; if (m.who !in c.officers) return; evs.clear(); try { DataInputStream(ByteArrayInputStream(m.data)).run { when (readUnsignedByte()) {
         0 -> { val i = readUnsignedByte(); val k = readFloat(); r.craft.getOrNull(i)?.let { r.hurt(it, k.coerceIn(0f, 0.34f), evs) } }; 1 -> { val i = readUnsignedByte(); val k = readFloat(); r.men.getOrNull(i)?.let { r.hurt(it, k.coerceIn(0f, 0.6f), evs) } }
-        2 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.does == Raid.Does.HANDS) r.cuff(it, m.who, evs) }; 3 -> r.cases.getOrNull(readUnsignedByte())?.let { r.take(it) } } } } catch (e: Exception) { }; tell(c) }
+        2 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.does == Raid.Does.HANDS) r.cuff(it, m.who, evs) }; 3 -> r.cases.getOrNull(readUnsignedByte())?.let { r.take(it) }; 4 -> if (!r.block(readFloat(), readFloat())) evs.add(Raid.Ev.Say("noblock")) } } } catch (e: Exception) { }; tell(c) }
     private val evs = ArrayList<Raid.Ev>()
     private fun tell(c: Case) { if (evs.isEmpty()) return; c.out.addAll(evs); post.event("inc/${c.id}/ev", writeEv(evs)); if (evs.any { it is Raid.Ev.Go || it is Raid.Ev.Out }) { state(c); keep(c) }; evs.clear() }
     private fun keep(c: Case) { c.raid?.let { c.keepT = 0f; post.set("inc/${c.id}/now", it.write()) } }

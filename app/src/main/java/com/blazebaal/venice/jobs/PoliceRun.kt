@@ -323,7 +323,7 @@ object PoliceRun {
         marks = o
     }
     /** always the same person in the same boat, lost and found again */
-    private fun who(t: Track): Citizen = met.getOrPut(t.id) { val c = Calendar.getInstance(); Citizens.of(shift xor (t.id * 7919L), t.hp, t.len, c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, com.blazebaal.venice.render.DayCycle.night > 0.5f) }
+    private fun who(t: Track): Citizen = met.getOrPut(t.id) { NpcPeople.of(t.id, t.hp, t.len) }      // the same as everybody sees, before and after
     // ---------------------------------------------------------------- the scanner (core/Telelaser) and the look through it (core/Scope)
     @Volatile var tapScan = false
     /** what went wrong while the scope's own marks were drawn: it ends the shift */

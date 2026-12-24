@@ -349,14 +349,15 @@ class PoliceScene(private val ctx: Context) {
     // ---- the people of a boat of the traffic, once you are near enough to see them: each where the traffic's simple figure was
     private val players = ArrayList<Actor>(); private val acts = ArrayList<Act>(); private val ways = ArrayList<Demeanour>(); private var castOf: Pursuit? = null; private var castLooks = emptyList<String>()
     val castReady get() = players.isNotEmpty() && players.all { it.ready }
-    private fun dropCast() { if (players.isNotEmpty()) { players.forEach { it.release() }; players.clear(); acts.clear(); ways.clear() }; castOf = null }
+    /** the traffic's people near by, who come over with their boat and go back with it */ var folkNear: NearFolk? = null
+    private fun dropCast() { if (players.isNotEmpty()) { val g = castOf; val n = folkNear; if (g != null && n != null && g.call.npc >= 0 && g.freed) n.give(g.call.npc, players.toList()) else players.forEach { it.release() }; players.clear(); acts.clear(); ways.clear() }; castOf = null }
     /** where the driver has come out to (their boat's frame), null: at the wheel */ private var out: FloatArray? = null
     private val facing = FloatArray(4) { Float.NaN }; private val turned = BooleanArray(4)
     private fun cast(p: Pursuit, dt: Float) {
         val q = p.call.pose ?: return; val c = p.call.citizen ?: return; val far = hypot(p.boat.x - me[12], p.boat.y - me[13])
         if (broken || far > 75f) { if (far > 95f) dropCast(); return }
         val n = min(3, (q.size - 6) / NpcBoats.RIDER_F)
-        if (castOf !== p) { dropCast(); castOf = p; castLooks = List(n) { i -> Casting.look(c, i, year, month, light).encode() }; for (i in 0 until n) { players.add(Actor(ctx)); acts.add(Act()); ways.add(Demeanour(c, i)) } }
+        if (castOf !== p) { dropCast(); castOf = p; castLooks = List(n) { i -> Casting.look(c, i, year, month, light).encode() }; val had = folkNear?.take(p.call.npc); for (i in 0 until n) { players.add(had?.getOrNull(i) ?: Actor(ctx)); acts.add(Act()); ways.add(Demeanour(c, i)) } }
         val dr = if (p.taken && p.over) crewLook else castLooks[0]
         for (i in 0 until players.size) {
             val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val u = if (i == 0 && p.phase == Pursuit.Phase.CHECK) out else null; val stand = q[o] > 0.5f || u != null; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; u?.let { a.x = it[0]; a.y = it[1]; a.z = it[2] }; a.seat = 0.46f; a.bend = 0.04f + 0.4f * p.duck; a.stance = 0.32f
