@@ -80,7 +80,7 @@ class RaidScene(private val ctx: Context) {
     fun lights(n: NavLights, k: Float) {
         for (s in boats) { if (!s.on) continue; val m = s.m; val c = s.c; fun glow(x: Float, y: Float, z: Float, r: Float, g: Float, b: Float, q: Float) = n.light(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], r, g, b, q)
             if (c.police) { val t = (time * 1.9f + c.n * 0.37f) % 1f; val w = 0.75f + 0.55f * k; if (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f) glow(PoliceScene.BAR_X, 0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f) glow(PoliceScene.BAR_X, -0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (k > 0f) { glow(3.08f, 0.83f, 1.06f, k, 0.08f * k, 0.05f * k, 0.09f); glow(3.08f, -0.83f, 1.06f, 0.06f * k, 0.9f * k, 0.35f * k, 0.09f) } }
-            else if (k > 0f && !c.dark && c.burst < 0f) { val x = c.len * 0.40f; glow(x, 0.45f, 0.85f, k, 0.08f * k, 0.05f * k, 0.08f); glow(x, -0.45f, 0.85f, 0.06f * k, 0.9f * k, 0.35f * k, 0.08f); glow(-c.len * 0.40f, 0f, 1.15f, 0.9f * k, 0.85f * k, 0.7f * k, 0.08f) } }
+            else if (k > 0f && !c.dark && !c.spare && c.burst < 0f) { val x = c.len * 0.40f; glow(x, 0.45f, 0.85f, k, 0.08f * k, 0.05f * k, 0.08f); glow(x, -0.45f, 0.85f, 0.06f * k, 0.9f * k, 0.35f * k, 0.08f); glow(-c.len * 0.40f, 0f, 1.15f, 0.9f * k, 0.85f * k, 0.7f * k, 0.08f) } }
     }
     /** the line from the patrol to the boat it tows: the patrol's frame, the bow it is made fast to */
     inline fun rope(f: (FloatArray, Float, Float, Float) -> Unit) { for (s in tows()) f(s.first, s.second[0], s.second[1], s.second[2]) }

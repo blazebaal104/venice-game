@@ -93,6 +93,13 @@ class ArmedScene(private val ctx: Context) {
     /** puts the arm where the gun is: [eye] and [head] (your boat's heading) in the world; the gun follows core/Sidearm */
     fun hand(d: Driver?, me: FloatArray, eye: FloatArray, head: Float, crew: CrewScene? = null) {
         crew?.holds = false
+        // the eye was taken in the last frame: kept in the boat's own frame since, or at speed the gun would trail behind the hand
+        if (!eyeL[0].isNaN() && !eye[0].isNaN()) { for (i in 0..2) eyeW[i] = me[i] * eyeL[0] + me[4 + i] * eyeL[1] + me[8 + i] * eyeL[2] + me[12 + i]; hold(d, me, eyeW, head, crew) } else hold(d, me, eye, head, crew)
+    }
+    private val eyeL = floatArrayOf(Float.NaN, 0f, 0f); private val eyeW = FloatArray(3)
+    /** where the eye is, in the frame of the boat it is on, as the camera is set */
+    fun look(me: FloatArray, x: Float, y: Float, z: Float) { val a = x - me[12]; val b = y - me[13]; val c = z - me[14]; for (i in 0..2) eyeL[i] = me[i * 4] * a + me[i * 4 + 1] * b + me[i * 4 + 2] * c }
+    private fun hold(d: Driver?, me: FloatArray, eye: FloatArray, head: Float, crew: CrewScene?) {
         val g = ArmedRun.gun; if (g == null || g.up <= 0.01f || crew == null && (d == null || !d.ready) || eye[0].isNaN()) { gunShown = false; magShown = false; d?.reach = null; return }
         val b = ArmedRun.barrel; val up = g.up * g.up * (3f - 2f * g.up); val rl = if (g.reload < 0f) 0f else { val t = g.reload; sm(t / 0.38f) * (1f - sm((t - 1.32f) / 0.33f)) }
         val pit = asin(b[2].coerceIn(-1f, 1f)) + g.kick * 0.75f - 1.15f * (1f - up) + 0.34f * rl; val yaw = atan2(b[1], b[0]) + 0.42f * rl; val f = floatArrayOf(cos(yaw) * cos(pit), sin(yaw) * cos(pit), sin(pit)); val rt = floatArrayOf(sin(yaw), -cos(yaw), 0f); var u = floatArrayOf(rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]); if (u[2] < 0f) u = floatArrayOf(-u[0], -u[1], -u[2])
