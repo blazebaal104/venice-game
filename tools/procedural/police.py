@@ -269,7 +269,7 @@ def polizia_locale(lod=False):
     cab = Cabin(-0.75, 1.85, D + 0.0, 1.88, hw_of(0.97, 0.66, -0.75, 1.85), x0t=-0.70, x1t=0.92, zs=1.20, bulge=0.30, crown=0.06)
     side = [[(-0.60, 1.33), (0.15, 1.33), (0.15, 1.72), (-0.57, 1.72)], [(0.24, 1.33), (1.34, 1.33), (0.92, 1.72), (0.24, 1.72)]]
     if lod:
-        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + ROYAL for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); m.box((0.0, 0, 1.98), (0.12, 0.5, 0.05), BLUE); m.box((-3.0, 0, 1.0), (0.5, 0.8, 0.06), NAVY); return m, h
+        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + ROYAL for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); m.box((0.0, 0, 1.98), (0.12, 0.5, 0.05), BLUE); m.box((-3.0, 0, 1.0), (0.5, 0.8, 0.06), NAVY); lay(m, 'POLIZIA LOCALE', 0.135, ROYAL, on_hull(h, -1.05, 0.455, 0.05)); panel(m, h, -1.05, 0.40, 0.65, 1.95, LETTER, 2, 0.03); return m, h
     m = Mesh(); shell(m, h, 36, 7, st, top=GEL, bottom=ANTIF); deck(m, h, -0.17, 0.985, GEL, camber=0.075, lift=0.036, nf=18); shoulder(m, h, GEL, -1.0, -0.15, 0.24); cockpit(m, h, sole, -1.0, -0.17, 0.24); edge(m, h, col(0.75, 0.76, 0.77, 0.7), 0.026, -0.185)
     cab.build(m); [cab.pane(m, p) for p in side]; cab.glass(m, ((-0.92, -0.33), (-0.29, 0.29), (0.33, 0.92)))
     x = cab.x0; m.quad((x - 0.004, -0.93, sole), (x - 0.004, 0.93, sole), (x - 0.004, 0.93, D + 0.02), (x - 0.004, -0.93, D + 0.02), GEL); door(m, x, 0.42, sole + 0.05, 1.70, 0.27); soft(m, (x - 0.16, -0.42, 1.12), (0.18, 0.44, 0.17), GEL, r=0.05); m.quad((x - 0.345, -0.80, 1.10), (x - 0.345, -0.06, 1.10), (x - 0.22, -0.06, 1.292), (x - 0.22, -0.80, 1.292), DARK); wheel(m, (x - 0.42, -0.42, 1.12), 0.19, 0.4); m.cyl((x - 0.3, -0.42, 1.1), (x - 0.42, -0.42, 1.12), 0.025, BLACK, segs=6)
@@ -279,7 +279,7 @@ def polizia_locale(lod=False):
     lay(m, 'POLIZIA LOCALE', 0.135, ROYAL, on_hull(h, -1.05, 0.455, 0.016)); panel(m, h, -1.05, 0.40, 0.65, 1.95, LETTER); lay(m, 'RV 07506', 0.075, LETTER, on_hull(h, 2.62, 0.62)); nav(m, 1.95, 0.70, 1.13)
     for s in (1, -1): grab(m, (-0.55, s * 0.72, 1.90), (0.65, s * 0.66, 1.90), 0.05); cleat(m, *h.pt(-0.88, 1, s, -0.1, 0.04)); cleat(m, *h.pt(0.6, 1, s, -0.1, 0.05)); q = h.pt(-1, 0.6, s, -0.2); m.cyl((q[0] - 0.03, q[1], 0.12), (q[0] + 0.02, q[1], 0.12), 0.04, INOX, segs=8)
     pulpit(m, h, 0.55, 0.22, posts=(3, 6)); cleat(m, h.L / 2 * 0.88, 0, h.zs(0.88) + 0.07); stern_flag(m, -h.L / 2 + 0.15, 0.98, 0.8); return m, h
-def panel(m, h, x, z0, z1, w, at): f0, f1 = (x - w / 2) / (h.L / 2), (x + w / 2) / (h.L / 2); band(m, h, z0, z1, at, f0, f1, 8, 0.009)
+def panel(m, h, x, z0, z1, w, at, n=8, off=0.009): f0, f1 = (x - w / 2) / (h.L / 2), (x + w / 2) / (h.L / 2); band(m, h, z0, z1, at, f0, f1, n, off)
 
 def polizia(lod=False):
     """the State Police's 'volante lagunare': white over lagoon blue with its white line, a long low saloon, the helm in the open, the stern sloping down to the water"""
@@ -287,7 +287,7 @@ def polizia(lod=False):
     cab = Cabin(-1.05, 2.55, D - 0.01, 1.90, hw_of(1.05, 0.62, -1.05, 2.55, 2.4), x0t=-0.95, x1t=1.35, zs=1.24, bulge=0.32, crown=0.07, tumble=0.17)
     side = [[(-0.82, 1.35), (0.20, 1.35), (0.20, 1.73), (-0.76, 1.73)], [(0.27, 1.35), (1.05, 1.35), (1.05, 1.73), (0.27, 1.73)], [(1.12, 1.35), (2.05, 1.35), (1.36, 1.73), (1.12, 1.73)]]
     if lod:
-        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + SKY for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + SKY for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); m.box((0.3, 0, 2.02), (0.12, 0.55, 0.05), BLUE); m.box((-2.4, 0, 1.05), (0.9, 0.75, 0.05), NAVY); return m, h
+        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + SKY for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + SKY for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); m.box((0.3, 0, 2.02), (0.12, 0.55, 0.05), BLUE); m.box((-2.4, 0, 1.05), (0.9, 0.75, 0.05), NAVY); lay(m, 'POLIZIA', 0.29, LETTER, on_hull(h, 0.15, 0.34, 0.04), 0.12, 0.07); return m, h
     m = Mesh(); shell(m, h, 40, 8, (-0.32, -0.30), top=GEL, bottom=ANTIF); m.v = [v if v[8:12] not in (SA(0.7), SB(0.7)) else v[:8] + SKY for v in m.v]; band(m, h, 0.23, 0.29, LETTER, -0.99, 0.55, 30)
     deck(m, h, -0.19, 0.985, GEL, camber=0.09, lift=0.036, nf=20); shoulder(m, h, GEL, -1.0, -0.17, 0.25); cockpit(m, h, sole, -0.80, -0.19, 0.25); edge(m, h, NAVY, 0.03, -0.315)
     cab.build(m, nu=18); [cab.pane(m, p) for p in side]; cab.glass(m, ((-0.93, -0.03), (0.03, 0.93)))
@@ -312,7 +312,7 @@ def carabinieri(lod=False):
     cab = Cabin(-2.25, 2.75, D - 0.01, 2.08, hw_of(1.10, 0.60, -2.25, 2.75, 2.3), x0t=-1.75, x1t=1.15, zs=1.22, bulge=0.34, crown=0.08, tumble=0.22, arc=0.42)
     side = [[(-1.62, 1.36), (0.05, 1.36), (0.05, 1.90), (-0.62, 1.88), (-1.25, 1.72)], [(0.14, 1.36), (2.02, 1.36), (1.30, 1.72), (0.60, 1.89), (0.14, 1.90)]]
     if lod:
-        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + NAVY for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + REDP for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); [m.box((-0.3, s * 0.45, 2.2), (0.06, 0.06, 0.08), BLUE) for s in (1, -1)]; return m, h
+        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + NAVY for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + REDP for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); [m.box((-0.3, s * 0.45, 2.2), (0.06, 0.06, 0.08), BLUE) for s in (1, -1)]; lay(m, 'CARABINIERI', 0.24, LETTER, on_hull(h, 0.0, 0.42, 0.04), 0.18, 0.06); return m, h
     m = Mesh(); shell(m, h, 40, 8, st, top=GEL, bottom=ANTIF); m.v = [v if v[8:12] != SA(0.7) else v[:8] + NAVY for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + REDP for v in m.v]
     deck(m, h, -0.39, 0.985, GEL, camber=0.10, lift=0.036, nf=22); shoulder(m, h, GEL, -1.0, -0.37, 0.27); cockpit(m, h, sole, -0.80, -0.39, 0.27); edge(m, h, REDP, 0.024, -0.278, trim=None)
     cab.build(m, nu=22, aft=False); [cab.pane(m, p, r=0.12) for p in side]; cab.glass(m, ((-0.93, 0.93),))
@@ -340,7 +340,7 @@ def guardia_finanza(lod=False):
     if lod:
         m = far(h, st, 0.2, None, at=wl); m.v = [v if v[8:12] != SA(0.7) else v[:8] + al for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + NAVY for v in m.v]
         for c, ps in ((fw, pf), (wh, pw), (af, pa)): c.build(m, True); [c.pane(m, p, lod=True, frame=None) for p in ps]
-        fw.glass(m, lod=True); wh.glass(m, lod=True); m.box((-0.6, 0, 2.55), (0.12, 0.6, 0.05), BLUE); return m, h
+        fw.glass(m, lod=True); wh.glass(m, lod=True); m.box((-0.6, 0, 2.55), (0.12, 0.6, 0.05), BLUE); [panel(m, h, 3.55 - 0.16 * k, 0.32, 0.88, 0.14, c, 1, 0.03) for k, c in enumerate((col(0.86, 0.62, 0.03, 0.6), col(0.03, 0.30, 0.10, 0.6)))]; lay(m, 'GUARDIA DI FINANZA', 0.21, NAVY, on_hull(h, -0.5, 0.47, 0.04), 0.0, 0.10); return m, h
     m = Mesh(); shell(m, h, 40, 8, st, bottom=ANTIF); m.v = [v if v[8:12] != SA(0.7) else v[:8] + al for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + NAVY for v in m.v]; deck(m, h, -0.99, 0.985, wl, camber=0.06, lift=0.034, nf=26); edge(m, h, RUBBER, 0.038, -0.04)
     for c, ps in ((fw, pf), (wh, pw), (af, pa)): c.build(m); [c.pane(m, p, r=0.05) for p in ps]
     fw.glass(m, ((-0.92, -0.32), (-0.28, 0.28), (0.32, 0.92))); wh.glass(m, ((-0.92, -0.32), (-0.28, 0.28), (0.32, 0.92)), 0.1, 0.92); door(m, -4.5, 0, D + 0.05, 1.60, 0.3, wl); door(m, -1.72, 0.55, 1.70, 2.34, 0.26, wl)
@@ -358,7 +358,7 @@ def squalo(lod=False):
     fly = Cabin(-2.55, 0.55, 2.95, 3.42, hw_of(1.35, 1.1, -2.55, 0.55), x0t=-2.7, x1t=0.25, bulge=0.30, crown=0.0, tumble=-0.05)
     side = [[(-2.05, 2.05), (-1.0, 2.05), (-1.25, 2.68), (-1.95, 2.68)], [(-0.86, 2.05), (0.45, 2.05), (0.10, 2.68), (-1.11, 2.68)], [(0.59, 2.05), (2.55, 2.05), (1.30, 2.68), (0.24, 2.68)]]
     if lod:
-        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + GEL for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + NAVY for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); fly.build(m, True); m.box((-1.9, 0, 4.75), (0.5, 1.2, 0.05), GEL); [m.box((-2.0, s * 1.2, 4.0), (0.06, 0.04, 0.75), GEL) for s in (1, -1)]; m.box((-1.7, 0, 4.9), (0.12, 0.5, 0.06), BLUE); return m, h
+        m = far(h, st, 0.2, GEL); m.v = [v if v[8:12] != SA(0.7) else v[:8] + GEL for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + NAVY for v in m.v]; cab.build(m, True); [cab.pane(m, p, lod=True, frame=None) for p in side]; cab.glass(m, lod=True); fly.build(m, True); m.box((-1.9, 0, 4.75), (0.5, 1.2, 0.05), GEL); [m.box((-2.0, s * 1.2, 4.0), (0.06, 0.04, 0.75), GEL) for s in (1, -1)]; m.box((-1.7, 0, 4.9), (0.12, 0.5, 0.06), BLUE); lay(m, 'POLIZIA', 0.22, LETTER, on_hull(h, -0.6, D - 0.56, 0.05), 0.0, 0.08); return m, h
     m = Mesh(); shell(m, h, 42, 9, st, top=GEL, bottom=ANTIF); m.v = [v if v[8:12] != SA(0.7) else v[:8] + GEL for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + NAVY for v in m.v]
     deck(m, h, -0.36, 0.985, GEL, camber=0.10, lift=0.04, nf=24); shoulder(m, h, GEL, -1.0, -0.34, 0.42); cockpit(m, h, sole, -1.0, -0.36, 0.42, floor=TEAK); edge(m, h, GEL, 0.045, -0.06)
     cab.build(m, nu=18); [cab.pane(m, p, r=0.08) for p in side]; cab.glass(m, ((-0.93, -0.33), (-0.29, 0.29), (0.33, 0.93))); x = cab.x0; m.quad((x, -1.68, sole), (x, 1.68, sole), (x, 1.68, D + 0.02), (x, -1.68, D + 0.02), GEL); door(m, x + 0.1, 0.5, sole + 0.05, 2.75, 0.36)
@@ -384,8 +384,8 @@ def pattugliatore(lod=False):
     pl = [[(x, 3.05), (x + 0.62, 3.05), (x + 0.62, 3.6), (x, 3.6)] for x in (-3.6, -2.3, -1.0, 0.3, 1.6)]; pb = [[(-1.25 + k * 0.98, 5.10), (-0.38 + k * 0.98, 5.10), (-0.38 + k * 0.98 - (0.2 if k == 3 else 0), 5.95), (-1.25 + k * 0.98, 5.95)] for k in range(4)]
     if lod:
         m = far(h, st, 0.2, None, at=dk); m.v = [v if v[8:12] != SA(0.7) else v[:8] + al for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + al for v in m.v]
-        for c, ps in ((lo, []), (br, pb)): c.build(m, True); [c.pane(m, p, lod=True, frame=None) for p in ps]
-        br.glass(m, lod=True); m.cyl((-0.9, 0, 6.3), (-1.3, 0, 9.6), 0.12, wl, segs=5); m.box((-0.95, 0, 7.6), (0.2, 0.9, 0.08), GEL); m.tube([(-9.0, 0.0, 2.9), (-5.9, 0, 2.95)], 0.5, TUBE, segs=6); m.box((0.6, 0, 6.5), (0.14, 0.8, 0.07), BLUE); return m, h
+        for c, ps in ((lo, pl), (br, pb)): c.build(m, True); [c.pane(m, p, lod=True, frame=None) for p in ps]
+        br.glass(m, lod=True); m.cyl((-0.9, 0, 6.3), (-1.3, 0, 9.6), 0.12, wl, segs=5); m.box((-0.95, 0, 7.6), (0.2, 0.9, 0.08), GEL); m.tube([(-9.0, 0.0, 2.9), (-5.9, 0, 2.95)], 0.5, TUBE, segs=6); m.box((0.6, 0, 6.5), (0.14, 0.8, 0.07), BLUE); [panel(m, h, 5.9 - 0.42 * k, 0.55, 1.95, 0.36, c, 1, 0.05) for k, c in enumerate((col(0.86, 0.62, 0.03, 0.5), col(0.03, 0.30, 0.10, 0.5)))]; lay(m, 'GUARDIA DI FINANZA', 0.62, NAVY, on_hull(h, -0.8, 0.85, 0.06), 0.0, 0.14); return m, h
     m = Mesh(); shell(m, h, 44, 9, st, bottom=col(0.28, 0.05, 0.04, 0.2)); m.v = [v if v[8:12] != SA(0.7) else v[:8] + al for v in m.v]; m.v = [v if v[8:12] != SB(0.7) else v[:8] + al for v in m.v]; band(m, h, 0.03, 0.16, BLACK, -0.99, 0.72, 34); deck(m, h, -0.99, 0.985, dk, camber=0.09, lift=0.02, nf=34); edge(m, h, RUBBER, 0.07, -0.10, trim=None)
     lo.build(m, nu=16); [lo.pane(m, p, r=0.12, fw=0.02) for p in pl]; br.build(m, nu=16); [br.pane(m, p, r=0.07, fw=0.018) for p in pb]; br.glass(m, ((-0.95, -0.58), (-0.54, -0.20), (-0.16, 0.16), (0.20, 0.54), (0.58, 0.95)), 0.06, 0.88); door(m, -4.56, 0, D + 0.06, 3.95, 0.38, wl); door(m, -1.56, 0.7, 4.2, 6.0, 0.36, wl)
     # round the bridge: its walkway and rails
