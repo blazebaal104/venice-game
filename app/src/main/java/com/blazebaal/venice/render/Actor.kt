@@ -176,7 +176,7 @@ class Actor(private val ctx: Context) {
             val rig = BodyRig(Array(d.joints.size) { d.joints[it].name }, IntArray(d.joints.size) { d.joints[it].parent }, FloatArray(d.joints.size * 3) { d.joints[it / 3].rest[12 + it % 3] })
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY) rig.measure(p.verts, p.nVerts)
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == 7) rig.measureFront(p.verts, p.nVerts)
-            for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> rig.measureTrunk(p.verts, p.nVerts); ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
+            for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> { rig.measureTrunk(p.verts, p.nVerts); rig.measureLimbs(p.verts, p.nVerts) }; ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
             rig.pad = if (l.build >= 0f) l.build * 0.028f else l.build * 0.014f
             return BodyPose(rig).also { it.phase = (l.preset.hashCode() and 1023) * 0.01f }
         }
