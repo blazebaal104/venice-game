@@ -301,6 +301,7 @@ object SelfTest {
         l += Step("sala-dentro", 240f, { n = 0; at0 = 0f; if (!V.enter(com.blazebaal.venice.core.Station.HQ, 18.2f, 4.45f, 0f)) problem("cannot go in: ${V.mayEnter()}") }) { if (V.inside && at0 == 0f) { at0 = t; com.blazebaal.venice.jobs.StationWatch.test = true; com.blazebaal.venice.jobs.StationWatch.names = mapOf(5 to "Alvise", 6 to "Nina") }
             if (at0 > 0f && n == 0 && t - at0 > 2f) { val y = V.you; val now = com.blazebaal.venice.core.StationMates.Now(y.x + 1.5f, y.y - 0.4f, 3.0f, 0f, -1, if (t - at0 > 9f) 0 else -1, if (t - at0 > 9f) 2 else 1, false); V.mates.hear(5, now); V.mates.hear(6, com.blazebaal.venice.core.StationMates.Now(y.x + 1.6f, y.y + 0.75f, 2.9f, 0f, -1, -1, 1, true)) }
             if (n == 0 && at0 > 0f && t - at0 > 10f && frames > 60) { n = 1; at0 = t; if (V.heads.size < 2) problem("only ${V.heads.size} of the two players are seen"); shot("sala-dentro") }; n == 1 && t - at0 > 1.5f }
+        l += Step("sala-briefing", 80f, { n = 0; at0 = 0f; com.blazebaal.venice.jobs.Briefing.call() }) { val b = com.blazebaal.venice.jobs.Briefing; if (n < 3 && t - at0 > 3.5f) { at0 = t; n++; shot("sala-briefing-$n") }; if (t > 60f) problem("the briefing never ends"); if (b.now == null && t > 6f && b.zone == null) problem("no zone after the briefing"); b.now == null && t > 6f || t > 62f }
         l += Step("sala-lavagna", 60f, { n = 0; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) { if (n == 0 && t > 2.5f && frames > 20) { n = 1; at0 = t; shot("sala-lavagna") }; n == 1 && t - at0 > 1f }
         for (d in com.blazebaal.venice.core.Desk.values()) l += Step("sala-${d.id}", 170f, { n = 0; at0 = 0f; asked = ""; D.guide = false; if (!D.take(d)) problem("no desk ${d.id}"); V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
             if (n == 0 && t > 2.5f) { n = 1; if (D.guide) shot("sala-${d.id}-guida"); D.tap = "guide"; at0 = t }
@@ -311,19 +312,33 @@ object SelfTest {
         l += Step("sala-blocco", 60f, { n = 0; D.guide = false; D.take(com.blazebaal.venice.core.Desk.DISPATCH); D.tap = "guide"; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
             if (n == 0 && t > 1.5f) { n = 1; at0 = t; D.shift?.let { s -> if (com.blazebaal.venice.core.DeskWork.block(s, "Il rapinatore", 480f, -120f, 2.6f, com.blazebaal.venice.jobs.JobPoints.points!!, "x") == null) problem("nowhere to close") } }; if (n == 1 && t - at0 > 3f) { n = 2; at0 = t; shot("sala-blocco") }; n == 2 && t - at0 > 6f }
         l += Step("sala-fuori", 60f, { com.blazebaal.venice.jobs.StationWatch.test = false; V.tapExit = true }) { !V.on && t > 4f }
+        // carried by a colleague who is under way: up on your feet, about the deck, back to your place
+        l += Step("bordo-cammina", 120f, { n = 0; at0 = 0f; Controls.cameraMode = 2; GameState.hourOverride = 11f; val w = water(-330f, 380f); go(w[0], w[1], 0.7f) }) { val CR = com.blazebaal.venice.jobs.CrewRun; val f = CR.film
+            if (f == null && n == 0 && t > 4f) { CR.film = floatArrayOf(boat.x, boat.y, 0f, boat.heading, 0f, 0f, 2f, 0f, 0f, 0f); at0 = t } else if (f != null) { f[4] = 0.05f * sin(t * 1.7f); f[5] = 0.07f * sin(t * 1.1f); val k = 1f / 20f; f[0] += cos(f[3]) * 1.2f * k; f[1] += sin(f[3]) * 1.2f * k }
+            if (n == 0 && f != null && CR.riding && CR.walk == null && t - at0 > 4f) { shot("bordo-posto"); CR.tapFeet = true; n = 1; at0 = t }
+            if (n in 1..9 && CR.deck != null) { CR.stickY = if (n % 4 == 0) 0f else 1f; CR.stickX = if (n > 5) 0.6f else 0f; if (t - at0 > 1.3f) { at0 = t; shot("bordo-cammina-$n"); n++; Controls.camYawDelta = 0.9f / Settings.cameraSensitivity } } else if (n == 1 && t - at0 > 8f) { problem("cannot get up aboard"); n = 12 }
+            if (n == 10) { n = 11; CR.tapFeet = true; at0 = t }; if (n == 11 && (CR.deck == null || t - at0 > 20f)) { if (CR.deck != null) problem("never back in the place"); shot("bordo-ritorno"); n = 12; at0 = t }; if (n == 12 && t - at0 > 2f || t > 110f) { CR.film = null; true } else false }
         return l
     }
     /** events with people on the quay, played as a player would: the way in, the talk, a search, an arrest, the card at the end */
     private fun events(): List<Step> {
         val R = com.blazebaal.venice.jobs.SceneRun; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null
         l += Step("eventi-turno", 120f, { Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { t > 9f && com.blazebaal.venice.jobs.PoliceRun.radio != null && frames > 20 && cast() }
-        for ((i, k) in listOf("FIGHT", "CIGARETTES", "ILL", "FIRE", "THREECARDS", "FLAT").map { com.blazebaal.venice.core.SceneKind.valueOf(it) }.withIndex()) { val tag = "eventi-${k.name.lowercase()}"
+        for ((i, k) in listOf("FIGHT", "CIGARETTES", "ILL", "DRUNK").map { com.blazebaal.venice.core.SceneKind.valueOf(it) }.withIndex()) { val tag = "eventi-${k.name.lowercase()}"
             l += Step("$tag-arrivo", 150f, { n = 0; at0 = 0f; GameState.hourOverride = if (i % 3 == 1) 22.5f else 11f; R.done = null; q = R.test(k, boat); val e = q?.e; if (e == null) problem("no event ${k.name}") else { val a = e.at; go(a.cx, a.cy, atan2(a.nx, -a.ny)) } }) {
                 if (n == 0 && t > 14f && R.offer && frames > 60) { n = 1; at0 = t; shot("$tag-arrivo") }; if (n == 1 && t - at0 > 1f) { n = 2; R.tap = "open"; at0 = t }; if (t > 140f && n == 0) problem("the button never came: ${R.mine != null} ${R.offer}"); n == 2 && t - at0 > 0.5f || t > 142f }
-            l += Step("$tag-parla", 120f, { n = 0; at0 = 0f }) { val e = q!!.e; val p = e.people.first(); if (n == 0 && t > 4f && R.heads.size >= min(4, e.people.size) && frames > 40) { n = 1; at0 = t; if (!R.open) problem("not talking"); shot("$tag-guarda"); R.tap = if (e.ill(p)) "help:${p.n}" else "talk:${p.n}" }; if (n == 0 && t > 60f) { n = 1; at0 = t; problem("only ${R.heads.size} of ${e.people.size} people are to be seen"); shot("$tag-guarda") }
-                if (n == 1 && t - at0 > 3.5f) { n = 2; at0 = t; shot("$tag-parla"); R.pick = e.culprits.firstOrNull()?.n ?: 0; R.tap = "look" }; if (n == 2 && t - at0 > 5f) { n = 3; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "talk:${c.n}" }; if (n == 3 && t - at0 > 1.5f) { n = 4; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "search:${c.n}" }
-                if (n == 4 && t - at0 > 4f) { n = 5; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = (if (e.culprits.isEmpty()) "go" else if (e.wrong.right == com.blazebaal.venice.core.Hand.ARREST) "arrest" else "fine") + ":${c.n}" }; if (n == 5 && t - at0 > 3.5f) { n = 6; at0 = t; shot("$tag-fine"); if (e.log.none { it.startsWith("look") }) problem("nothing was looked at: ${e.log}"); R.tap = "end" }
-                if (n == 6 && t - at0 > 2f) { n = 7; at0 = t; shot("$tag-carta"); if (!e.ended) problem("it did not end: ${e.log}") }; n == 7 && t - at0 > 1f } }
+            // ashore as a player would go: moored, over the rail, up to each of them; what is done to them; back at the wheel
+            val todo = ArrayDeque<String>(); var side = 0; var every = 0f; var last = ""
+            l += Step("$tag-scena", 300f, { n = 0; at0 = 0f; side = 0; every = 0f; last = ""; todo.clear(); val e = q!!.e; val c = e.culprits.firstOrNull(); val v = e.people.first(); if (e.ill(v)) todo.add("help:${v.n}") else todo.add("talk:${v.n}"); todo.add("look"); if (c != null) { if (c !== v) todo.add("talk:${c.n}"); if (c.balks) todo.add("scan:${c.n}"); todo.add("scan:${c.n}"); todo.add("search:${c.n}")
+                if (e.wrong.right == com.blazebaal.venice.core.Hand.ARREST) { todo.add("arrest:${c.n}"); todo.add((if (i == 0) "aboard" else "pickup") + ":${c.n}") } else todo.add("ticket:${c.n}.${(0..2).first { com.blazebaal.venice.core.Ticket.right(e, c, it) }}") }; todo.add("end") }) {
+                val e = q!!.e; val g = R.land; if (g != null && !g.ashore && t - every > 1.6f && side < 26) { every = t; shot("$tag-${g.step.name.lowercase()}-${side++}") }
+                if (g != null && g.ashore && t - every > (if (R.lead != null) 1.6f else 4f) && side < 60) { every = t; shot("$tag-${(R.lead?.c?.step?.name ?: last.substringBefore(':')).lowercase()}-${side++}") }
+                if (R.open && R.close && R.busy == null && R.lead == null && t - at0 > 2.6f && todo.isNotEmpty()) { at0 = t; last = todo.removeFirst(); last.substringAfter(':', "").substringBefore('.').toIntOrNull()?.let { R.pick = it }; if (last.startsWith("ticket")) shot("$tag-prima-${side++}"); R.tap = last }
+                if (t > 290f) problem("never back at the wheel: ${g?.step} ${R.lead?.c?.step} ${e.log}"); n == 0 && todo.isEmpty() && t - at0 > 4f && g == null || t > 292f }
+            // who was arrested leaves with somebody, and the others walk home
+            if (i == 1) l += Step("$tag-trasporto", 260f, { at0 = 0f; side = 0 }) { val e = q!!.e; val c = e.culprits.first(); val j = com.blazebaal.venice.jobs.RaidRun.tows?.job(R.fetchId(e, c)); val w = j?.ways?.firstOrNull(); val at = e.at; com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(at.x + at.nx * 9f - at.ny * 5f, at.y + at.ny * 9f + at.nx * 5f, 4.2f, at.x, at.y, 1.2f)
+                if (w == null) { if (t > 90f) problem("nobody came for them"); t > 92f } else { val u = w.time(com.blazebaal.venice.core.net.Wire.now()); val o = FloatArray(4); w.pose(0, u, o); com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(o[0] + at.nx * 8f - at.ny * 4f, o[1] + at.ny * 8f + at.nx * 4f, 3.8f, o[0] - at.nx * 1.5f, o[1] - at.ny * 1.5f, 1.2f); if (u > w.there - 4f && t - at0 > 2.4f && side < 34) { at0 = t; shot("$tag-trasporto-${side++}") }; if (u > w.pulls + 8f || t > 250f) com.blazebaal.venice.jobs.RaidRun.watch = null; u > w.pulls + 8f || t > 250f } }
+        }
         l += Step("eventi-fine", 60f, { GameState.jobRequest = "-" }) { t > 6f }
         return l
     }
@@ -371,6 +386,37 @@ object SelfTest {
             if (n in 1..3 && t > k0 + 6f + n * 1.6f) { shot("volanti-giro-$n"); n++ }; n >= 4 }
         return l
     }
+    /** the pistol at the wheel through your own eyes and from outside: ahead, at the sights, to both sides, reloading */
+    private fun guns(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; var at0 = 0f; val AR = com.blazebaal.venice.jobs.ArmedRun; val PR = com.blazebaal.venice.jobs.PoliceRun; val RR = com.blazebaal.venice.jobs.RaidRun; var looked = 0f
+        fun face(a: Float) { Controls.camYawDelta += (a - looked) / max(0.05f, Settings.cameraSensitivity); looked = a }
+        for ((who, all) in listOf("rb_m01" to true, "mhp_ada" to false)) {
+        l += Step("armi-inizio-$who", 90f, { Settings.character = Look(who).encode(); Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; GameState.jobRequest = "polizia" }) { PR.on && t > 8f }
+        l += Step("armi-estrae-$who", 150f, { n = 0; PR.test = "ferma"; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) { val a = AR.a
+            if (t > 7f && a == null && n == 0) { n = 1; PR.test = "spari" }; if (a != null && !a.gun.wanted && AR.canDraw) AR.tapDraw = true; if (a != null && a.gun.up in 0.05f..0.95f && n < 5) { n++; shot("armi-$who-estrae-$n") }; a != null && a.gun.up > 0.99f }
+        val looks = listOf("avanti" to 0f, "mirino" to 0f, "sinistra" to 0.8f, "sinistra2" to 1.6f, "destra" to -0.8f, "destra2" to -1.5f)
+        for (m in listOf(2, 0)) for ((k, y) in looks) { if (m == 0 && k == "mirino" || !all && (m == 0 || k == "sinistra2")) continue; l += Step("armi-$who-$m-$k", 30f, { n = 0; Controls.cameraMode = m; RR.aimed = k == "mirino"; face(y); AR.a?.gun?.let { if (it.wanted) it.yaw = y } }) { AR.a?.gun?.let { if (!it.wanted) AR.tapDraw = true }; if (t > 3.5f && n == 0) { n = 1; if (AR.a == null) problem("the chase is over"); shot("armi-$who-$m-$k") }; n == 1 && t > 4f } }
+        l += Step("armi-ricarica-$who", 40f, { n = 0; at0 = 0f; Controls.cameraMode = 2; RR.aimed = false; face(0f) }) { val g = AR.a?.gun; if (g != null && g.rounds == g.mag && t > 1.5f) AR.tapFire = 1; if (g != null && g.rounds < g.mag && g.reload < 0f && n == 0 && t > 2.5f) { AR.tapReload = true; n = 1 }; if (g != null && g.reload > 0.15f && n in 1..7 && t - at0 > 0.12f) { at0 = t; shot("armi-$who-ricarica-$n"); n++ }; n > 7 || t > 30f }
+        l += Step("armi-fine-$who", 10f, { PR.test = "ferma" }) { frames > 4 } }
+        return l
+    }
+    /** the tow, from where they were arrested to the station's door: what it looks like at every stage (core/Convoy) */
+    private fun tow(): List<Step> {
+        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val RR = com.blazebaal.venice.jobs.RaidRun; var id = 0; var at0 = 0f; val o = FloatArray(4); val c = FloatArray(6); val last = HashMap<String, Int>()
+        val s = com.blazebaal.venice.core.Station.SAN_MARCO
+        l += Step("traino-inizio", 90f, { Settings.character = Look("rb_m01").encode(); Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; GameState.jobRequest = "polizia" }) { PR.on && t > 8f }
+        l += Step("traino-parte", 60f, { PR.test = "ferma"; Controls.cameraMode = 0; id = 0; at0 = 0f; val w = water(s.wx(60f, 60f), s.wy(60f, 60f)); go(w[0] + 14f, w[1], 0f) }) { if (t > 6f && id == 0) { val w = water(s.wx(60f, 60f), s.wy(60f, 60f)); for (k in 0..7) if (id == 0) id = RR.filmTow(w[0] + 9f * (k % 3 - 1), w[1] + 9f * (k / 3 - 1), k * 0.785f); if (id == 0) problem("no tow from here") }; id != 0 && RR.tows?.job(id)?.ways?.isNotEmpty() == true }
+        l += Step("traino", 420f, { at0 = 0f }) {
+            val j = RR.tows?.job(id); val w = j?.ways?.firstOrNull { it.prizes.isNotEmpty() }; if (j == null || w == null) { RR.watch = null; return@Step t > 5f }
+            val q = w.time(com.blazebaal.venice.core.net.Wire.now()); w.pose(0, q, o); val ph = w.phase(q); val site = ph >= com.blazebaal.venice.core.Convoy.Phase.MOOR && ph != com.blazebaal.venice.core.Convoy.Phase.OUT
+            if (site) { val a = if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE && q > w.moored + 22f) floatArrayOf(-3f, 5.5f, 3.4f, -4.5f, -4f, 1.6f) else floatArrayOf(-15f, 6.5f, 4.2f, 2f, 1.5f, 1f); c[0] = s.wx(a[0], a[1]); c[1] = s.wy(a[0], a[1]); c[2] = a[2]; c[3] = s.wx(a[3], a[4]); c[4] = s.wy(a[3], a[4]); c[5] = a[5] }
+            else { val h = o[2]; val back = if (ph == com.blazebaal.venice.core.Convoy.Phase.OUT) 9f else 13f; c[0] = o[0] - cos(h) * back + sin(h) * 2.2f; c[1] = o[1] - sin(h) * back - cos(h) * 2.2f; c[2] = 4.6f; c[3] = o[0] - cos(h) * 4f; c[4] = o[1] - sin(h) * 4f; c[5] = 0.8f }
+            RR.watch = c; val n = last[ph.name] ?: 0; val every = if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE) 2.2f else 5f
+            if (t - at0 > every && n < (if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE) 16 else 6)) { at0 = t; last[ph.name] = n + 1; shot("traino-${ph.name.lowercase()}-${n + 1}") }
+            ph == com.blazebaal.venice.core.Convoy.Phase.DONE || (last["OUT"] ?: 0) >= 3 }
+        l += Step("traino-fine", 10f, { RR.watch = null; PR.test = "ferma" }) { frames > 4 }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
@@ -379,6 +425,8 @@ object SelfTest {
         if (only == "insieme") return together()
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
+        if (only == "armi") return guns()
+        if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {
@@ -446,8 +494,9 @@ object SelfTest {
                                 if (RR.gun?.wanted != true && RR.may && n >= 2) com.blazebaal.venice.jobs.ArmedRun.tapDraw = true
                                 if (ride && n == 3 && turned) { turned = false; Controls.camYawDelta = -1.25f / Settings.cameraSensitivity }; if (ride && n == 5) RR.aimed = true; if (ride && n == 7) { RR.aimed = false; com.blazebaal.venice.jobs.ArmedRun.tapReload = true }; if (pic("caccia", if (ride && n in 7..8) 0.7f else 2.2f, 10)) { com.blazebaal.venice.jobs.ArmedRun.tapFire = 1; if (n > 4) RR.raids?.hitMotor(RR.case!!, 0, 0.2f) }
                                 if (rd.stage >= com.blazebaal.venice.core.Raid.Stage.STOPPED || n >= 10) { phase = 4; n = 0; at0 = t } }
-                            4 -> if (rd != null && b != null) { val given = rd.men.any { it.does == RD }; if (t > shootT + 6f && hypot(b.x - boat.x, b.y - boat.y) > (if (given) 11f else 24f)) { shootT = t; val dd = if (given) 7.5f else 16f; val w = water(b.x - sin(b.heading) * dd, b.y + cos(b.heading) * dd); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])); at0 = t + 0.5f }
+                            4 -> if (rd == null && t - at0 > 40f) { phase = 6; n = 0; at0 = t } else if (rd != null && b != null) { val given = rd.men.any { it.does == RD }; if (t > shootT + 6f && hypot(b.x - boat.x, b.y - boat.y) > (if (given) 11f else 24f)) { shootT = t; val dd = if (given) 7.5f else 16f; val w = water(b.x - sin(b.heading) * dd, b.y + cos(b.heading) * dd); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])); at0 = t + 0.5f }
                                 pic(if (given) "resa" else "fermi", 1.6f, 16); if (RR.canCuff && n > 9) RR.tapCuff = true; if (RR.scene >= 0f) { phase = 5; n = 0; at0 = t } }
+                            // (nothing to be seen of the tow from where you are: it is over all the same)
                             5 -> { pic("scena", 1.1f, 9); if (RR.scene < 0f) { phase = 6; n = 0; at0 = t } }
                             6 -> { pic("fine", 1.5f, 2); if (n >= 2) { Log.i(TAG, "RAID $name done, result ${PR.result?.eur} ${PR.result?.line}"); if (PR.result == null) problem("no pay for the robbery"); return@Step true } } }
                         if (t > 400f) problem("the robbery did not end: phase $phase ${rd?.stage}"); false }
@@ -474,7 +523,9 @@ object SelfTest {
                 l += Step("controllo-accosta", 90f, { at0 = 0f }) { val r = PR.run; if (r == null) true else { if (r.phase == PH.STOPPED && t - at0 > 2f) { at0 = t; val b = r.boat; val w = water(b.x - sin(b.heading) * 4.5f, b.y + cos(b.heading) * 4.5f); go(w[0], w[1], b.heading) }; if (PR.canBoard && t - at0 > 0.8f) PR.tapBoard = true; r.phase == PH.CHECK && r.check != null } }
                 for ((cam, act) in listOf(0 to PA.WHERE, 0 to PA.DOCUMENTS, 2 to PA.WHOSE, 2 to PA.BREATH)) l += Step("controllo-$cam-${act.name.lowercase()}", 60f, { Controls.cameraMode = cam; n = 0; at0 = 0f; PR.run?.check?.let { k -> k.ask?.let { k.answer(0) }; PR.tapAct = act } }) {
                     if (t > 1.2f && t - at0 > 0.9f && n < 7) { at0 = t; n++; shot("controllo-$cam-${act.name.lowercase()}-$n") }; n >= 7 && t - at0 > 1.5f || PR.run?.check == null }
-                l += Step("controllo-chiudi", 40f, { PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.RELEASE }) { if (t > 3f && PR.run != null) PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.WARN; PR.run == null || t > 20f }
+                // under arrest: cuffed, brought over, on the bench; the colleague goes over to their wheel
+                l += Step("controllo-arresto", 120f, { Controls.cameraMode = 0; n = 0; at0 = 0f; PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.ARREST }) { if (t > 3f && PR.run?.phase == PH.CHECK) PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.ARREST
+                    if (t > 1f && t - at0 > 1.7f && n < 34) { at0 = t; n++; shot("controllo-arresto-" + (if (PR.relief) "collega-" else "") + n) }; if (t > 110f) problem("the arrest at the check does not end: ${PR.run?.phase} relief ${PR.relief} away ${PR.away}"); PR.run == null && !PR.away && !PR.relief && t > 12f || t > 112f }
                 l += Step("missione-incendio", 90f, { Controls.cameraMode = 0; n = 0; at0 = 0f; if (PR.run != null) problem("the stop is still on"); PR.testMission(com.blazebaal.venice.core.PoliceMission.Kind.FIRE, world, boat.x, boat.y) }) {
                     val m = PR.mission; if (m == null) true else { if (t > 1f && at0 == 0f) { at0 = t; val s = m.swimmers.first(); val w = water(s.x - 9f, s.y); go(w[0], w[1], atan2(s.y - w[1], s.x - w[0])) }
                         if (at0 > 0f && t - at0 > 1.6f && n < 6) { at0 = t; n++; shot("missione-acqua-$n") } else if (n == 6 && t - at0 > 1.5f) { n = 7; at0 = t; val s = m.swimmers.first(); val w = water(s.x, s.y - 2.6f); go(w[0], w[1], 0f) } else if (n in 7..11 && t - at0 > 0.9f) { at0 = t; n++; shot("missione-bordo-$n") }; n >= 12 && t - at0 > 1.5f } }

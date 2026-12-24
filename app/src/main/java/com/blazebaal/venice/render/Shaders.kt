@@ -50,7 +50,11 @@ float sunShadow(vec3 wpos, vec3 n) {
     }
     vec4 lb = uLightVPB * vec4(wpos + n * 0.03, 1.0);
     vec3 cb = lb.xyz / lb.w * 0.5 + 0.5;
-    if (cb.x > 0.0 && cb.y > 0.0 && cb.x < 1.0 && cb.y < 1.0 && cb.z < 1.0) s = min(s, texture(uShadowB, vec3(cb.xy, cb.z - 0.001)));
+    if (cb.x > 0.0 && cb.y > 0.0 && cb.x < 1.0 && cb.y < 1.0 && cb.z < 1.0) {
+        // out towards the edge of its small map, and with the sun nearly on the horizon, it fades: a low sun used to lay a black slab as long as the map on the water beside the boat
+        vec2 e = smoothstep(vec2(0.0), vec2(0.14), cb.xy) * smoothstep(vec2(1.0), vec2(0.86), cb.xy);
+        s = min(s, mix(1.0, texture(uShadowB, vec3(cb.xy, cb.z - 0.001)), e.x * e.y * smoothstep(0.08, 0.34, uSunDir.z)));
+    }
     return s;
 }
 

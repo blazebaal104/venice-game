@@ -116,6 +116,11 @@ class Actor(private val ctx: Context) {
         posed = true
     }
 
+    /** from now on update() gets [to] instead of [from]: they stay where they are in the world */
+    fun reframe(from: FloatArray, to: FloatArray) {
+        val b = body ?: return; if (!posed) return; val p = FloatArray(3) { from[12 + it] - to[12 + it] }
+        b.reframe(to[0] * p[0] + to[1] * p[1] + to[2] * p[2], to[4] * p[0] + to[5] * p[1] + to[6] * p[2], to[8] * p[0] + to[9] * p[1] + to[10] * p[2], atan2(from[1], from[0]) - atan2(to[1], to[0]))
+    }
     /** draws the pose of update() lit by the sun. [noHead]: the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
         val m = model ?: return; val b = body ?: return
@@ -165,13 +170,17 @@ class Actor(private val ctx: Context) {
             progCtx = c; return Program(CharacterStudio.VS, CharacterStudio.FS, "actor").also { prog = it }
         }
 
-        private fun load(ctx: Context, l: Look): Loaded {
-            val d = ChrData.loadLook(ctx, l, true)
+        /** the skeleton of a character as it stands in its file, measured from its own skin (off the GL thread) */
+        fun bodyOf(d: ChrData, l: Look): BodyPose {
             val rig = BodyRig(Array(d.joints.size) { d.joints[it].name }, IntArray(d.joints.size) { d.joints[it].parent }, FloatArray(d.joints.size * 3) { d.joints[it / 3].rest[12 + it % 3] })
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY) rig.measure(p.verts, p.nVerts)
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == 7) rig.measureFront(p.verts, p.nVerts)
             for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> rig.measureTrunk(p.verts, p.nVerts); ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
             rig.pad = if (l.build >= 0f) l.build * 0.028f else l.build * 0.014f
+            return BodyPose(rig).also { it.phase = (l.preset.hashCode() and 1023) * 0.01f }
+        }
+        private fun load(ctx: Context, l: Look): Loaded {
+            val d = ChrData.loadLook(ctx, l, true); val b = bodyOf(d, l)
             val far = Array(d.parts.size) { i ->
                 val p = d.parts[i]
                 if (p.nIdx < 1500) null else {
@@ -180,7 +189,7 @@ class Actor(private val ctx: Context) {
                     if (a.isEmpty() || a.size > p.nIdx * 0.8f) null else ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().also { b -> b.put(a); b.flip() }
                 }
             }
-            return Loaded(d, BodyPose(rig).also { it.phase = (l.preset.hashCode() and 1023) * 0.01f }, far)
+            return Loaded(d, b, far)
         }
     }
 }

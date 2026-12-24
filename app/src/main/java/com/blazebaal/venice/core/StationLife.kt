@@ -9,14 +9,10 @@ import kotlin.math.*
 class StationLife(val site: Station.Site, seed: Long) {
     enum class Step { /** nobody to hand over */ NONE, /** they come down to the launch */ COME, /** up from the bench */ RISE, /** over the rail */ OVER, /** to the door, held by the arm */ WALK, /** inside */ GONE }
     sealed class Ev { class Say(val who: String, val text: String, val x: Float, val y: Float) : Ev(); /** off your boat: you can go */ object Ashore : Ev(); object Handed : Ev(); class Door(val open: Boolean) : Ev() }
-    /** the ways there: from the deck by the launch up to the door, x y z; where the way is too narrow for two abreast */
-    private class Plan(val y: Float, val top: Float, val door: List<FloatArray>, val narrow: Int, val beat: List<FloatArray>, val pair: List<FloatArray>, val leaf: FloatArray)
-    private val plan = if (site.id == "police_hq") Plan(3.05f, 4.4f, listOf(f(1.0f, 3.0f, D), f(1.0f, 2.15f, 0.60f), f(1.0f, -0.62f, 1.10f), f(0.35f, -1.35f, Q), f(0.2f, -2.2f, Q), f(0.2f, -3.3f, Q)), 2,
-            listOf(f(5.2f, 3.1f, D), f(-2.6f, 3.0f, D), f(-10.2f, 3.0f, D), f(0.8f, 3.3f, D), f(12.0f, 3.4f, D)), listOf(f(3.4f, -1.45f, Q, 2.75f), f(2.45f, -1.05f, Q, -0.39f)), f(-0.35f, -2.46f, 1.12f, 1.10f, 2.15f))
-        else Plan(1.62f, 2.35f, listOf(f(-2.5f, 1.55f, D), f(-2.0f, 1.08f, 0.59f), f(0.45f, 1.05f, 1.09f), f(0.35f, -0.35f, 1.14f), f(0.05f, -1.25f, Q), f(-6.2f, -2.1f, Q), f(-7.0f, -3.4f, Q), f(-7.0f, -4.45f, Q), f(-7.0f, -5.05f, 1.26f), f(-7.0f, -5.65f, 1.40f), f(-7.0f, -7.0f, 1.40f)), 3,
-            listOf(f(-3.4f, 1.6f, D), f(-9.9f, 1.75f, D), f(-7.4f, 1.75f, D)), listOf(f(-10.3f, -2.3f, Q, -0.50f), f(-9.4f, -2.8f, Q, 2.64f)), f(-7.83f, -6.45f, 1.42f, 1.64f, 2.42f))
+    private val plan = plans(site)
     /** the door's leaf: x, y of its hinge, the sill's height, width, height (site frame, shut along +x) */
     val leaf get() = plan.leaf
+    /** others who come in from the water (core/Convoy), for the door */ @Volatile var guests: List<Boarding> = emptyList()
     /** 0 shut .. 1 open */
     var door = 0f; private set
 
@@ -70,7 +66,7 @@ class StationLife(val site: Station.Site, seed: Long) {
         for (o in officers) live(o, dt, px, py, duty, wash)
         officers[0].let { o -> if (o.salute > 0f && !o.saidIt) { o.saidIt = true; if (step == Step.NONE || step == Step.GONE) say(ev, o, if (fresh) "start" else "salute"); fresh = false }; if (o.salute <= 0f) o.saidIt = false }
         // the door minds whoever is before it
-        val near = (if (hisShown) listOf(him) else emptyList()) + officers.filter { it.shown && !it.home }.map { it.walk }; val d = plan.door.last()
+        val near = guests + (if (hisShown) listOf(him) else emptyList()) + officers.filter { it.shown && !it.home }.map { it.walk }; val d = plan.door.last()
         val want = near.any { it.walking && abs(it.x - d[0]) < 1.1f && it.y - plan.leaf[1] in -1.2f..1.7f }; val was = door
         door = (door + dt / (if (want) 0.7f else -1.1f)).coerceIn(0f, 1f); if (was == 0f && door > 0f) ev.add(Ev.Door(true)); if (was > 0f && door == 0f) ev.add(Ev.Door(false))
     }
@@ -164,6 +160,22 @@ class StationLife(val site: Station.Site, seed: Long) {
     companion object {
         /** the pontoons' planks, the quay, the launch's deck and its rail (m over the water) */
         const val D = 0.56f; /** seconds the picture stays on them as they walk away */ const val SHOT_S = 7.5f; const val Q = 1.11f; val DECK = Boarding.SOLE; const val RAIL = 0.80f
+        /** the ways there: from the deck by the launch up to the door, x y z; where the way is too narrow for two abreast */
+        private class Plan(val y: Float, val top: Float, val door: List<FloatArray>, val narrow: Int, val beat: List<FloatArray>, val pair: List<FloatArray>, val leaf: FloatArray)
+        private fun plans(site: Station.Site) = if (site.id == "police_hq") Plan(3.05f, 4.4f, listOf(f(1.0f, 3.0f, D), f(1.0f, 2.15f, 0.60f), f(1.0f, -0.62f, 1.10f), f(0.35f, -1.35f, Q), f(0.2f, -2.2f, Q), f(0.2f, -3.3f, Q)), 2,
+            listOf(f(5.2f, 3.1f, D), f(-2.6f, 3.0f, D), f(-10.2f, 3.0f, D), f(0.8f, 3.3f, D), f(12.0f, 3.4f, D)), listOf(f(3.4f, -1.45f, Q, 2.75f), f(2.45f, -1.05f, Q, -0.39f)), f(-0.35f, -2.46f, 1.12f, 1.10f, 2.15f))
+        else Plan(1.62f, 2.35f, listOf(f(-2.5f, 1.55f, D), f(-2.0f, 1.08f, 0.59f), f(0.45f, 1.05f, 1.09f), f(0.35f, -0.35f, 1.14f), f(0.05f, -1.25f, Q), f(-6.2f, -2.1f, Q), f(-7.0f, -3.4f, Q), f(-7.0f, -4.45f, Q), f(-7.0f, -5.05f, 1.26f), f(-7.0f, -5.65f, 1.40f), f(-7.0f, -7.0f, 1.40f)), 3,
+            listOf(f(-3.4f, 1.6f, D), f(-9.9f, 1.75f, D), f(-7.4f, 1.75f, D)), listOf(f(-10.3f, -2.3f, Q, -0.50f), f(-9.4f, -2.8f, Q, 2.64f)), f(-7.83f, -6.45f, 1.42f, 1.64f, 2.42f))
+        /** the way in for somebody who came by boat. [y], [z]: the four places of the step ashore (where you stand aboard, the rail, the edge, where you come down), at [x]; [on]: from there to behind the door */
+        class In(val x: Float, val y: FloatArray, val z: FloatArray, val on: List<FloatArray>) { val length: Float get() { var l = 0f; var a = floatArrayOf(x, y[3]); for (p in on) { l += hypot(p[0] - a[0], p[1] - a[1]); a = p }; return l } }
+        /** where the door is, site frame y */ fun leafY(site: Station.Site) = plans(site).leaf[1]
+        /** off a launch in the station's own berth, over the rail nearer to the pontoon */
+        fun wayIn(site: Station.Site): In { val p = plans(site); val x = site.launch[0] - 1.95f; val b = site.launch[1]; return In(x, floatArrayOf(b - 0.70f, b - 1.10f, p.top - 0.10f, p.top - 0.58f), floatArrayOf(DECK, RAIL, D + 0.01f, D), listOf(f(x, p.y, D)) + p.door) }
+        /** off a towed boat ([len], [beam], its floor and rail over the water) where the seized boats lie: at the headquarters its bow is at the pontoon, at San Marco it lies along the quay */
+        fun wayOff(site: Station.Site, at: FloatArray, len: Float, beam: Float, floor: Float, rail: Float): In { val p = plans(site); return if (site.id == "police_hq") In(at[0], floatArrayOf(p.top + 1.35f, p.top + 0.50f, p.top - 0.10f, p.top - 0.58f), floatArrayOf(floor, rail, D + 0.01f, D), listOf(f(at[0], 3.0f, D)) + p.door)
+            else In(at[0], floatArrayOf(at[1], at[1] - beam / 2f + 0.12f, -0.12f, -0.62f), floatArrayOf(floor, rail, Q + 0.01f, Q), listOf(f(at[0], -1.3f, Q)) + p.door.drop(4)) }
+        /** where a towed boat of that size comes to lie in berth [n] of the seized ones: its bow, or its side, a hand from the edge (site frame) */
+        fun seizedAt(site: Station.Site, n: Int, len: Float, beam: Float): FloatArray { val b = site.seized[n]; return if (site.id == "police_hq") f(b[0], plans(site).top + 0.30f + len / 2f, b[2]) else f(b[0], 0.30f + beam / 2f, b[2]) }
         /** the side the escort walks on: +1 their left */
         private const val SIDE = 1f
         private val TALK = listOf("ask", "argue", "shrug", "ask")
