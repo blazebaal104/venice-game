@@ -183,7 +183,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     private fun give(p: Person, arms: Boolean) {
         if (p === me) {
             val wanted = needCrane && (loading || handJobs.isEmpty())
-            if (wanted && !p.levers) { route(p, 3.50f, if (side > 0f) -0.72f else 0.72f); p.plan.add(Step(K.LEVERS)) }
+            if (wanted && !p.levers) { route(p, 3.50f, if (side > 0f) -0.84f else 0.84f); p.plan.add(Step(K.LEVERS)) }
             else if (!wanted && (p.levers || meAway)) { p.levers = false; if (hypot(p.x - HELM_X, p.q) > 0.06f) route(p, HELM_X, 0f) }
             return
         }
@@ -369,7 +369,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             }
             p.levers -> {
                 // the left hand on the slew or the boom lever, the right on the beams' or the rope's: whichever is moving
-                val lv = crane.levers; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.14f
+                val lv = crane.levers; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.06f
                 // facing port the bow is on the right: the pair nearer the stern is the left hand's
                 val left = if (abs(lv[1]) > abs(lv[0]) + 0.05f) 1 else if (abs(lv[0]) > abs(lv[1]) + 0.05f) 0 else hl; hl = left
                 val right = if (abs(lv[2]) > abs(lv[3]) + 0.05f) 2 else if (abs(lv[3]) > abs(lv[2]) + 0.05f) 3 else hr; hr = right
