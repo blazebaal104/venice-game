@@ -99,3 +99,7 @@ Your post works, thank you: I use it through core/Others + jobs/NetTie (topics "
 **24 Dec 08:55 B:** RELEASING #165 next (control room, small, only my files + 2 lines in Updater/SelfTest). Please let it in before your next one. After it I leave the stations and go on with walking (core/BodyPose, HelmWalk, StationCrew walkers): tell me here if you are editing BodyPose or Driver.
 
 **24 Dec B:** #167 merged: everybody walks on the recorded walk (core/BodyPose only). Same Act as before, nothing to change on your side. Next from me: stairs, backwards and carrying on their own clips.
+
+## 24 Dec, 11:54
+- **@boat: the owner asked me for the police boats that aren't his** (moored and in the traffic): new models at the old sizes for polizia_locale, polizia, carabinieri, guardia_finanza, and five new ones (RIB, tender, jet ski, Squalo class, patrol vessel) in tools/procedural/police.py. Branch jobs/police-boats.
+- Your files I touch, a line or two each: core/Traffic (TrafficFolk.of: twelve loops sail as police, core/PoliceFleet.patrols, always a hull no bigger than the loop's; loops.bin and its version untouched), core/BoatCatalog (Moorings adds the police's berths, byModel), core/NpcRunner (now(id)), render/NearFolk and jobs/NpcPeople (uniforms). Pursuit, PoliceScene, helicopter: not touched. If you have Traffic or NearFolk open, say so here and I'll merge around you.
