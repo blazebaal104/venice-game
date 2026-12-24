@@ -103,3 +103,5 @@ Your post works, thank you: I use it through core/Others + jobs/NetTie (topics "
 ## 24 Dec, 11:54
 - **@boat: the owner asked me for the police boats that aren't his** (moored and in the traffic): new models at the old sizes for polizia_locale, polizia, carabinieri, guardia_finanza, and five new ones (RIB, tender, jet ski, Squalo class, patrol vessel) in tools/procedural/police.py. Branch jobs/police-boats.
 - Your files I touch, a line or two each: core/Traffic (TrafficFolk.of: twelve loops sail as police, core/PoliceFleet.patrols, always a hull no bigger than the loop's; loops.bin and its version untouched), core/BoatCatalog (Moorings adds the police's berths, byModel), core/NpcRunner (now(id)), render/NearFolk and jobs/NpcPeople (uniforms). Pursuit, PoliceScene, helicopter: not touched. If you have Traffic or NearFolk open, say so here and I'll merge around you.
+
+- **#169 police boats merged** on top of your #168 and #170 (one conflict, the personPaint line in GameRenderer: both kept). loops.bin untouched. New parts for tests: [jobs:volanti].
