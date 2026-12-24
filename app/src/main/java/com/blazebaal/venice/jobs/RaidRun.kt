@@ -68,6 +68,7 @@ object RaidRun {
         words(dt, boat)
         alert(dt, q, boat); val c = q.mine; val rd = c?.raid
         if (tapLeave) { tapLeave = false; c?.let { q.leave(it); reset(); Events.post("INTERVENTO LASCIATO", Events.WARN, "ci pensano le altre pattuglie", cooldownMs = 0) } }
+        tellGun(dt)
         if (c == null || rd == null) { if (gun != null || pinned) reset(); return }
         shoot(dt, q, c, rd, boat); body(dt, boat); arrest(q, c, rd, boat); point(dt, c, rd, boat); end(dt, c, rd, boat)
     }
@@ -176,6 +177,14 @@ object RaidRun {
         g.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
         while (ArmedRun.tapFire > 0) { ArmedRun.tapFire--; val e = ArmedRun.eye; if (hot && !down && !e[0].isNaN() && g.trigger(gv)) round(q, c, rd, e.copyOf(), ArmedRun.barrel.copyOf(), g) }
         for (e in gv) { val k = when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> 12f; Sidearm.Ev.SHOT -> { PoliceRun.buzz = 1; 0f }; Sidearm.Ev.CLICK -> 13f; else -> 2f }; Audio.event(Audio.EV_GUN, if (e == Sidearm.Ev.SHOT) 1f else 0.7f, Float.NaN, Float.NaN, k) }; ArmedRun.gunOut2.addAll(gv)
+    }
+    // ---- how each holds his gun, for the others' screens: which, how far up, where he aims (against his boat), the reloading
+    class Held(val arm: Arm, val up: Float, val yaw: Float, val pitch: Float, val reload: Float, val kick: Float, val at: Double)
+    private val guns = java.util.concurrent.ConcurrentHashMap<Int, Held>(); private var toldT = 0f; private var toldUp = false; private var hears = false
+    /** a colleague's gun as he holds it now, null: he has none in his hand */ fun gunOf(who: Int): Held? = guns[who]?.takeIf { Wire.now() - it.at < 700 }?.let { h -> val s = ((Wire.now() - h.at) / 1000).toFloat(); if (h.reload >= 0f) Held(h.arm, h.up, h.yaw, h.pitch, h.reload + s, h.kick, h.at) else h }
+    private fun tellGun(dt: Float) {
+        if (!hears) { hears = true; Wire.post.on("arm") { m -> if (m.who != Wire.me && m.data.size >= 18) try { java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { val a = Arm.values().getOrElse(readUnsignedByte()) { Arm.PISTOL }; val up = readUnsignedByte() / 255f; guns[m.who] = Held(a, up, readFloat(), readFloat(), readFloat(), readFloat(), Wire.now()) } } catch (e: Exception) { } } }
+        val g = gun; val up = (g?.up ?: 0f) > 0.02f; toldT -= dt; if (!Wire.shared || toldT > 0f || !up && !toldUp) return; toldT = 0.11f; toldUp = up; Wire.post.cast("arm", Post.build { writeByte((g?.arm ?: Arm.PISTOL).ordinal); writeByte(((g?.up ?: 0f) * 255f).toInt()); writeFloat(g?.yaw ?: 0f); writeFloat(g?.pitch ?: 0f); writeFloat(g?.reload ?: -1f); writeFloat(g?.kick ?: 0f) })
     }
     private fun round(q: Raids, c: Raids.Case, rd: Raid, o: FloatArray, d: FloatArray, g: Sidearm) {
         val fr = c.officers.filter { it != Wire.me }.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y, it.h, 4.1f, 1.25f) }; val m = rd.ray(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats + fr); val p = g.arm.power

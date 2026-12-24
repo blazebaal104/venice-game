@@ -19,7 +19,7 @@ class RaidScene(private val ctx: Context) {
     private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; var on = false; val holes = ArrayList<ArmedScene.Hole>() }
     private val boats = ArrayList<Seen>()
     /** somebody in the picture: whose, his body, how he moves */
-    private inner class One(val key: Long, val of: Raid.Man?, val at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; var used = true; var frame = at.m }
+    private inner class One(val key: Long, val of: Raid.Man?, val at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; val gun = GunHand(); var used = true; var frame = at.m }
     /** how many people of a robbery at once (the renderer's, by how the phone is doing) */ var room = 5
     private val folk = LinkedHashMap<Long, One>()
     private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) outboard = Mesh(d) } }; readMeshFloats(ctx, "boats/police/crate.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) crate = Mesh(d) } } } }
@@ -57,17 +57,18 @@ class RaidScene(private val ctx: Context) {
         for (o in folk.values) o.used = false; var room = this.room
         for (s in boats.sortedBy { it.d }) { if (!s.on || s.d > 95f) continue; val c = s.c; val rd = s.rd
             if (c.police) { val tow = rd.stage == Raid.Stage.TOW && c === rd.tug; if (RaidRun.filming && !tow && rd === RaidRun.raid) continue
-                for (i in 0..1) { if (room <= 0) break; if (s.d > 60f && i == 1 && !tow) break; room--; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); val aims = rd.stage <= Raid.Stage.STOPPED && c.shot < 5f; o.way.officer(dt, i == 0, if (i == 0) 0.55f else if (tow) -1.75f else -2.55f, if (i == 0) -0.42f else if (tow) 0.55f else 0.15f, 0.86f, 0.36f, if (i == 0) Pilot.wrap(c.aim - c.boat.heading) else if (tow) PI.toFloat() else Pilot.wrap(c.aim - c.boat.heading), aims, s.turn); o.body.update(s.m, o.way.act, dt); if (i == 1 && o.body.ready && !tow) hold(o, s, guns, aims) }
+                for (i in 0..1) { if (room <= 0) break; if (s.d > 60f && i == 1 && !tow) break; room--; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); val aims = rd.stage <= Raid.Stage.STOPPED && c.shot < 5f; o.way.officer(dt, i == 0, if (i == 0) 0.55f else if (tow) -1.75f else -2.55f, if (i == 0) -0.42f else if (tow) 0.55f else 0.15f, 0.86f, 0.36f, if (i == 0) Pilot.wrap(c.aim - c.boat.heading) else if (tow) PI.toFloat() else Pilot.wrap(c.aim - c.boat.heading), aims, s.turn); if (i == 1 && !tow) before(o, s, dt, aims, aims, Pilot.wrap(c.aim - c.boat.heading)); o.body.update(s.m, o.way.act, dt); if (i == 1 && o.body.ready && !tow) after(o, s, dt, guns) }
                 if (tow) { var k = 0; for (m in rd.men) if (m.does == Raid.Does.CUFFED && k < 2 && room > 0) { room--; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.frame = s.m; o.way.taken(dt, -2.95f, if (k == 0) 0.45f else -0.45f, 0.86f, 0.38f); o.body.update(s.m, o.way.act, dt); k++ } }
                 continue }
             val b = c.boat; val men = rd.men.filter { it.craft == c.n && it.does != Raid.Does.GONE }; if (rd.stage >= Raid.Stage.TOW) continue
             for (m in men) { if (room-- <= 0) break; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.frame = s.m; val p = rd.spot(m); val mate = men.firstOrNull { it !== m }?.let { rd.spot(it) }; val q = s.helm?.wheel
-                o.way.pose(dt, m.does, m.t, p[0], p[1], p[2], Pilot.wrap(m.yaw - b.heading), q, s.turn, if (mate == null) 0.6f else atan2(mate[1] - p[1], mate[0] - p[0])); o.body.update(s.m, o.way.act, dt); if (o.body.ready && (o.way.armed || o.way.drops)) hold(o, s, guns, m.does == Raid.Does.AIM) } }
+                o.way.pose(dt, m.does, m.t, p[0], p[1], p[2], Pilot.wrap(m.yaw - b.heading), q, s.turn, if (mate == null) 0.6f else atan2(mate[1] - p[1], mate[0] - p[0])); val fights = m.does == Raid.Does.AIM || m.does == Raid.Does.COVER || m.does == Raid.Does.WAIT || m.does == Raid.Does.RELOAD; if (fights && o.way.armed) before(o, s, dt, m.does == Raid.Does.AIM, true, Pilot.wrap(m.yaw - b.heading), if (m.does == Raid.Does.RELOAD && m.t < 1.65f) m.t else -1f); o.body.update(s.m, o.way.act, dt); if (o.body.ready && (o.way.armed || o.way.drops)) after(o, s, dt, guns) } }
         val i = folk.entries.iterator(); while (i.hasNext()) { val o = i.next().value; if (!o.used) { o.body.release(); i.remove() } }
     }
     private fun one(key: Long, m: Raid.Man?, s: Seen, seed: Int, police: Boolean): One { val o = folk.getOrPut(key) { One(key, m, s).also { it.way = Fighter(seed); it.body.want(look(seed, police)) } }; o.used = true; return o }
-    private val at = FloatArray(3); private val dir = FloatArray(3)
-    private fun hold(o: One, s: Seen, guns: ArmedScene?, aims: Boolean) { val g = guns ?: return; val h = o.body.handR; val f = s.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; if (o.way.drops) { g.dropped(at, f[4] * 1.6f, f[5] * 1.6f); return }; val y = o.way.act.yaw; val t = if (aims) 0f else -0.55f; val c = cos(y) * cos(t); val n = sin(y) * cos(t); val z = sin(t); for (i in 0..2) dir[i] = f[i] * c + f[4 + i] * n + f[8 + i] * z; g.held(at, dir) }
+    private val at = FloatArray(3)
+    private fun before(o: One, s: Seen, dt: Float, aims: Boolean, low: Boolean, yaw: Float, reload: Float = -1f) { o.gun.before(o.body, o.way.act, s.m, yaw, 0f, if (aims) 1f else 0f, Arm.PISTOL, low, dt, reload) }
+    private fun after(o: One, s: Seen, dt: Float, guns: ArmedScene?) { val g = guns ?: return; if (o.way.drops) { val h = o.body.handR; val f = s.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; g.dropped(at, f[4] * 1.6f, f[5] * 1.6f) } else o.gun.after(o.body, s.m, dt, g) }
 
     // ---------------------------------------------------------------- drawing
     private val pt = FloatArray(16)

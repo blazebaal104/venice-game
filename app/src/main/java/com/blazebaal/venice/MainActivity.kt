@@ -103,7 +103,7 @@ class MainActivity : Activity(), GameActions {
         root.addView(glView)
         val hud = HudView(this); root.addView(hud)
         screens = ScreenView(this, this)
-        root.addView(screens)
+        root.addView(screens); root.addView(com.blazebaal.venice.ui.KnockView(this))      // last: above everything, and the first to be touched
         setContentView(root)
         hideSystemUi(); keepBarsAway()
         benchPhone = benchLog

@@ -81,6 +81,8 @@ object StationVisit {
         if (!Others.together) return; tellT -= dt; quiet += dt; if (tellT > 0f) return; tellT = 0.12f
         val b = StationMates.pack(Station.sites.indexOf(site), StationMates.Now(you.x, you.y, you.yaw, you.pitch, you.seat?.let { p.spots.indexOf(it) } ?: -1, if (signC > 0) signN else -1, signC, cup > 0f)); if (b.contentEquals(lastTold) && quiet < 1.2f) return; lastTold = b; quiet = 0f; Others.cast("st", b)
     }
+    /** out at once: somebody takes you aboard (jobs/CrewRun), under his black picture */
+    fun abandon() { if (on) quit() }
     private fun quit() { mates.clear(); heads = emptyList(); Duty.leave(); goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
     /** is there water for the boat out there (the renderer knows who is about); somebody lies in your berth: you wait inside, and are told */
     var wayFree: () -> Boolean = { true }
