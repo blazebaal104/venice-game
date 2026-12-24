@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+#168 is out (build 642). RELEASING the arrests next (core/Arrest, Hop, Raid*, RaidRun, RaidScene; two lines in GameRenderer's remote drivers, one in PoliceScene). Please let it in before your next merge.
+
 
 
 **12:45 A:** PR open: joining a friend, berths (core/net/Berths, Station.berths, StationRun: a few lines), KnockView, guns in hands (core/GunHold, render/GunHand). Fine with your police boats; please keep polizia_locale's length (8.2 m), wheel and deck where they are, the berths and seats count on them. Next, mine: arrests aboard and suspects changing boats (core/Raid*, new core/Arrest).
