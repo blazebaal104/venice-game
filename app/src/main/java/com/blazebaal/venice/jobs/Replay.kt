@@ -10,15 +10,15 @@ import kotlin.math.*
 object Replay {
     /** x, y, heading, speed */ internal class At(val t: Float, val me: FloatArray, val him: FloatArray, val others: List<FloatArray>)
     class Take(val title: String, val place: String, val end: String) { internal val l = ArrayList<At>(); internal var hull = ""; val secs get() = l.lastOrNull()?.t ?: 0f }
-    @Volatile var last: Take? = null; private set; private var now: Take? = null; private var of: Pursuit? = null; private var t = 0f; private var next = 0f
+    @Volatile var last: Take? = null; private set; private var now: Take? = null; private var of: Any? = null; private var t = 0f; private var next = 0f
     @Volatile var on = false; private set; @Volatile var want = 0; @Volatile var at = 0f; private set; private var shot = -1; private var held = 0f
     /** the boats of the picture, for the renderer: x, y, heading, speed, 0 the police 1 whoever flees */ @Volatile var boats: List<FloatArray> = emptyList(); private set
 
     fun tick(dt: Float, boat: Boat) {
-        val r = PoliceRun.run
-        if (r != null && r !== of && r.phase >= Pursuit.Phase.FLEE) { of = r; now = Take(r.call.title.ifEmpty { "Inseguimento" }, "", ""); t = 0f; next = 0f }
-        val k = now; if (k != null && r === of && r != null) { t += dt; if (t >= next && k.l.size < 1500 && r.phase == Pursuit.Phase.FLEE) { next = t + 0.2f
-            k.l.add(At(t, floatArrayOf(boat.x, boat.y, boat.heading, boat.surge), floatArrayOf(r.boat.x, r.boat.y, r.boat.heading, r.boat.surge), StationWatch.sailing.filter { hypot(it[1] - boat.x, it[2] - boat.y) < 260f }.map { floatArrayOf(it[1], it[2], it[3], it[4]) })) } }
+        val r0 = PoliceRun.run?.takeIf { it.phase >= Pursuit.Phase.FLEE }; val g = if (r0 == null) RaidRun.raid?.takeIf { it.stage != Raid.Stage.CLOSED } else null; val r: Any? = r0 ?: g; val prey = r0?.boat ?: g?.crafts?.firstOrNull { !it.police }?.boat; val runs = r0?.phase == Pursuit.Phase.FLEE || g?.stage == Raid.Stage.CHASE || g?.stage == Raid.Stage.SHOOTOUT
+        if (r != null && prey != null && r !== of) { of = r; now = Take(if (g != null) "Rapina" else r0!!.call.title.ifEmpty { "Inseguimento" }, "", ""); t = 0f; next = 0f }
+        val k = now; if (k != null && r === of && prey != null) { t += dt; if (t >= next && k.l.size < 1500 && runs) { next = t + 0.2f
+            k.l.add(At(t, floatArrayOf(boat.x, boat.y, boat.heading, boat.surge), floatArrayOf(prey.x, prey.y, prey.heading, prey.surge), StationWatch.sailing.filter { hypot(it[1] - boat.x, it[2] - boat.y) < 260f }.map { floatArrayOf(it[1], it[2], it[3], it[4]) })) } }
         if (k != null && r !== of) { if (k.l.size > 40) last = k; now = null; of = null }
         // ---- shown again
         val w = want; want = 0; if (w == 1 && last != null) { on = true; at = 0f; shot = -1; held = 9f }; if (w == 2 || !StationVisit.inside) on = false

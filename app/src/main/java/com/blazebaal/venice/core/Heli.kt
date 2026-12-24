@@ -34,6 +34,19 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
     private var aimX = toX; private var aimY = toY; private var avx = 0f; private var avy = 0f; private var lost = 0f; private var got = 0f; private var hunt = 0f; private var lastX = toX; private var lastY = toY; private var lastVx = 0f; private var lastVy = 0f; private var wob = r.nextFloat() * 9f
     private var saidT = 0f; private var wasTurn = 0f; private var said = HashSet<Say>()
 
+    /** somebody's hands on it: the stick (-1..1), the lamp, and the point on the water it lights; null: it flies itself */
+    class Hands { @Volatile var fwd = 0f; @Volatile var side = 0f; @Volatile var up = 0f; @Volatile var turn = 0f; @Volatile var lamp = true; @Volatile var aimX = 0f; @Volatile var aimY = 0f }
+    @Volatile var hands: Hands? = null; private var high = 60f
+    /** how it is, for the other phones */
+    fun state() = floatArrayOf(x, y, z, vx, vy, vz, yaw, pitch, roll, turn, load, lampYaw, lampPitch, if (lit) 1f else 0f, if (locked) 1f else 0f, phase.ordinal.toFloat())
+    /** flown on another phone: on from what it last said, eased to it */
+    fun follow(dt: Float, s: FloatArray, fresh: Boolean) {
+        if (fresh && hypot(s[0] - x, s[1] - y) > 60f) { x = s[0]; y = s[1]; z = s[2]; yaw = s[6]; pitch = s[7]; roll = s[8] }
+        s[0] += s[3] * dt; s[1] += s[4] * dt; s[2] += s[5] * dt; s[6] = Pilot.wrap(s[6] + s[9] * dt); val k = 1f - exp(-dt * 6f); vx = s[3]; vy = s[4]; vz = s[5]
+        x += vx * dt + (s[0] - x - vx * dt) * k; y += vy * dt + (s[1] - y - vy * dt) * k; z += vz * dt + (s[2] - z - vz * dt) * k; yaw = Pilot.wrap(yaw + Pilot.wrap(s[6] - yaw) * k); pitch += (s[7] - pitch) * k; roll += (s[8] - roll) * k; turn = s[9]; load += (s[10] - load) * k
+        lampYaw += (s[11] - lampYaw) * k; lampPitch += (s[12] - lampPitch) * k; lit = s[13] > 0.5f; locked = s[14] > 0.5f; phase = Phase.values()[s[15].toInt().coerceIn(0, 3)]; clock += dt; cone = 0.030f + 0.034f * load; spin = (spin + OMEGA * dt) % TAU; spinTail = (spinTail + OMEGA * 4.86f * dt) % TAU
+        val o = FloatArray(3); body(LX, LY, LZ, o); lampAt[0] = x + o[0]; lampAt[1] = y + o[1]; lampAt[2] = z + o[2]; val cy = cos(lampYaw); val sy = sin(lampYaw); val cq = cos(lampPitch); val sq = sin(lampPitch); body(cy * cq, sy * cq, -sq, lampDir)
+    }
     fun leave() { if (phase == Phase.COMING || phase == Phase.ON) { phase = Phase.LEAVING; left = 0f } }
 
     /** [bx], [by]: the boat it is after, its speed over the water and its heading; [done]: it has stopped for good */
@@ -52,7 +65,9 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
 
     private fun pilot(dt: Float, bx: Float, by: Float, bvx: Float, bvy: Float, done: Boolean, d: Float) {
         val bs = hypot(bvx, bvy); val tx: Float; val ty: Float; var wantVx: Float; var wantVy: Float; var face = Float.NaN
-        if (phase == Phase.LEAVING) { val a = atan2(y - by, x - bx); wantVx = cos(a) * 62f; wantVy = sin(a) * 62f }
+        val hd = hands
+        if (hd != null && phase != Phase.LEAVING) { phase = Phase.ON; stay = 260f; val c = cos(yaw); val s = sin(yaw); val f = hd.fwd.coerceIn(-0.5f, 1f) * 44f; val l = hd.side.coerceIn(-1f, 1f) * 18f; wantVx = c * f + s * l; wantVy = s * f - c * l }
+        else if (phase == Phase.LEAVING) { val a = atan2(y - by, x - bx); wantVx = cos(a) * 62f; wantVy = sin(a) * 62f }
         else if (phase == Phase.COMING) { val a = atan2(by - y, bx - x); val v = min(70f, sqrt(2f * 2.4f * max(0f, d - 45f)) + bs); wantVx = cos(a) * v; wantVy = sin(a) * v; if (d < 300f) face = a }
         else {
             // behind it and a little to a side while it runs, so that the lamp looks down the canal it is in; round it, slowly, once it stands
@@ -81,10 +96,11 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
         // fast, the nose goes where it flies; slow, it looks at what it lights
         val fast = ((speed - 13f) / 10f).coerceIn(0f, 1f); val course = if (speed > 1f) atan2(vy, vx) else yaw
         var e = Pilot.wrap(course - yaw) * fast; if (!face.isNaN()) e += Pilot.wrap(face - yaw) * (1f - fast)
-        askTurn = (e * 0.9f).coerceIn(-0.62f, 0.62f)
+        askTurn = if (hd != null) hd.turn.coerceIn(-1f, 1f) * -0.62f else (e * 0.9f).coerceIn(-0.62f, 0.62f)
         // high enough over what it will be over in the next seconds
         var top = sky.around(x, y, 22f); for (t in intArrayOf(1, 2, 4, 6, 9)) top = max(top, sky.around(x + vx * t, y + vy * t, 16f)); if (phase == Phase.ON) top = max(top, sky.around(bx, by, 26f) - 4f)
-        val goal = max(if (phase == Phase.ON) 40f else 75f, top + 20f) + (if (phase == Phase.LEAVING) 30f else 0f) + (if (done) -4f else 0f); val vzWant = ((goal - z) * 0.45f).coerceIn(-5.5f, 8f)
+        if (hd != null) high = (high + hd.up.coerceIn(-1f, 1f) * 7f * dt).coerceIn(top + 12f, 190f) else high = z
+        val goal = if (hd != null) high else max(if (phase == Phase.ON) 40f else 75f, top + 20f) + (if (phase == Phase.LEAVING) 30f else 0f) + (if (done) -4f else 0f); val vzWant = ((goal - z) * 0.45f).coerceIn(-5.5f, 8f)
         askLoad = ((1f + (vzWant - vz) * 0.85f / G) / max(0.6f, cos(pitch) * cos(roll))).coerceIn(0.45f, 1.55f)
     }
 
@@ -107,7 +123,7 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
     private fun lamp(dt: Float, bx: Float, by: Float, bvx: Float, bvy: Float, dark: Boolean, done: Boolean, say: MutableList<Say>) {
         // the lamp hangs under the nose
         val o = FloatArray(3); body(LX, LY, LZ, o); lampAt[0] = x + o[0]; lampAt[1] = y + o[1]; lampAt[2] = z + o[2]
-        val d = hypot(bx - lampAt[0], by - lampAt[1]); lit = dark && phase != Phase.GONE && (phase == Phase.ON || phase == Phase.COMING && d < 420f || phase == Phase.LEAVING && left < 4f)
+        val d = hypot(bx - lampAt[0], by - lampAt[1]); lit = (hands?.lamp ?: dark) && phase != Phase.GONE && (phase == Phase.ON || phase == Phase.COMING && d < 420f || phase == Phase.LEAVING && left < 4f)
         val under = sky.covered(bx, by); val hid = under || blocked(bx, by); val wasLocked = locked; shut = if (hid && !under) min(1.2f, shut + dt) else max(0f, shut - dt * 0.25f); tellAgain -= dt
         if (!hid) lost = max(0f, lost - dt * 3f) else lost += dt
         val seen = lost < 0.35f && d < 260f
@@ -145,6 +161,7 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
     /** the body's frame at the middle of the rotor's mast on the ground line, column-major */
     fun frame(m: FloatArray) { val o = FloatArray(3); for (i in 0..2) { body(if (i == 0) 1f else 0f, if (i == 1) 1f else 0f, if (i == 2) 1f else 0f, o); m[i * 4] = o[0]; m[i * 4 + 1] = o[1]; m[i * 4 + 2] = o[2]; m[i * 4 + 3] = 0f }; m[12] = x - m[8] * 1.6f; m[13] = y - m[9] * 1.6f; m[14] = z - m[10] * 1.6f; m[15] = 1f }
     companion object {
+        /** how many numbers state() has */ const val STATE = 16
         const val G = 9.81f; private const val DRAG = 0.00055f; private const val TAU = 6.2831855f
         /** 296 turns a minute */ const val OMEGA = 31f
         /** the lamp's pivot against the model's weight, which is 1.6 m over the wheels (tools/blender/jobs/helicopter.py SPOT) */

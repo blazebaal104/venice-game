@@ -17,7 +17,13 @@ object ArmedRun {
     @Volatile var tapDraw = false; @Volatile var tapFire = 0; @Volatile var tapReload = false
     /** what the HUD shows: may you draw, the hit marker (s since; 9: none), black over everything 0..1 */
     @Volatile var hitT = 9f; private set; @Volatile var hitMotor = false; private set; @Volatile var black = 0f; private set
-    val gunOut get() = a?.gun?.wanted == true
+    val gunOut get() = gun?.wanted == true
+    /** the gun in your hand, whichever of the two it is for: this chase, or the robbery with the others (jobs/RaidRun) */
+    val gun: Sidearm? get() = a?.gun ?: RaidRun.gun
+    /** the thumb has the gun's buttons */ val may get() = a?.let { it.step == Armed.Step.FIGHT && canDraw || it.gun.wanted } ?: RaidRun.may
+    val sound get() = a?.mine ?: RaidRun.hp
+    fun mark(motor: Boolean) { hitT = 0f; hitMotor = motor }
+    fun pass(dt: Float) { hitT += dt }
     /** where you shoot from and which way, from the renderer: the eye, then the barrel */
     val eye = floatArrayOf(Float.NaN, 0f, 0f); val barrel = FloatArray(3)
     /** what happened, for the scene; it empties it */
@@ -51,7 +57,7 @@ object ArmedRun {
 
     /** [way]: finds a route off the thread for a boat of that beam, one at a time; [place]: a spot for a patrol out of sight */
     fun tick(dt: Float, boat: Boat, world: WorldMap, plan: (FloatArray, (FloatArray?) -> Unit) -> Unit, ctx: android.content.Context) {
-        val q = a ?: run { hitT = 9f; return }; val p = q.p; hitT += dt
+        val q = a ?: return; val p = q.p; hitT += dt
         ev.clear(); gv.clear(); jumpTo?.let { jumpTo = null; q.jump(it, ev); if (it == Armed.Step.BURST) canDraw = true }; q.update(dt, boat.x, boat.y, boat.heading, boat.surge, ev)
         // ---- the gun
         if (tapDraw) { tapDraw = false; if (q.step <= Armed.Step.FIGHT && canDraw || q.gun.wanted) { q.gun.toggle(gv); if (q.gun.wanted) Controls.cameraMode = 2 } }
