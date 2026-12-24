@@ -442,15 +442,16 @@ class PoliceScene(private val ctx: Context) {
     /** in the seat, the hands on the wheel, ready to get up */
     private fun sit() { val q = HelmWalk.SEAT; act.body = Act.Body.SIT; act.x = q[0]; act.y = q[1]; act.z = q[2]; act.seat = q[2] - SOLE; act.yaw = 0f; act.left = null; act.right = null; act.bend = 0.10f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0.1f; act.stance = 0.26f }
     // ---------------------------------------------------------------- armed (core/Armed): one at the wheel, one with the gun; then both on their feet, giving up
-    /** what draws guns, flashes and holes, from the renderer */ var armed: ArmedScene? = null
+    /** what draws guns, flashes and holes, from the renderer */ var armed: ArmedScene? = null; private val faces: () -> List<String> = { listOf(mateLook, suspectLook) }
     private var second: Actor? = null; private val gives = arrayOf(Surrender(0), Surrender(1)); private val giveActs = arrayOf(Act(), Act()); private val fell = BooleanArray(2); private var onFeet = false; private var givesOf: Armed? = null
     private fun armedPair(p: Pursuit, a: Armed, helm: Helms.Helm, dt: Float, d: Float) {
+        if (com.blazebaal.venice.jobs.ArmedRun.facesOf !== faces) com.blazebaal.venice.jobs.ArmedRun.facesOf = faces
         if (givesOf !== a) { givesOf = a; fell.fill(false); onFeet = false }
         val st = helm.seat; val floor = st[2] - 0.46f; val m = mate ?: Actor(ctx).also { mate = it }; m.want(mateLook)
         val ox = me[12] - his[12]; val oy = me[13] - his[13]; val lx = his[0] * ox + his[1] * oy; val ly = his[4] * ox + his[5] * oy; val low = -p.call.model.lengthM * 0.30f
         // the one with the gun: aft of the wheel, low behind the side
-        val g = giveActs[0]; g.x = max(low, st[0] - 1.35f); g.y = 0.18f; g.z = floor; val to = atan2(ly - g.y, lx - g.x); a.shooter[0] = g.x + 0.30f * cos(to); a.shooter[1] = g.y + 0.30f * sin(to); a.shooter[2] = floor + 0.95f
-        val w = giveActs[1]; w.x = max(low + 0.9f, st[0] - 0.42f); w.y = -0.30f; w.z = floor; val to2 = atan2(ly - w.y, lx - w.x); val o1 = atan2(w.y - g.y, w.x - g.x); val o2 = atan2(g.y - w.y, g.x - w.x)
+        val g = giveActs[0]; g.x = max(low, st[0] - 1.25f); g.y = min(0.36f, p.call.model.beamM * 0.17f); g.z = floor; val to = atan2(ly - g.y, lx - g.x); a.shooter[0] = g.x + 0.30f * cos(to); a.shooter[1] = g.y + 0.30f * sin(to); a.shooter[2] = floor + 0.95f
+        val w = giveActs[1]; if (a.step >= Armed.Step.STOPPED) { w.x = max(low, st[0] - 1.87f); w.y = -min(0.36f, p.call.model.beamM * 0.17f) } else { w.x = max(low + 0.9f, st[0] - 0.42f); w.y = -0.30f }; w.z = floor; val to2 = atan2(ly - w.y, lx - w.x); val o1 = atan2(w.y - g.y, w.x - g.x); val o2 = atan2(g.y - w.y, g.x - w.x)
         val s0 = a.yielding(0); val s1 = a.yielding(1)
         if (s0 >= 0f) gives[0].give(g, dt, s0, to, o1) else if (a.step == Armed.Step.STOPPED) gives[0].rise(g, dt, a.stepT, to) else gives[0].fight(g, dt, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, max(0f, 1f - a.theirShot / 0.16f))
         if (s0 < 0f && a.step <= Armed.Step.FIGHT) gunHands[0].before(m, g, his, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, Arm.PISTOL, false, dt)
@@ -487,9 +488,10 @@ class PoliceScene(private val ctx: Context) {
         // under arrest: cuffed there and brought over; nobody walks away and leaves them at the wheel
         val held = custody
         if (held != null) {
+            if (PoliceRun.skipCustody) { PoliceRun.skipCustody = false; if (skipAt < 0f) skipAt = 0f }; if (skipAt >= 0f) { val was = skipAt; skipAt += dt; com.blazebaal.venice.ui.GameState.black = if (skipAt < 0.35f) skipAt / 0.35f else if (skipAt < 0.7f) 1f else 0f; if (was < 0.35f && skipAt >= 0.35f) held.skip() }
             held.update(dt); faceP[0] = held.him.x; faceP[1] = held.him.y; faceP[2] = held.him.z + (if (held.step <= Custody.Step.CUFF) 1.02f else 1.5f); walk.update(dt, held.him.x, held.him.y); holding = false; walk.pose(act, null, hand); act.ground = steps; held.hands(act); p.custodyText = held.text
             for (e in held.events) if (e == Custody.Ev.CLICK) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_CUFFS, 0.8f, me[12], me[13]); val end = Custody.Ev.DONE in held.events; held.events.clear()
-            if (end) { custody = null; p.custody = false }; p.waiting = walk.over || p.custody; return true
+            if (end) { skipAt = -1f; custody = null; p.custody = false }; p.waiting = walk.over || p.custody; return true
         }
         if (p.phase == Pursuit.Phase.LEAVE && p.ended == PatrolCheck.Verdict.ARREST && custodyOf !== p && walk.over && k != null && d != null && castOf === p && players.isNotEmpty()) {
             p.custody = true; p.waiting = true; custodyWait += dt; p.custodyText = "Si giri. Mani dietro la schiena."
@@ -517,7 +519,7 @@ class PoliceScene(private val ctx: Context) {
         return true
     }
     // ---------------------------------------------------------------- into the canal and out again (core/Swim)
-    private var custody: Custody? = null; private var custodyOf: Pursuit? = null; private var custodyWait = 0f; private var cuffed = false; private var cuffsM: Mesh? = null
+    private var skipAt = -1f; private var custody: Custody? = null; private var custodyOf: Pursuit? = null; private var custodyWait = 0f; private var cuffed = false; private var cuffsM: Mesh? = null
     private val hisSteps: (Float, Float) -> Float = { x, y -> custody?.him?.ground(x, y, theirs) ?: SOLE }
     private var dunk: Overboard? = null; private var tipAt: FloatArray? = null; private var tipT = 0f; private var outer = 0f; private var look3 = 0f; private var camD = 3f; private val gripL = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); private val gripR = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT)
     /** is it a wall there (world); set by the renderer. Splashes it is to draw: x, y, size */

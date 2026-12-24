@@ -55,7 +55,8 @@ object PoliceRun {
     /** the blue lamps: with the siren, and all the time a boat is stopped */
     val flashing: Boolean get() { val r = run ?: return on && freeSiren; return on && (sirenOn || r.phase >= Pursuit.Phase.ORDER && r.phase <= Pursuit.Phase.TOW) }
     /** the boat the player is after, or the one leaving */
-    val shown get() = if (!on) null else run ?: gone
+    val shown get() = if (!on) null else (run ?: gone)?.takeIf { !it.adopted }
+    /** the one that has just ended: somebody may still be brought over from it */ val last0 get() = gone; /** SALTA, while the handcuffs go on (render/PoliceScene) */ @Volatile var skipCustody = false
     fun stats() = count to earned
     /** a number of its own for every shift: the same colleague until it ends */
     @Volatile var shift = 1L; private set

@@ -308,6 +308,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    skipBox?.contains(x, y) == true && com.blazebaal.venice.jobs.Cut.on -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.Cut.skip() }
                     !stationKey.isEmpty && stationKey.contains(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.StationVisit.wantIn = true }
                     Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -457,11 +458,11 @@ class HudView(ctx: Context) : View(ctx) {
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
         // the cut to the engine: nothing but the picture
-        if (com.blazebaal.venice.jobs.ArmedRun.cut >= 0f || com.blazebaal.venice.jobs.RaidRun.scene in 0.9f..com.blazebaal.venice.jobs.RaidRun.SCENE_S - 0.7f) { hudHiddenWas = true; postInvalidateOnAnimation(); return }
+        if (com.blazebaal.venice.jobs.Cut.bare) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
         val stop = stopping(); if (stop && !stopWas) { release(-2); Controls.lever = 0f }; stopWas = stop
         if (com.blazebaal.venice.jobs.SceneRun.open && Controls.screen == Screen.NONE) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); try { sceneHud.talk(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }; ink.dp = base; postInvalidateOnAnimation(); return }
-        if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
+        if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
         val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)
@@ -471,6 +472,9 @@ class HudView(ctx: Context) : View(ctx) {
         try { drawHud(canvas) } finally { canvas.restoreToCount(layer) }
         postInvalidateOnAnimation()
     }
+    /** SALTA, low on the right, over whatever takes the picture away (jobs/Cut); null: nothing to skip */
+    private var skipBox: RectF? = null
+    private fun skipKey() { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s, lay.h - lay.margin - 40 * s, lay.w - lay.margin, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
     private var awayWas = false
     private fun drawHud(canvas: Canvas) {
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
@@ -514,6 +518,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (!away && !carried && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
         drawEvents()
+        skipKey()
         kotlin.math.max(com.blazebaal.venice.jobs.ArmedRun.black, com.blazebaal.venice.jobs.RaidRun.black).let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
         com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
         // (not over the catch, its card or the receipt: they are there to be read)

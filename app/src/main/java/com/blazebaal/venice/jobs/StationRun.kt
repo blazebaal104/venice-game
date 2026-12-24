@@ -33,9 +33,10 @@ object StationRun {
 
     // ---- the picture turns to the pontoon while they get off; a finger on the view, or the throttle, and it is yours again
     private val cam = FloatArray(6); private val want = FloatArray(6); private var look = false; private var skip = false
-    fun camera(): FloatArray? = if (look) cam else null
+    fun camera(): FloatArray? = if (look) cam else null; /** SALTA */ @Volatile var tapSkip = false
     private fun shoot(dt: Float, l: StationLife?) {
         if (l == null || !l.busy) { look = false; skip = false; return }
+        if (tapSkip) { tapSkip = false; skip = true }
         if (Controls.camHeld || dock != Dock.TIED || abs(Controls.lever) > 0.22f) skip = true
         if (skip || !l.shot(want)) { look = false; return }
         val s = l.site; val ex = s.wx(want[0], want[1]); val ey = s.wy(want[0], want[1]); val tx = s.wx(want[3], want[4]); val ty = s.wy(want[3], want[4]); want[0] = ex; want[1] = ey; want[3] = tx; want[4] = ty
@@ -71,7 +72,8 @@ object StationRun {
     }
     // ---- those taken in a robbery (jobs/RaidRun): they sit on my bench, render/RaidScene shows them there until each is fetched
     private var toldOf: Pair<Int, Int>? = null; private var raidId = 0; private val waiting = ArrayList<Pair<Int, Int>>(); /** the one they fetch first: his number, his seed */ val next: Pair<Int, Int>? get() = waiting.firstOrNull()
-    fun bring(id: Int, men: List<Pair<Int, Int>>, x: Float, y: Float) { if (men.isEmpty()) return; raidId = id; waiting.clear(); waiting.addAll(men); take(called(men[0].second), true, -1, x, y) }
+    private val faces = HashMap<Int, String>(); val nextLook: String get() = next?.let { faces[it.first] } ?: ""
+    fun bring(id: Int, men: List<Pair<Int, Int>>, looks: List<String>, x: Float, y: Float) { if (men.isEmpty()) return; raidId = id; faces.clear(); for (i in men.indices) faces[men[i].first] = looks.getOrElse(i) { "" }; waiting.clear(); waiting.addAll(men); take(called(men[0].second), true, -1, x, y) }
     private fun called(seed: Int): String { val r = java.util.Random(seed * 31L); repeat(3) { r.nextInt() }; return NAMES[r.nextInt(NAMES.size)] + " " + FAMILY[r.nextInt(FAMILY.size)] }
     private val NAMES = listOf("Marco", "Denis", "Luca", "Alvise", "Kevin", "Ivan", "Sandro", "Matteo", "Nicola", "Fabio"); private val FAMILY = listOf("Vianello", "Scarpa", "Zennaro", "Busetto", "Ballarin", "Rossi", "Bortoluzzi", "Memo", "Penzo", "Gregolin")
     /** a boat that was towed here lies there from now on */

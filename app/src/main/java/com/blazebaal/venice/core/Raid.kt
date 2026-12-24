@@ -24,6 +24,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         /** where he aims (world), and how long since his last shot */ var yaw = 0f; internal set; var shot = 9f; internal set
         /** TAKEN, HOP: +1 the other boat is on their left; her bow points against theirs; how he goes over (Hop); a colleague of [by] does it, not himself; his place on the bench */ var side = 1f; internal set; var against = false; internal set; var how = 0; internal set; var mate = false; internal set; var bench = 0; internal set; /** HOP: which boat to */ var to = 0; internal set; internal var apart = 0f; internal var again = 0f
         /** how long what is happening to him takes */ val course get() = if (does == Does.HOP) Hop(how).length else Arrest(seed).length
+        /** whose face and clothes (core/Look); "": somebody's, from [seed] */ var look = ""; internal set
         internal var next = 2f; internal var left = 0; internal var rounds = 12; internal var nerve = 1f; internal var bluffed = false; internal var dumped = 0
         val out get() = does == Does.CUFFED || does == Does.DOWN || does == Does.GONE
         /** can still do harm or run */ val free get() = !out && does != Does.HANDS && does != Does.TAKEN
@@ -34,6 +35,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         var motor = 1f; internal set; var dark = false; internal set; /** cases still aboard */ var loot = 0; internal set
         /** seconds since its engine went, -1: it runs */ var burst = -1f; internal set; /** left alone, nobody aboard */ var empty = false; internal set
         /** a way it wants found (from x, y to x, y), off the thread; [route] brings it */ @Volatile var want: FloatArray? = null; internal var planT = 0f
+        /** its paint and what is bolted on (BoatMods.encode); "": as built */ var fit = ""; internal set
         /** where a patrol lies in the ring */ internal var slot: FloatArray? = null; var set = false; internal set; internal var shotT = 2f; var aim = 0f; internal set; var shot = 9f; internal set
         /** it closes the canal here, lying across it (x, y, heading), until they are stopped */ internal var block: FloatArray? = null
         /** nobody's yet: a second boat they left ready, tied up where the flight goes */ var spare = false; internal set
@@ -295,6 +297,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         m.apart = if (far) m.apart + dt else 0f; if (m.apart > (if (at == null) 2.5f else 1.2f)) { if (a.step >= Arrest.Step.CUFF && a.closed > 0) cuff(m, NPC, ev) else { m.by = 0; m.again = 4f; m.nerve = 0f; m.go(Does.HANDS); ev.add(Ev.Say("apart")) }; return }
         if (m.t >= a.length) { cuff(m, m.by, ev); craft.firstOrNull { it.police && it.n == p?.n }?.tie = null }
     }
+    /** straight to its end */ fun finish(m: Man) { if (m.does == Does.TAKEN) m.t = max(m.t, m.course - 0.05f) }
     /** a patrol as whoever arrests: its number instead of a player's */ fun patrolId(n: Int) = -10 - n; fun patrolOf(who: Int): Craft? = if (who <= -10) craft.getOrNull(-10 - who) else null
     /** where a boat ([hl], [hb] half its length and beam) lies alongside [c] so that its deck at [at] is by [sx] of theirs: x, y, heading, side (+1 on their left), 1 when the bows point different ways; the side with the water, nearest to where it is now. null: nowhere */
     fun beside(c: Craft, sx: Float, hl: Float, hb: Float, gap: Float, at: Float, x: Float, y: Float, h: Float, self: Int = -1, /** other launches that lie there: x, y, heading */ keep: List<FloatArray> = emptyList()): FloatArray? {
@@ -328,21 +331,21 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
 
     // ---------------------------------------------------------------- the same on every phone
     fun write(): ByteArray { val o = ByteArrayOutputStream(160); DataOutputStream(o).run {
-        writeByte(2); writeByte(stage.ordinal); writeFloat(stageT); writeFloat(clock); writeFloat(heatT); writeByte(top); writeByte(help); writeByte(helped); writeByte(loot); writeByte(saved)
-        writeByte(craft.size); for (c in craft) { val b = c.boat; writeByte((if (c.police) 1 else 0) or (if (c.dark) 2 else 0) or (if (c.empty) 4 else 0) or (if (c.set) 8 else 0) or (if (c.spare) 16 else 0)); writeUTF(c.model); writeFloat(b.x); writeFloat(b.y); writeShort((b.heading * 5000f).toInt()); writeShort((b.surge * 200f).toInt()); writeShort((b.yawRate * 2000f).toInt()); writeShort((b.sway * 200f).toInt()); writeByte((c.motor * 100f).toInt()); writeByte(c.loot); writeFloat(c.burst); writeByte((c.pilot.steer * 100f).toInt()); writeShort((c.aim * 5000f).toInt()); writeFloat(c.shot) }
-        writeByte(men.size); for (m in men) { writeInt(m.seed); writeByte(m.craft); writeByte(m.nature.ordinal or (if (m.wheel) 64 else 0)); writeByte(m.does.ordinal); writeFloat(m.t); writeByte((m.health * 100f).toInt()); writeInt(m.by); writeShort((m.yaw * 5000f).toInt()); writeFloat(m.shot); writeFloat(m.nerve); writeByte(m.rounds); writeBoolean(m.bluffed); writeByte((if (m.side > 0f) 1 else 0) or (if (m.against) 2 else 0) or (if (m.mate) 4 else 0) or (m.how shl 3) or (m.bench.coerceAtMost(3) shl 5)); writeByte(m.to) }
+        writeByte(3); writeByte(stage.ordinal); writeFloat(stageT); writeFloat(clock); writeFloat(heatT); writeByte(top); writeByte(help); writeByte(helped); writeByte(loot); writeByte(saved)
+        writeByte(craft.size); for (c in craft) { val b = c.boat; writeByte((if (c.police) 1 else 0) or (if (c.dark) 2 else 0) or (if (c.empty) 4 else 0) or (if (c.set) 8 else 0) or (if (c.spare) 16 else 0)); writeUTF(c.model); writeFloat(b.x); writeFloat(b.y); writeShort((b.heading * 5000f).toInt()); writeShort((b.surge * 200f).toInt()); writeShort((b.yawRate * 2000f).toInt()); writeShort((b.sway * 200f).toInt()); writeByte((c.motor * 100f).toInt()); writeByte(c.loot); writeFloat(c.burst); writeByte((c.pilot.steer * 100f).toInt()); writeShort((c.aim * 5000f).toInt()); writeFloat(c.shot); writeUTF(c.fit) }
+        writeByte(men.size); for (m in men) { writeInt(m.seed); writeByte(m.craft); writeByte(m.nature.ordinal or (if (m.wheel) 64 else 0)); writeByte(m.does.ordinal); writeFloat(m.t); writeByte((m.health * 100f).toInt()); writeInt(m.by); writeShort((m.yaw * 5000f).toInt()); writeFloat(m.shot); writeFloat(m.nerve); writeByte(m.rounds); writeBoolean(m.bluffed); writeByte((if (m.side > 0f) 1 else 0) or (if (m.against) 2 else 0) or (if (m.mate) 4 else 0) or (m.how shl 3) or (m.bench.coerceAtMost(3) shl 5)); writeByte(m.to); writeUTF(m.look) }
         writeByte(cases.size); for (c in cases) { writeFloat(c.x); writeFloat(c.y); writeFloat(c.t); writeBoolean(c.got) } }
         return o.toByteArray() }
     /** steering as the last word had it, for the engines and the hands at the wheel */ private val steers = HashMap<Int, Float>()
     fun steer(c: Craft) = steers[c.n] ?: c.pilot.steer
     /** what the phone that runs it says; false: not understood */
     fun hear(data: ByteArray, first: Boolean = false): Boolean = try { DataInputStream(ByteArrayInputStream(data)).run {
-        if (readByte().toInt() != 2) false else { val st = Stage.values()[readUnsignedByte()]; stageT = readFloat(); stage = st; clock = readFloat(); heatT = readFloat(); top = readUnsignedByte(); help = readUnsignedByte(); helped = readUnsignedByte(); loot = readUnsignedByte(); saved = readUnsignedByte()
+        if (readByte().toInt() != 3) false else { val st = Stage.values()[readUnsignedByte()]; stageT = readFloat(); stage = st; clock = readFloat(); heatT = readFloat(); top = readUnsignedByte(); help = readUnsignedByte(); helped = readUnsignedByte(); loot = readUnsignedByte(); saved = readUnsignedByte()
             repeat(readUnsignedByte()) { i -> val f = readUnsignedByte(); val model = readUTF(); val x = readFloat(); val y = readFloat(); val h = readShort() / 5000f; val v = readShort() / 200f; val w = readShort() / 2000f; val sw = readShort() / 200f
-                val c = craft.getOrNull(i) ?: Craft(i, model, f and 1 != 0, x, y, h, world).also { craft.add(it) }; c.dark = f and 2 != 0; c.empty = f and 4 != 0; c.set = f and 8 != 0; c.spare = f and 16 != 0; c.motor = readUnsignedByte() / 100f; c.loot = readUnsignedByte(); c.burst = readFloat(); steers[i] = readByte() / 100f; c.aim = readShort() / 5000f; c.shot = readFloat()
+                val c = craft.getOrNull(i) ?: Craft(i, model, f and 1 != 0, x, y, h, world).also { craft.add(it) }; c.dark = f and 2 != 0; c.empty = f and 4 != 0; c.set = f and 8 != 0; c.spare = f and 16 != 0; c.motor = readUnsignedByte() / 100f; c.loot = readUnsignedByte(); c.burst = readFloat(); steers[i] = readByte() / 100f; c.aim = readShort() / 5000f; c.shot = readFloat(); c.fit = readUTF()
                 c.told[0] = x; c.told[1] = y; c.told[2] = h; c.told[3] = v; c.told[4] = w; c.told[5] = sw; if (c.age < 0f || first || hypot(c.boat.x - x, c.boat.y - y) > 30f) { val b = c.boat; b.x = x; b.y = y; b.heading = h; b.surge = v }; c.age = 0f; tune(c) }
             repeat(readUnsignedByte()) { i -> val sd = readInt(); val at = readUnsignedByte(); val q = readUnsignedByte(); val d = Does.values()[readUnsignedByte()]; val m = men.getOrNull(i) ?: Man(i, sd, at, q and 64 != 0, Nature.values()[q and 63]).also { men.add(it) }
-                m.craft = at; m.wheel = q and 64 != 0; m.does = d; m.t = readFloat(); m.health = readUnsignedByte() / 100f; m.by = readInt(); m.yaw = readShort() / 5000f; m.shot = readFloat(); m.nerve = readFloat(); m.rounds = readByte().toInt(); m.bluffed = readBoolean(); val z = readUnsignedByte(); m.side = if (z and 1 != 0) 1f else -1f; m.against = z and 2 != 0; m.mate = z and 4 != 0; m.how = (z shr 3) and 3; m.bench = (z shr 5) and 3; m.to = readUnsignedByte() }
+                m.craft = at; m.wheel = q and 64 != 0; m.does = d; m.t = readFloat(); m.health = readUnsignedByte() / 100f; m.by = readInt(); m.yaw = readShort() / 5000f; m.shot = readFloat(); m.nerve = readFloat(); m.rounds = readByte().toInt(); m.bluffed = readBoolean(); val z = readUnsignedByte(); m.side = if (z and 1 != 0) 1f else -1f; m.against = z and 2 != 0; m.mate = z and 4 != 0; m.how = (z shr 3) and 3; m.bench = (z shr 5) and 3; m.to = readUnsignedByte(); m.look = readUTF() }
             repeat(readUnsignedByte()) { i -> val x = readFloat(); val y = readFloat(); val t = readFloat(); val g = readBoolean(); val c = cases.getOrNull(i) ?: Case(i, x, y).also { cases.add(it) }; c.t = t; c.got = g }; true } } } catch (e: Exception) { false }
     /** between two words of the phone that runs it: everything goes on as it was going, and eases to where it was told to be */
     fun follow(dt: Float) {
@@ -358,6 +361,13 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.tie = null; c.pilot.follow(null) }; swapped = craft.any { it.spare }; moved = men.any { m -> m.nature == Nature.CHANGE && craft.any { it.spare && it.n < m.craft } } }
 
     companion object {
+        /** a chase one patrol has ended by itself (core/Armed) goes on as any robbery from the moment they give up: the arrests, the tow, for everybody to see. [looks]: who they are; ([px], [py]): the officer; [mates]: the patrols that came (x, y, heading) */
+        fun caught(world: WorldMap, id: Int, seed: Int, model: String, fit: String, x: Float, y: Float, h: Float, looks: List<String>, px: Float, py: Float, mates: List<FloatArray>): Raid {
+            val rd = Raid(world, id, seed, x, y); val c = Craft(0, model, false, x, y, h, world); c.fit = fit; c.motor = 0f; c.burst = 20f; rd.tune(c); rd.craft.add(c)
+            for ((i, l) in looks.withIndex()) { val m = Man(i, seed xor (i * 7919 + 13), 0, false, Nature.SURRENDER); m.look = l; m.does = Does.HANDS; m.t = 5f - i; m.nerve = -1f; m.yaw = atan2(py - y, px - x); rd.men.add(m) }
+            for (q in mates) { val p = Craft(rd.craft.size, "polizia", true, q[0], q[1], q[2], world); rd.tune(p); p.slot = floatArrayOf(q[0], q[1], q[2]); p.set = true; rd.craft.add(p); rd.helped++ }
+            rd.stage = Stage.STOPPED; rd.top = 1; rd.said.addAll(listOf("flee", "shots", "burst", "yield")); return rd
+        }
         val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
         /** which way there is most water from (x, y): the same on every phone, from the map alone */
         fun bow(world: WorldMap, x: Float, y: Float): Float { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 3f; while (l < 140f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.15f && world.solid(x + cos(a) * l - sin(a) * 2.5f, y + sin(a) * l + cos(a) * 2.5f) < 0.2f && world.solid(x + cos(a) * l + sin(a) * 2.5f, y + sin(a) * l - cos(a) * 2.5f) < 0.2f) l += 3f; if (l > top) { top = l; best = a } }; return best }

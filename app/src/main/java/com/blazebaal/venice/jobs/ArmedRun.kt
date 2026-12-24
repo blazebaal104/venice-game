@@ -30,19 +30,19 @@ object ArmedRun {
     val out = ArrayList<Armed.Ev>(); val gunOut2 = ArrayList<Sidearm.Ev>()
     /** the cut: seconds into it, -1 none; its camera (eye, look at) */
     @Volatile var cut = -1f; private set; private val cam = FloatArray(6); private var cutSide = 1f
-    @Volatile var force = false
-    private var lastLine = ""; private var fadeT = -1f; private var failT = -1f; private var start: FloatArray? = null; private val ev = ArrayList<Armed.Ev>(); private val gv = ArrayList<Sidearm.Ev>(); private val r = java.util.Random(); private var again = 0; private var overT = 0f; private val pev = ArrayList<Pursuit.Ev>()
+    @Volatile var force = false; /** SALTA */ @Volatile var tapSkip = false
+    private var lastLine = ""; private var failT = -1f; private var start: FloatArray? = null; private val ev = ArrayList<Armed.Ev>(); private val gv = ArrayList<Sidearm.Ev>(); private val r = java.util.Random(); private var again = 0; private var overT = 0f; private val pev = ArrayList<Pursuit.Ev>()
     /** a chase begins: is it one of these? Smugglers and robbers, some of them; never the first jobs */
     fun begins(p: Pursuit, done: Int, bx: Float, by: Float, bh: Float) {
         if (p.armed != null || a != null) return; val k = p.call.kind; val may = k == PoliceCall.Kind.SMUGGLE || k == PoliceCall.Kind.STOLEN && p.call.skill == PoliceCall.Skill.EXPERT
         if (!force && !(may && done >= 3 && r.nextFloat() < 0.45f)) return
         force = false; open(p, bx, by, bh); again = 0
     }
-    private fun open(p: Pursuit, bx: Float, by: Float, bh: Float) { val q = Armed(p.world, p, r.nextLong()); p.armed = q; a = q; start = floatArrayOf(bx, by, bh, p.boat.x, p.boat.y, p.boat.heading); fadeT = -1f; failT = -1f; cut = -1f; hitT = 9f; out.clear(); tapFire = 0; tapDraw = false; tapReload = false }
+    private fun open(p: Pursuit, bx: Float, by: Float, bh: Float) { val q = Armed(p.world, p, r.nextLong()); p.armed = q; a = q; start = floatArrayOf(bx, by, bh, p.boat.x, p.boat.y, p.boat.heading); failT = -1f; cut = -1f; hitT = 9f; out.clear(); tapFire = 0; tapDraw = false; tapReload = false }
     /** the test menu's: from this step on */
     fun jump(s: Armed.Step) { jumpTo = s }
     private var jumpTo: Armed.Step? = null
-    fun stop() { jumpTo = null; a?.p?.armed = null; a = null; cut = -1f; black = 0f; fadeT = -1f; failT = -1f; out.clear(); force = false }
+    fun stop() { jumpTo = null; a?.p?.armed = null; a = null; cut = -1f; black = 0f; failT = -1f; out.clear(); force = false }
 
     private fun line(s: ChaseLines.Step, who: String) {
         val t = ChaseLines.pick(s, who, r, lastLine) ?: return; lastLine = t; val q = a ?: return; val b = q.p.boat; val his: () -> FloatArray? = { floatArrayOf(b.x, b.y, 1.5f) }; val mine: () -> FloatArray? = { floatArrayOf(GameState.x, GameState.y, 2.6f) }; val V = PoliceVoice; val hot = if (q.step == Armed.Step.FIGHT) V.NOW else V.CALL
@@ -76,7 +76,8 @@ object ArmedRun {
             Armed.Ev.Weapon -> { canDraw = true; Events.post("SONO ARMATI", Events.WARN, "puoi estrarre la pistola: mira al motore", cooldownMs = 0, life = 4200L) }
             Armed.Ev.Danger -> if (HeliOps.heli == null) HeliOps.force = true
             Armed.Ev.Surrounded -> { }
-            Armed.Ev.Fade -> { fadeT = 0f; val eur = p.reward() * 1.7f * max(0.6f, 1f - 0.1f * q.penalty); payEur = eur }
+            // they have given up: from here on it is like any robbery with the others - each of them taken aboard, their boat towed (core/Raid)
+            Armed.Ev.Fade -> { val c = p.call; payEur = p.reward() * 1.1f * max(0.6f, 1f - 0.1f * q.penalty); if (!RaidRun.adopt(c.boat, c.fit.encode(), p.boat, c.title, facesOf(), q.mates.map { floatArrayOf(it.boat.x, it.boat.y, it.boat.heading) }) { finish(q, p, boat, ctx) }) finish(q, p, boat, ctx) }
             is Armed.Ev.Failed -> { failT = 0f; q.gun.holster(gunOut2); Events.post("RITIRATA", Events.WARN, e.why.lowercase() + ": si riprova da qui", cooldownMs = 0, life = 3600L) }
         }
         out.addAll(ev)
@@ -85,14 +86,9 @@ object ArmedRun {
         for (m in q.mates) PoliceRun.radio?.patrols?.firstOrNull { it.name == m.name }?.let { it.x = m.boat.x; it.y = m.boat.y; it.h = m.boat.heading; it.v = 0f; it.route = null }
         for (m in q.mates) { val w = m.want; if (w != null) plan(w) { m.route(it) } }
         // ---- the cut to the engine
+        if (tapSkip) { tapSkip = false; cut = -1f }
         if (cut >= 0f) { cut += dt / timeK().coerceAtLeast(0.2f); if (cut > CUT_S) cut = -1f }
-        // ---- the end: black, the others gone, you on your way
-        if (fadeT >= 0f) {
-            val was = fadeT; fadeT += dt; black = if (fadeT < 1.6f) fadeT / 1.6f else if (fadeT < 3.0f) 1f else max(0f, 1f - (fadeT - 3.0f) / 2.2f)
-            if (was < 2.2f && fadeT >= 2.2f) { val s = away(p, boat, world); PoliceRun.moved = s; pev.clear(); p.close(payEur, if (q.mine > 0.6f && q.penalty < 1f) 5 else 4, "Armati fermati, nessun ferito", pev); PoliceRun.after(pev, boat, ctx); q.mates.clear(); HeliOps.heli?.leave(); snd(12, 0f) }
-            if (fadeT > 5.4f) { black = 0f; fadeT = -1f }
-        }
-        if (q.step == Armed.Step.OVER) { overT += dt; if (overT > 20f && fadeT < 0f) { a = null; canDraw = false; overT = 0f } } else overT = 0f
+        if (q.step == Armed.Step.OVER) { overT += dt; if (overT > 20f) { a = null; canDraw = false; overT = 0f } } else overT = 0f
         // ---- failing: a short black, and again from where the flight began. Nothing is lost
         if (failT >= 0f) {
             val was = failT; failT += dt; black = if (failT < 2.4f) 0f else if (failT < 3.4f) failT - 2.4f else if (failT < 4.2f) 1f else max(0f, 1f - (failT - 4.2f) / 1.2f)
@@ -100,12 +96,9 @@ object ArmedRun {
             if (failT > 5.4f) { failT = -1f; black = 0f }
         }
     }
+    /** who the two are, from the renderer (render/PoliceScene) */ @Volatile var facesOf: () -> List<String> = { listOf("", "") }
+    private fun finish(q: Armed, p: Pursuit, boat: Boat, ctx: android.content.Context) { pev.clear(); p.adopted = true; p.close(payEur, if (q.mine > 0.6f && q.penalty < 1f) 5 else 4, "Armati fermati, nessun ferito", pev); PoliceRun.after(pev, boat, ctx); q.mates.clear(); snd(12, 0f); a = null; canDraw = false; overT = 0f }
     private var placing = false; @Volatile var canDraw = false; private set; private var payEur = 0f
-    /** 120 to 200 m from them, open water ahead, bow the way out */
-    private fun away(p: Pursuit, boat: Boat, world: WorldMap): FloatArray {
-        val a0 = atan2(boat.y - p.boat.y, boat.x - p.boat.x); for (d in floatArrayOf(170f, 130f, 90f, 60f)) for (k in 0 until 24) { val a = a0 + (if (k % 2 == 0) 1 else -1) * (k / 2) * 0.13f; val x = p.boat.x + cos(a) * d; val y = p.boat.y + sin(a) * d; if ((0 until 8).all { world.solid(x + cos(it * 0.785f) * 9f, y + sin(it * 0.785f) * 9f) < 0.1f }) { var best = a; var far = 0f; for (h in 0 until 24) { val g = a + h * 0.2618f; var l = 0f; while (l < 160f && world.solid(x + cos(g) * l, y + sin(g) * l) < 0.1f) l += 4f; val sc = l - abs(Pilot.wrap(g - a)) * 20f; if (sc > far) { far = sc; best = g } }; return floatArrayOf(x, y, best, 4.5f) } }
-        return floatArrayOf(boat.x, boat.y, boat.heading + PI.toFloat(), 3f)
-    }
     /** time, slower while the engine goes */
     fun timeK(): Float { val c = cut; return if (c < 0f) 1f else if (c < 0.15f) 1f else if (c < 1.7f) 0.32f else if (c < 2.3f) 0.32f + 0.68f * (c - 1.7f) / 0.6f else 1f }
     const val CUT_S = 3.6f

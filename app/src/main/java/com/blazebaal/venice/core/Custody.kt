@@ -23,6 +23,8 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
     /** what is going on, for the screen */
     val text get() = when (step) { Step.TURN -> "Si giri. Mani dietro la schiena."; Step.CLOSE, Step.CUFF -> "Ammanetti il fermato"; Step.LEAD, Step.OVER -> "Accompagnalo sulla pilotina"; else -> "Seduto a poppa" }
 
+    /** the rest of it at once: he sits there, you stand on your own deck */
+    fun skip() { if (step == Step.DONE) return; while (clicks < 2) { clicks++; events.add(Ev.CLICK) }; back = 1f; hold = 0f; him.reset(STOP, BY, Boarding.SOLE, 0f); me.reset(HX, side * HY, Boarding.SOLE, PI.toFloat()); go(Step.DONE); events.add(Ev.DONE) }
     fun update(dt: Float) {
         if (dt <= 0f || step == Step.DONE) return
         t += dt; all += dt; val dx = me.x - px; val dy = me.y - py; val d = max(0.01f, hypot(dx, dy))
