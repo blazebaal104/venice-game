@@ -108,7 +108,7 @@ object Duty {
     private fun helicopter(dt: Float, w: WorldMap, s: DeskShift) {
         val k = stick; val c = cos(fly[3]); val n = sin(fly[3]); val v = 36f; val wx = (c * k[1] + n * k[0]) * v; val wy = (n * k[1] - c * k[0]) * v; val e = 1f - exp(-dt * 1.4f); vel[0] += (wx - vel[0]) * e; vel[1] += (wy - vel[1]) * e; vel[2] += (k[2] * 0.9f - vel[2]) * (1f - exp(-dt * 2.5f))
         fly[0] = (fly[0] + vel[0] * dt).coerceIn(StationMap.X0, StationMap.X1); fly[1] = (fly[1] + vel[1] * dt).coerceIn(-1500f, StationMap.Y1); fly[3] += vel[2] * dt; fly[2] = (fly[2] + k[3] * 14f * dt).coerceIn(48f, 120f)
-        val t = s.task; CityCams.fly = floatArrayOf(fly[0], fly[1], fly[2], fly[3], -0.72f, 46f); val m = t?.ref?.split(','); CityCams.flyName = "FALCO 1  ·  quota ${fly[2].roundToInt()} m" + (if (m != null && m.size >= 3) "  ·  ${m[2]}: ${dir(m[0].toFloat(), m[1].toFloat())}" else ""); val h = hide; CityCams.hots = if (h != null && t != null) listOf(floatArrayOf(h[0], h[1], h[2] + 0.6f, 1f)) else emptyList()
+        val t = s.task; CityCams.fly = floatArrayOf(fly[0], fly[1], fly[2], fly[3], -0.46f, 50f); val m = t?.ref?.split(','); CityCams.flyName = "FALCO 1  ·  quota ${fly[2].roundToInt()} m" + (if (m != null && m.size >= 3) "  ·  ${m[2]}: ${dir(m[0].toFloat(), m[1].toFloat())}" else ""); val h = hide; CityCams.hots = if (h != null && t != null) listOf(floatArrayOf(h[0], h[1], h[2] + 0.6f, 1f)) else emptyList()
         falco = floatArrayOf(fly[0], fly[1], fly[3]); castT -= dt; if (castT <= 0f) { castT = 0.5f; Others.cast("falco", java.nio.ByteBuffer.allocate(12).putFloat(fly[0]).putFloat(fly[1]).putFloat(fly[3]).array()) }
         if (t == null) hide = null
     }
