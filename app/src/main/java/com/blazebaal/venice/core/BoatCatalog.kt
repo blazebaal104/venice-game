@@ -16,6 +16,9 @@ class BoatCatalog(lines: List<String>) {
     }
 
     val variants: List<Variant>
+    private val models: Map<String, Variant>
+    /** the first boat of a model */
+    fun byModel(m: String) = models[m]
     val byBase: Map<String, List<Variant>>
 
     init {
@@ -37,7 +40,7 @@ class BoatCatalog(lines: List<String>) {
             out.add(Variant(h[0].toInt(), fam, h[2].toFloat(), h[3].toFloat(), h[4], h[5], h[6].toFloat(), paints.toFloatArray(), parts, model))
         }
         variants = out
-        byBase = out.groupBy { it.base }
+        byBase = out.groupBy { it.base }; models = out.reversed().associateBy { it.model }
     }
 
     companion object {
@@ -137,6 +140,13 @@ object Moorings {
                 }
                 u += v.len + 0.6f + rnd(seed, 5) * 2.5f
             }
+        }
+        // the police's own berths: whoever would lie there makes room
+        for (b in PoliceFleet.berths) {
+            val v = cat.byModel(b.model) ?: continue
+            if (abs(b.x - t.ox - TILE_SIZE / 2) > TILE_SIZE / 2 + 30f || abs(b.y - t.oy - TILE_SIZE / 2) > TILE_SIZE / 2 + 30f) continue
+            out.removeAll { o -> val q = cat.variants[o[3].toInt()]; hypot(o[0] - b.x, o[1] - b.y) < (q.len + v.len) / 2 + 1f && Traffic.gap(o[0], o[1], o[2], q.len / 2, q.beam / 2, b.x, b.y, b.h, v.len / 2, v.beam / 2) < 0.5f }
+            if (b.x >= t.ox && b.x < t.ox + TILE_SIZE && b.y >= t.oy && b.y < t.oy + TILE_SIZE) out.add(floatArrayOf(b.x, b.y, b.h, v.id.toFloat()))
         }
         return out
     }

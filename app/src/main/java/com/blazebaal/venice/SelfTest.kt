@@ -359,6 +359,17 @@ object SelfTest {
             if (n == 1 && k < 6 && t > 8f + k * 4f) { shot("traffico-incontro-$k"); k++; Log.i(TAG, "TRAFFIC meeting: ${r?.minding} minded, boat ${boat.x} ${boat.y}") }; n == 9 || k == 6 }
         return l
     }
+    /** the police boats (core/PoliceFleet): each kind close by, some at their berths, and one on its round */
+    private fun volanti(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; val F = com.blazebaal.venice.core.PoliceFleet; val kinds = listOf("polizia_locale", "polizia", "carabinieri", "guardia_finanza", "polizia_rib", "polizia_tender", "polizia_moto", "polizia_squalo", "guardia_pattugliatore"); fun set() { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Controls.cameraMode = 0; n = 0 }
+        for ((g, k) in kinds.withIndex()) l += Step("volanti-$g", 60f, { set(); val (bx, by) = at(45.43050, 12.34400); go(bx, by, 0f); boats?.let { mb -> val v = mb.catalog.byModel(k)!!; mb.parade = listOf(floatArrayOf(bx + 4f + v.len * 0.55f, by + 2.6f + v.len * 0.22f, 2.6f, v.id.toFloat())) } }) {
+            if (n < 1 && t > (if (g == 0) 14f else 7f)) { shot("volanti-$k"); n++ }; if (n == 1 && t > (if (g == 0) 15f else 8f)) { boats?.parade = emptyList(); n = 2 }; n == 2 }
+        for ((i, b) in F.berths.withIndex()) if (i in listOf(0, 1, 3, 7, 9, 12)) l += Step("volanti-molo-$i", 60f, { set(); val L = (boats?.catalog?.byModel(b.model)?.len ?: 10f); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h); val o = 6f + L * 0.35f
+            val sd = if (water(b.x - s * o, b.y + c * o).let { hypot(it[0] - b.x + s * o, it[1] - b.y - c * o) } < water(b.x + s * o, b.y - c * o).let { hypot(it[0] - b.x - s * o, it[1] - b.y + c * o) }) 1f else -1f; go(b.x - s * o * sd - c * L, b.y + c * o * sd - s * L, b.h) }) { if (n < 1 && t > 12f) { shot("volanti-molo-$i"); n++ }; n == 1 && t > 13f }
+        for (id in F.patrols.keys) l += Step("volanti-giro-$id", 40f, { set() }) { val q = traffic?.now(id); if (n == 0 && t > 0.5f) { if (q == null) n = 9 else { go(q[0] + kotlin.math.cos(q[2]) * (q[3] * 9f + 2f), q[1] + kotlin.math.sin(q[2]) * (q[3] * 9f + 2f), q[2] + 3.14f); n = 1 } }
+            if (n in 1..3 && t > 6f + n * 2.5f) { shot("volanti-giro-$id-$n"); n++ }; n >= 4 }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
@@ -366,6 +377,7 @@ object SelfTest {
         if (only == "sala") return room()
         if (only == "insieme") return together()
         if (only == "traffico") return traffic()
+        if (only == "volanti") return volanti()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {

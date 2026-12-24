@@ -10,7 +10,7 @@ import kotlin.math.*
 import kotlin.math.hypot
 
 /** The water a boat may use, as the game has it: the map with its hand edits, the barene, piers, pontoons, bridges, landmarks and moored boats. */
-class Waters(val assets: File) {
+class Waters(val assets: File, private val without: Boolean = false) {
     val world = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16))); val catalog = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
     /** oriented boxes: x, y, rotation, half length, half width */ private val grid = HashMap<Long, ArrayList<FloatArray>>(); private val tied = FleetBake.moored(catalog)
     val lines: List<String>; val stops: StopLayout.Result
@@ -29,7 +29,7 @@ class Waters(val assets: File) {
         for (o in Obstacles.reserved + Obstacles.stops + Obstacles.bridges + Obstacles.landmarkBridges + (Station.moored(catalog, false) + Station.moored(catalog, true)).map { val v = catalog.variants[it[3].toInt()]; floatArrayOf(it[0], it[1], it[2], v.len / 2, v.beam / 2) }) put(o)
     }
     /** the moored boats of the tiles round here, read once */
-    private fun fetch(x: Float, y: Float) { val (tx, ty) = world.tileCoords(x, y); synchronized(seen) { for (i in tx - 1..tx + 1) for (j in ty - 1..ty + 1) if (seen.add(key(i, j))) world.tile(i, j)?.let { t -> for (b in tied(t)) put(b) } } }
+    private fun fetch(x: Float, y: Float) { val (tx, ty) = world.tileCoords(x, y); synchronized(seen) { for (i in tx - 1..tx + 1) for (j in ty - 1..ty + 1) if (seen.add(key(i, j))) world.tile(i, j)?.let { t -> if (!without) for (b in tied(t)) put(b) } } }
     private fun free(x: Float, y: Float): Boolean {
         if (world.solid(x, y) > 0.4f || world.marsh(x, y) > 0.4f) return false
         for (o in synchronized(seen) { grid[key(floor(x / 64f).toInt(), floor(y / 64f).toInt())]?.toTypedArray() } ?: emptyArray()) { val c = cos(o[2]); val s = sin(o[2]); val dx = x - o[0]; val dy = y - o[1]; if (abs(dx * c + dy * s) < o[3] && abs(-dx * s + dy * c) < o[4]) return false }
