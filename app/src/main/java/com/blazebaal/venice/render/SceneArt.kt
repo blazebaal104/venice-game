@@ -11,7 +11,7 @@ import kotlin.math.*
 
 class SceneArt(private val ctx: Context) {
     private class Who(val a: Actor) { val act = Act(); var clip = ""; var t = 0f; var len = 9f; var k = 0f; val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); var x = 0f; var y = 0f; var yaw = 0f; var out = false }
-    private var of: SceneRun.Entry? = null; private val who = HashMap<Int, Who>(); private val one = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m = FloatArray(16); private val props = HashMap<String, Mesh>(); private var nextT = 0f; private var clock = 0f
+    private var of: SceneRun.Entry? = null; private val who = HashMap<Int, Who>(); private val one = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m = FloatArray(16); private val props = HashMap<String, Mesh>(); private var nextT = 0f; private var clock = 0f; private var offT = 0f
     val on get() = of != null
     private fun drop(gl: Boolean) { for (w in who.values) if (gl) w.a.release() else w.a.dropContext(); who.clear(); of = null; SceneRun.heads = emptyList() }
     fun release() { drop(true); props.values.forEach { it.release() }; props.clear() }
@@ -19,7 +19,7 @@ class SceneArt(private val ctx: Context) {
 
     fun update(dt: Float, camX: Float, camY: Float, month: Int) {
         val q = SceneRun.all.filter { hypot(it.e.at.x - camX, it.e.at.y - camY) < 150f }.minByOrNull { hypot(it.e.at.x - camX, it.e.at.y - camY) }
-        if (q !== of) { drop(true); of = q }; if (q == null) return; val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
+        val was = of; if (q !== was) { offT += dt; if (was == null || q == null && offT > 4f || q != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = q; offT = 0f } } else offT = 0f; if (of == null) return; @Suppress("NAME_SHADOWING") val q = of!!; val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
         for (p in e.people.take(most)) {
             val w = who[p.n] ?: run { if (nextT > 0f) null else { nextT = 0.15f; Who(Actor(ctx)).also { n -> val r = java.util.Random(p.seed); val d = if (p.anziano) Casting.Dress.RETIRED else if (e.kind == SceneKind.TOURIST && p.role == SceneEvent.Role.VICTIM) Casting.Dress.TOURIST else if (p.ragazzo) Casting.Dress.STUDENT else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER
                 n.a.want(Casting.look(r, p.woman, p.age, d, month, Settings.simple).encode()); n.x = p.x; n.y = p.y; n.yaw = p.yaw; who[p.n] = n } } } ?: continue

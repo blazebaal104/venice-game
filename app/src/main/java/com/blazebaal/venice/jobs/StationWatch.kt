@@ -29,9 +29,9 @@ object StationWatch {
 
     /** [hear]: who says what on the air, told once each */
     fun tick(dt: Float, world: WorldMap, x: Float, y: Float, hear: (String, String, PatrolRadio.Incident?) -> Unit) {
-        val rd = if (PoliceRun.on) PoliceRun.radio else null
+        val rd = Duty.air()
         listT -= dt; if (rd == null) { calls = emptyList(); if (listT <= 0f) { listT = 0.25f; dots = people(x, y) }; return }
-        rd.on = true; rd.busy = false; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f; ev.clear(); rd.update(dt, x, y, ev)
+        rd.on = true; rd.busy = Duty.desk == Desk.DISPATCH; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f; ev.clear(); rd.update(dt, x, y, ev)
         for (e in ev) if (e is PatrolRadio.Ev.Say && e.who != PatrolRadio.YOU) {
             // put to you by name: but you are in here, so it goes to the others, and nobody holds it against you
             if (e.incident?.asked == true && e.who == PatrolRadio.ROOM) { if (e.incident.state == PatrolRadio.State.OPEN) { say("Centrale", "Centrale a tutte le pattuglie: ${e.incident.text}.", e.incident, hear); ev2.clear(); rd.refuse(e.incident, ev2); for (q in ev2) if (q is PatrolRadio.Ev.Say && q.who != PatrolRadio.YOU) say(q.who, q.text, q.incident, hear) } }
@@ -52,6 +52,7 @@ object StationWatch {
         for (q in sailing) { val id = q[0].toRawBits(); val w = d[id]; val n = names[id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q[1], q[2], q[3], n, w?.hot == true, w?.what ?: Doing.What.FREE, false, id, "$n · ${(w?.what ?: Doing.What.FREE).label} · ${(abs(q[4]) * 3.6f).roundToInt()} km/h")) }
         for (q in indoor) { val w = d[q.id]; val n = names[q.id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q.x, q.y, 0f, n, false, w?.what ?: Doing.What.FREE, true, q.id, "$n · ${(w?.what ?: Doing.What.FREE).label} · dentro: ${q.where}")) }
         HeliOps.heli?.let { h -> l.add(Dot(What.HELI, h.x, h.y, h.yaw, "FALCO 1", true, more = "Falco 1 · ${hypot(h.vx, h.vy).let { (it * 3.6f).roundToInt() }} km/h, quota ${h.z.roundToInt()} m")) }
+        if (HeliOps.heli == null) Duty.falco?.let { h -> l.add(Dot(What.HELI, h[0], h[1], h[2], "FALCO 1", true, more = "Falco 1 · in volo, guidato dalla centrale")) }
         return l
     }
     /** out of the station: the way being looked for is forgotten */

@@ -47,7 +47,7 @@ object SceneRun {
     private fun owns(q: Entry) = q.owner == Others.me || q.owner !in Others.link.here
     private fun add(e: SceneEvent, owner: Int): Entry { val q = Entry(e, owner); book[e.id] = q; return q }
     private fun heard(from: Int, b: ByteArray) {
-        if (!PoliceRun.on && world == null) return
+        if (world == null) return
         for (one in String(b).split('\u001e')) { if (one.isEmpty()) continue; val id = one.substringBefore('\u001f'); val q = book[id]
             if (q == null) { val e = SceneEvent.unpack(one.toByteArray(), pts, ::spots) ?: continue; if (!e.ended) { val n = add(e, from); for (a in e.log) if (a.startsWith("take:")) a.substring(5).toIntOrNull()?.let { n.on.add(it) } } }
             else { q.owner = from; for (a in one.substringAfterLast('\u001f').split(',')) if (a.isNotEmpty()) did(q, a, false) } }
@@ -62,6 +62,7 @@ object SceneRun {
             "ill" -> if (p != null) { Events.post("QUALCUNO STA MALE", Events.WARN, "${p.looks.replaceFirstChar { it.uppercase() }} è crollat${if (p.woman) "a" else "o"} a terra: chiama i soccorsi", cooldownMs = 0); say("Aiuto! Un medico!", e.people.firstOrNull { it !== p && !e.gone(it) } ?: p) }
             "fled" -> if (p != null) { Events.post("SCAPPA!", Events.WARN, "${p.looks.replaceFirstChar { it.uppercase() }} si è mess${if (p.woman) "a" else "o"} a correre", cooldownMs = 0); if (q === mine && PoliceRun.run == null) PoliceRun.radio?.flee(e.at, p.looks.replaceFirstChar { it.uppercase() }) }
             "help" -> { Audio.event(Audio.EV_RADIO, 1f, at[0], at[1]); if (p != null) say(if (e.mood(p) == SceneEvent.Mood.DOWN) "Respira... Grazie." else "Grazie, mi serviva proprio un medico.", p) }
+            "caught" -> if (q === mine || PoliceRun.on) Events.post("PRESO!", Events.GOOD, "Falco 1 l'ha trovato, una pattuglia l'ha fermato", cooldownMs = 0)
             "arrest" -> { Audio.event(Audio.EV_CUFFS, 1f, at[0], at[1]); if (p != null) say(if (p.guilty) CAUGHT[n % CAUGHT.size] else "State sbagliando persona! Non ho fatto niente!", p) }
             "fine" -> if (p != null) say(if (p.guilty) "Va bene, va bene. Pago." else "Una multa? E per cosa?!", p); "go" -> if (p != null) say(if (p.guilty) "Ah. Bene. Allora... buona serata." else "Grazie. Buon lavoro.", p)
         }
@@ -73,12 +74,18 @@ object SceneRun {
     /** a call is yours: from the radio, or because the control room sends you */
     fun take(q: Entry) { if (mine != null && mine !== q) leave(mine!!); mine = q; did(q, "take:${Others.me}"); q.incident?.state = PatrolRadio.State.YOURS; GameState.jobWaypoint(q.e.at.cx, q.e.at.cy, "${q.e.title} · ${q.e.place}") }
     private fun leave(q: Entry) { if (mine === q) { mine = null; open = false; offer = false; busy = null; pick = -1; if (GameState.wpJob && PoliceRun.run == null) GameState.clearWaypoint() } }
+    // ---- from the control room (jobs/Duty)
+    /** you are sent to this one */ fun order(id: String) { val q = book[id] ?: return; Events.post("LA CENTRALE TI MANDA QUI", Events.INFO, "${q.e.title} · ${q.e.place}", cooldownMs = 0, life = 5000L); if (mine == null && PoliceRun.run == null && PoliceRun.on) take(q) }
+    /** somebody who watches has seen it coming */ fun warned(id: String, who: String) { val q = book[id] ?: return; if (owns(q)) did(q, "warn"); if (mine === q) { val t = if (q.e.twist == Twist.RUNS) "Attento, sta per scappare!" else if (q.e.twist == Twist.COLLAPSE) "Attento, qualcuno sta per sentirsi male!" else "Occhi aperti."; line = Line(who, t, System.currentTimeMillis() + 4500L, -1); Events.post("AVVISO DALLA CENTRALE", Events.WARN, t, cooldownMs = 0) } }
+    /** the archive has a name */ fun advise(id: String, a: String) { val q = book[id] ?: return; did(q, a) }
+    /** found by the helicopter, taken by a patrol */ fun caught(id: String) { val q = book[id] ?: return; q.e.people.firstOrNull { q.e.fled(it) }?.let { did(q, "caught:${it.n}") } }
+    fun hideout(x: Float, y: Float, seed: Long) = Hideout.of(pts, ::spots, x, y, seed)
     fun entry(i: PatrolRadio.Incident) = i.scene?.let { book[it.id] }
 
     /** once a frame, on the water and in a station. [free]: no chase, no stop, no big call; [afloat]: you are in your boat */
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context, afloat: Boolean, free: Boolean) {
-        val on = PoliceRun.on; if (on || Others.all("evs").isNotEmpty()) setup(w, c); val rd = if (on) PoliceRun.radio else null
-        if (!on && mine != null) leave(mine!!); if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; share(dt); return }
+        val on = PoliceRun.on || Duty.on; if (on || Others.all("evs").isNotEmpty()) setup(w, c); val rd = Duty.air()
+        if (!PoliceRun.on && mine != null) leave(mine!!); if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; share(dt); return }
         rd?.pace = 1f + 0.55f * (officers() - 1)
         val dead = ArrayList<String>()
         for (q in book.values) { val e = q.e; val i = q.incident; val d = hypot(e.at.cx - boat.x, e.at.cy - boat.y); q.near = d < SceneEvent.FAR
@@ -87,10 +94,10 @@ object SceneRun {
             q.incident?.let { x -> if (x.state == PatrolRadio.State.YOURS && mine !== q && !e.ended) take(q); if (x.state == PatrolRadio.State.TAKEN && !x.far && x.by != null && !e.did("npc:${x.by!!.n}")) did(q, "npc:${x.by!!.n}"); if (x.state == PatrolRadio.State.CLOSED && !e.ended && owns(q) && !x.far) did(q, "end:npc")
                 if (x.far && x.state != PatrolRadio.State.YOURS) { val o = q.on.firstOrNull { it != Others.me }; x.who = o?.let { StationWatch.names[it] } ?: ""; x.state = if (e.arrived) PatrolRadio.State.THERE else if (o != null || e.log.any { it.startsWith("npc:") }) PatrolRadio.State.TAKEN else PatrolRadio.State.OPEN } }
             for (p in e.people) if (e.did("fled:${p.n}")) q.ran[p.n] = (q.ran[p.n] ?: 0f) + dt
-            if (owns(q) && !e.ended) { val there = near(q, boat, afloat && on); for (a in e.tick(dt, there > 0 || e.log.any { it.startsWith("npc:") }, max(0, there - 1))) did(q, a) }
+            if (owns(q) && !e.ended) { val there = near(q, boat, afloat && PoliceRun.on); for (a in e.tick(dt, there > 0 || e.log.any { it.startsWith("npc:") }, max(0, there - 1))) did(q, a) }
             if (e.ended) { q.overT += dt; if (!q.paid) { q.paid = true; close(q, rd, boat) }; if (q.overT > (if (q.near) 14f else 4f)) dead.add(e.id) } }
         for (id in dead) { val q = book.remove(id) ?: continue; if (mine === q) leave(q) }
-        all = book.values.toList(); play(dt, boat, afloat && on && free); rd?.let { r -> if (r.caught != 0) { val k = r.caught; r.caught = 0; mine?.let { q -> q.e.people.firstOrNull { q.e.did("fled:${it.n}") }?.let { if (k > 0) did(q, "caught:${it.n}") } } } }
+        all = book.values.toList(); play(dt, boat, afloat && PoliceRun.on && free); rd?.let { r -> if (r.caught != 0) { val k = r.caught; r.caught = 0; mine?.let { q -> q.e.people.firstOrNull { q.e.did("fled:${it.n}") }?.let { if (k > 0) did(q, "caught:${it.n}") } } } }
         share(dt)
     }
     /** how many of the police are there */

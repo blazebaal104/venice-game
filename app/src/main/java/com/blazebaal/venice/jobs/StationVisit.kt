@@ -30,7 +30,7 @@ object StationVisit {
     // ---- what the page shows
     class Aim(val kind: String, val label: String, val spot: StationPlan.Spot?, val door: StationPlan.Door?, val who: StationCrew.Person?)
     @Volatile var aim: Aim? = null; private set
-    enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
+    enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** the desks of the control room: ui/DutyPage */ DUTY, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
     @Volatile var file = 0
     /** what was tapped on the lagoon: a dot's or a call's own key, "" nothing */ @Volatile var picked = ""
     /** which wall: 0 the lagoon, 1 the cameras; and what hangs on the board you are reading, null: the notices */ @Volatile var wall = 0; @Volatile var sheets: List<String>? = null; private set
@@ -74,6 +74,7 @@ object StationVisit {
     /** heads in the picture, from the renderer: x, y (0..1), the name, the words */ class Head(val x: Float, val y: Float, val name: String, val word: String); @Volatile var heads: List<Head> = emptyList()
     private fun mates(p: StationPlan, c: StationCrew, dt: Float) {
         if (!wired) { wired = true; Others.on("st") { from, b -> StationMates.unpack(b)?.let { (s, n) -> if (phase != Phase.OUT && s == Station.sites.indexOf(site)) mates.hear(from, n) else mates.gone(from) } }; Others.left { mates.gone(it) } }
+        val who = Others.all("who"); for (m in mates.all) if (m.signT > 3f && who[m.who]?.let { Doing.of(it).station.isEmpty() } == true) mates.gone(m.who)
         for (m in mates.all) m.name = StationWatch.names[m.who] ?: "Collega"; mates.update(dt); c.others = mates.bodies(); c.theirs = mates.all.mapNotNull { it.seat }.toSet()
         you.seat?.let { if (mates.taken(it, Others.me, true)) { you.stand(); Duty.leave(); say("Il posto è già occupato") } }
         wantSign?.let { wantSign = null; signN = it.ordinal; signC = (signC + 1) and 0xff; tellT = 0f; line = Line("Tu", it.word, System.currentTimeMillis() + 2200L); PoliceVoice.say(it.word, PoliceVoice.YOU, PoliceVoice.CALL) { null } }
@@ -169,7 +170,7 @@ object StationVisit {
 
     // ---------------------------------------------------------------- what is in front of you
     private fun target(p: StationPlan, c: StationCrew): Aim? {
-        if (you.seat != null) return Aim("stand", "ALZATI", null, null, null)
+        if (you.seat != null) return if (Duty.on) Aim("desk", "TORNA AL LAVORO", null, null, null) else Aim("stand", "ALZATI", null, null, null)
         var best: Aim? = null; var bs = 0f; val cy = cos(you.yaw); val sy = sin(you.yaw)
         fun score(x: Float, y: Float, reach: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); if (d > reach) return 0f; val f = if (d < 0.35f) 1f else (dx * cy + dy * sy) / d; return if (f < 0.78f) 0f else f * f * (1.35f - d / reach) }
         // nothing through a wall, a shut door or a pane: what is aimed at last is looked at once more, for whether one gets to it
@@ -177,7 +178,7 @@ object StationVisit {
         for (d in p.doors) if (d.open < 0.3f || d.main) put(score(d.mx, d.my, 1.55f)) { if (d.main) Aim("exit", "ESCI", null, d, null) else Aim("door", "APRI", null, d, null) }
         for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.6f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
         StationDeeds.target(p, { x, y, z, reach -> if (z.isNaN()) score(x, y, reach) else gaze(x, y, z, reach) }) { v, a -> put(v, a) }
-        for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
+        for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "disp" -> if (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false)) "" else "SIEDITI AL LAVORO"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
             if (s.kind == "seat" && (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false))) continue
             // the thing itself is behind the place where one stands to use it
             val k = if (s.kind == "seat" || s.kind == "cat") 0f else 0.55f; put(score(s.x + cos(s.a) * k, s.y + sin(s.a) * k, 1.75f) * (if (s.kind == "seat") 0.8f else 1f)) { Aim(s.kind, l, s, null, null) } }
@@ -193,6 +194,7 @@ object StationVisit {
     private fun act(a: Aim, p: StationPlan, c: StationCrew) {
         if (StationDeeds.act(a)) return
         when (a.kind) {
+            "desk" -> card = Card.DUTY
             "stand" -> { you.stand(); Audio.inRoom(StationSound.of("chair"), 0.25f) }
             "seat" -> { you.sit(a.spot!!); Audio.inRoom(StationSound.of("chair"), 0.3f) }
             "door" -> { ev.clear(); c.open(a.door!!, ev); for (e in ev) tell(e, p); ev.clear() }
@@ -201,6 +203,7 @@ object StationVisit {
             "water" -> { Audio.inRoom(StationSound.of("water"), 0.5f); say("Acqua fresca") }
             "bigmap", "cams" -> { wall = if (a.kind == "cams") 1 else 0; card = Card.SCREEN; Audio.ui() }
             "cat" -> catLife?.let { if (!it.stroking) { it.stroke(); petFrom = floatArrayOf(you.x, you.y, you.yaw, you.pitch); petNear = floatArrayOf(a.spot!!.x, a.spot.y, a.spot.z); say(of(StationTalk.CAT)) } }
+            "disp" -> card = Card.DUTY
             "white", "chart" -> { sheets = listOf(if (a.kind == "white") "lavagna" else "mappa_carta"); card = Card.BOARD }
             "board" -> { sheets = null; card = Card.BOARD; Audio.inRoom(StationSound.of("paper"), 0.4f) }
             "ticket" -> { ticket = (c.calling + 1 + c.people.count { it.here && it.role == StationCrew.Role.PUBLIC && it.told == 0 }) % 100; Audio.inRoom(StationSound.of("ticket"), 0.5f); say("Numero A $ticket. Adesso servono il ${c.calling}. Ma tu sei di casa: vai pure al banco.") }
@@ -231,6 +234,7 @@ object StationVisit {
         fun told(s: String) { line = Line(q.name, s, System.currentTimeMillis() + 1800L + s.length * 60L); c.air(q, 1.5f + s.length * 0.06f); PoliceVoice.say(s, voiceOf(q), PoliceVoice.CALL) { at } }
         told(d?.quiet?.let { of(it) } ?: of(StationTalk.OPERATOR))
         l.add(Choice("Che succede in giro?", "") { card = Card.NONE; val w = StationWatch.calls; val open = w.filter { it.state == 0 }; told(if (w.isEmpty()) StationTalk.CALM else if (open.isEmpty()) StationTalk.COVERED else StationTalk.WAITING_CALLS); if (w.isNotEmpty()) say(w.take(3).joinToString("  ·  ") { "${it.label}, ${it.place}" }) })
+        l.add(Choice("Lascia fare a me", "Prendi un posto in sala operativa") { card = Card.DUTY })
         if (duty) l.add(Choice("Dammi qualcosa da fare", "Scegli una missione") { missions(q, at) })
         l.add(Choice("Fammi vedere la mappa", "") { wall = 0; card = Card.SCREEN }); l.add(Choice("Ti lascio lavorare", "") { card = Card.NONE }); choices = l; card = Card.TALK
     }

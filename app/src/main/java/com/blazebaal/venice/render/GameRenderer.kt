@@ -412,7 +412,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val l=landmarks[i]
             val d=hypot(l.x-fx,l.y-fy)
             // the simple model of what the city's cameras see too, while they are watched
-            if(pass==0) l.lodM?.let { if (cams != null && CityCams.AT.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
+            if(pass==0) l.lodM?.let { if (cams != null && CityCams.eyes.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
                 if(stream(it,d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true }
             else l.fullM?.let { if(stream(it,d-l.r*0.5f<farAt+220f,d-l.r*0.5f<farAt+420f,!uploaded)) uploaded=true }
         }
@@ -2640,14 +2640,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the city's cameras (render/CityCams): in a frame of theirs the city is drawn from one of them, small, with its own chunks, instead of from a window
     private var cams: CityCams? = null; private var camsBroken = false; /** which one this frame, -1: none */ private var camShot = -1; private var camPose = FloatArray(6); private var camLow: Target? = null; private var camOff = 0f; private var camLast = false
     private var keptScene: Target? = null; private var keptRefl: Target? = null; private var keptLow: Target? = null; private var keptCity: TileStreamer? = null; private var keptDist = 0f; private var camNs = 0L
-    /** their page is open: they are the whole screen, the room isn't drawn */ private fun camPage() = cams != null && StationVisit.inside && StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1
+    /** their page is open: they are the whole screen, the room isn't drawn */ private fun camPage() = cams != null && StationVisit.inside && (StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1 || StationVisit.card == StationVisit.Card.DUTY && CityCams.pick == 6)
     private fun camTick(dt: Float, rawDt: Float) {
         camShot = -1; val p = rooms?.plan; val y = StationVisit.you; val s = p?.spots?.firstOrNull { it.kind == "cams" }; val room = s?.let { p.roomAt(it.x, it.y, 0.5f) }
         // one could see the screens: in their room, or in one that opens onto it, and looking that way
         val near = StationVisit.inside && !camsBroken && s != null && room != null && p.sees(y.room, room); val want = near && (camPage() || run { val dx = s!!.x - y.x; val dy = s.y - y.y; val d = hypot(dx, dy); d < 3f || (dx * cos(y.yaw) + dy * sin(y.yaw)) / d > 0.55f })
         if (!near) { camOff += dt; if (cams != null && (camOff > 12f || !StationVisit.on)) { cams?.release(); cams = null; camLow?.release(); camLow = null; rooms?.live(3, 0) }; return }; camOff = 0f
         val c = cams ?: CityCams(world, streamer.cache, Settings.simple || Settings.quality <= Settings.PERFORMANCE, lowRamDevice).also { cams = it }
-        c.city.uploadBudgetNs = 2_500_000L; c.city.keepFirst = if (CityCams.pick >= 0) CityCams.pick else c.laid; c.city.updateKept(2); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
+        c.city.uploadBudgetNs = 2_500_000L; c.city.keepFirst = if (CityCams.pick == 6) 0 else if (CityCams.pick >= 0) CityCams.pick else c.laid; c.city.updateKept(2); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
         // the windows and the cameras take turns: on a slow phone every frame could be a window's
         if (camPage()) { outLook = null; outPane = null; skyVP = null }
         if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot, remotes).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
@@ -2658,8 +2658,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         scene = c.scene(hdr); refl = if (Settings.simple) null else c.mirror(hdr); reflLow = camLow; streamer = c.city; drawDist = CityCams.RANGE; reflValid = false; camX = camPose[0]; camY = camPose[1]; camZ = camPose[2]; CityCams.fake?.let { remotes.clear(); remotes.addAll(it) }; resetState()
     }
     private fun camTook(vp: FloatArray, sc: Target) {
-        val c = cams!!; val n = net?.names; c.look(camShot, vp, if (net?.online == true || CityCams.fake != null) remotes else emptyList()) { id -> n?.get(id) ?: "Giocatore" }
+        val c = cams!!; val n = net?.names; c.look(camShot, vp, (if (net?.online == true || CityCams.fake != null) remotes else emptyList()) + camBoats()) { id -> if (id >= CityCams.NPC) "SEGNALATA" else n?.get(id) ?: "Giocatore" }
         c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure, DayCycle.night); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
+    }
+    /** the traffic's boats near this camera, the nearest eight: they can be tapped, and are looked for (jobs/Duty) */
+    private fun camBoats(): List<Pair<Int, FloatArray>> {
+        if (!com.blazebaal.venice.jobs.Duty.on) return emptyList(); val vs = moored?.catalog?.variants ?: return emptyList(); val cx = camPose[0]; val cy = camPose[1]; val a = camPose[3]; val l = ArrayList<Pair<Int, FloatArray>>(); val now = System.currentTimeMillis()
+        for (i in npcPoses.indices) { val p = npcPoses[i]; if (npcIds[i] >= 900000) continue; val dx = p[0] - cx; val dy = p[1] - cy; val d = hypot(dx, dy); if (d > 190f || (dx * cos(a) + dy * sin(a)) < d * 0.82f) continue; l.add((CityCams.NPC + npcIds[i]) to floatArrayOf(p[0], p[1], 0.1f, p[2], 0f, 0f, p[4], 0f, 0f, 0f)) }
+        l.sortBy { hypot(it.second[0] - cx, it.second[1] - cy) }; val near = l.take(8); val shot = camShot
+        if (shot in 0..5) CityCams.passing = CityCams.passing.filter { it.cam != shot && now - it.at < 25000L } + near.filter { hypot(it.second[0] - cx, it.second[1] - cy) < 130f }.map { q -> val i = npcIds.indexOf(q.first - CityCams.NPC); CityCams.Pass(q.first - CityCams.NPC, com.blazebaal.venice.core.BoatTypes.of(vs[npcPoses[i][3].toInt()].base), shot, now) }
+        return near
     }
     private fun camEnd() {
         val k = keptCity ?: return; camLow = reflLow; scene = keptScene; refl = keptRefl; reflLow = keptLow; streamer = k; drawDist = keptDist; keptCity = null; keptScene = null; keptRefl = null; keptLow = null; reflValid = false; previousCullYaw = Float.NaN; camShot = -1; resetState()
@@ -3704,14 +3712,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
         live.update(if (through) cityDt else if (paused) 0f else dt, camX, camY)
-        moored?.keep = if (cams != null) CityCams.AT else emptyList(); moored?.update(camX, camY, if (camShot >= 0) min(150f, mooredDist()) else mooredDist())
+        moored?.keep = if (cams != null) CityCams.eyes else emptyList(); moored?.update(camX, camY, if (camShot >= 0) min(150f, mooredDist()) else mooredDist())
         npcBoats?.let { nb ->
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             // the siren (police chase, ambulance on a run): the traffic gives way
             val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
             nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
-            nb.eyes = if (cams != null) CityCams.AT else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
+            nb.eyes = if (cams != null) CityCams.eyes else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
             val on = net?.online == true; nb.myId = if (on) net!!.myId else -1
             nb.input(boat.x, boat.y, boat.heading, boat.surge, if (on) remotes.filter { it.second[9] <= 0.5f }.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
@@ -3790,7 +3798,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else { police.release(); heli.release(); gunfight.release() }
         stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }
-        sceneSafe("update") { scenes.update(if (paused) 0f else sdt, camX, camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1); scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
+        sceneSafe("update") { scenes.update(if (paused) 0f else sdt, if (camShot >= 0) camPose[0] else camX, if (camShot >= 0) camPose[1] else camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1); scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
         police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
         if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
         fishSafe("update") { fishing.update(if (paused) 0f else dt, boatFrame(), BoatGarage.active, if (fishing.on) driverHelm()?.seat else null, if (fishing.on) jobLook() else "", boat.time, boat.waveAmp, fx) }
@@ -5152,7 +5160,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!w.test) { w.names = tie.names; w.sailing = if (n == null) emptyList() else remotes.filter { it.second[9] <= 0.5f }.map { (id, s) -> floatArrayOf(Float.fromBits(tie.who(id)), s[0], s[1], s[3], s[6]) }
         w.indoor = n?.indoors?.map { (id, q) -> com.blazebaal.venice.jobs.StationWatch.Indoor(tie.who(id), q.x, q.y, q.name) } ?: emptyList() }
         com.blazebaal.venice.core.Others.pump(); com.blazebaal.venice.jobs.Duty.presence()
-        sceneSafe("run") { com.blazebaal.venice.jobs.SceneRun.tick(frameDt, boat, world, ctx, !StationVisit.on, Controls.screen == Screen.NONE && !exploded && !police.feet && com.blazebaal.venice.jobs.PoliceRun.run == null && com.blazebaal.venice.jobs.PoliceRun.mission == null && com.blazebaal.venice.jobs.StationRun.dock == com.blazebaal.venice.jobs.StationRun.Dock.OFF) }
+        sceneSafe("run") { com.blazebaal.venice.jobs.SceneRun.tick(frameDt, boat, world, ctx, !StationVisit.on, Controls.screen == Screen.NONE && !exploded && !police.feet && com.blazebaal.venice.jobs.PoliceRun.run == null && com.blazebaal.venice.jobs.PoliceRun.mission == null && com.blazebaal.venice.jobs.StationRun.dock == com.blazebaal.venice.jobs.StationRun.Dock.OFF); com.blazebaal.venice.jobs.Duty.tick(frameDt, boat, world, ctx) }
     }
 
     /** Multiplayer, every frame: start or stop the link with the setting, send this boat, and take the others (and,
@@ -5266,8 +5274,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the other players' names over their boats: where each lands on the screen (0..1), for the HUD to draw */
     private fun publishTags(vp: FloatArray) {
         val n = net
-        if (n == null || remotes.isEmpty()) { if (GameState.tags.isNotEmpty()) GameState.tags = emptyList(); return }
-        val names = n.names; val out = ArrayList<GameState.Tag>(remotes.size)
+        val now = System.currentTimeMillis(); val marks = com.blazebaal.venice.jobs.Duty.marks.filter { now - it.at < 60000L }; if ((n == null || remotes.isEmpty()) && marks.isEmpty()) { if (GameState.tags.isNotEmpty()) GameState.tags = emptyList(); return }
+        val names = n?.names ?: emptyMap(); val out = ArrayList<GameState.Tag>(remotes.size)
         for ((id, s) in remotes) {
             if (id in remoteExploded) continue                     // his tag vanishes with the boat
             val d = hypot(s[0] - boat.x, s[1] - boat.y)
@@ -5279,6 +5287,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (nx < -1.1f || nx > 1.1f || ny < -1.1f || ny > 1.1f) continue
             out.add(GameState.Tag(nx * 0.5f + 0.5f, 0.5f - ny * 0.5f, names[id] ?: "Giocatore", d, s[9] > 0.5f))
         }
+        for (q in marks) { val z = 5f; val cw = vp[3] * q.x + vp[7] * q.y + vp[11] * z + vp[15]; if (cw < 0.5f) continue; val nx = (vp[0] * q.x + vp[4] * q.y + vp[8] * z + vp[12]) / cw; val ny = (vp[1] * q.x + vp[5] * q.y + vp[9] * z + vp[13]) / cw; if (abs(nx) < 1.1f && abs(ny) < 1.1f) out.add(GameState.Tag(nx * 0.5f + 0.5f, 0.5f - ny * 0.5f, q.text, hypot(q.x - boat.x, q.y - boat.y), false)) }
         GameState.tags = out
     }
 

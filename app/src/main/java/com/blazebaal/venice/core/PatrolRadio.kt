@@ -36,7 +36,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         /** there is a boat to go after (jobs/PoliceRun): the others happen as events, with somebody there */ val afloat get() = this in setOf(NOISE, WAVES, BREAKDOWN, DRIFT, LIGHTS, THEFT, STOLEN, POACHING, ROBBERY)
     }
     enum class State { OPEN, /** you said you are going */ YOURS, /** another patrol is on its way */ TAKEN, /** somebody is there */ THERE, CLOSED }
-    class Incident(val id: Int, val kind: Kind, val at: CallPoint, val text: String, /** asked of you by name */ val asked: Boolean, /** what is to be seen there, null: a boat to look for */ val scene: SceneEvent? = null, /** another player's phone keeps its clock */ val far: Boolean = false) { val label get() = scene?.title ?: kind.label; val urgency get() = scene?.let { Urgency.values()[it.kind.urgency] } ?: kind.urgency; @Volatile var state = State.OPEN; /** who is on it, when it is another player */ @Volatile var who = ""; var t = 0f; var by: Patrol? = null; var work = 0f; internal var asks = 0 }
+    class Incident(val id: Int, val kind: Kind, val at: CallPoint, val text: String, /** asked of you by name */ val asked: Boolean, /** what is to be seen there, null: a boat to look for */ val scene: SceneEvent? = null, /** another player's phone keeps its clock */ val far: Boolean = false) { val label get() = scene?.title ?: kind.label; val urgency get() = scene?.let { Urgency.values()[it.kind.urgency] } ?: kind.urgency; @Volatile var state = State.OPEN; /** the control room has it in hand: nobody takes it by himself, for a while */ @Volatile var hold = false; /** who is on it, when it is another player */ @Volatile var who = ""; var t = 0f; var by: Patrol? = null; var work = 0f; internal var asks = 0 }
     /** another patrol boat: it lives on the water, cruising from place to place until it takes something */
     class Patrol(val n: Int, val name: String, var x: Float, var y: Float) { var h = 0f; var v = 0f; @Volatile var route: FloatArray? = null; internal var seg = 0; var job: Incident? = null; internal var waiting = false; internal var rest = 0f; internal var lost = 0; val siren get() = job != null && job!!.state == State.TAKEN && job!!.urgency != Urgency.ROUTINE }
     sealed class Ev { /** [who] speaks on the air */ class Say(val who: String, val text: String, val incident: Incident?) : Ev(); class Standing(val by: Float, val why: String) : Ev(); class Gone(val incident: Incident) : Ev() }
@@ -101,7 +101,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         while (it.hasNext()) {
             val i = it.next(); i.t += dt; if (i.far && i.state != State.CLOSED) continue
             when (i.state) {
-                State.OPEN -> {
+                State.OPEN -> if (!i.hold || i.t > 75f) {
                     val wait = if (i.asked) 26f else if (i.urgency == Urgency.NOW) 14f else 16f
                     if (i.t > wait) {
                         if (i.asked && i.asks == 0 && on && !busy) { i.asks = 1; i.t = 12f; ev.add(Ev.Say(ROOM, "Pattuglia uno, mi ricevete? Serve qualcuno a ${i.at.name}.", i)) }
@@ -152,6 +152,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     private val later = ArrayList<Ev>()
     /** how much slower things happen, when there are others on duty whose own phones make them happen too */ var pace = 1f
     fun tell(who: String, text: String, i: Incident? = null) { later.add(Ev.Say(who, text, i)) }
+    /** the control room sends patrol [n] */ fun send(i: Incident, n: Int): Boolean { val p = patrols.firstOrNull { it.n == n } ?: return false; if (i.state != State.OPEN) return false; p.job?.let { j -> j.by = null; j.state = State.OPEN; j.t = 0f }; i.state = State.TAKEN; i.by = p; i.t = 0f; p.job = i; p.route = null; p.waiting = false; p.rest = 0f; p.lost = 0; later.add(Ev.Say(p.name, "ricevuto, andiamo noi.", i)); return true }
     fun rate(by: Float, why: String) { later.add(Ev.Standing(by, why)) }
     fun shut(i: Incident) { if (i.state == State.CLOSED) return; i.state = State.CLOSED; i.t = 0f; i.by?.let { it.job = null; it.rest = 6f; it.route = null }; later.add(Ev.Gone(i)) }
     /** another player's event, put on your list */

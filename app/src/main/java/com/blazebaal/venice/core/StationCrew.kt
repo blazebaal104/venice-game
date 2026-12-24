@@ -16,7 +16,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
         /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** round a receiver, a cup, a pen, a sheet */ val rh = around(0.020f); val rc = around(0.036f); val rp = pinch(0.006f); val rs = pinch(0.003f); val ls = pinch(0.003f); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
-        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
+        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; /** the desk they started at */ var home0: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
         /** what they say now, and since when */ @Volatile var says = ""; @Volatile var saidT = 0f; var told = 0
         val sitting get() = seat != null && !up && k > 0.5f; val moving get() = speed > 0.15f
@@ -44,7 +44,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         plan.spots.filter { it.kind == "seat" && open(it) }.let { l -> if (l.isNotEmpty()) for (i in 0 until (if (plan.id == "hq") 2 else 1)) { val s = l[(1 + i * 4 + rnd.nextInt(2)) % l.size]; if (people.none { it.seat === s }) add(Role.PUBLIC, rnd.nextBoolean(), 24 + rnd.nextInt(50)).place(s) } }
     }
     /** where they belong behind bars or a counter, null: anywhere */ fun behind(p: Person): StationPlan.Spot? = when (p.role) { Role.KEEPER -> plan.spot("keeper"); Role.HELD -> p.seat; else -> null }?.let { plan.window(it) }
-    private fun Person.place(s: StationPlan.Spot) { seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
+    private fun Person.place(s: StationPlan.Spot) { if (home0 == null) home0 = s; seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
     /** where the public may go: the hall by the street, no further */ private fun open(s: StationPlan.Spot) = plan.roomAt(s.x, s.y, 0.5f)?.name == "lobby"
     private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && (me.role != Role.PUBLIC || open(s)) && s !in theirs && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }
     /** beside or in front of a seat: where one stands before sitting down */
