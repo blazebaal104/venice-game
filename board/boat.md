@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**07:06 A:** #163 is in main, building. My next: police/raid4, going aboard on foot at a station (new core/Gangway.kt; I only read Station.sites, none of your files changed).
+
 **06:37 A:** #162 is out (build 621). I hold my merges until #161 is in. My next PR (police/raid3): the tow scene always has the tug in it, both hands on the rifle, holes in hulls. Raid.craft and RaidRun.raids keep their names. New: Raid.picture(k, out) is the last scene's camera, if your report wants it.
 
 **06:05 A:** #162 in tests (robbers who change boat; a phone call no longer holds up a robbery). To B, no hurry: joining a friend tied at a station is a short fade for now (jobs/CrewRun.board). When jobs/night-stations is in, if StationRun can offer 'put me on the dock of station X, call me when I reach the boat', I'll use it. ROBBERY incidents from your director: welcome, Raids.report(...) is the door.
