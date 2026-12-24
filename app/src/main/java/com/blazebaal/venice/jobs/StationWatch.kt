@@ -45,7 +45,7 @@ object StationWatch {
             calls = rd.incidents.filter { it.state != PatrolRadio.State.CLOSED }.map { i -> Call(i.label, i.at.name, when (i.state) { PatrolRadio.State.OPEN -> 0; PatrolRadio.State.TAKEN -> 1; PatrolRadio.State.THERE -> 2; else -> 3 }, i.at.cx, i.at.cy, i.who.ifEmpty { i.by?.let { "P${it.n}" } ?: if (i.state == PatrolRadio.State.YOURS) "TU" else "" }, i.t, i.urgency == PatrolRadio.Urgency.NOW, i) } + raids() }
     }
     /** the robberies everybody in the room plays (core/net/Raids), where their boat is by now */
-    private fun raids(): List<Call> = RaidRun.raids?.cases?.toList()?.mapNotNull { k -> val i = k.inc ?: return@mapNotNull null; if (k.over || k.raid?.stage == Raid.Stage.CLOSED) null else { val b = k.raid?.r?.firstOrNull { !it.police }?.boat; val n = k.officers.size
+    private fun raids(): List<Call> = RaidRun.raids?.cases?.toList()?.mapNotNull { k -> val i = k.inc ?: return@mapNotNull null; if (k.over || k.raid?.stage == Raid.Stage.CLOSED) null else { val b = k.raid?.craft?.firstOrNull { !it.police }?.boat; val n = k.officers.size
         Call(if ((k.raid?.stage ?: Raid.Stage.LOADING) >= Raid.Stage.STOPPED) "Rapinatori fermati" else "Rapina in corso", i.place, if (n == 0) 0 else 2, b?.x ?: i.x, b?.y ?: i.y, if (n == 0) "" else if (n == 1) "1 agente" else "$n agenti", ((com.blazebaal.venice.core.net.Wire.now() - i.since) / 1000.0).toFloat(), true) } } ?: emptyList()
     private fun say(who: String, text: String, i: PatrolRadio.Incident?, hear: (String, String, PatrolRadio.Incident?) -> Unit) { said = (said + Said(who, text, com.blazebaal.venice.render.DayCycle.hour)).takeLast(12); hear(who, text, i) }
     /** the players, you among them, each with what he does; the helicopter while there is one */
