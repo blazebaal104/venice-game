@@ -183,7 +183,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     private fun give(p: Person, arms: Boolean) {
         if (p === me) {
             val wanted = needCrane && (loading || handJobs.isEmpty())
-            if (wanted && !p.levers) { route(p, 3.50f, if (side > 0f) -0.90f else 0.90f); p.plan.add(Step(K.LEVERS)) }
+            if (wanted && !p.levers) { route(p, 3.50f, if (side > 0f) -0.72f else 0.72f); p.plan.add(Step(K.LEVERS)) }
             else if (!wanted && (p.levers || meAway)) { p.levers = false; if (hypot(p.x - HELM_X, p.q) > 0.06f) route(p, HELM_X, 0f) }
             return
         }
@@ -369,14 +369,14 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             }
             p.levers -> {
                 // the left hand on the slew or the boom lever, the right on the beams' or the rope's: whichever is moving
-                val lv = crane.levers; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.05f
+                val lv = crane.levers; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.14f
                 // facing port the bow is on the right: the pair nearer the stern is the left hand's
                 val left = if (abs(lv[1]) > abs(lv[0]) + 0.05f) 1 else if (abs(lv[0]) > abs(lv[1]) + 0.05f) 0 else hl; hl = left
                 val right = if (abs(lv[2]) > abs(lv[3]) + 0.05f) 2 else if (abs(lv[3]) > abs(lv[2]) + 0.05f) 3 else hr; hr = right
                 hx[0] += (LEVER_X[left] - hx[0]) * min(1f, dt * 8f); hx[1] += (LEVER_X[right] - hx[1]) * min(1f, dt * 8f)
                 val al = lv[left] * TILT; val ar = lv[right] * TILT
-                a.left = grip(a.left, hx[0], (LEVER_Y - 0.125f * sin(al)) * side, LEVER_Z + 0.125f * cos(al), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
-                a.right = grip(a.right, hx[1], (LEVER_Y - 0.125f * sin(ar)) * side, LEVER_Z + 0.125f * cos(ar), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
+                a.left = grip(a.left, hx[0], (LEVER_Y - 0.125f * sin(al)) * side, LEVER_Z + 0.125f * cos(al), 1f, 0f, -0.35f * side, 0.94f, lx, lq, 0.45f, 0.012f, Grip.Kind.PINCH)
+                a.right = grip(a.right, hx[1], (LEVER_Y - 0.125f * sin(ar)) * side, LEVER_Z + 0.125f * cos(ar), 1f, 0f, -0.35f * side, 0.94f, -lx, -lq, 0.45f, 0.012f, Grip.Kind.PINCH)
             }
             st != null && (p.steadying || p.stoop >= stoopFor(st) - 0.25f) && (where[st] == 3 && hung[2] < quayZ + 0.9f || where[st] == 0) -> {
                 p.steadying = true; val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f; p.stoop += ((1.0f - (zz - z)) / 0.75f).coerceIn(0f, 0.95f).let { it - p.stoop } * min(1f, dt * 5f); a.bend = p.stoop
