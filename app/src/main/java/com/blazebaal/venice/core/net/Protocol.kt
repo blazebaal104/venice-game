@@ -19,6 +19,7 @@
 //  6 INSIDE  u8 kind (0 out again), f32 x, f32 y,     16 FULL    (the room has no seat left)  17 NAMES u8 n, (u8 id, utf)
 //  7 TRAFFIC u8 n, n x note                           19 TRAFFIC u8 n, n x (u8 player who has it, 0 nobody, note)
 //            (note: u16 boat, u8 op, f64 stamp, 4 x f32: core/NpcRunner TrafficNote)   20 ODD u8 how many here have another traffic
+//  8 POST, 21 MAIL, 22 CASTED, 23 ACK, 24 ALL: the room's post, messages that arrive once and in order, and what lies on the shelf (core/net/Post)
 //            utf building                             18 INSIDE  u8 n, n x (u8 id, u8 kind, f32 x, f32 y, utf building)
 //
 // Inside a building (a workshop, a police station, the boat dealer) a player has no boat in the lagoon: he sends INSIDE
@@ -40,7 +41,7 @@ object Protocol {
     const val WELCOME = 10; const val PONG = 11; const val SNAP = 12; const val NPCS_OUT = 13; const val HOST = 14; const val LEFT = 15
     const val FULL = 16; const val NAMES = 17; const val INSIDE_OUT = 18; const val TRAFFIC_OUT = 19; const val ODD = 20
     /** what a HELLO says after the name, one bit each; rooms and phones that don't know it never read so far: 1, INSIDE_OUT is understood */
-    const val KNOWS_INSIDE = 1; /** 2: this phone's traffic is a timetable, which one follows (u16) */ const val KNOWS_TRAFFIC = 2
+    const val KNOWS_INSIDE = 1; /** 2: this phone's traffic is a timetable, which one follows (u16) */ const val KNOWS_TRAFFIC = 2; /** 4: it takes the room's post (core/net/Post), and says who it is for it */ const val KNOWS_POST = 4
     /** the kinds of building one can be inside of; 0: none */
     const val WORKSHOP = 1; const val POLICE = 2; const val DEALER = 3
     /** a player's boat: x, y, z, heading, pitch, roll, speed (m/s), trim (0..1), throttle (-1..1), flags */
@@ -48,7 +49,7 @@ object Protocol {
 
     private inline fun build(f: DataOutputStream.() -> Unit): ByteArray { val b = ByteArrayOutputStream(64); DataOutputStream(b).f(); return b.toByteArray() }
 
-    fun hello(name: String, traffic: Int = 0) = build { writeByte(HELLO); writeByte(VERSION); writeUTF(wire(name)); writeByte(KNOWS_INSIDE + (if (traffic > 0) KNOWS_TRAFFIC else 0)); if (traffic > 0) writeShort(traffic) }
+    fun hello(name: String, traffic: Int = 0, post: Post? = null) = build { writeByte(HELLO); writeByte(VERSION); writeUTF(wire(name)); writeByte(KNOWS_INSIDE + (if (traffic > 0) KNOWS_TRAFFIC else 0) + (if (post != null) KNOWS_POST else 0)); if (traffic > 0) writeShort(traffic); post?.hello(this) }
     fun traffic(l: List<TrafficNote>) = build { val n = minOf(l.size, 140); writeByte(TRAFFIC); writeByte(n); for (i in 0 until n) { val e = l[i]; writeShort(e.id); writeByte(e.op); writeDouble(e.stamp); writeFloat(e.a); writeFloat(e.b); writeFloat(e.c); writeFloat(e.d) } }
     /** inside [name], whose door is at [x], [y]; kind 0: out again */
     fun inside(kind: Int, x: Float, y: Float, name: String) = build { writeByte(INSIDE); writeByte(kind); writeFloat(x); writeFloat(y); writeUTF(name.take(40)) }

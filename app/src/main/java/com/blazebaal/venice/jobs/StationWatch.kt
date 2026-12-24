@@ -12,7 +12,7 @@ import kotlin.math.*
 object StationWatch {
     enum class What { /** a patrol of the shift that nobody plays */ PATROL, YOU, HELI, PLAYER }
     /** [id]: a player's number, a patrol's; [more]: what a tap on it tells */
-    class Dot(val what: What, val x: Float, val y: Float, val h: Float, val label: String, val hot: Boolean, val doing: Doing.What = Doing.What.POLICE, val inside: Boolean = false, val id: Int = -1, val more: String = "")
+    class Dot(val what: What, val x: Float, val y: Float, val h: Float, val label: String, val hot: Boolean, val doing: Doing.What = Doing.What.POLICE, val inside: Boolean = false, val id: Int = 0, val more: String = "")
     /** [state]: 0 waiting, 1 on their way, 2 there, 3 yours */
     class Call(val label: String, val place: String, val state: Int, val x: Float, val y: Float, val by: String, val secs: Float, val grave: Boolean, val of: PatrolRadio.Incident? = null)
     class Said(val who: String, val text: String, val hour: Float)
@@ -23,7 +23,7 @@ object StationWatch {
     private var exec: java.util.concurrent.ExecutorService? = null; private var way: Future<FloatArray?>? = null; private var planner: RoutePlanner? = null
     private val ev = ArrayList<PatrolRadio.Ev>(); private val ev2 = ArrayList<PatrolRadio.Ev>(); private var listT = 0f
     /** the self-test shows its own players */ @Volatile var test = false
-    /** the others on the water, from the renderer: number, x, y, heading, speed (m/s) */ @Volatile var sailing: List<FloatArray> = emptyList()
+    /** the others on the water, from the renderer: number (its bits), x, y, heading, speed (m/s) */ @Volatile var sailing: List<FloatArray> = emptyList()
     /** who is indoors: number, x, y, the building */ class Indoor(val id: Int, val x: Float, val y: Float, val where: String); @Volatile var indoor: List<Indoor> = emptyList()
     @Volatile var names: Map<Int, String> = emptyMap()
 
@@ -49,7 +49,7 @@ object StationWatch {
     private fun people(x: Float, y: Float): List<Dot> {
         val l = ArrayList<Dot>(); val d = Others.all("who").mapValues { Doing.of(it.value) }; val duty = Doing.job(JobBook.active)
         l.add(Dot(What.YOU, x, y, 0f, "TU", false, duty, true, Others.me, "Tu · ${duty.label} · in stazione"))
-        for (q in sailing) { val id = q[0].toInt(); val w = d[id]; val n = names[id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q[1], q[2], q[3], n, w?.hot == true, w?.what ?: Doing.What.FREE, false, id, "$n · ${(w?.what ?: Doing.What.FREE).label} · ${(abs(q[4]) * 3.6f).roundToInt()} km/h")) }
+        for (q in sailing) { val id = q[0].toRawBits(); val w = d[id]; val n = names[id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q[1], q[2], q[3], n, w?.hot == true, w?.what ?: Doing.What.FREE, false, id, "$n · ${(w?.what ?: Doing.What.FREE).label} · ${(abs(q[4]) * 3.6f).roundToInt()} km/h")) }
         for (q in indoor) { val w = d[q.id]; val n = names[q.id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q.x, q.y, 0f, n, false, w?.what ?: Doing.What.FREE, true, q.id, "$n · ${(w?.what ?: Doing.What.FREE).label} · dentro: ${q.where}")) }
         HeliOps.heli?.let { h -> l.add(Dot(What.HELI, h.x, h.y, h.yaw, "FALCO 1", true, more = "Falco 1 · ${hypot(h.vx, h.vy).let { (it * 3.6f).roundToInt() }} km/h, quota ${h.z.roundToInt()} m")) }
         return l
