@@ -35,7 +35,7 @@ object CrewRun {
         if (tapAsk != 0) { val w = tapAsk; tapAsk = 0; val c = Wire.of(w); if (c != null) { q.ask(w); Events.post("RICHIESTA INVIATA", Events.INFO, "aspetta che ${c.name} risponda", cooldownMs = 0) } }
         if (tapBack) { tapBack = false; q.back() }
         val a = q.asks.firstOrNull(); knock = if (a == null) "" else Wire.of(a.who)?.name ?: "Un collega"; knockT = if (a == null) 0f else ((Wire.now() - a.at) / (Crews.ASK_S * 1000)).toFloat()
-        if (tapYes || tapNo) { val y = tapYes && on; tapYes = false; tapNo = false; if (a != null) { q.reply(a, y, Wire.sign, "polizia"); if (y) Events.post("BENVENUTO A BORDO", Events.GOOD, knock, cooldownMs = 0) } }
+        if (tapYes || tapNo) { val y = tapYes && on && !GameState.wrecked && !riding; tapYes = false; tapNo = false; if (a != null) { q.reply(a, y, Wire.sign, "polizia"); if (y) Events.post("BENVENUTO A BORDO", Events.GOOD, knock, cooldownMs = 0) } }
         if (!on && waiting <= 0f && (q.state == Crews.State.SEATED || q.own.isNotEmpty())) off(q, boat, false)
         for (e in q.tick(dt) { w -> Wire.of(w) != null }) when (e) {
             is Crews.Ev.Asked -> { val n = Wire.of(e.who)?.name ?: "Un collega"; if (!on) q.asks.firstOrNull { it.who == e.who }?.let { q.reply(it, false, "", "") } else { Audio.event(Audio.EV_RADIO, 1f); Events.post("$n CHIEDE DI SALIRE".uppercase(), Events.INFO, "accetta o rifiuta", cooldownMs = 0) } }
