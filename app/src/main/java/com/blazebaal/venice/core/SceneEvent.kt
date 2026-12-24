@@ -71,7 +71,10 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
     private val done = LinkedHashSet<String>(); val log: List<String> get() = synchronized(done) { done.toList() }
     /** seconds since somebody came, and since it was called in */ var t = 0f; var age = 0f
     fun did(a: String) = synchronized(done) { a in done }
-    /** true: that was new */ fun apply(a: String): Boolean = synchronized(done) { !ended && done.add(a) || a.startsWith("end:") && done.add(a) }
+    /** a story remembers how the police did last time (its stars), 0: nothing to remember. Badly, or with a scrape: they are on their guard; without a mistake: people trust you */ val past get() = synchronized(done) { done.firstOrNull { it.startsWith("past:") } }?.substring(5)?.toIntOrNull() ?: 0
+    /** ... and says so */ val before get() = when (past) { 0, 4 -> ""; in 1..2 -> "L'ultima volta è andata male: ora sanno che li cerchi e non collaborano."; 3 -> "L'ultima volta ti è sfuggito qualcosa: stavolta stanno in guardia."; else -> "L'ultima volta hai fatto tutto bene: qui la gente si fida di te." }
+    /** true: that was new */ fun apply(a: String): Boolean { if (!put(a)) return false; if (a.startsWith("past:")) for (p in people) p.balks = if (past in 1..3) p.guilty else if (past >= 5) false else p.balks; return true }
+    private fun put(a: String): Boolean = synchronized(done) { !ended && done.add(a) || a.startsWith("end:") && done.add(a) }
     val arrived get() = did("arrive"); val ended get() = done.any { it.startsWith("end:") }; val how get() = done.firstOrNull { it.startsWith("end:") }?.substring(4) ?: ""
     fun hand(p: Person): Hand? = when { did("arrest:${p.n}") -> Hand.ARREST; did("fine:${p.n}") -> Hand.FINE; did("go:${p.n}") -> Hand.GO; else -> null }
     /** which reason the ticket has, -1 none written */ fun ticket(p: Person) = synchronized(done) { done.firstOrNull { it.startsWith("ticket:${p.n}.") } }?.substringAfter('.')?.toIntOrNull() ?: -1
