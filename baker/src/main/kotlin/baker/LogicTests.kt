@@ -1160,13 +1160,25 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     voiceTests(assets) { n, f -> test(n, f) }
     armedTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
-    stationTests(assets, world) { n, f -> test(n, f) }
+    stationTests(assets, world) { n, f -> test(n, f) }; policeFleetTests(assets) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
     postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    raidTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    rifleTest(assets, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    berthTests(world, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    gangwayTest({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    towTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    callTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    changeTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    arrestTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    hopTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    barrierTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     stationRoomTests(assets) { n, f -> test(n, f) }
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
+    run { val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops; sceneTests(assets, world, SceneGround.places(CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) })) { n, f -> test(n) { Ground.reset(); Ground.stops = stops; Ground.world = world; try { f() } finally { Ground.world = null; Ground.stops = emptyList(); Ground.reset() } } } }
     landingTests(assets) { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
@@ -3165,6 +3177,22 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         }
         check(worst < 0.03f) { "a planted foot moves at $worst m/s ($most)" }
         "$steps steps, a planted foot moves at most %.1f mm/s".format(worst * 1000f)
+    }
+    test("person: legs walk as recorded legs do: straight enough to stand on, bent to swing, never backwards or longer than they are, one step at a time on stairs") {
+        val ids = File(assets, "characters").list()!!.filter { it.endsWith(".chr") && !it.contains("far") }.sorted().map { it.removeSuffix(".chr") }; var stand = 0f; var hold = 0f; var least = 999f; var frames = 0; val dt = 1f / 60f
+        for (id in ids) for (stairs in listOf(false, true)) { val r = rig(id); if (!r.ok) continue; val b = BodyPose(r); val a = Act(); val far = if (stairs) 0.7f else 1.25f; var x = 0f; val fl = { u: Float, _: Float -> if (u < 1.6f) 0f else min(5f, kotlin.math.floor((u - 1.6f) / 0.30f) + 1f) * 0.17f }; if (stairs) a.ground = fl
+            val swung = floatArrayOf(0f, 0f); val h = FloatArray(3); val k = FloatArray(3); val f = FloatArray(3); val was = arrayOf(FloatArray(3), FloatArray(3)); val at = intArrayOf(-9, -9)
+            for (n in 0 until 420) { val t = n * dt; val v = if (t < 0.8f || t > 5.6f) 0f else min(far, (t - 0.8f) * 1.8f); x += v * dt; a.x = x; a.z = if (stairs) fl(x, 0f) else 0f; b.update(a, dt, 1f); frames++
+                for (i in 0..1) { b.joint(r.thigh[i], h); b.joint(r.calf[i], k); b.joint(r.foot[i], f); val u = FloatArray(3) { k[it] - h[it] }; val w = FloatArray(3) { f[it] - k[it] }; val lu = kotlin.math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); val lw = kotlin.math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
+                    check(abs(lu - r.thighLen[i]) < 0.004f && abs(lw - r.calfLen[i]) < 0.004f) { "$id: a leg changes length at $t" }
+                    val bend = kotlin.math.acos(((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / lu / lw).coerceIn(-1f, 1f)) * 57.3f
+                    // (forwards is +x here: the knee in front of the line from hip to ankle)
+                    val q = (k[2] - h[2]) / (f[2] - h[2]); check(bend < 12f || k[0] > h[0] + (f[0] - h[0]) * q - 0.005f) { "$id: a knee bends backwards at $t" }
+                    if (t > 0.3f && t < 0.7f) stand = max(stand, bend); if (System.getenv("DBG") != null && !stairs && t in 2.5f..5f && b.planted(i) && abs(f[0] - h[0]) < 0.10f && bend > 30f) println("$id $t leg $i bend $bend ${f[0] - h[0]} hip ${h[2]} foot ${f[2]}"); if (t in 2.5f..5f && !stairs) { if (b.planted(i) && abs(f[0] - h[0]) < 0.10f) hold = max(hold, bend); swung[i] = max(swung[i], bend) }
+                    if (stairs && b.planted(i)) { if (at[i] >= 0 && n - at[i] > 3 && t in 2.6f..3.6f) check(abs(f[2] - was[i][2]) < 0.44f) { "$id: ${f[2] - was[i][2]} m up in one step" }; f.copyInto(was[i]); at[i] = n } } }
+            if (!stairs) { least = min(least, min(swung[0], swung[1])) } }
+        check(stand < 45f && hold < 38f && least > 40f) { "standing $stand, over the foot $hold, swinging $least degrees" }
+        "${ids.size} people, $frames frames: standing up to %.0f degrees, over the foot up to %.0f, swinging at least %.0f".format(stand, hold, least)
     }
     test("person: hands are on what they hold, wrists stay human, every finger touches and none goes in") {
         var off = 0f; var flex = 0f; var side = 0f; var inside = 0f; var air = 0f

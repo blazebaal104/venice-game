@@ -165,7 +165,10 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
 
     private var thr = 0f
     private var goal = 0f
+    /** a bow lifts when the throttle opens, it doesn't rear up */
+    private fun calm() { boat.pitch = boat.pitch.coerceIn(-0.10f, 0.14f) }
     private fun sail(dt: Float, steps: Int, ev: MutableList<Ev>) {
+        calm()
         val b = boat
         val chased = phase == Phase.FLEE
         b.others = if (phase == Phase.DONE || phase == Phase.LEAVE) emptyList() else policeL; pilot.extra = b.others

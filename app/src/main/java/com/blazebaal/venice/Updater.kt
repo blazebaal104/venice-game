@@ -81,7 +81,7 @@ object Updater {
     private fun offer(act: Activity, r: Remote, mine: Int) {
         val mb = r.size / 1048576
         val msg = StringBuilder("È disponibile la build ${r.build} (hai la $mine).\n\nDownload: $mb MB")
-        if (r.notes.isNotEmpty()) msg.append("\n\nNovità:\n").append(r.notes.take(600))
+        if (r.notes.isNotEmpty()) msg.append("\n\nNovità:\n").append(r.notes.replace("**", "").substringBefore("\n---").trim().take(900))
         AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Nuovo aggiornamento")
             .setMessage(msg)

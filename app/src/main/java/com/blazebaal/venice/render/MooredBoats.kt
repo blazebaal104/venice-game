@@ -252,7 +252,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val near = ArrayList<FloatArray>()
     /** the boats at the police stations (core/Station) */
     private var kept: IntArray? = null
-    private var atStations: List<FloatArray>? = null; private var onDuty = false
+    private var atStations: List<FloatArray>? = null; private var onDuty = false; private var usedWas: BooleanArray? = null
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
     private val model = FloatArray(16)
     private val paint = FloatArray(24)
@@ -342,7 +342,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
         for (b in parade) near.add(b)
-        val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep) { onDuty = duty; kept = Station.keep; atStations = Station.moored(catalog, duty) }
+        val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep || usedWas !== Station.used) { onDuty = duty; usedWas = Station.used; kept = Station.keep; atStations = Station.moored(catalog, duty) }
         atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()
@@ -377,7 +377,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
-            if (hiddenId >= 0 && bi >= near.size && trafficIdsNow.getOrElse(bi - near.size) { -1 } == hiddenId) continue
+            if (bi >= near.size) { val tid = trafficIdsNow.getOrElse(bi - near.size) { -1 }; if (hiddenId >= 0 && tid == hiddenId || tid >= 990100) continue }        // (drawn by their own scenes: render/PoliceScene, render/RaidScene)
             val under = b.size > 4                     // under way (NPC traffic), not tied up
             val ddx = b[0] - cx; val ddy = b[1] - cy
             val d2 = ddx * ddx + ddy * ddy
@@ -430,7 +430,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair),
             // dissolving in at their own distance instead of appearing on deck whole
             val folk = if (reflection) 180f else 180f * min(zoom, 2.4f)
-            if (under && b.size > 6 && d < folk) {
+            val fid = if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1
+            if (under && b.size > 6 && d < folk && fid !in bodied) {
                 glUniform1f(ditherLoc, 0f)
                 glUniform1f(fadeLoc, folk); lastFade = folk
                 val nr = b[5].toInt()
@@ -438,8 +439,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                     val o = 6 + k * NpcBoats.RIDER_F
                     if (o + NpcBoats.RIDER_F > b.size) break
                     val mesh = meshSoon(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
+                    val own = if (fid in 0 until 990000) personPaint?.invoke(fid, k, v) else null
                     for (j in 0 until 4) {
-                        val c = b[o + 5 + j].toInt(); val q = j * 4
+                        val c = own?.get(j) ?: b[o + 5 + j].toInt(); val q = j * 4
                         paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
                     }
                     glUniform4fv(loc, 6, paint, 0)
@@ -459,6 +461,10 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (dentSet) { p.i("uDentN", 0); dentSet = false }
     }
     private var trafficIdsNow: List<Int> = emptyList()
+    /** the traffic's boats whose people have real bodies just now (render/NearFolk) */ var bodied: Set<Int> = emptySet()
+    /** the colours of person k aboard boat number id (jobs/NpcPeople): the same somebody from far and near */ var personPaint: ((Int, Int, BoatCatalog.Variant) -> IntArray?)? = null
+    /** the frame of a boat of the traffic, as it is drawn: heave, trim and all */
+    fun frameOf(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float, out: FloatArray) { pose(b, v, time, amp); model.copyInto(out) }
 
     private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
     private fun srgb(c: Int): Float = (c / 255f).pow(2.2f)
@@ -535,5 +541,5 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         model[12] = x; model[13] = y; model[14] = z; model[15] = 1f
     }
 
-    companion object { const val MAX_KITS = 64 }
+    companion object { const val MAX_KITS = 64; /** how far the hulls of the traffic are drawn (set by the renderer): no light of a boat is shown further away than that */ var SEEN_M = 410f }
 }

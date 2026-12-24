@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, json
-          m = re.search(r'\[jobs(?::([a-z,]+))?\]', os.environ['MSG']); al = ['menu', 'small', 'taxi', 'pesca', 'traghetto', 'polizia', 'armati', 'stazioni', 'camere', 'stanze', 'traffico', 'barche', 'ambulanza', 'merci']; extra = ['prova', 'confronto']   # only when asked for: the player's performance test; the renderer's savings on and off
+          m = re.search(r'\[jobs(?::([a-z,]+))?\]', os.environ['MSG']); al = ['menu', 'small', 'taxi', 'pesca', 'traghetto', 'polizia', 'armati', 'rapina', 'stazioni', 'camere', 'stanze', 'traffico', 'barche', 'ambulanza', 'merci']; extra = ['volanti', 'eventi', 'sala', 'insieme', 'prova', 'confronto']   # only when asked for: the player's performance test; the renderer's savings on and off
           want = [p for p in (m.group(1).split(',') if m and m.group(1) else al) if p in al + extra]
           print('parts=' + json.dumps([{'part': 'menu' if p == 'small' else p, 'name': p, 'density': 320 if p == 'small' else 240, 'skin': '720x1600' if p == 'small' else '540x1170'} for p in want]))
           PY

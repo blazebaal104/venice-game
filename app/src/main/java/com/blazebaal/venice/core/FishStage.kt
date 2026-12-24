@@ -19,7 +19,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         /** the rod's seat above the floor when held, the reel's axis under it, and the handle's knob from that axis */
         private const val HOLD = 1.11f; const val REEL_Z = -0.076f; const val CRANK_X = -0.020f; const val CRANK_R = 0.050f; /** the handle is on the right: the left hand holds the rod */ const val CRANK_Y = -0.068f
         /** the rod as it is held while nothing happens (the recording's own first frame): up, to the left, ahead, and the right hand's place above the reel */
-        private const val STANCE_E = 1.015f; private const val AHEAD = 0.31f; private const val LEFTW = 0.34f; private const val LEFT0 = -0.01f; private const val FORE = 0.13f; /** the belly of the figure that was recorded */ const val SLIM = 0.100f; private const val HIGH = 0.72f; private const val ICE_GAP = 0.66f; private const val KNEEL_DOWN = 1.75f; private const val KNEEL_UP = 1.85f; private val LEANS = floatArrayOf(-0.46f, -0.34f, 0.36f, 0.48f); /** shorter than this it goes in one hand (m) */ const val SMALL = 0.17f; /** the net folded in: from the hand to the hoop's middle */ const val REST_L = 0.75f
+        private const val STANCE_E = 1.015f; private const val AHEAD = 0.31f; private const val LEFTW = 0.34f; private const val LEFT0 = -0.01f; private const val FORE = 0.13f; /** the belly of the figure that was recorded */ const val SLIM = 0.088f; private const val HIGH = 0.72f; private const val ICE_GAP = 0.66f; private const val KNEEL_DOWN = 1.75f; private const val KNEEL_UP = 1.85f; private val LEANS = floatArrayOf(-0.46f, -0.34f, 0.36f, 0.48f); /** shorter than this it goes in one hand (m) */ const val SMALL = 0.17f; /** the net folded in: from the hand to the hoop's middle */ const val REST_L = 0.75f
     }
     /** the seat you get up from (x, y, z) */
     val seat = floatArrayOf(-1.1f, 0f, 0.5f)
@@ -309,8 +309,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     /** the right hand to the jacket's pocket and back up with a bait between two fingers, from [a] on */
     private fun box(t: Float, a: Float) {
         if (t < a || t > a + 1.9f) return
-        val k = bump(t, a, a + 0.6f, a + 1.05f, a + 1.8f); val b = pocket; put(b, 0.11f, -0.235f, 0.93f)
-        put(q, 0.38f, -0.16f, 1.20f)
+        val k = bump(t, a, a + 0.6f, a + 1.05f, a + 1.8f); val b = pocket; put(b, 0.11f + 0.4f * room, -0.235f - 0.45f * room, 0.93f)
+        put(q, 0.38f + 0.4f * room, -0.16f, 1.20f)
         val dig = 0.012f * sin((t - a) * 26f) * bump(t, a + 0.6f, a + 0.7f, a + 1.0f, a + 1.1f)
         pin.p[0] = lerp(q[0], b[0] + dig, k); pin.p[1] = lerp(q[1], b[1] + dig, k); pin.p[2] = lerp(q[2], b[2], k)
         // (at the pocket the fingers point down, the back of the hand to the side; up here they point across)
