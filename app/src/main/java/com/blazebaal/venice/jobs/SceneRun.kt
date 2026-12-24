@@ -151,6 +151,7 @@ object SceneRun {
         val w = floatArrayOf(e.at.x + e.at.nx * 3.6f + tx * (s * 0.5f + 1.2f), e.at.y + e.at.ny * 3.6f + ty * (s * 0.5f + 1.2f), 3.05f, mx + (fx - mx) * 0.72f, my + (fy - my) * 0.72f, if (down) 1.5f else 2.15f); val k = if (had) 1f - exp(-dt * 4f) else 1f; for (i in 0..5) cam[i] += (w[i] - cam[i]) * k; had = true; return cam
     }
     /** the shift ends: what you had goes back to the others */ fun stop() { mine?.let { leave(it) }; line = null; done = null }
+    /** the self-test: an event nobody has yet */ fun make(boat: Boat) = director?.next(boat.x, boat.y, false, 1, 0f)
     /** the self-test: this kind, at the nearest place, taken */
     fun test(k: SceneKind, boat: Boat): Entry? { val e = director?.next(boat.x, boat.y, false, 1, 1f, k) ?: return null; val q = add(e, Others.me); take(q); return q }
 }

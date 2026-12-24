@@ -263,6 +263,35 @@ object SelfTest {
         }
         return l
     }
+    /** another player, inside this very phone, over the real server: his own link, his own post */
+    private class Bot(val name: String, room: String) {
+        val post = com.blazebaal.venice.core.net.Post(); val net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(room), name, 0, post).also { it.start() }; val me get() = post.me; val heard = ArrayList<String>(); private var carded = false
+        init { post.on("b!ev") { m -> heard.add(String(m.data)) } }
+        fun hex() = com.blazebaal.venice.core.net.Post.hex(me)
+        fun keep(topic: String, d: ByteArray) = post.set("b/$topic/${hex()}", d, ttl = 3); fun tell(topic: String, d: ByteArray) = post.event("b!$topic", d)
+        fun frame() { if (net.online && !carded) { carded = true; post.set(com.blazebaal.venice.core.net.Card.topic(me), com.blazebaal.venice.core.net.Card(me, net.myId, name, com.blazebaal.venice.core.net.Role.OFFICER).write(), ttl = 3); keep("who", com.blazebaal.venice.core.Doing(com.blazebaal.venice.core.Doing.What.POLICE).pack()) }; post.pump() }
+        fun stop() { net.stop() }
+    }
+    /** three players on the real server: what one does at an event the others have, one leaves and his event goes on, three in one station and one seat for one */
+    private fun together(): List<Step> {
+        val V = com.blazebaal.venice.jobs.StationVisit; val R = com.blazebaal.venice.jobs.SceneRun; val M = com.blazebaal.venice.core.StationMates; val l = ArrayList<Step>(); var a: Bot? = null; var b: Bot? = null; var n = 0; var at0 = 0f; val room = "p-t" + java.lang.Long.toString(System.nanoTime() % 60466176L, 36).padStart(5, '0'); var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null; var theirs = ""
+        fun bots() { a?.frame(); b?.frame() }
+        l += Step("insieme-stanza", 120f, { Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; com.blazebaal.venice.core.net.Online.room = room; Settings.online = true; a = Bot("Alvise", room); b = Bot("Nina", room); GameState.jobRequest = "polizia" }) { bots(); if (t > 110f) problem("not together: me ${com.blazebaal.venice.core.Others.me}, ${com.blazebaal.venice.core.Others.link.here.size} here, ${a!!.net.status}, ${b!!.net.status}"); t > 10f && com.blazebaal.venice.core.Others.link.here.size >= 3 && com.blazebaal.venice.jobs.PoliceRun.radio != null && R.officers() == 3 }
+        // one of yours: they see it, one of them does something about it
+        l += Step("insieme-evento", 120f, { n = 0; q = R.test(com.blazebaal.venice.core.SceneKind.PICKPOCKET, boat); if (q == null) problem("no event") else { val e = q!!.e.at; go(e.cx, e.cy, atan2(e.nx, -e.ny)) } }) { bots(); val e = q!!.e
+            if (n == 0 && t > 4f) { val s = a!!.post.under("b/evs/").map { String(it.data) }; if (s.any { it.contains(e.id) }) { n = 1; a!!.tell("ev", "${e.id}\u001ftake:${a!!.me}".toByteArray()); a!!.tell("ev", "${e.id}\u001ftalk:1".toByteArray()); b!!.tell("ev", "${e.id}\u001flook".toByteArray()) } }
+            if (n == 1 && e.did("talk:1") && e.did("look") && a!!.me in q!!.on) { n = 2; at0 = t }; if (n == 2 && R.offer) { n = 3; R.tap = "open" }; if (n == 3 && R.open && t - at0 > 5f) { n = 4; at0 = t; R.tap = "talk:0" }; if (n == 4 && t - at0 > 2f && a!!.heard.any { it == "${e.id}\u001ftalk:0" } && b!!.heard.any { it.endsWith("talk:0") }) { n = 5; at0 = t; shot("insieme-evento"); R.tap = "drop" }
+            if (t > 115f) problem("the event is not shared: step $n, ${e.log}, ${a!!.heard.size} heard"); n == 5 && t - at0 > 1.5f }
+        // one of theirs: you have it, he goes, it is still there and ends
+        l += Step("insieme-suo", 120f, { n = 0; val e = R.make(boat); if (e == null) problem("no event") else { theirs = e.id; a!!.keep("evs", e.pack()) } }) { bots(); val e = R.all.firstOrNull { it.e.id == theirs }
+            if (n == 0 && e != null) { n = 1; at0 = t; if (e.owner != a!!.me) problem("whose is it: ${e.owner}"); a!!.stop() }; if (n == 1 && t - at0 > 12f) { n = 2; at0 = t; if (e == null) problem("his event went with him") else if (e.owner == a!!.me) problem("nobody took it over"); a = null }; if (t > 115f) problem("his event never came: ${R.all.size}"); n == 2 && t - at0 > 1f }
+        // all in one station
+        l += Step("insieme-stazione", 240f, { n = 0; at0 = 0f; a = Bot("Alvise", room); if (!V.enter(com.blazebaal.venice.core.Station.HQ, 18.2f, 4.45f, 0f)) problem("cannot go in: ${V.mayEnter()}") }) { bots(); val y = V.you
+            if (V.inside && at0 == 0f) at0 = t; if (at0 > 0f && n < 3) { val u = t - at0; val w = 0.6f * sin(u * 0.8f); a!!.post.cast("b!st", M.pack(0, M.Now(18.2f + 1.7f, 4.45f - 0.6f + w, 3.1f, 0f, -1, if (u > 12f) 1 else -1, if (u > 12f) 3 else 1, false))); b!!.post.cast("b!st", M.pack(0, M.Now(18.2f + 1.9f, 4.45f + 0.8f, 2.9f, 0f, -1, -1, 1, true))) }
+            if (n == 0 && at0 > 0f && t - at0 > 13.5f && frames > 60) { n = 1; at0 = t - 13.5f; if (V.mates.all.size != 2) problem("${V.mates.all.size} of 2 are in here"); shot("insieme-stazione") }; if (n == 1 && t - at0 > 15f) { n = 3; at0 = t }; if (t > 230f && n == 0) problem("never in"); n == 3 && t - at0 > 8f && (V.mates.all.isEmpty().also { if (!it) problem("they are gone and still seen") }) || t > 235f }
+        l += Step("insieme-fuori", 60f, { a?.stop(); b?.stop(); Settings.online = false; V.tapExit = true }) { !V.on && t > 4f }
+        return l
+    }
     /** the control room's desks, one after the other, each with a question and an answer; two other players in the room with you */
     private fun room(): List<Step> {
         val V = com.blazebaal.venice.jobs.StationVisit; val D = com.blazebaal.venice.jobs.Duty; val C = com.blazebaal.venice.render.CityCams; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var asked = ""
@@ -330,6 +359,7 @@ object SelfTest {
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()
         if (only == "sala") return room()
+        if (only == "insieme") return together()
         if (only == "traffico") return traffic()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
