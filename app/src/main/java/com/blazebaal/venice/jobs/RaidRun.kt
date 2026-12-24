@@ -62,7 +62,7 @@ object RaidRun {
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
         q.clerk = Wire.others().none { it.who < Wire.me }; if (on) dispatch(dt, q, boat, world)
         q.tick(dt, ::cop) { c -> paid(c, ctx) }; if (on || HeliLink.mine) HeliOps.ready(world); HeliLink.tick(dt, q.mine?.boss == true); if (!on && HeliLink.mine) HeliOps.fly(dt, world)
-        for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
+        for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) { run(c, world); send(c, world) } }; haul(dt, boat, world)
         for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); if (f.on == 3 || f.on == 4) { val ex = f.tx - f.x; val ey = f.ty - f.y; val ez = f.tz - f.z; val l = max(0.1f, hypot(hypot(ex, ey), ez)); dents.add(floatArrayOf(f.x, f.y, f.z, ex / l, ey / l, ez / l, l)) }; strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
         if (!on) { marks = emptyList(); pins = emptyList(); return }
         words(dt, boat)
@@ -267,19 +267,22 @@ object RaidRun {
 
     // ---------------------------------------------------------------- the end: theirs towed away, then "good job"
     private fun end(dt: Float, c: Raids.Case, rd: Raid, boat: Boat) {
-        val p = rd.prize?.boat; if (scene < 0f && rd.stage == Raid.Stage.TOW && sceneOf != c.id) { sceneOf = c.id; if (c.there > 6f && p != null && rd.tug != null && hypot(p.x - boat.x, p.y - boat.y) < 400f) { scene = 0f; gun?.holster(ArrayList()) } }
+        val j = tows?.job(c.id)?.takeIf { it.ways.isNotEmpty() }; val p = j?.raid?.prize?.boat; if (scene < 0f && rd.stage >= Raid.Stage.TOW && sceneOf != c.id && j != null) { sceneOf = c.id; tapSkip = false; mine(j); if (c.there > 6f && p != null && hypot(p.x - boat.x, p.y - boat.y) < 400f && j.raid.tug?.boat?.let { hypot(it.x - p.x, it.y - p.y) < 26f } == true) { scene = 0f; gun?.holster(ArrayList()) } }
         if (scene < 0f) { if (rd.stage == Raid.Stage.CLOSED && c.shut > 0.6f) close(c); return }
-        if (scene < SCENE_S && rd.stage == Raid.Stage.CLOSED && scene < SCENE_S - 1.4f) scene = SCENE_S - 1.4f       // it closed while you were still looking
-        scene += dt; val s = scene; black = if (s < 0.5f) s / 0.5f else if (s < 0.9f) 1f else if (s < 1.6f) 1f - (s - 0.9f) / 0.7f else if (s < SCENE_S - 1.4f) 0f else if (s < SCENE_S - 0.8f) (s - SCENE_S + 1.4f) / 0.6f else if (s < SCENE_S - 0.5f) 1f else max(0f, (SCENE_S - s) / 0.5f)
+        if (tapSkip) { tapSkip = false; if (scene < SCENE_S - 1.4f) scene = SCENE_S - 1.4f }
+        scene += dt; val s = scene; black = if (s < 0.5f) s / 0.5f else if (s < 0.75f) 1f else if (s < 1.3f) 1f - (s - 0.75f) / 0.55f else if (s < SCENE_S - 1.4f) 0f else if (s < SCENE_S - 0.8f) (s - SCENE_S + 1.4f) / 0.6f else if (s < SCENE_S - 0.5f) 1f else max(0f, (SCENE_S - s) / 0.5f)
         if (s > SCENE_S) { scene = -1f; black = 0f; close(c) }
     }
+    /** SALTA */ @Volatile var tapSkip = false
+    /** whom I arrested sits on my stern bench until I bring him in */
+    private fun mine(j: Tows.Job) { val l = j.raid.men.filter { it.does == Raid.Does.CUFFED && it.by == Wire.me }; if (l.isNotEmpty() && !CrewRun.riding) StationRun.bring(j.id, l.sortedBy { it.bench }.map { it.n to it.seed }, me?.x ?: 0f, me?.y ?: 0f) }
     private fun close(c: Raids.Case) { if (c.pay == 2) say(GOOD.random()); PoliceRun.card(); raids?.leave(c); reset() }
     /** your launch is right in front of the last picture's camera */ @Volatile var hides = false; private set
     val filming get() = scene > 0.7f && scene < SCENE_S - 0.65f
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return arrestCam(); val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
+        hides = false; if (!filming) return arrestCam(); val rd = tows?.job(sceneOf)?.raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
@@ -297,11 +300,24 @@ object RaidRun {
         if (out.isEmpty()) return others; if (heardOf === others && heardN.size == others.size + out.size) return heardN; heardOf = others; out.addAll(0, others); heardN = out; return out
     }
     /** their boats, to run into and to be drawn over */
-    fun solids(): List<FloatArray> = raids?.cases?.flatMap { it.raid?.solids() ?: emptyList() } ?: emptyList()
-    fun near(x: Float, y: Float, d: Float): List<Raid> = raids?.cases?.mapNotNull { it.raid }?.filter { q -> q.craft.any { hypot(it.boat.x - x, it.boat.y - y) < d } } ?: emptyList()
+    fun solids(): List<FloatArray> = everywhere().flatMap { it.solids() }
+    fun near(x: Float, y: Float, d: Float): List<Raid> = everywhere().filter { q -> q.craft.any { !it.empty && hypot(it.boat.x - x, it.boat.y - y) < d } }
+    /** the robberies, each as it is to be seen: once its boats are on the way to the station, those (core/net/Tows) */
+    private fun everywhere(): List<Raid> { val t = tows?.jobs ?: emptyList<Tows.Job>(); return (raids?.cases?.mapNotNull { it.raid }?.filter { r -> r.stage != Raid.Stage.CLOSED && t.none { it.id == r.id && it.ways.isNotEmpty() } } ?: emptyList()) + t.filter { it.ways.isNotEmpty() }.map { it.raid } }
+    @Volatile var tows: Tows? = null; private set; private var planning = 0
+    /** it is over: the journeys of its boats, worked out once, by the phone that ran it */
+    private fun send(c: Raids.Case, world: WorldMap) { val rd = c.raid ?: return; val w = tows ?: return; if (rd.stage != Raid.Stage.TOW || rd.sent || planning == c.id || w.job(c.id) != null) return; planning = c.id; val copy = Raid(world, rd.id, rd.seed, rd.x0, rd.y0); copy.hear(rd.write(), first = true); val busy = BooleanArray(Station.sites.size) { StationRun.berths.held(it, 0) }
+        exec.execute { val l = try { w.plan(copy, planner ?: RoutePlanner(world).also { planner = it }) { !busy[it] } } catch (e: Throwable) { android.util.Log.e("Venice", "raid tow", e); emptyList() }; back.add { if (rd.stage == Raid.Stage.TOW) { if (l.isNotEmpty()) w.send(rd, l); rd.sent = true } } } }
+    /** one frame of whatever is on its way */
+    private fun haul(dt: Float, boat: Boat, world: WorldMap) {
+        val w = tows ?: Tows(world, Wire.post) { Wire.now() }.also { tows = it }; val e = eyeAt; w.tick(dt, if (e[0].isNaN()) boat.x else e[0], if (e[0].isNaN()) boat.y else e[1], boat.time, boat.waveAmp, raids?.clerk != false)
+        val d = BooleanArray(Station.sites.size) { k -> w.jobs.any { j -> j.ways.any { it.site == k } } }; if (!d.contentEquals(Station.due)) Station.due = d
+        for (j in w.done) for (c in j.ways) if (c.site >= 0) c.prizes.firstOrNull()?.let { p -> j.raid.craft.getOrNull(p.n)?.let { StationRun.seized(c.site, it.model, j.id.toLong()) } }; w.done.clear()
+    }
+    /** the picture's eye (the renderer's) */ val eyeAt = floatArrayOf(Float.NaN, 0f, 0f)
 
     /** where the arrest is looked at from: ahead of him, to the far side (their frame, y times the launch's side), how high */ private val VIEWS = arrayOf(floatArrayOf(3.3f, -2.1f, 2.15f), floatArrayOf(-3.6f, -2.1f, 2.25f), floatArrayOf(4.4f, 1.2f, 2.6f), floatArrayOf(-4.6f, 1.0f, 2.7f))
-    const val SCENE_S = 10.4f
+    const val SCENE_S = 13f
     private val SHOPS = listOf("gioielleria", "tabaccheria", "banca", "bottega del vetro", "farmacia", "ufficio postale")
     private val GOOD = listOf("Ottimo lavoro. Davvero.", "Bel lavoro, tutti quanti.", "Presi. Ottimo lavoro!")
     private val THEIRS = setOf("yield", "bluff")

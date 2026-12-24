@@ -42,13 +42,14 @@ object Station {
     /** the boat last seized and brought to each site: its variant in the catalogue, -1 none */
     @Volatile var keep = intArrayOf(-1, -1)
     /** the berth kept free for it */
-    private val spare = intArrayOf(1, 2)
+    private val spare = intArrayOf(1, 2); fun spare(site: Int) = spare[site]
+    /** a boat is being towed there (core/net/Tows): the berth is free for it */ @Volatile var due = BooleanArray(2)
     /** what a stopped boat is in the catalogue: its own when it came out of the traffic, else one of its make; -1: too long for the berths */
     fun variant(cat: BoatCatalog, pose: FloatArray?, model: String, seed: Long): Int { val v = pose?.getOrNull(3)?.toInt()?.let { cat.variants.getOrNull(it) } ?: cat.variants.filter { it.model == model || it.base == model }.let { l -> if (l.isEmpty()) null else l[Math.floorMod(seed, l.size.toLong()).toInt()] } ?: return -1; return if (v.len <= 7.2f && v.beam <= 2.7f && v.propulsion != "row") v.id else -1 }
     val guests = listOf(Guest(HQ, -1, "polizia_locale", 0), Guest(HQ, 0, "barchino", 3), Guest(HQ, 2, "rib", 2), Guest(SAN_MARCO, -1, "polizia", 0), Guest(SAN_MARCO, 0, "barchino", 11), Guest(SAN_MARCO, 1, "rib", 7))
     /** the guests as moored boats (x, y, heading, variant) */
     fun moored(cat: BoatCatalog, duty: Boolean): List<FloatArray> = guests.mapNotNull { g -> if (g.berth < 0 && (duty || used[sites.indexOf(g.site)])) return@mapNotNull null; val l = cat.variants.filter { it.model == g.model && (g.berth < 0 || it.len < 6.6f) }; if (l.isEmpty()) return@mapNotNull null
-        val q = g.site.world(if (g.berth < 0) g.site.launch else g.site.seized[g.berth]); floatArrayOf(q[0], q[1], q[2], l[g.nth % l.size].id.toFloat()) } + sites.indices.mapNotNull { i -> val v = keep.getOrElse(i) { -1 }; if (v < 0 || v >= cat.variants.size) null else { val q = sites[i].world(sites[i].seized[spare[i]]); floatArrayOf(q[0], q[1], q[2], v.toFloat()) } }
+        val q = g.site.world(if (g.berth < 0) g.site.launch else g.site.seized[g.berth]); floatArrayOf(q[0], q[1], q[2], l[g.nth % l.size].id.toFloat()) } + sites.indices.mapNotNull { i -> val v = keep.getOrElse(i) { -1 }; if (due[i] || v < 0 || v >= cat.variants.size) null else { val q = sites[i].world(sites[i].seized[spare[i]]); floatArrayOf(q[0], q[1], q[2], v.toFloat()) } }
     fun nearest(x: Float, y: Float) = sites.minByOrNull { hypot(it.x - x, it.y - y) }!!
     fun blocks() = sites.flatMap { it.blocks() }
 }

@@ -87,8 +87,10 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
                 if (stage == Stage.CHASE && men.any { it.shot < 1f }) go(Stage.SHOOTOUT, ev)
                 if (craft.none { !it.police && free(it) && it.burst < 0f && !it.empty }) go(Stage.STOPPED, ev) }
             Stage.STOPPED -> { if (men.all { it.out }) go(Stage.CUSTODY, ev) else if (stageT > 330f) for (m in men) if (!m.out) cuff(m, NPC, ev) }
-            Stage.CUSTODY -> { gather(dt); if (stageT > 3.5f && (cases.all { it.got } || stageT > 9f)) { for (c in cases) c.got = true; go(Stage.TOW, ev) } }
-            Stage.TOW -> { if (stageT > HITCH_S && !hitched) { hitched = true; hitch(cops) }; if (stageT > TOW_S) go(Stage.CLOSED, ev) }
+            // a patrol has to be here to tow anything: one that is called for comes first
+            Stage.CUSTODY -> { gather(dt); if (stageT > 3.5f && (cases.all { it.got } || stageT > 9f) && (tug != null && craft.none { it.police && it.tie != null } || stageT > 60f)) { for (c in cases) c.got = true; go(Stage.TOW, ev) } }
+            // everything lies still while the journeys are worked out (core/net/Tows); then it is theirs to show
+            Stage.TOW -> if (sent && stageT > 2f || stageT > 25f) go(Stage.CLOSED, ev)
             Stage.CLOSED -> { }
         }
         if (stage.ordinal in Stage.CHASE.ordinal..Stage.STOPPED.ordinal && men.isNotEmpty() && men.all { it.out }) { if (stage != Stage.STOPPED) go(Stage.STOPPED, ev); go(Stage.CUSTODY, ev) }
@@ -181,7 +183,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     // ---- their boats
     private fun sail(c: Craft, dt: Float, cops: List<Cop>, ev: MutableList<Ev>) {
         val b = c.boat; if (c.burst >= 0f) c.burst += dt; val at = men.firstOrNull { it.craft == c.n && it.wheel && it.does == Does.WHEEL }; if (hopping(c, dt, ev)) return; val d = cops.minOfOrNull { hypot(it.x - b.x, it.y - b.y) } ?: 999f
-        if (stage == Stage.TOW) { towed(c, dt); return }
+        if (stage == Stage.TOW) { still(c, dt); return }
         if (stage == Stage.LOADING || c.empty || c.spare) { still(c, dt); return }
         val sp = craft.firstOrNull { it.spare }
         // everybody on it has given up and it has all but stopped: it lies there, so that somebody can come alongside and stay
@@ -232,7 +234,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     /** nowhere to put one: ask again later, don't wait for it */ fun noPatrol() { help = max(0, help - 1) }
     private fun patrol(c: Craft, dt: Float, cops: List<Cop>, ev: MutableList<Ev>) {
         val b = c.boat; val prey = craft.filter { !it.police && !it.empty && !it.spare }.minByOrNull { (if (free(it)) 0f else 400f) + hypot(it.boat.x - b.x, it.boat.y - b.y) + (if (craft.any { o -> o.police && o !== c && o.n < c.n && hypot(o.boat.x - it.boat.x, o.boat.y - it.boat.y) < 40f }) 60f else 0f) } ?: return still(c, dt)
-        if (stage == Stage.TOW) { lead(c, dt); return }
+        if (stage == Stage.TOW) { still(c, dt); return }
         val t = prey.boat; val d = hypot(t.x - b.x, t.y - b.y); c.planT -= dt; val halt = prey.burst >= 0f && abs(t.surge) < 2.5f || stage >= Stage.STOPPED
         c.tie?.let { q -> if (men.none { it.craft == q[4].toInt() && (it.does == Does.HANDS || it.does == Does.TAKEN) }) c.tie = null else { glide(b, q, dt); c.aim = b.heading; c.set = true; return } }
         if (halt && c.slot == null) c.slot = ring(c, prey, cops); if (!halt) { c.slot = null; c.set = false }
@@ -255,22 +257,12 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     }
     // ---- afterwards: the cases in the water picked up, theirs towed away
     private fun gather(dt: Float) { for (c in cases) if (!c.got && stageT > 1f + c.n * 0.6f) { c.got = true; saved++ } }
-    val tug get() = craft.firstOrNull { it.police }; /** the one that is towed away */ val prize get() = craft.firstOrNull { !it.police && !it.empty && !it.spare }
-    private var hitched = false
-    /** moored boats, bridge feet, landing stages near a place */
-    private fun things(x: Float, y: Float, far: Float): List<FloatArray> { val l = ArrayList<FloatArray>(); for (q in listOf(Obstacles.moored, Obstacles.stops, Obstacles.bridges, Obstacles.landmarkBridges)) for (b in q) if (hypot(b[0] - x, b[1] - y) < far + b[3]) l.add(b); return l }
-    private fun taken(l: List<FloatArray>, x: Float, y: Float) = l.any { b -> val dx = x - b[0]; val dy = y - b[1]; val c = cos(b[2]); val s = sin(b[2]); abs(dx * c + dy * s) < b[3] + 2f && abs(-dx * s + dy * c) < b[4] + 2f }
-    /** how far it is open from here, and which way */
-    private fun reach(x: Float, y: Float, things: List<FloatArray>): FloatArray { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 0f; while (l < 90f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.1f && world.solid(x + cos(a) * l - sin(a) * 2.6f, y + sin(a) * l + cos(a) * 2.6f) < 0.1f && world.solid(x + cos(a) * l + sin(a) * 2.6f, y + sin(a) * l - cos(a) * 2.6f) < 0.1f && (l > 40f || !taken(things, x + cos(a) * l, y + sin(a) * l))) l += 2f; if (l > top) { top = l; best = a } }; return floatArrayOf(best, top) }
-    /** while every picture is black: the patrol right ahead of theirs with the rope on, both with open water before them, wherever the two were lying */
-    private fun hitch(cops: List<Cop>) {
-        val p = prize ?: return; if (tug == null) { val c = Craft(craft.size, "polizia", true, p.boat.x, p.boat.y, 0f, world); tune(c); craft.add(c) }; val t = tug ?: return; val gap = p.len * 0.45f + 4.6f + 4.2f; var at: FloatArray? = null; var top = -1f; val near = things(p.boat.x, p.boat.y, 130f)
-        for (ring in 0..9) { for (k in 0 until (if (ring == 0) 1 else 12)) { val x = p.boat.x + cos(k * 0.5236f) * ring * 9f; val y = p.boat.y + sin(k * 0.5236f) * ring * 9f; if (world.solid(x, y) > 0.1f || world.marsh(x, y) > 0.1f) continue; val o = reach(x, y, near); if (o[1] < gap + 6f) continue
-                val tx = x + cos(o[0]) * gap; val ty = y + sin(o[0]) * gap; if (cops.any { hypot(it.x - tx, it.y - ty) < 9f || ring > 0 && hypot(it.x - x, it.y - y) < 9f } || craft.any { it !== p && it !== t && !it.empty && (hypot(it.boat.x - tx, it.boat.y - ty) < 9f || ring > 0 && hypot(it.boat.x - x, it.boat.y - y) < 9f) }) continue
-                if (o[1] > top) { top = o[1]; at = floatArrayOf(x, y, o[0]) } }
-            if (top > 55f || top > 0f && ring >= 6) break }
-        val q = at ?: return; val b = p.boat; b.x = q[0]; b.y = q[1]; b.heading = q[2]; b.resetMotion(); val c = t.boat; c.x = q[0] + cos(q[2]) * gap; c.y = q[1] + sin(q[2]) * gap; c.heading = q[2]; c.resetMotion(); t.want = null; t.planT = 0f; t.pilot.follow(null)
-    }
+    /** which patrol tows which boat, once it is on its way (core/net/Tows) */ var pair: IntArray? = null
+    val tug get() = pair?.let { craft.getOrNull(it[0]) } ?: craft.firstOrNull { it.police }; /** the one that is towed away */ val prize get() = pair?.let { craft.getOrNull(it[1]) } ?: craft.firstOrNull { !it.police && !it.empty && !it.spare }
+    /** the journeys to the station are on everybody's phone */ var sent = false
+    /** this is a robbery that is over and on its way to the station: nobody runs it, core/net/Tows moves its boats */
+    fun towed() { stage = Stage.TOW; stageT = 0f; for (c in craft) { c.age = -1f } }
+    fun since(dt: Float) { stageT += dt; clock += dt; for (m in men) { m.t += dt; m.shot += dt }; for (c in craft) { c.shot += dt; if (c.burst >= 0f) c.burst += dt } }
     // where the last picture is taken from: over the water, with nothing between it and the two boats
     private var eyeA = 9f; private var eyeD = 0f
     private fun clear(x: Float, y: Float, b: Boat): Boolean { val d = hypot(b.x - x, b.y - y); if (d < 6.5f) return false; var l = 0f; while (l < d) { if (world.solid(x + (b.x - x) / d * l, y + (b.y - y) / d * l) > 0.15f) return false; l += 1f }; return true }
@@ -282,18 +274,6 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         if (eyeA > 8f || !at(eyeA, eyeD)) { var ok = false; loop@ for (all in 0..1) for (d in EYE_D) for (a in EYE_A) for (s in SIDES) if ((all == 1 || (1..3).all { at(a * s, d, it * 12f * (1f - k)) }) && at(a * s, d)) { eyeA = a * s; eyeD = d; ok = true; break@loop }; if (!ok) { eyeA = 9f; o[0] = mx - cos(h) * 3f; o[1] = my - sin(h) * 3f; o[2] = 11f; o[3] = mx + cos(h) * 2f; o[4] = my + sin(h) * 2f; o[5] = 0.5f; return true } }
         o[2] = 1.9f + 0.9f * k; o[3] = mx + cos(h) * 1.5f; o[4] = my + sin(h) * 1.5f; o[5] = 0.9f; return true
     }
-    private fun lead(c: Craft, dt: Float) {
-        val b = c.boat; if (c !== tug) { still(c, dt); return }; val p = prize ?: return still(c, dt)
-        if (c.want == null && c.planT > -900f) { c.planT = -999f; var far: FloatArray? = null; var top = -1f; for (k in 0 until 24) { val a = k * 0.2618f; var l = 6f; while (l < 160f && world.solid(b.x + cos(a) * l, b.y + sin(a) * l) < 0.2f) l += 4f; val s = l - abs(Pilot.wrap(a - b.heading)) * 12f - (if (abs(Pilot.wrap(atan2(p.boat.y - b.y, p.boat.x - b.x) - a)) < 0.6f) 80f else 0f); if (s > top) { top = s; far = floatArrayOf(b.x, b.y, b.x + cos(a) * l * 0.9f, b.y + sin(a) * l * 0.9f) } }; c.pilot.follow(far) }
-        c.pilot.extra = emptyList(); c.pilot.drive(dt, b, 4.2f); for (k in 0 until 2) b.update(dt / 2f, c.pilot.throttle * 0.6f, c.pilot.steer, world); calm(b)
-    }
-    private fun towed(c: Craft, dt: Float) {
-        val b = c.boat; val t = tug?.boat; if (c !== prize || t == null) { still(c, dt); return }
-        val sx = t.x - cos(t.heading) * 4.2f; val sy = t.y - sin(t.heading) * 4.2f; val bx = b.x + cos(b.heading) * c.len * 0.45f; val by = b.y + sin(b.heading) * c.len * 0.45f; val d = hypot(sx - bx, sy - by); val a = atan2(sy - by, sx - bx)
-        val over = d - 5f; if (over > 0f) { b.heading = Pilot.wrap(b.heading + Pilot.wrap(a - b.heading) * min(1f, dt * 0.9f)); val g = over * min(1f, dt * 2.5f); val nx = b.x + cos(a) * g; val ny = b.y + sin(a) * g; if (world.solid(nx, ny) < 0.3f) { b.x = nx; b.y = ny }; b.surge = (g / max(1e-3f, dt)).coerceAtMost(5f) } else b.surge *= 1f - min(1f, dt)
-        b.time += dt; b.roll = 0.02f * sin(clock * 1.2f); b.pitch = 0.02f; b.z *= 1f - min(1f, dt)
-    }
-
     // ---------------------------------------------------------------- what the officers do to them (the phone that runs it)
     /** a round in the engine; [k]: how much of it */
     fun hurt(c: Craft, k: Float, ev: MutableList<Ev>) { if (c.police || c.burst >= 0f || c.empty || stage == Stage.LOADING) return; c.motor = max(0f, c.motor - k); tune(c); heatT = max(heatT, 5f); if (c.motor <= 0.01f) { c.motor = 0f; c.burst = 0f; for (m in men) if (m.craft == c.n) m.nerve = min(m.nerve, if (m.nature == Nature.FIGHT) 0.75f else 0.4f); ev.add(Ev.Burst(c.n)); say("burst", ev) } }
@@ -375,10 +355,10 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
             val up = (abs(b.surge) / 24f).coerceIn(0f, 1f); b.pitch += ((0.045f * up + ((b.surge - was) / max(1e-3f, dt) * 0.006f).coerceIn(-0.05f, 0.05f) + 0.012f * sin(clock * 0.9f + c.n)) - b.pitch) * min(1f, dt * 4f); b.roll += ((-q[4] * b.surge * 0.016f).coerceIn(-0.3f, 0.3f) + 0.02f * sin(clock * 1.1f + c.n * 2f) - b.roll) * min(1f, dt * 4f); b.z += (0.10f * up - b.z) * min(1f, dt * 3f) }
     }
     /** from now on this phone runs it: from where everything is */
-    fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.tie = null; c.pilot.follow(null) }; swapped = craft.any { it.spare }; moved = men.any { m -> m.nature == Nature.CHANGE && craft.any { it.spare && it.n < m.craft } }; hitched = stage == Stage.TOW && prize?.boat?.let { p -> tug?.boat?.let { t -> hypot(p.x - t.x, p.y - t.y) < 25f } } == true }
+    fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.tie = null; c.pilot.follow(null) }; swapped = craft.any { it.spare }; moved = men.any { m -> m.nature == Nature.CHANGE && craft.any { it.spare && it.n < m.craft } } }
 
     companion object {
-        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; const val TOW_S = 12.5f; /** the picture is black from here for a moment */ const val HITCH_S = 0.6f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
+        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
         /** which way there is most water from (x, y): the same on every phone, from the map alone */
         fun bow(world: WorldMap, x: Float, y: Float): Float { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 3f; while (l < 140f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.15f && world.solid(x + cos(a) * l - sin(a) * 2.5f, y + sin(a) * l + cos(a) * 2.5f) < 0.2f && world.solid(x + cos(a) * l + sin(a) * 2.5f, y + sin(a) * l - cos(a) * 2.5f) < 0.2f) l += 3f; if (l > top) { top = l; best = a } }; return best }
         private val RADII = floatArrayOf(11f, 14f, 9f, 18f); private val ALL = Nature.values(); private val SOLO = arrayOf(Nature.FLEE, Nature.CHANGE, Nature.PANIC, Nature.HIDE, Nature.BLUFF, Nature.FIGHT, Nature.SURRENDER)

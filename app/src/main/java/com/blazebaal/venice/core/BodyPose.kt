@@ -89,6 +89,14 @@ class BodyPose(val rig: BodyRig) {
         started = true
     }
 
+    /** the act goes on in another frame (off one boat, onto the next): the body is where it was, only its numbers change. The new frame sees the old one's origin at ([dx], [dy], [dz]), turned by [dyaw] */
+    fun reframe(dx: Float, dy: Float, dz: Float, dyaw: Float) {
+        if (!started) return; val c = cos(dyaw); val s = sin(dyaw)
+        fun at(a: FloatArray, b: FloatArray, i: Int) { val u = a[i]; val v = b[i]; a[i] = c * u - s * v + dx; b[i] = s * u + c * v + dy }
+        var u = x; var v = y; x = c * u - s * v + dx; y = s * u + c * v + dy; z += dz; yaw = M.wrap(yaw + dyaw); u = ax; v = ay; ax = c * u - s * v + dx; ay = s * u + c * v + dy; ayaw = M.wrap(ayaw + dyaw)
+        u = ex; v = ey; ex = c * u - s * v; ey = s * u + c * v; u = evx; v = evy; evx = c * u - s * v; evy = s * u + c * v; u = vx; v = vy; vx = c * u - s * v; vy = s * u + c * v; cs = cos(yaw); sn = sin(yaw)
+        for (i in 0..1) { at(fx, fy, i); at(sx, sy, i); at(gx, gy, i); fz[i] += dz; sz[i] += dz; gz[i] += dz; fw[i] = M.wrap(fw[i] + dyaw); syaw[i] = M.wrap(syaw[i] + dyaw); gw[i] = M.wrap(gw[i] + dyaw) }
+    }
     /** what the person is doing: act.body, but on their feet as long as they are not where they are to sit or kneel */
     private var being = Act.Body.STAND; private var afar = false
     private fun root(act: Act, dt: Float) {
@@ -917,7 +925,37 @@ class BodyPose(val rig: BodyRig) {
     private val own = BooleanArray(n).also { o ->
         if (rig.ok) { for (a in arrayOf(rig.clav, rig.upper, rig.fore, rig.hand, rig.thigh, rig.calf, rig.foot, rig.toe, rig.finger, rig.spine, rig.neck)) for (i in a) o[i] = true; o[rig.head] = true }
     }
+    // ---- never a jump: whatever the act does (one recording after another, a script that starts a new one), the body leaves from where it was
+    private val lastT = FloatArray(n * 9); private val offT = FloatArray(n * 3); private val offHip = FloatArray(3); private val lastHip = FloatArray(3); private var offK = 1f; private var hadClip: Mocap.Clip? = null; private var hadL = 0f; private var hadB = 0f
+    /** the big joints, that show a jump */ private val big = if (rig.ok) intArrayOf(rig.chest, rig.head, rig.upper[0], rig.upper[1], rig.fore[0], rig.fore[1], rig.thigh[0], rig.thigh[1], rig.calf[0], rig.calf[1]) else IntArray(0)
+    /** 0..1: how much of the last jump is still being made up for (the hands are on their way) */ val settling get() = if (offK >= 1f) 0f else 1f - M.smooth(offK)
+    private fun smoothly() {
+        for (i in 0 until n) if (rig.hipJoint[i]) M.copy(hipD, 0, turn, i * 9) else if (!own[i]) M.copy(turn, rig.parent[i] * 9, turn, i * 9)
+        if (!started) offK = 1f else if (step > 0f) {
+            offK = min(1f, offK + step / EASE); if (offK < 1f) { turn.copyInto(rawT); hip.copyInto(rawHip); lay(1f - M.smooth(offK)) }
+            // still further than a body goes in this time: from here on, out of the last frame
+            val most = 17f * step + 0.03f; var jump = (cclip == null) != (hadClip == null) || abs(cl - hadL) > 0.3f || abs(cb - hadB) > 0.3f
+            if (!jump) for (j in big) { var tr = 0f; for (q in 0..8) tr += lastT[j * 9 + q] * turn[j * 9 + q]; if (tr < 1f + 2f * cos(min(3.1f, most))) { jump = true; break } }
+            if (!jump) jump = abs(hip[0] - lastHip[0]) + abs(hip[1] - lastHip[1]) > 4f * step + 0.03f || abs(z / h + hip[2] - lastHip[2]) > 3.5f * step + 0.03f
+            if (jump) {
+                if (moved3) { rawT.copyInto(turn); rawHip.copyInto(hip) }
+                for (i in 0 until n) { for (a in 0..2) for (c in 0..2) mm[a * 3 + c] = lastT[i * 9 + a * 3] * turn[i * 9 + c * 3] + lastT[i * 9 + a * 3 + 1] * turn[i * 9 + c * 3 + 1] + lastT[i * 9 + a * 3 + 2] * turn[i * 9 + c * 3 + 2]; M.log(mm, 0, offT, i * 3) }
+                for (q in 0..1) offHip[q] = lastHip[q] - hip[q]; offHip[2] = lastHip[2] - (z / h + hip[2]); offK = 0f; lay(1f)
+            }
+        }
+        turn.copyInto(lastT); lastHip[0] = hip[0]; lastHip[1] = hip[1]; lastHip[2] = z / h + hip[2]; hadClip = cclip; hadL = cl; hadB = cb
+    }
+    /** the pose with [w] of the way back to where it came from */
+    private fun lay(w: Float) {
+        if (w <= 0f) return
+        for (i in 0 until n) { M.turn(offT[i * 3] * w, offT[i * 3 + 1] * w, offT[i * 3 + 2] * w, mm, 0); M.mul(mm, 0, turn, i * 9, turn, i * 9) }
+        for (i in 0 until n) if (rig.hipJoint[i]) { M.copy(turn, i * 9, hipD, 0); break }
+        for (q in 0..2) hip[q] += offHip[q] * w
+        moved3 = true
+    }
+    private var moved3 = false; private val rawT = FloatArray(n * 9); private val rawHip = FloatArray(3)
     private fun finish() {
+        moved3 = false; smoothly()
         val r = rig.rest
         for (i in 0 until n) {
             if (rig.hipJoint[i]) M.copy(hipD, 0, turn, i * 9) else if (!own[i]) M.copy(turn, rig.parent[i] * 9, turn, i * 9)
@@ -925,6 +963,11 @@ class BodyPose(val rig: BodyRig) {
             val t = i * 9; val o = i * 12
             M.apply(turn, t, r[i * 3], r[i * 3 + 1], r[i * 3 + 2], v0, 0)
             for (q in 0..2) { skin[o + q * 4] = turn[t + q * 3]; skin[o + q * 4 + 1] = turn[t + q * 3 + 1]; skin[o + q * 4 + 2] = turn[t + q * 3 + 2]; skin[o + q * 4 + 3] = pos[i * 3 + q] - v0[q] }
+        }
+        if (moved3) {
+            // the hands' own places and the eyes go along
+            for (s in 0..1) { val H = rig.hand[s]; val c = if (arm[s].held) arm[s].now.hold else rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s]) }
+            val i = rig.head; M.apply(turn, i * 9, 0f, -1f, 0f, face, 0); M.apply(turn, i * 9, 0f, -0.09f, 0.07f, eye, 0); for (q in 0..2) eye[q] += pos[i * 3 + q]
         }
     }
     /** lying: the breastbone over the bed (m) */
@@ -937,6 +980,7 @@ class BodyPose(val rig: BodyRig) {
 
     companion object {
         /** the hip joints over a seat, over a bed; the knee over the floor (flesh and cloth); how far a kneeling foot rolls up */
+        /** s it takes to make up for a jump of the act's */ const val EASE = 0.38f
         const val SEAT_R = 0.088f; const val LIE_R = 0.115f; const val KNEE_R = 0.062f; private const val KNEE_ROLL = 1.2f
         /** the recorded bend (s): where it begins, and its lowest */ private const val BEND0 = 0.75f; private const val BEND1 = 2.40f
     }

@@ -116,6 +116,11 @@ class Actor(private val ctx: Context) {
         posed = true
     }
 
+    /** from now on update() gets [to] instead of [from]: they stay where they are in the world */
+    fun reframe(from: FloatArray, to: FloatArray) {
+        val b = body ?: return; if (!posed) return; val p = FloatArray(3) { from[12 + it] - to[12 + it] }
+        b.reframe(to[0] * p[0] + to[1] * p[1] + to[2] * p[2], to[4] * p[0] + to[5] * p[1] + to[6] * p[2], to[8] * p[0] + to[9] * p[1] + to[10] * p[2], atan2(from[1], from[0]) - atan2(to[1], to[0]))
+    }
     /** draws the pose of update() lit by the sun. [noHead]: the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
         val m = model ?: return; val b = body ?: return
