@@ -43,7 +43,7 @@ object StationRun {
 
     /** your shift begins at the nearer station, the launch in its berth */
     fun start(x: Float, y: Float): JobRules.Start { val s = Station.nearest(x, y); val q = s.world(s.launch); atStart = s; return JobRules.Start(q[0], q[1], q[2], s.name) }
-    fun begin(ctx: Context) { reset(); atStart?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
+    fun begin(ctx: Context) { SceneRun.newDay(); Duty.newDay(); reset(); atStart?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
     fun stop() { reset(); life?.drop() }
     private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false }
     private fun tie(s: Station.Site, back: Boolean) { val q = s.world(s.launch); turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }

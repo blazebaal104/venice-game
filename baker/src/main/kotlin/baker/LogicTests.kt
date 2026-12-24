@@ -1174,6 +1174,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
+    run { val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops; sceneTests(assets, world, SceneGround.places(CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) })) { n, f -> test(n) { Ground.reset(); Ground.stops = stops; Ground.world = world; try { f() } finally { Ground.world = null; Ground.stops = emptyList(); Ground.reset() } } } }
     landingTests(assets) { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
