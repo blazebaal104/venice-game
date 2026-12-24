@@ -93,6 +93,8 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
         const val SLOW = 1.1f; /** heart massage: pushes a second (110 a minute) */ const val PUSH = 1.83f; const val BESIDE = 0.55f; const val LIFT = 0.8f; const val CARRY_V = 1.15f; const val WALK_V = 1.45f
         /** how deep the quay has to be behind its edge for the stretcher and its two carriers */
         const val DEPTH = 0.42f + 2f * AmbBoat.CARRIER_X + 0.35f
+        /** the cabin's ceiling and its two doorways, the canvas over the helm (the hull's mesh) */
+        private val CEILING: (Float, Float) -> Float = { x, y -> if (abs(y) > 1.15f || x < AmbBoat.AFT - 0.05f) 9f else if (x < AmbBoat.FWD + 0.05f) (if (x > AmbBoat.FWD - 0.10f || x < AmbBoat.AFT + 0.05f) 2.05f else 2.11f) else if (x < 1.1f) 2.17f else if (x < 1.9f) 2.17f - (x - 1.1f) * 0.42f else 9f }
         private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
         private fun ramp(t: Float, a: Float, b: Float) = sm((t - a) / max(1e-3f, b - a))
         /** distance covered after [t] seconds of a walk of [l] metres at [v], starting and stopping gently */
@@ -188,7 +190,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
         val c = p.act; c.x = x; c.y = y; c.z = floor(y, z); c.yaw = yaw; c.body = Act.Body.STAND; c.bend = 0f; c.twist = 0f; c.lean = 0f; c.side = 0f; c.stance = 0.24f; c.stride = 0f; c.lookYaw = 0f; c.lookPitch = 0f; c.reach = 0.3f; c.clip = null; c.clipLegs = 0f; c.clipBack = 0f; c.clipMirror = false
         p.shown = true; p.aboard = aboardAt(y); p.free(); c.ground = p.steps ?: { _: Float, fy: Float -> val o = fy * side; if (o < 0.84f) AmbBoat.SOLE else if (o < 1.36f) AmbBoat.STEP_Z else if (o < berthE + 1.2f) quayZ else c.z }.also { p.steps = it }
         // the cabin's ceiling is low for the tall ones
-        if (x in AmbBoat.AFT..AmbBoat.FWD && abs(y) < AmbBoat.HALF_CABIN) { c.bend = 0.10f; c.lookPitch = -0.1f }
+        c.roof = CEILING; if (x in AmbBoat.AFT..AmbBoat.FWD && abs(y) < AmbBoat.HALF_CABIN) { c.lookPitch = -0.1f }
     }
     /** what the feet are on: the boat's floor, its step, the quay; the ways' own heights are smooth, for the stretcher */
     private fun floor(y: Float, z: Float): Float { val o = y * side; return if (o < 0.84f) (if (o > -1.1f && z < AmbBoat.STEP_Z + 0.02f) AmbBoat.SOLE else z) else if (o < 1.28f) AmbBoat.STEP_Z else if (o < berthE + 1.2f && z < quayZ + 0.01f) quayZ else z }

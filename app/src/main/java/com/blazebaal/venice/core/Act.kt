@@ -33,6 +33,8 @@ class Act {
     var lookYaw = 0f; var lookPitch = 0f
     /** the height of the ground at (x, y) where it has steps, so that each foot finds its own; null: flat, at [z] */
     var ground: ((Float, Float) -> Float)? = null
+    /** the height of what is over the head at (x, y): a cabin's ceiling, the top of a doorway; they stoop as far as they must. Large: the sky */
+    var roof: ((Float, Float) -> Float)? = null
     /** over rails and uneven decks: the hips give way softly when a leg comes to its full length */
     var soft = false
     /** 0..1: the free arms go out to the sides to keep the balance, the one across from the foot in the air forward */ var balance = 0f

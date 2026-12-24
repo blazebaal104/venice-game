@@ -612,7 +612,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         val tangX = -p.ny; val tangY = p.nx
         for ((i, m) in group.withIndex()) {
             val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
-            m.route.clear(); m.offBoat = false; m.wait = 0.15f + i * 0.5f; m.gone = false
+            m.route.clear(); m.offBoat = false; m.wait = 0.15f + i * 1.5f; m.gone = false
             m.segD = -1f; m.pause = 0f; m.sitT = 1f
             m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 1.1f, 0f, crouch = 0.85f))
             m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 1.1f, 0f, crouch = 1f))

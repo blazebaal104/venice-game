@@ -36,7 +36,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         internal val from = FloatArray(4); internal val plan = ArrayDeque<Step>(); internal var t = 0f
         /** the clipboard in the left hand; writing on it 0..1 */
         var board = false; var writing = 0f
-        internal var stoop = 0f
+        internal /** the hands are on what hangs from the crane */ var steadying = false; var stoop = 0f
         /** hands on the crane's levers / on a load that is coming down */
         var levers = false; var steady: CargoHold.Piece? = null
         var aboard = 0f
@@ -105,11 +105,13 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         out[0] = worldX(x, q); out[1] = worldY(x, q); out[2] = z
         if (haveM && aboard > 0f) { val y = q * side; for (i in 0..2) { val b = boatM[i] * x + boatM[4 + i] * y + boatM[8 + i] * z + boatM[12 + i]; out[i] += (b - out[i]) * aboard } }
     }
+    /** the fore deck, which rises to the bow (the hull's mesh) */
+    private fun fore(x: Float) = (0.905f + 0.115f * (x - 3.1f)).coerceIn(0.905f, 1.10f)
     /** what is underfoot */
     fun ground(x: Float, q: Float): Float {
         // the shelter's sole, a step up on the side deck, the quay
         if (x < -3.4f && q < EDGE) return if (q < 0.70f) SOLE else if (q < 1.05f) SOLE + (0.86f - SOLE) * ((q - 0.70f) / 0.35f) else if (q < 1.40f) 0.86f else 0.86f + (quayZ - 0.86f) * ((q - 1.40f) / (EDGE - 1.40f))
-        if (x > CargoHold.FORE + 0.1f) return if (q > EDGE) quayZ else if (q > 1.2f) DECK + (quayZ - DECK) * ((q - 1.2f) / (EDGE - 1.2f)) else DECK
+        if (x > CargoHold.FORE + 0.1f) return if (q > EDGE) quayZ else if (q > 1.2f) fore(x) + (quayZ - fore(x)) * ((q - 1.2f) / (EDGE - 1.2f)) else fore(x)
         if (q >= PLANK_OUT || q > EDGE && abs(x - CargoHold.GATE) > 0.45f) return quayZ
         val gx = abs(x - CargoHold.GATE)
         if (q >= PLANK_IN && gx < 0.45f) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
@@ -121,7 +123,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     /** what a foot finds there: the same places with real steps instead of the way the hips go over them */
     private fun footing(x: Float, q: Float): Float {
         if (x < -3.4f && q < EDGE) return if (q < 0.86f) SOLE else if (q < 1.44f) 0.86f else quayZ
-        if (x > CargoHold.FORE + 0.1f) return if (q > EDGE - 0.10f) quayZ else DECK
+        if (x > CargoHold.FORE + 0.02f) return if (q > EDGE - 0.10f) quayZ else fore(x)
         val gx = abs(x - CargoHold.GATE)
         if (q >= PLANK_OUT || q > EDGE && gx > 0.45f) return quayZ
         if (q >= PLANK_IN && gx < 0.45f) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
@@ -207,8 +209,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         if (helm(fx, fq) && fq < 0.6f && !helm(x, q)) { p.plan.add(Step(K.GO, DOOR_X + 0.1f, 0.42f)); p.plan.add(Step(K.GO, DOOR_X, EDGE + 0.42f)); route(p, x, q); return }
         if (helm(x, q) && !helm(fx, fq)) { route(p, DOOR_X, EDGE + 0.42f); p.plan.add(Step(K.GO, DOOR_X, 0.60f)); p.plan.add(Step(K.GO, DOOR_X + 0.1f, 0.42f)); p.plan.add(Step(K.GO, x, q)); return }
         when {
-            bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); if (q < 0f) { p.plan.add(Step(K.GO, 3.13f, 0.62f)); p.plan.add(Step(K.GO, 3.13f, -0.62f)) }; p.plan.add(Step(K.GO, x, q)) }
-            bow(fx, fq) && !bow(x, q) -> { if (fq < 0f) { p.plan.add(Step(K.GO, 3.13f, -0.62f)); p.plan.add(Step(K.GO, 3.13f, 0.62f)) }; p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
+            bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); if (q < 0f) { p.plan.add(Step(K.GO, 3.46f, 0.62f)); p.plan.add(Step(K.GO, 3.46f, -0.62f)) }; p.plan.add(Step(K.GO, x, q)) }
+            bow(fx, fq) && !bow(x, q) -> { if (fq < 0f) { p.plan.add(Step(K.GO, 3.46f, -0.62f)); p.plan.add(Step(K.GO, 3.46f, 0.62f)) }; p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
             q < EDGE && fq > EDGE -> { p.plan.add(Step(K.GO, CargoHold.GATE - 0.75f, PLANK_OUT + 0.55f)); p.plan.add(Step(K.LOCK, 1f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.35f)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, x, q)); p.plan.add(Step(K.FREE)) }
             q > EDGE && fq < EDGE -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, q)) }
             else -> p.plan.add(Step(K.GO, x, q))
@@ -374,8 +376,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 a.left = grip(a.left, hx[0], (LEVER_Y - 0.125f * sin(al)) * side, LEVER_Z + 0.125f * cos(al), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
                 a.right = grip(a.right, hx[1], (LEVER_Y - 0.125f * sin(ar)) * side, LEVER_Z + 0.125f * cos(ar), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
             }
-            st != null && p.stoop >= stoopFor(st) - 0.25f && (where[st] == 3 && hung[2] < quayZ + 0.9f || where[st] == 0) -> {
-                val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f; p.stoop += ((1.0f - (zz - z)) / 0.75f).coerceIn(0f, 0.95f).let { it - p.stoop } * min(1f, dt * 5f); a.bend = p.stoop
+            st != null && (p.steadying || p.stoop >= stoopFor(st) - 0.25f) && (where[st] == 3 && hung[2] < quayZ + 0.9f || where[st] == 0) -> {
+                p.steadying = true; val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f; p.stoop += ((1.0f - (zz - z)) / 0.75f).coerceIn(0f, 0.95f).let { it - p.stoop } * min(1f, dt * 5f); a.bend = p.stoop
                 a.left = grip(a.left, x, s[1] + 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT); a.right = grip(a.right, x, s[1] - 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT)
             }
             p.board -> {
@@ -385,7 +387,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 val w = if (signT in 0f..SIGN_S) sm(signT / 0.5f) * (1f - sm((signT - SIGN_S + 0.5f) / 0.5f)) else 0f; p.writing = w
                 if (w > 0.02f) { val t = signT; val along = -0.05f + 0.10f * ((t * 0.45f) % 1f); a.right = grip(a.right, bx - lx * along - fx * 0.05f, bq - lq * along - fq * 0.05f, bz + 0.055f + 0.008f * abs(sin(t * 13f)), 0f, -fx * 0.4f, -fq * 0.4f, 0.8f, -fx * 0.5f - lx * 0.3f, -fq * 0.5f - lq * 0.3f, 0.7f, 0.006f, Grip.Kind.PINCH); a.lookPitch = 0.55f } else { a.right = null; if (signT > SIGN_S || !working) a.lookPitch = 0.1f else a.lookPitch = 0.25f }
             }
-            else -> { a.left = null; a.right = null; val g = if (st != null) stoopFor(st) else 0f; p.stoop += (g - p.stoop) * min(1f, dt * 5f); if (p.stoop > 0.02f) a.bend = p.stoop }
+            else -> { a.left = null; a.right = null; p.steadying = false; val g = if (st != null) stoopFor(st) else 0f; p.stoop += (g - p.stoop) * min(1f, dt * 5f); if (p.stoop > 0.02f) a.bend = p.stoop }
         }
     }
     val SIGN_S = 3.2f
