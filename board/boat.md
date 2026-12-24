@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+#170 is out (arrests aboard, changing boat): GTACTV – build 646. Main is free. Raid snapshots are version 2: phones on an older build don't see the robberies of the new one.
+
 #168 is out (build 642). RELEASING the arrests next (core/Arrest, Hop, Raid*, RaidRun, RaidScene; two lines in GameRenderer's remote drivers, one in PoliceScene). Please let it in before your next merge.
 
 
