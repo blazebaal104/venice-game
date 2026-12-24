@@ -480,7 +480,7 @@ class BodyPose(val rig: BodyRig) {
         val goal = BodyRig.Shape(); val pre = BodyRig.Shape()
         var face = 0f; var faceAt = Grip.Face.EAR; val facePt = FloatArray(3); val faceAxis = FloatArray(3); val faceBack = FloatArray(3); val gb = FloatArray(3); val gp0 = FloatArray(3); val ga0 = FloatArray(3)   // held to the head
         val gp = FloatArray(3); val gr = FloatArray(9); val ga = FloatArray(3)    // the grip in the character's space: place, turn (unrolled), axis
-        var swivel = 0f; var swivelTo = 0f; var lookT = 0.6f; var turn = 0f                      // the elbow round the shoulder-wrist line; the hand round the bar
+        var swivel = 0f; var swivelTo = 0f; var turn = 0f                      // the elbow round the shoulder-wrist line; the hand round the bar
         var scan = true
         val last = FloatArray(9); var late = false; var roll = 0f              // the hand's turn last frame, and whether it is still on its way to where it should be
         val side = FloatArray(6); val sideNow = FloatArray(6)                  // where the elbow points
@@ -674,8 +674,6 @@ class BodyPose(val rig: BodyRig) {
                 for (i in -5..5) for (j in -m..m) { val c = strain(s, a, i * 0.25f, j * lim / 3f); if (c < best) { best = c; bs = i * 0.25f; bt = j * lim / 3f } }
                 a.swivelTo = bs; a.turn = bt
             }
-            // now and then all round again: it only slides downhill from where it is, and a hold that came in askew used to stay in a second-best place for good, the wrist bent and the gun with it
-            a.lookT -= dt; if (a.lookT <= 0f) { a.lookT = 0.4f; val c = strain(s, a, a.swivelTo, a.turn); var best = c; var bs = a.swivelTo; for (i in -5..5) { val q = strain(s, a, i * 0.25f, a.turn); if (q < best) { best = q; bs = i * 0.25f } }; if (best < c * 0.8f) a.swivelTo = bs }
             val g = 0.04f; val step = 5f * dt; val c0 = strain(s, a, a.swivelTo, a.turn)
             a.swivelTo = (a.swivelTo + newton(strain(s, a, a.swivelTo - g, a.turn), c0, strain(s, a, a.swivelTo + g, a.turn), g, step)).coerceIn(-1.5f, 1.5f)
             if (lim > 0f) a.turn = (a.turn + newton(strain(s, a, a.swivelTo, a.turn - g), strain(s, a, a.swivelTo, a.turn), strain(s, a, a.swivelTo, a.turn + g), g, step)).coerceIn(-lim, lim)
