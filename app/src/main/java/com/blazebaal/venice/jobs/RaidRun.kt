@@ -92,7 +92,7 @@ object RaidRun {
         if (t == 1) { if (PoliceRun.run != null || PoliceRun.mission != null) PoliceRun.clear(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
         else if (t == 2 || offerT > OFFER_S && PoliceRun.run == null) { q.refuse(o); offer = null }
     }
-    /** the boat your searchlight keeps on, by its key (jobs/PoliceRun.search) */ val lit: Boat? get() { val b = me ?: return null; val rd = raid ?: return null; if (!PoliceRun.search || scene >= 0f || rd.stage >= Raid.Stage.CUSTODY) return null; return rd.craft.filter { !it.police && !it.empty }.minByOrNull { hypot(it.boat.x - b.x, it.boat.y - b.y) }?.boat?.takeIf { hypot(it.x - b.x, it.y - b.y) < 170f } }
+    /** the boat your searchlight keeps on, by its key (jobs/PoliceRun.search) */ val lit: Boat? get() { val b = me ?: return null; val rd = raid ?: return null; if (!PoliceRun.search || scene >= 0f || rd.stage >= Raid.Stage.CUSTODY) return null; return rd.craft.filter { !it.police && !it.empty && !it.spare }.minByOrNull { hypot(it.boat.x - b.x, it.boat.y - b.y) }?.boat?.takeIf { hypot(it.x - b.x, it.y - b.y) < 170f } }
     fun meters(d: Float) = if (d < 950f) "${(d / 50f).roundToInt() * 50} metri" else String.format(java.util.Locale.ITALY, "%.1f chilometri", d / 1000f)
 
     // ---- what the phone that runs it owes the others: the ways of the boats, the patrols that come
@@ -100,7 +100,7 @@ object RaidRun {
         val rd = c.raid ?: return
         for (o in rd.craft) { val w = o.want ?: continue; if (ways >= 2) break; o.want = null; ways++; exec.execute { val p = try { fit(w, world) } catch (t: Throwable) { android.util.Log.e("Venice", "raid way", t); null }; back.add { ways--; o.route(p) } } }
         rd.barrier?.let { g -> if (!placing) { placing = true; val eyes = c.officers.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y) }; val sd = r.nextLong(); val gx = g[0]; val gy = g[1]; exec.execute { val p = try { place(world, gx, gy, eyes, java.util.Random(sd)) } catch (e: Throwable) { null }; back.add { placing = false; if (p != null) { val l = ArrayList<Raid.Ev>(); rd.close(p[0], p[1], p[2], l); c.out.addAll(l) } else rd.noBarrier() } } } }
-        if (rd.help > 0 && !placing) { val t = rd.craft.filter { !it.police && !it.empty }.minByOrNull { o -> c.officers.mapNotNull { cop(it) }.minOfOrNull { hypot(it.x - o.boat.x, it.y - o.boat.y) } ?: 0f }?.boat ?: return; placing = true; val x = t.x; val y = t.y; val eyes = c.officers.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y) }; val sd = r.nextLong()
+        if (rd.help > 0 && !placing) { val t = rd.craft.filter { !it.police && !it.empty && !it.spare }.minByOrNull { o -> c.officers.mapNotNull { cop(it) }.minOfOrNull { hypot(it.x - o.boat.x, it.y - o.boat.y) } ?: 0f }?.boat ?: return; placing = true; val x = t.x; val y = t.y; val eyes = c.officers.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y) }; val sd = r.nextLong()
             exec.execute { val p = try { place(world, x, y, eyes, java.util.Random(sd)) } catch (e: Throwable) { android.util.Log.e("Venice", "raid patrol", e); null }; back.add { placing = false; if (p != null) { val l = ArrayList<Raid.Ev>(); rd.patrol(p[0], p[1], p[2], l); c.out.addAll(l) } else rd.noPatrol() } } }
     }
     private var planner: RoutePlanner? = null
@@ -144,7 +144,7 @@ object RaidRun {
             Wire.post.on(Ping.TOPIC) { m -> if (m.isEvent) Ping.read(m.data)?.let { p -> if (p.kind == Ping.Kind.BLOCK && m.who != Wire.me && Wire.of(m.who)?.role == Role.DISPATCHER) raids?.let { q -> q.mine?.takeIf { it.boss }?.let { q.block(it, p.x, p.y) } }       // the control room closes a canal
                 val n = if (m.who == Wire.me) "Tu" else Wire.of(m.who)?.name ?: "Un collega"; pins = pins.filter { it.name != n } + Pin(p.x, p.y, n, p.kind, Wire.now() + 25000) } } }
         if (pins.any { it.until < Wire.now() }) pins = pins.filter { it.until >= Wire.now() }
-        val w = Word.values().getOrNull(tapWord); tapWord = -1; if (w == null || wordT > 0f) return; wordT = 1.2f; val c = case; val rd = raid; val t = rd?.craft?.filter { !it.police && !it.empty && it.burst < 0f }?.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }
+        val w = Word.values().getOrNull(tapWord); tapWord = -1; if (w == null || wordT > 0f) return; wordT = 1.2f; val c = case; val rd = raid; val t = rd?.craft?.filter { !it.police && !it.empty && !it.spare && it.burst < 0f }?.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }
         Wire.post.event("radio", byteArrayOf(w.ordinal.toByte())); PoliceRun.onAir(PatrolRadio.YOU, w.text)
         if (w == Word.BLOCK) { if (c == null || t == null) { Events.post("NESSUNO DA BLOCCARE", Events.INFO, "", cooldownMs = 0); return }
             // on their way, far enough ahead for a boat to get there first
@@ -169,7 +169,7 @@ object RaidRun {
         if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
         ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
-        may = scene < 0f && !down && (hot && rd.craft.any { !it.police && !it.empty && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
+        may = scene < 0f && !down && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
         if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }
         if (down || !hot && g.wanted && rd.stage > Raid.Stage.STOPPED) g.holster(gv)
         g.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
@@ -203,7 +203,7 @@ object RaidRun {
     private fun arrest(q: Raids, c: Raids.Case, rd: Raid, boat: Boat) { val m = if (down || scene >= 0f) null else rd.arrestable(boat.x, boat.y, boat.surge); canCuff = m != null; if (tapCuff) { tapCuff = false; if (m != null) { q.cuff(c, m.n); if (gun?.wanted == true) gun?.holster(ArrayList()) } } }
     private fun point(dt: Float, c: Raids.Case, rd: Raid, boat: Boat) {
         // the helicopter comes to two in three of those who shoot, for everybody who is on it
-        val lead = rd.craft.filter { !it.police && !it.empty }.let { l -> l.firstOrNull { it.burst < 0f } ?: l.firstOrNull() }; prey = if (rd.stage in Raid.Stage.SHOOTOUT..Raid.Stage.CUSTODY) lead?.boat else null; preyStill = rd.stage >= Raid.Stage.STOPPED
+        val lead = rd.craft.filter { !it.police && !it.empty && !it.spare }.let { l -> l.firstOrNull { it.burst < 0f } ?: l.firstOrNull() }; prey = if (rd.stage in Raid.Stage.SHOOTOUT..Raid.Stage.CUSTODY) lead?.boat else null; preyStill = rd.stage >= Raid.Stage.STOPPED
         if (prey != null && rd.stage == Raid.Stage.SHOOTOUT && rd.stageT > 6f && skyFor != c.id) { skyFor = c.id; if ((rd.seed and 0x7fffffff) % 3 != 0 || com.blazebaal.venice.render.DayCycle.night > 0.4f) HeliOps.force = true }
         wpT -= dt; if (wpT > 0f) return; wpT = 0.8f; val t = rd.craft.filter { k -> !k.police && !k.empty && rd.men.any { it.craft == k.n && !it.out } }.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }; val i = c.inc ?: return
         if (rd.stage >= Raid.Stage.CUSTODY) { if (pinned) { pinned = false; GameState.clearWaypoint() }; return }
@@ -234,7 +234,7 @@ object RaidRun {
         val st = if (civil == 0 && caught == rd.men.size) 5 else if (caught * 2 >= rd.men.size) 4 else 3; val t = "$caught su ${rd.men.size} presi" + (if (by > 0) ", $by da te" else "") + (if (rd.loot > 0) " · refurtiva ${rd.loot - rd.cases.count { !it.got }}/${rd.loot}" else "") + (if (n > 1) " · in $n agenti" else ""); PoliceRun.bonus(e, st, t, ctx)
     }
     /** a boat of theirs that is running or shooting, the traffic keeps clear of it */
-    fun hot(): Boat? = raids?.cases?.firstNotNullOfOrNull { c -> c.raid?.takeIf { it.stage == Raid.Stage.CHASE || it.stage == Raid.Stage.SHOOTOUT }?.craft?.firstOrNull { !it.police && !it.empty && it.burst < 0f }?.boat }
+    fun hot(): Boat? = raids?.cases?.firstNotNullOfOrNull { c -> c.raid?.takeIf { it.stage == Raid.Stage.CHASE || it.stage == Raid.Stage.SHOOTOUT }?.craft?.firstOrNull { !it.police && !it.empty && !it.spare && it.burst < 0f }?.boat }
     fun patrols(x: Float, y: Float, f: (Int, Float, Float) -> Unit) { val l = raids?.cases ?: return; for (c in l) { val q = c.raid ?: continue; if (q.stage < Raid.Stage.CUSTODY) for (k in q.craft) if (k.police && !k.set && hypot(k.boat.x - x, k.boat.y - y) < 800f) f(k.n, k.boat.x, k.boat.y) } }
     private var heardOf: List<FloatArray>? = null; private var heardN: List<FloatArray> = emptyList(); private val motors = HashMap<Int, FloatArray>()
     /** their engines with everybody else's, in LiveBoats.audio's format */
@@ -252,5 +252,5 @@ object RaidRun {
     private val GOOD = listOf("Ottimo lavoro. Davvero.", "Bel lavoro, tutti quanti.", "Presi. Ottimo lavoro!")
     private val THEIRS = setOf("yield", "bluff")
     private val LINES = mapOf("flee" to listOf("Eccoli, partono! Stagli dietro!", "Hanno mollato gli ormeggi, vai!"), "shots" to listOf("Ci sparano addosso! Tieni giù la testa!", "Spari! Sono armati!"), "burst" to listOf("Motore andato! Sono fermi!", "Colpito il motore, non vanno più da nessuna parte!"),
-        "yield" to listOf("Basta, basta! Mi arrendo!", "Non sparate! Ci arrendiamo!"), "bluff" to listOf("Fossi matto!", "Mai, avete capito?"), "down" to listOf("Uno è a terra. Chiama l'ambulanza.", "È ferito, ma respira."), "escaped" to listOf("Una barca l'abbiamo persa.", "Li abbiamo persi, accidenti."), "stop" to listOf("Fermo! Ha le mani alzate!"), "block" to listOf("Ricevuto: una pattuglia chiude il canale nel punto indicato."), "noblock" to listOf("Lì non possiamo mettere un blocco."))
+        "yield" to listOf("Basta, basta! Mi arrendo!", "Non sparate! Ci arrendiamo!"), "bluff" to listOf("Fossi matto!", "Mai, avete capito?"), "down" to listOf("Uno è a terra. Chiama l'ambulanza.", "È ferito, ma respira."), "escaped" to listOf("Una barca l'abbiamo persa.", "Li abbiamo persi, accidenti."), "change" to listOf("Hanno cambiato barca! Occhio, adesso è un'altra!"), "stop" to listOf("Fermo! Ha le mani alzate!"), "block" to listOf("Ricevuto: una pattuglia chiude il canale nel punto indicato."), "noblock" to listOf("Lì non possiamo mettere un blocco."))
 }
