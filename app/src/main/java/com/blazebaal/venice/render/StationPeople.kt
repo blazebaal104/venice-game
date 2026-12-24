@@ -29,6 +29,12 @@ class StationPeople(private val ctx: Context) {
         for (p in c.people) if (!p.here || p !in near && hypot(p.act.x - c.px, p.act.y - c.py) > 16f) bodies.remove(p)?.release()
         for (p in near) { val a = bodies[p] ?: run { if (nextT > 0f) null else { nextT = 0.12f; Actor(ctx).also { it.want(wear(p)); bodies[p] = it } } } ?: continue; a.update(world, p.act, dt) }
     }
+    // ---- the other players in here (core/StationMates): each as he looks, in uniform while he is on duty
+    private val friends = HashMap<Int, Actor>(); private val worn = HashMap<Int, String>()
+    fun mates(l: List<StationMates.Mate>, dt: Float, look: (Int) -> String) {
+        for (id in friends.keys.toList()) if (l.none { it.who == id }) friends.remove(id)?.release()
+        for (m in l) { val a = friends.getOrPut(m.who) { Actor(ctx) }; val w = look(m.who); if (worn[m.who] != w) { worn[m.who] = w; a.want(w) }; a.update(world, m.act, dt) }
+    }
     private var nextT = 0f; private var last: List<StationCrew.Person> = emptyList()
     private fun seen(c: StationCrew, p: StationCrew.Person): Boolean { val me = c.plan.roomAt(c.px, c.py, 0.5f); val it_ = c.plan.roomAt(p.act.x, p.act.y, 0.6f); return me == null || it_ == null || c.plan.sees(me, it_) }
     fun ready(c: StationCrew) = of === c && last.isNotEmpty() && last.all { bodies[it]?.ready == true }
@@ -51,6 +57,14 @@ class StationPeople(private val ctx: Context) {
             probe(c.plan, f, p.act.x, p.act.y, 1.3f); a.draw(vp, false, dir, sun, amb, eye, outK)
             held(p, a, m)?.let { scene.prop(it, vp, eye, outK, m, floatArrayOf(amb[0] + sun[0] * 0.5f, amb[1] + sun[1] * 0.5f, amb[2] + sun[2] * 0.5f)) } }
     }
+    /** the players, and where their heads land on the screen for the names */
+    fun drawMates(l: List<StationMates.Mate>, plan: StationPlan, vp: FloatArray, eye: FloatArray, f: StationRoomScene.Frame, outK: Float, mirror: Boolean) {
+        val from = plan.roomAt(f.eye[0], f.eye[1], 0.3f); val h = if (mirror) null else ArrayList<com.blazebaal.venice.jobs.StationVisit.Head>()
+        for (m in l) { val a = friends[m.who] ?: continue; if (!a.ready || !seen(vp, m.act.x, m.act.y)) continue; val rm = plan.roomAt(m.act.x, m.act.y, 0.3f); if (rm != null && !plan.sees(from, rm)) continue; if (mirror && hypot(eye[0] - m.act.x, eye[1] - m.act.y) > 7f) continue
+            probe(plan, f, m.act.x, m.act.y, 1.3f); a.draw(vp, false, dir, sun, amb, eye, outK)
+            if (h != null) { val z = (if (m.act.body == Act.Body.SIT) m.act.z + 0.95f else m.act.z + 2.0f); val w = vp[3] * m.act.x + vp[7] * m.act.y + vp[11] * z + vp[15]; if (w > 0.3f) h.add(com.blazebaal.venice.jobs.StationVisit.Head((vp[0] * m.act.x + vp[4] * m.act.y + vp[8] * z + vp[12]) / w * 0.5f + 0.5f, 0.5f - (vp[1] * m.act.x + vp[5] * m.act.y + vp[9] * z + vp[13]) / w * 0.5f, m.name, m.word)) } }
+        if (h != null) com.blazebaal.venice.jobs.StationVisit.heads = h
+    }
     /** what is in the right hand, and where it is in the hand that has closed round it; null: nothing (yet) */
     fun held(p: StationCrew.Person, a: Actor, m: FloatArray): String? {
         val g = p.act.right ?: return null; val n = when (p.hold) { StationCrew.Hold.CUP -> "cup"; StationCrew.Hold.PHONE -> "phone"; StationCrew.Hold.PEN -> "pen"; StationCrew.Hold.PAPER -> "paper"; else -> return null }; if (n == "paper" && g !== p.rs || n == "cup" && g !== p.rc || n == "phone" && g !== p.rh || n == "pen" && g !== p.rp) return null
@@ -68,6 +82,6 @@ class StationPeople(private val ctx: Context) {
     }
     private fun seen(v: FloatArray, x: Float, y: Float): Boolean { val w = v[3] * x + v[7] * y + v[11] * 1f + v[15]; if (w < -0.8f) return false; val q = v[0] * x + v[4] * y + v[8] * 1f + v[12]; return abs(q) < abs(w) + 1.6f }
     /** the cat's day, and your hand on him */ fun pet(p: StationPlan, y: StationPlan.You, dt: Float) { val s = p.spot("cat") ?: return; if (hypot(s.x - y.x, s.y - y.y) < 14f) cat.update(p, dt, myLook, y.x, y.y, y.yaw, y.eye, y.eye - StationPlan.EYE) }
-    fun release() { cat.release(); bodies.values.forEach { it.release() }; bodies.clear(); of = null }
-    fun lost() { cat.lost(); bodies.values.forEach { it.dropContext() }; bodies.clear(); of = null }
+    fun release() { friends.values.forEach { it.release() }; friends.clear(); worn.clear(); cat.release(); bodies.values.forEach { it.release() }; bodies.clear(); of = null }
+    fun lost() { friends.values.forEach { it.dropContext() }; friends.clear(); worn.clear(); cat.lost(); bodies.values.forEach { it.dropContext() }; bodies.clear(); of = null }
 }

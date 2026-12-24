@@ -16,7 +16,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
         /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** round a receiver, a cup, a pen, a sheet */ val rh = around(0.020f); val rc = around(0.036f); val rp = pinch(0.006f); val rs = pinch(0.003f); val ls = pinch(0.003f); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
-        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
+        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; /** the desk they started at */ var home0: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
         /** what they say now, and since when */ @Volatile var says = ""; @Volatile var saidT = 0f; var told = 0
         val sitting get() = seat != null && !up && k > 0.5f; val moving get() = speed > 0.15f
@@ -28,6 +28,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
     val people = ArrayList<Person>(); private val rnd = Random(seed); private var t = 0f; private var nextIn = 6f
     /** whose turn it is at the counter */ var calling = 47; private set
     /** you: they look at you, and don't walk into you */ var px = 0f; var py = 0f; var pin = false
+    /** the other players in here (core/StationMates): x, y, r: nobody walks into them, doors open for them, seats they have are theirs */ var others: List<FloatArray> = emptyList(); var theirs: Set<StationPlan.Spot> = emptySet()
     /** 0 night .. 1 day: how many come */ var busy = 1f
 
     init {
@@ -43,9 +44,9 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         plan.spots.filter { it.kind == "seat" && open(it) }.let { l -> if (l.isNotEmpty()) for (i in 0 until (if (plan.id == "hq") 2 else 1)) { val s = l[(1 + i * 4 + rnd.nextInt(2)) % l.size]; if (people.none { it.seat === s }) add(Role.PUBLIC, rnd.nextBoolean(), 24 + rnd.nextInt(50)).place(s) } }
     }
     /** where they belong behind bars or a counter, null: anywhere */ fun behind(p: Person): StationPlan.Spot? = when (p.role) { Role.KEEPER -> plan.spot("keeper"); Role.HELD -> p.seat; else -> null }?.let { plan.window(it) }
-    private fun Person.place(s: StationPlan.Spot) { seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
+    private fun Person.place(s: StationPlan.Spot) { if (home0 == null) home0 = s; seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
     /** where the public may go: the hall by the street, no further */ private fun open(s: StationPlan.Spot) = plan.roomAt(s.x, s.y, 0.5f)?.name == "lobby"
-    private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && (me.role != Role.PUBLIC || open(s)) && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }
+    private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && (me.role != Role.PUBLIC || open(s)) && s !in theirs && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }
     /** beside or in front of a seat: where one stands before sitting down */
     private fun by(s: StationPlan.Spot): FloatArray {
         val c = cos(s.a); val n = sin(s.a); val o = if (s.kind == "seat") listOf(floatArrayOf(0.46f, 0f)) else listOf(floatArrayOf(-0.06f, 0.56f), floatArrayOf(-0.06f, -0.56f), floatArrayOf(-0.62f, 0f))
@@ -95,6 +96,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         for (d in plan.doors) { if (d.locked) { d.want = false; continue }
             var near = false; for (q in people) if (q.here && q.way != null) { val o = d.out(q.x, q.y); val w = d.along(q.x, q.y); if (abs(o) < 1.25f && abs(w) < d.w * 0.5f + 0.6f && through(q, d)) { near = true; if (!d.want && d.open < 0.05f) d.side = if (o > 0f) -1f else 1f } else if (d.open > 0.1f && abs(o) < 0.9f && abs(w) < d.w) near = true }
             if (pin) { val o = d.out(px, py); val w = d.along(px, py); if (d.open > 0.05f && abs(o) < 1.05f && abs(w) < d.w * 0.5f + 0.35f) near = true }
+            for (m in others) { val o = d.out(m[0], m[1]); val w = d.along(m[0], m[1]); if (abs(o) < 0.95f && abs(w) < d.w * 0.5f + 0.3f) { if (!d.want && d.open < 0.05f) d.side = if (o > 0f) -1f else 1f; near = true } }
             if (d.main && d.open < 0.05f) d.side = 1f
             if (near && !d.want) ev.add(Ev("open", d.mx, d.my, null)); if (!near && d.want && d.open > 0.5f) ev.add(Ev("shut", d.mx, d.my, null)); d.want = near }
     }
@@ -135,7 +137,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         val w = p.way!!; val b = w[p.wi]; val dx = b[0] - p.x; val dy = b[1] - p.y; val d = hypot(dx, dy); val last = p.wi == w.size - 1
         // round whoever stands in the way: slower, stop, and after a while past them
         var ahead = 9f; val c = cos(p.walk[2]); val n = sin(p.walk[2]); fun look(qx: Float, qy: Float) { val u = (qx - p.x) * c + (qy - p.y) * n; val v = abs(-(qx - p.x) * n + (qy - p.y) * c); if (u > 0f && v < 0.42f) ahead = min(ahead, u) }
-        for (o in people) if (o !== p && o.here && !o.sitting) look(o.x, o.y); if (pin) look(px, py)
+        for (o in people) if (o !== p && o.here && !o.sitting) look(o.x, o.y); if (pin) look(px, py); for (o in others) look(o[0], o[1])
         for (q in plan.doors) if (!q.locked && q.open < 0.75f && through(p, q)) { val o = abs(q.out(p.x, p.y)); if (o < 1.6f && abs(q.along(p.x, p.y)) < 1f) ahead = min(ahead, o + 0.02f) }
         if (ahead < 0.62f) p.blocked += dt else p.blocked = max(0f, p.blocked - dt); val stop = ahead < 0.62f && p.blocked < 3.5f
         val want = if (stop) 0f else min(WALK, if (last) 0.25f + d * 1.9f else WALK) * (if (ahead < 1.1f) 0.6f else 1f); val aim = atan2(dy, dx); val off = abs(wrap(aim - p.walk[2])); turn(p, aim, dt, 3.6f)
@@ -204,7 +206,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
     private fun nrm(o: FloatArray, x: Float, y: Float, z: Float) { val l = 1f / max(1e-5f, sqrt(x * x + y * y + z * z)); o[0] = x * l; o[1] = y * l; o[2] = z * l }
     private fun sm(v: Float): Float { val k = v.coerceIn(0f, 1f); return k * k * (3f - 2f * k) }
     /** whoever stands about, for your own feet */
-    fun bodies(): List<FloatArray> = people.filter { it.here && it.seat == null }.map { floatArrayOf(it.x, it.y, 0.24f) }
+    fun bodies(): List<FloatArray> = people.filter { it.here && it.seat == null }.map { floatArrayOf(it.x, it.y, 0.24f) } + others
     companion object {
         private const val GO = 0; private const val SIT = 1; private const val STAND = 2; private const val SAY = 3; private const val LEAVE = 4; const val WALK = 1.15f; const val RISE = 1.5f; const val SITS = 1.5f
         private fun keys() = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 0f, 1f), 0.030f, Grip.Kind.WRAP, slips = false)
