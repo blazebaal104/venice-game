@@ -280,7 +280,7 @@ object SelfTest {
             if (n < 3 && t > 7f + n * 5f) { shot("traffico-$i-$n"); n++; val r = traffic; Log.i(TAG, "TRAFFIC $i: ${r?.boxes()?.size} within 150 m, ${r?.minding} minded, step %.2f ms".format(r?.costMs ?: 0f)) }; n == 3 && t > 18.5f }
         // every classic boat (tools/procedural/classic.py), three at a time in open water
         val kinds = listOf("gondola", "sandolo", "topa", "barchino", "lancia", "rib", "motoscafo", "cruiser", "bragozzo", "barge", "caorlina", "puparin", "passera", "dinghy", "sciopon")
-        for (g in 0 until 5) l += Step("barche-$g", 60f, { n = 0; val (bx, by) = at(45.42650, 12.35200); go(bx, by, 0f)
+        for (g in 0 until 5) l += Step("barche-$g", 60f, { n = 0; val (bx, by) = at(45.43050, 12.34400); go(bx, by, 0f)
             boats?.let { mb -> mb.parade = (0 until 3).map { j -> val id = mb.catalog.variants.first { v -> v.base == kinds[g * 3 + j] && v.model == v.base && !v.covered }.id
                 floatArrayOf(bx + 11f + (j % 2) * 3f, by + (j - 1) * 9f, 2.2f, id.toFloat()) } } }) {
             if (n < 2 && t > 9f + n * 3f) { shot("barche-$g-$n"); n++ }; if (n == 2) boats?.parade = emptyList(); n == 2 }
