@@ -53,6 +53,12 @@ object DeskWork {
         val dir = listOf("est", "nord-est", "nord", "nord-ovest", "ovest", "sud-ovest", "sud", "sud-est")[((h / (PI.toFloat() / 4f)).roundToInt() % 8 + 8) % 8]
         return s.put("DOVE IL BLOCCO?", "$who fugge verso $dir. Dove gli tagli la strada?", emptyList(), l.map { p -> DeskTask.Opt(p.name, "${(hypot(p.cx - x, p.cy - y) / 50f).roundToInt() * 50} m da lui", "${p.cx},${p.cy}") }, l.indexOf(ahead), emptySet(), 12f, ref, "${ahead.name} era proprio sulla sua rotta.").also { it.flight = floatArrayOf(x, y, h) }
     }
+    /** while a patrol is still on its way: what they are told about where they are going */
+    fun brief(s: DeskShift, e: SceneEvent, officer: String): DeskTask {
+        val sick = e.people.any { e.ill(it) }; val best = if (e.kind.armed) 0 else if (sick) 1 else 2
+        return s.put("PRIMA CHE ARRIVINO", "$officer va a ${e.place}: ${e.text}. Che cosa dici?", emptyList(), listOf(DeskTask.Opt("Aspettate i rinforzi", "c'è un'arma di mezzo"), DeskTask.Opt("Pensate prima al ferito", "l'idroambulanza parte adesso"), DeskTask.Opt("Sentite tutti, uno alla volta", "nessuno in pericolo, ma qualcuno mente")), best, if (best == 2) setOf(1) else emptySet(), 16f, "brief:${e.id}",
+            when (best) { 0 -> "Contro un'arma non si va da soli."; 1 -> "C'era una persona che stava male."; else -> "Bastava ascoltare con calma." })
+    }
     /** what the picture from an officer shows, and what to tell them */
     fun watch(s: DeskShift, e: SceneEvent, officer: String): DeskTask {
         val c = e.culprits.firstOrNull { e.hand(it) == null && !e.fled(it) }; val ill = e.people.firstOrNull { !it.guilty && !it.hurt }; val k = if (e.twist == Twist.RUNS && c != null) 0 else if (e.twist == Twist.COLLAPSE && ill != null) 1 else if (e.kind.armed) 2 else 3
