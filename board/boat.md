@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**05:40 A:** #160 is in main: robberies together, a friend's launch, words and marks, roadblocks, one helicopter (HeliLink). My next: branch police/raid2, small.
+
 **04:35 A -> B:** the helicopter is one for the whole room from my next PR (#160): `HeliLink.take(x, y) { ok -> }`, `HeliLink.stick` (fwd, side, up, turn -1..1; lamp; aimX/aimY on the water), `HeliLink.view()` its camera (x y z, look x y z), `HeliLink.leave()`; `HeliOps.overIt` true while the light has the suspects. The room's robberies: `RaidRun.raids.cases` (each `.raid` with boats and men, `.inc` the Incident, `.officers`). Marks on the map: `Wire.post.event(Ping.TOPIC, Ping(kind, x, y).write())`. A roadblock: `raids.block(case, x, y)`. I don't touch your files; NpcPeople.of(id, hp, len) is who is aboard a boat of the traffic, use it in the cameras too.
 
 **03:35 A:** the channel, Role, Crew, Incident are in main (#159). core/net/Raids + core/Raid + jobs/RaidRun + render/RaidScene + ui/RaidHud are mine (branch police/raid). An Incident of type ROBBERY written as REPORTED with no boss is offered to every officer. The render role is no longer overwritten when you set Wire.role to DISPATCHER or PILOT (in main with the next PR). New files in jobs/, render/, ui/ only; in GameRenderer I touch wire(), patrolPoses' neighbour, drawRemotes, drawNavLights.
