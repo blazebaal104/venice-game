@@ -304,9 +304,12 @@ object SelfTest {
         l += Step("sala-lavagna", 60f, { n = 0; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) { if (n == 0 && t > 2.5f && frames > 20) { n = 1; at0 = t; shot("sala-lavagna") }; n == 1 && t - at0 > 1f }
         for (d in com.blazebaal.venice.core.Desk.values()) l += Step("sala-${d.id}", 170f, { n = 0; at0 = 0f; asked = ""; D.guide = false; if (!D.take(d)) problem("no desk ${d.id}"); V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
             if (n == 0 && t > 2.5f) { n = 1; if (D.guide) shot("sala-${d.id}-guida"); D.tap = "guide"; at0 = t }
-            if (n == 1 && t - at0 > 6f && D.shift?.task != null) { n = 2; at0 = t; asked = D.shift!!.task!!.title }; if (n == 1 && t - at0 > 80f) { n = 3; at0 = t; problem("${d.id} is asked nothing"); shot("sala-${d.id}") }
-            if (n == 2 && t - at0 > 9f) { n = 3; at0 = t; shot("sala-${d.id}"); if (d == com.blazebaal.venice.core.Desk.FALCO) D.tap = "heat" else D.tap = "a${D.shift?.task?.best ?: 0}" }
+            if (n == 1 && t - at0 > 6f && D.shift?.task != null) { n = 2; at0 = t; asked = D.shift!!.task!!.title }; if (n == 1 && t - at0 > 140f) { n = 3; at0 = t; problem("${d.id} is asked nothing: ${D.hint}"); shot("sala-${d.id}") }
+            if (n == 3 && d == com.blazebaal.venice.core.Desk.FALCO && t - at0 > 3f && !C.thermal) D.tap = "heat"
+            if (n == 2 && t - at0 > 9f) { n = 3; at0 = t; shot("sala-${d.id}"); if (d == com.blazebaal.venice.core.Desk.FALCO) { } else D.tap = "a${D.shift?.task?.best ?: 0}" }
             if (n == 3 && t - at0 > (if (d == com.blazebaal.venice.core.Desk.FALCO) 6f else 1.4f)) { n = 4; at0 = t; shot("sala-${d.id}-poi"); val s = D.shift; if (s == null) problem("${d.id}: put out of the seat") else if (d != com.blazebaal.venice.core.Desk.FALCO && d != com.blazebaal.venice.core.Desk.CAMERAS && s.right == 0) problem("${d.id}: '$asked' answered right and nothing counted"); D.leave(); V.card = com.blazebaal.venice.jobs.StationVisit.Card.NONE }; n == 4 && t - at0 > 1.2f }
+        l += Step("sala-blocco", 60f, { n = 0; D.guide = false; D.take(com.blazebaal.venice.core.Desk.DISPATCH); D.tap = "guide"; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
+            if (n == 0 && t > 1.5f) { n = 1; at0 = t; D.shift?.let { s -> if (com.blazebaal.venice.core.DeskWork.block(s, "Il rapinatore", 480f, -120f, 2.6f, com.blazebaal.venice.jobs.JobPoints.points!!, "x") == null) problem("nowhere to close") } }; if (n == 1 && t - at0 > 3f) { n = 2; at0 = t; shot("sala-blocco") }; n == 2 && t - at0 > 6f }
         l += Step("sala-fuori", 60f, { com.blazebaal.venice.jobs.StationWatch.test = false; V.tapExit = true }) { !V.on && t > 4f }
         return l
     }
@@ -320,7 +323,7 @@ object SelfTest {
             l += Step("$tag-parla", 120f, { n = 0; at0 = 0f }) { val e = q!!.e; val p = e.people.first(); if (n == 0 && t > 4f && R.heads.size >= min(4, e.people.size) && frames > 40) { n = 1; at0 = t; if (!R.open) problem("not talking"); shot("$tag-guarda"); R.tap = if (e.ill(p)) "help:${p.n}" else "talk:${p.n}" }; if (n == 0 && t > 60f) { n = 1; at0 = t; problem("only ${R.heads.size} of ${e.people.size} people are to be seen"); shot("$tag-guarda") }
                 if (n == 1 && t - at0 > 3.5f) { n = 2; at0 = t; shot("$tag-parla"); R.pick = e.culprits.firstOrNull()?.n ?: 0; R.tap = "look" }; if (n == 2 && t - at0 > 5f) { n = 3; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "talk:${c.n}" }; if (n == 3 && t - at0 > 1.5f) { n = 4; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "search:${c.n}" }
                 if (n == 4 && t - at0 > 4f) { n = 5; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = (if (e.culprits.isEmpty()) "go" else if (e.wrong.right == com.blazebaal.venice.core.Hand.ARREST) "arrest" else "fine") + ":${c.n}" }; if (n == 5 && t - at0 > 3.5f) { n = 6; at0 = t; shot("$tag-fine"); if (e.log.none { it.startsWith("look") }) problem("nothing was looked at: ${e.log}"); R.tap = "end" }
-                if (n == 6 && t - at0 > 2f) { n = 7; at0 = t; shot("$tag-carta"); if (R.done == null) problem("no card: ${e.log}") }; n == 7 && t - at0 > 1f } }
+                if (n == 6 && t - at0 > 2f) { n = 7; at0 = t; shot("$tag-carta"); if (!e.ended) problem("it did not end: ${e.log}") }; n == 7 && t - at0 > 1f } }
         l += Step("eventi-fine", 60f, { GameState.jobRequest = "-" }) { t > 6f }
         return l
     }

@@ -40,7 +40,7 @@ object Duty {
         val s = p.spots.filter { it.kind == "disp" && !StationVisit.mates.taken(it, Others.me, false) }.minByOrNull { hypot(it.x - StationVisit.you.x, it.y - StationVisit.you.y) }; if (s == null) { StationVisit.say("Tutte le postazioni sono occupate"); return false }
         c.people.firstOrNull { it.role == StationCrew.Role.DISPATCH && it.home0 === s }?.let { it.here = false; away = it; StationVisit.speak(it.name, "Prendo un caffè, grazie. È tutta tua.", null, floatArrayOf(s.x, s.y, 0.3f)) }; seat = s; StationVisit.you.sit(s)
         desk = d; role = d.id; shift = DeskShift(d, System.nanoTime()); gapT = 2.5f; stage = 0; asked.clear(); guide = ctx?.getSharedPreferences("venice", Context.MODE_PRIVATE)?.getBoolean("desk_${d.id}", false) != true
-        if (d == Desk.DISPATCH) Wire.role = com.blazebaal.venice.core.net.Role.DISPATCHER else if (d == Desk.FALCO) { Wire.role = com.blazebaal.venice.core.net.Role.PILOT; val h = Station.HQ; fly[0] = h.x + 60f; fly[1] = h.y + 60f; fly[2] = 78f; fly[3] = atan2(-fly[1], -fly[0]); vel.fill(0f); hide = null }
+        if (d == Desk.DISPATCH) Wire.role = com.blazebaal.venice.core.net.Role.DISPATCHER else if (d == Desk.FALCO) { Wire.role = com.blazebaal.venice.core.net.Role.PILOT; /* it is up already, over the middle of the city */ fly[0] = -330f; fly[1] = 180f; fly[2] = 78f; fly[3] = 1.9f; vel.fill(0f); hide = null }
         return true
     }
     fun leave() {
@@ -51,8 +51,9 @@ object Duty {
     /** the radio the room listens to: your shift's on the water, or its own */
     fun air(): PatrolRadio? = if (PoliceRun.on) PoliceRun.radio else radio
 
+    private var world: WorldMap? = null
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context) {
-        ctx = c; if (!wired) { wired = true; Others.on("order") { _, b -> val p = String(b).split('\u001f'); if (p.size == 2 && p[1].toIntOrNull() == Others.me) SceneRun.order(p[0]) }; Others.on("falco") { _, b -> if (b.size == 12) { val q = java.nio.ByteBuffer.wrap(b); falco = floatArrayOf(q.float, q.float, q.float); falcoT = System.currentTimeMillis() } }
+        ctx = c; world = w; if (!wired) { wired = true; Others.on("order") { _, b -> val p = String(b).split('\u001f'); if (p.size == 2 && p[1].toIntOrNull() == Others.me) SceneRun.order(p[0]) }; Others.on("falco") { _, b -> if (b.size == 12) { val q = java.nio.ByteBuffer.wrap(b); falco = floatArrayOf(q.float, q.float, q.float); falcoT = System.currentTimeMillis() } }
             Others.on("warn") { from, b -> SceneRun.warned(String(b), StationWatch.names[from] ?: "La centrale") }; Others.on("mark") { from, b -> val p = String(b).split('\u001f'); if (p.size == 3) mark(p[0].toFloatOrNull() ?: 0f, p[1].toFloatOrNull() ?: 0f, p[2], StationWatch.names[from] ?: "La centrale") } }
         if (desk != Desk.FALCO && falco != null && System.currentTimeMillis() - falcoT > 4000L) falco = null
         val d = desk ?: return; val s = shift ?: return; if (StationVisit.phase != StationVisit.Phase.IN) return; if (StationVisit.you.seat !== seat) { leave(); return }
@@ -62,22 +63,28 @@ object Duty {
         if (a != null) { if (a.startsWith("a") && t != null) act(d, s, t, a.substring(1).toIntOrNull() ?: -1, rd, w) else if (a == "leave") { leave(); StationVisit.card = StationVisit.Card.NONE; return } else if (a == "heat") CityCams.thermal = !CityCams.thermal else if (a == "lamp") CityCams.lamp = !CityCams.lamp else if (a == "next") watching++ }
         if (s.tick(dt)) { Audio.event(Audio.EV_BEEP, 0.5f, boat.x, boat.y); stage = 0 }
         if (d == Desk.FALCO) helicopter(dt, w, s) else if (d == Desk.BODYCAM) bodycam(s)
-        if (s.free) { gapT -= dt; if (gapT <= 0f) { gapT = 2.5f; ask(d, s, rd) } }
+        if (!s.free || d != Desk.BODYCAM) hint = ""; if (s.free) { gapT -= dt; if (gapT <= 0f) { gapT = 2.5f; ask(d, s, rd) } }
     }
     private var wired = false
     private fun officers(): List<DeskWork.Unit> { val l = ArrayList<DeskWork.Unit>(); val duty = Others.all("who").mapValues { Doing.of(it.value) }; for (q in StationWatch.sailing) { val id = q[0].toRawBits(); val o = duty[id] ?: continue; if (o.what == Doing.What.POLICE) l.add(DeskWork.Unit("$id", StationWatch.names[id] ?: "Giocatore", q[1], q[2], !o.hot && SceneRun.all.none { id in it.on }, true)) }; return l }
     private fun units(rd: PatrolRadio?) = officers() + (rd?.patrols?.map { DeskWork.Unit("P${it.n}", it.name, it.x, it.y, it.job == null, false) } ?: emptyList())
 
+    /** what goes on while nothing is asked, "" nothing */ @Volatile var hint = ""; private var airNs = 0L
+    /** at the bodycams with nobody on a quay: who is on the way to one; if nobody is, somebody is sent */
+    private fun busyAir(rd: PatrolRadio?) { rd ?: return; val on = rd.incidents.filter { it.scene != null && it.by != null && it.state == PatrolRadio.State.TAKEN }.minByOrNull { hypot(it.at.cx - it.by!!.x, it.at.cy - it.by!!.y) }
+        if (on != null) { hint = "${on.by!!.name} sta arrivando: ${on.label}, ${on.at.name}."; return }; hint = "Nessuno è sul posto."; val now = System.nanoTime(); if (now < airNs) return; airNs = now + 12_000_000_000L
+        val p = rd.patrols.filter { it.job == null }.ifEmpty { return }; val i = rd.incidents.filter { it.scene != null && it.state == PatrolRadio.State.OPEN }.minByOrNull { q -> p.minOf { hypot(q.at.cx - it.x, q.at.cy - it.y) } } ?: run { val a = p.random(); rd.happen(a.x, a.y, PatrolRadio.Kind.SCENE, asked = false); return }
+        rd.send(i, p.minByOrNull { hypot(i.at.cx - it.x, i.at.cy - it.y) }!!.n) }
     /** something real to decide about, if there is anything; else nothing for now */
     private fun ask(d: Desk, s: DeskShift, rd: PatrolRadio?) { when (d) {
         Desk.DISPATCH -> { val open = rd?.incidents?.filter { it.state == PatrolRadio.State.OPEN } ?: return; val inc = Wire.post.under("inc/").filter { it.topic.count { c -> c == '/' } == 1 }.mapNotNull { com.blazebaal.venice.core.net.Incident.read(it.data) }.firstOrNull { it.stage == com.blazebaal.venice.core.net.Incident.Stage.CHASE }
             // a chase somewhere: where to stand in the way
-            if (inc != null && "b${inc.id}${(Wire.now() / 45000).toLong()}" !in asked) { val h = heading(inc); if (!h.isNaN()) { val q = DeskWork.block(s, "Il sospettato", inc.x, inc.y, h, JobPoints.points ?: return, "inc:${inc.id}"); if (q != null) { asked.add("b${inc.id}${(Wire.now() / 45000).toLong()}"); Audio.event(Audio.EV_RADIO, 0.8f, 0f, 0f); return } } }
+            if (inc != null && "b${inc.id}${(Wire.now() / 45000).toLong()}" !in asked) { val rb = RaidRun.raids?.cases?.toList()?.firstOrNull { it.id == inc.id }?.raid?.craft?.firstOrNull { !it.police && !it.empty }?.boat; val h = rb?.heading ?: heading(inc); if (!h.isNaN()) { val q = DeskWork.block(s, if (rb != null) "Il rapinatore" else "Il sospettato", rb?.x ?: inc.x, rb?.y ?: inc.y, h, JobPoints.points ?: return, "inc:${inc.id}"); if (q != null) { asked.add("b${inc.id}${(Wire.now() / 45000).toLong()}"); Audio.event(Audio.EV_RADIO, 0.8f, 0f, 0f); return } } }
             val i = open.maxByOrNull { it.urgency.ordinal * 100 + it.t }; if (i == null) { if (rd.incidents.count { it.state != PatrolRadio.State.CLOSED } < 3) rd.happen(Station.nearest(0f, 0f).x, Station.nearest(0f, 0f).y, asked = false); return }; val k = "${i.scene?.id ?: i.id}"
             if (stage == 0 || k !in asked) { asked.add(k); stage = 1; i.t = 0f; i.hold = true; Audio.event(Audio.EV_RADIO, 0.8f, 0f, 0f); DeskWork.urgency(s, i.text, i.urgency.ordinal, k) } else if (DeskWork.send(s, "${i.label} · ${i.at.name}", i.at.cx, i.at.cy, units(rd), k) == null) { stage = 0; i.hold = false } }
         Desk.CAMERAS -> { val l = CityCams.passing.filter { it.id !in seenBoats }.shuffled(s.r); val b = l.firstOrNull { q -> l.count { it.type == q.type && it.cam == q.cam } == 1 } ?: return; seenBoats.add(b.id); if (seenBoats.size > 40) seenBoats.remove(seenBoats.first()); wanted = b.id; wantedType = b.type; CityCams.marked = -1
             s.put("CERCA QUESTA BARCA", "${b.type.replaceFirstChar { it.uppercase() }}: segnalazione da ${CityCams.ALL[b.cam].name.lowercase().split(' ', '·').filter { it.isNotBlank() }.joinToString(" ") { q -> q.replaceFirstChar { it.uppercase() } }}", listOf("Apri la telecamera, trovala e toccala."), listOf(DeskTask.Opt("NON SI VEDE PIÙ", "segnala che è uscita"), DeskTask.Opt("TROVATA")), 1, emptySet(), 40f, "boat:${b.id}", "Era ${b.type}.") }
-        Desk.BODYCAM -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.arrived && !e.e.did("warn") && e.e.id !in asked } ?: rd?.incidents?.firstOrNull { it.state == PatrolRadio.State.THERE && it.scene != null && it.scene.id !in asked }?.scene?.let { sc -> SceneRun.all.firstOrNull { it.e === sc } } ?: return
+        Desk.BODYCAM -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.arrived && !e.e.did("warn") && e.e.id !in asked } ?: rd?.incidents?.firstOrNull { it.state == PatrolRadio.State.THERE && it.scene != null && it.scene.id !in asked }?.scene?.let { sc -> SceneRun.all.firstOrNull { it.e === sc } } ?: run { val go = rd?.incidents?.firstOrNull { it.scene != null && it.by != null && it.state == PatrolRadio.State.TAKEN && "b" + it.scene.id !in asked }; if (go != null) { asked.add("b" + go.scene!!.id); DeskWork.brief(s, go.scene, go.by!!.name); return }; busyAir(rd); return }
             asked.add(q.e.id); val o = q.on.firstOrNull { it != Others.me }?.let { StationWatch.names[it] } ?: rd?.incidents?.firstOrNull { it.scene === q.e }?.by?.name ?: "Una pattuglia"; DeskWork.watch(s, q.e, o) }
         Desk.RECORDS -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.id !in asked && e.e.culprits.isNotEmpty() && (e.e.arrived || e.on.isNotEmpty()) }; if (q != null) { asked.add(q.e.id); if (DeskWork.suspects(s, q.e) != null) return }; DeskWork.records(s) }
         Desk.FALCO -> { val f = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.people.any { p -> e.e.fled(p) } && "f${e.e.id}" !in asked }; val pts = JobPoints.points ?: return; val from = f?.e?.at ?: pts.filter { it.kind == 0 && hypot(it.x - fly[0], it.y - fly[1]) in 250f..1200f }.let { if (it.isEmpty()) return else it[s.r.nextInt(it.size)] }
@@ -108,7 +115,7 @@ object Duty {
     private fun helicopter(dt: Float, w: WorldMap, s: DeskShift) {
         val k = stick; val c = cos(fly[3]); val n = sin(fly[3]); val v = 36f; val wx = (c * k[1] + n * k[0]) * v; val wy = (n * k[1] - c * k[0]) * v; val e = 1f - exp(-dt * 1.4f); vel[0] += (wx - vel[0]) * e; vel[1] += (wy - vel[1]) * e; vel[2] += (k[2] * 0.9f - vel[2]) * (1f - exp(-dt * 2.5f))
         fly[0] = (fly[0] + vel[0] * dt).coerceIn(StationMap.X0, StationMap.X1); fly[1] = (fly[1] + vel[1] * dt).coerceIn(-1500f, StationMap.Y1); fly[3] += vel[2] * dt; fly[2] = (fly[2] + k[3] * 14f * dt).coerceIn(48f, 120f)
-        val t = s.task; CityCams.fly = floatArrayOf(fly[0], fly[1], fly[2], fly[3], -0.72f, 46f); val m = t?.ref?.split(','); CityCams.flyName = "FALCO 1  ·  quota ${fly[2].roundToInt()} m" + (if (m != null && m.size >= 3) "  ·  ${m[2]}: ${dir(m[0].toFloat(), m[1].toFloat())}" else ""); val h = hide; CityCams.hots = if (h != null && t != null) listOf(floatArrayOf(h[0], h[1], h[2] + 0.6f, 1f)) else emptyList()
+        val t = s.task; CityCams.fly = floatArrayOf(fly[0], fly[1], fly[2], fly[3], -0.46f, 50f); val m = t?.ref?.split(','); CityCams.flyName = "FALCO 1  ·  quota ${fly[2].roundToInt()} m" + (if (m != null && m.size >= 3) "  ·  ${m[2]}: ${dir(m[0].toFloat(), m[1].toFloat())}" else ""); val h = hide; CityCams.hots = if (h != null && t != null) listOf(floatArrayOf(h[0], h[1], h[2] + 0.6f, 1f)) else emptyList()
         falco = floatArrayOf(fly[0], fly[1], fly[3]); castT -= dt; if (castT <= 0f) { castT = 0.5f; Others.cast("falco", java.nio.ByteBuffer.allocate(12).putFloat(fly[0]).putFloat(fly[1]).putFloat(fly[3]).array()) }
         if (t == null) hide = null
     }
@@ -118,6 +125,10 @@ object Duty {
         val u = officers() + (air()?.patrols?.map { DeskWork.Unit("P${it.n}", it.name, it.x, it.y, it.job == null, false) } ?: emptyList()); if (u.isEmpty()) { CityCams.fly = null; return }
         val e = s.task?.let { t -> SceneRun.all.firstOrNull { it.e.id == t.ref } }?.e
         if (e != null) { val a = e.at; CityCams.fly = floatArrayOf(a.x + a.nx * 4.6f, a.y + a.ny * 4.6f, 2.5f, atan2(-a.ny, -a.nx) + 0.10f * sin(s.secs * 0.7f), -0.04f + 0.02f * sin(s.secs * 1.9f), 62f); CityCams.flyName = "BODYCAM  ·  ${e.place}"; return }
-        val q = u[Math.floorMod(watching, u.size)]; val h = StationWatch.sailing.firstOrNull { "${it[0].toRawBits()}" == q.id }?.get(3) ?: air()?.patrols?.firstOrNull { "P${it.n}" == q.id }?.h ?: 0f; CityCams.fly = floatArrayOf(q.x + cos(h) * 2.5f, q.y + sin(h) * 2.5f, 2.1f, h + 0.06f * sin(s.secs * 0.5f), -0.05f, 66f); CityCams.flyName = "BODYCAM  ·  ${q.name}"
+        val q = u[Math.floorMod(watching, u.size)]; val h = StationWatch.sailing.firstOrNull { "${it[0].toRawBits()}" == q.id }?.get(3) ?: air()?.patrols?.firstOrNull { "P${it.n}" == q.id }?.h ?: 0f; 
+        // one who has got there sees the people; one with a wall before his bow looks back over the water
+        val near = air()?.patrols?.firstOrNull { "P${it.n}" == q.id }?.job?.takeIf { it.state == PatrolRadio.State.THERE }?.scene?.at
+        if (near != null) CityCams.fly = floatArrayOf(near.x + near.nx * 4.6f, near.y + near.ny * 4.6f, 2.5f, atan2(-near.ny, -near.nx) + 0.10f * sin(s.secs * 0.7f), -0.04f, 62f) else { val w = world; val shut = w != null && (4..9).any { k -> w.solid(q.x + cos(h) * k, q.y + sin(h) * k) > 0.5f }; val g = if (shut) h + PI.toFloat() else h
+            CityCams.fly = floatArrayOf(q.x + cos(g) * 2.5f, q.y + sin(g) * 2.5f, 2.1f, g + 0.06f * sin(s.secs * 0.5f), -0.05f, 66f) }; CityCams.flyName = "BODYCAM  ·  ${q.name}"
     }
 }
