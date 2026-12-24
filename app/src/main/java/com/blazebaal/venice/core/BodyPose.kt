@@ -487,6 +487,16 @@ class BodyPose(val rig: BodyRig) {
     /** an arm that holds nothing (it hangs, or a recording moves it): swung out at the shoulder, and bent less at the elbow, until it is clear of the trunk */
     private fun clear(s: Int) {
         val U = rig.upper[s]; val F = rig.fore[s]; val H = rig.hand[s]; if (mw[3] > 0.5f) return; val kn = rig.finger[s * 15 + 6]
+        M.copy(turn, U * 9, c0, 0); M.copy(turn, F * 9, c0, 9); M.copy(turn, H * 9, c0, 18); for (i in 0..14) M.copy(turn, rig.finger[s * 15 + i] * 9, c0, 27 + i * 9)
+        swungOut(s, U, F, H, kn)
+        // how far that turned the whole arm: it gets there in a moment, not in a frame
+        for (r in 0..2) for (c in 0..2) mm[r * 3 + c] = turn[U * 9 + r * 3] * c0[c * 3] + turn[U * 9 + r * 3 + 1] * c0[c * 3 + 1] + turn[U * 9 + r * 3 + 2] * c0[c * 3 + 2]
+        M.log(mm, 0, mv, 0); val o = outs[s]; val k = if (!started) 1f else 1f - exp(-step * 9f); for (q in 0..2) o[q] += (mv[q] - o[q]) * k
+        M.turn(o[0], o[1], o[2], mm, 0); M.mul(mm, 0, c0, 0, turn, U * 9); place(F); M.mul(mm, 0, c0, 9, turn, F * 9); place(H); M.mul(mm, 0, c0, 18, turn, H * 9); for (i in 0..14) M.mul(mm, 0, c0, 27 + i * 9, turn, rig.finger[s * 15 + i] * 9)
+        val c = rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s])
+    }
+    private val c0 = FloatArray(27 + 135); private val outs = Array(2) { FloatArray(3) }
+    private fun swungOut(s: Int, U: Int, F: Int, H: Int, kn: Int) {
         for (it in 0..2) {
             // the elbow, by the shoulder; then the forearm and the hand, by the shoulder too: the whole arm goes
             var worst = 0f; val wx = FloatArray(3); val at = FloatArray(3)
@@ -498,7 +508,6 @@ class BodyPose(val rig: BodyRig) {
             M.axis(ax, ay, az, an, mm, 0); for (j in intArrayOf(U, F, H)) { M.mul(mm, 0, turn, j * 9, turn, j * 9); if (j != U) place(j) }
             for (f in 0..4) for (k in 0..2) { val i = rig.finger[s * 15 + f * 3 + k]; M.mul(mm, 0, turn, i * 9, turn, i * 9) }; place(kn)
         }
-        val c = rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s])
     }
     /** for the tests: how deep the forearm, the hand and the knuckles of arm [s] are in the trunk (m of height 1) */
     fun armIn(s: Int): Float { val F = rig.fore[s]; val H = rig.hand[s]; val kn = rig.finger[s * 15 + 6]; var w = 0f
@@ -770,7 +779,7 @@ class BodyPose(val rig: BodyRig) {
     private val recHip = FloatArray(3); private val recHipD = FloatArray(9); private val recBack = FloatArray(3)
     private fun standing(b: Float) {
         val st = Mocap.clip("stand"); val bd = Mocap.clip("bend"); recClip = st; recW = 0f; if (st == null || bd == null) return
-        recW = mw[0] * (1f - 0.8f * walk) * (1f - cl); if (recW < 0.004f) { recW = 0f; return }
+        recW = mw[0] * (1f - walk) * (1f - cl); if (recW < 0.004f) { recW = 0f; return }
         st.at(time * 0.9f + phase * 3f, false, rec)
         if (b > 0.001f) { bd.at(bendAt(bd, b), false, rec2); val k = M.smooth(b * 4f); Mocap.blend(rec, rec2, k); rec2.copyInto(rec) }
         for (q in 0..1) recHip[q] = (rec[q] - (rec[3 + q] + rec[6 + q]) / 2f) * legLen
