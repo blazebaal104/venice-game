@@ -16,6 +16,7 @@ import kotlin.math.*
 class CityCams(private val world: WorldMap, cache: TileCache?, private val small: Boolean, private val lowRam: Boolean) {
     /** where it hangs (world), which way it looks, how high its lens is (degrees) */
     class Cam(val name: String, val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float, val fov: Float = 52f)
+    class Pass(val id: Int, val type: String, val cam: Int, val at: Long)
     /** a player in the picture: 0..1 from the lower left */
     class Seen(val id: Int, val name: String, val r: FloatArray) { var query = 0; var known = false; var shown = false }
     companion object {
@@ -29,7 +30,7 @@ class CityCams(private val world: WorldMap, cache: TileCache?, private val small
         /** has it sent a picture yet */ val live = BooleanArray(7)
         /** the seventh, which moves: an officer's own, the helicopter's: x y z yaw pitch lens, null: nobody has it on */ @Volatile var fly: FloatArray? = null; @Volatile var flyName = ""; /** it sees warmth; its searchlight */ @Volatile var thermal = false; @Volatile var lamp = true
         /** warm spots to be found: x y z, size */ @Volatile var hots: List<FloatArray> = emptyList(); /** a boat of the traffic that has been marked, -1 */ @Volatile var marked = -1
-        /** boats of the traffic going by before the cameras just now */ class Pass(val id: Int, val type: String, val cam: Int, val at: Long); @Volatile var passing: List<Pass> = emptyList(); const val NPC = 1000000
+        /** boats of the traffic going by before the cameras just now */ @Volatile var passing: List<Pass> = emptyList(); const val NPC = 1000000
         /** where the city must be there to be filmed */ val eyes: List<FloatArray> get() { val f = fly; return if (pick == 6 && f != null) listOf(floatArrayOf(f[0], f[1], f[3])) else AT }
         fun turn(i: Int, dx: Float, dy: Float) { val a = aim[i]; follow = -1; a[0] = (a[0] + dx / a[2]).coerceIn(-1.15f, 1.15f); a[1] = (a[1] + dy / a[2]).coerceIn(-0.35f, 0.30f) }
         fun zoom(i: Int, k: Float) { aim[i][2] = (aim[i][2] * k).coerceIn(1f, 5f) }

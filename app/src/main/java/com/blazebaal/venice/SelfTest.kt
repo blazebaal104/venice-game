@@ -263,6 +263,22 @@ object SelfTest {
         }
         return l
     }
+    /** the control room's desks, one after the other, each with a question and an answer; two other players in the room with you */
+    private fun room(): List<Step> {
+        val V = com.blazebaal.venice.jobs.StationVisit; val D = com.blazebaal.venice.jobs.Duty; val C = com.blazebaal.venice.render.CityCams; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var asked = ""
+        l += Step("sala-turno", 120f, { Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 21.5f; GameState.jobRequest = "polizia" }) { t > 9f && com.blazebaal.venice.jobs.PoliceRun.radio != null && frames > 20 }
+        l += Step("sala-dentro", 240f, { n = 0; at0 = 0f; if (!V.enter(com.blazebaal.venice.core.Station.HQ, 18.2f, 4.45f, 0f)) problem("cannot go in: ${V.mayEnter()}") }) { if (V.inside && at0 == 0f) { at0 = t; com.blazebaal.venice.jobs.StationWatch.test = true; com.blazebaal.venice.jobs.StationWatch.names = mapOf(5 to "Alvise", 6 to "Nina") }
+            if (at0 > 0f && n == 0 && t - at0 > 2f) { val y = V.you; val now = com.blazebaal.venice.core.StationMates.Now(y.x + 1.5f, y.y - 0.4f, 3.0f, 0f, -1, if (t - at0 > 9f) 0 else -1, if (t - at0 > 9f) 2 else 1, false); V.mates.hear(5, now); V.mates.hear(6, com.blazebaal.venice.core.StationMates.Now(y.x + 1.6f, y.y + 0.75f, 2.9f, 0f, -1, -1, 1, true)) }
+            if (n == 0 && at0 > 0f && t - at0 > 10f && frames > 60) { n = 1; at0 = t; if (V.heads.size < 2) problem("only ${V.heads.size} of the two players are seen"); shot("sala-dentro") }; n == 1 && t - at0 > 1.5f }
+        l += Step("sala-lavagna", 60f, { n = 0; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) { if (n == 0 && t > 2.5f && frames > 20) { n = 1; at0 = t; shot("sala-lavagna") }; n == 1 && t - at0 > 1f }
+        for (d in com.blazebaal.venice.core.Desk.values()) l += Step("sala-${d.id}", 170f, { n = 0; at0 = 0f; asked = ""; D.guide = false; if (!D.take(d)) problem("no desk ${d.id}"); V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
+            if (n == 0 && t > 2.5f) { n = 1; if (D.guide) shot("sala-${d.id}-guida"); D.tap = "guide"; at0 = t }
+            if (n == 1 && t - at0 > 6f && D.shift?.task != null) { n = 2; at0 = t; asked = D.shift!!.task!!.title }; if (n == 1 && t - at0 > 80f) { n = 3; at0 = t; problem("${d.id} is asked nothing"); shot("sala-${d.id}") }
+            if (n == 2 && t - at0 > 9f) { n = 3; at0 = t; shot("sala-${d.id}"); if (d == com.blazebaal.venice.core.Desk.FALCO) D.tap = "heat" else D.tap = "a${D.shift?.task?.best ?: 0}" }
+            if (n == 3 && t - at0 > (if (d == com.blazebaal.venice.core.Desk.FALCO) 6f else 1.4f)) { n = 4; at0 = t; shot("sala-${d.id}-poi"); val s = D.shift; if (s == null) problem("${d.id}: put out of the seat") else if (d != com.blazebaal.venice.core.Desk.FALCO && d != com.blazebaal.venice.core.Desk.CAMERAS && s.right == 0) problem("${d.id}: '$asked' answered right and nothing counted"); D.leave(); V.card = com.blazebaal.venice.jobs.StationVisit.Card.NONE }; n == 4 && t - at0 > 1.2f }
+        l += Step("sala-fuori", 60f, { com.blazebaal.venice.jobs.StationWatch.test = false; V.tapExit = true }) { !V.on && t > 4f }
+        return l
+    }
     /** events with people on the quay, played as a player would: the way in, the talk, a search, an arrest, the card at the end */
     private fun events(): List<Step> {
         val R = com.blazebaal.venice.jobs.SceneRun; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null
@@ -313,6 +329,7 @@ object SelfTest {
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()
+        if (only == "sala") return room()
         if (only == "traffico") return traffic()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
