@@ -4303,7 +4303,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawNavLights(vp)
         if (fishing.on) fishSafe("rings") { fishing.rings(vp, litSky(lowK())) }
         if (police.on) policeSafe("beam") {
-            val hh = police.theirHull(); val lamp = DayCycle.night * 0.35f; gunfight.holes(vp, moored?.playerModel ?: bm, hh?.first, floatArrayOf(skyAmb[0] + sunCol[0] * 0.4f + lamp, skyAmb[1] + sunCol[1] * 0.4f + lamp, skyAmb[2] + sunCol[2] * 0.4f + lamp), camX, camY, camZ); gunfight.fx(vp, camX, camY, camZ, DayCycle.night); resetState()
+            val hh = police.theirHull(); val lamp = DayCycle.night * 0.35f; gunfight.holes(vp, moored?.playerModel ?: bm, hh?.first, floatArrayOf(skyAmb[0] + sunCol[0] * 0.4f + lamp, skyAmb[1] + sunCol[1] * 0.4f + lamp, skyAmb[2] + sunCol[2] * 0.4f + lamp), camX, camY, camZ, raid.holed()); gunfight.fx(vp, camX, camY, camZ, DayCycle.night); resetState()
             if (heli.on) { heli.rotors(vp, skyAmb, litSun(1f), DayCycle.night, fogCol, fogDens); resetState() }
             val sh = heli.shaft(shaftA, shaftB); if (sh) for (i in 0..2) { shaft[i] = shaftA[i]; shaft[i + 3] = shaftB[i] }
             police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f), if (sh) shaft else null) }

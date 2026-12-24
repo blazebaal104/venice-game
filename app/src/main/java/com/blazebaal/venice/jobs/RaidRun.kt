@@ -32,6 +32,7 @@ object RaidRun {
     @Volatile var marks: List<Mark> = emptyList()
     /** engines that have just gone: x, y, z, vx, vy (the renderer empties it); water thrown up: x, y, how much */
     val bursts = ArrayList<FloatArray>(); val splashes = ArrayList<FloatArray>()
+    /** rounds that went into one of their boats, mine and the colleagues': from, which way, how far (render/RaidScene looks where on the hull) */ val dents = ArrayList<FloatArray>()
     /** colleagues who have just fired (render/CrewScene empties it) */ val shooters = ArrayList<Int>()
     @Volatile var black = 0f; private set; /** seconds into the last picture, -1: none */ @Volatile var scene = -1f; private set
     /** the wheel isn't yours: you are down, or it is the last picture */ val still get() = down || scene >= 0f
@@ -62,7 +63,7 @@ object RaidRun {
         q.clerk = Wire.others().none { it.who < Wire.me }; if (on) dispatch(dt, q, boat, world)
         q.tick(dt, ::cop) { c -> paid(c, ctx) }; if (on || HeliLink.mine) HeliOps.ready(world); HeliLink.tick(dt, q.mine?.boss == true); if (!on && HeliLink.mine) HeliOps.fly(dt, world)
         for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
-        for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
+        for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); if (f.on == 3 || f.on == 4) { val ex = f.tx - f.x; val ey = f.ty - f.y; val ez = f.tz - f.z; val l = max(0.1f, hypot(hypot(ex, ey), ez)); dents.add(floatArrayOf(f.x, f.y, f.z, ex / l, ey / l, ez / l, l)) }; strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
         if (!on) { marks = emptyList(); pins = emptyList(); return }
         words(dt, boat)
         alert(dt, q, boat); val c = q.mine; val rd = c?.raid
@@ -182,6 +183,7 @@ object RaidRun {
             3 -> { ArmedRun.mark(false); val k = rd.craft[m.n].boat; if ((m.x - k.x) * cos(k.heading) + (m.y - k.y) * sin(k.heading) < -rd.craft[m.n].len * 0.3f) q.hitMotor(c, m.n, 0.05f * p) }
             5 -> if (rd.men[m.n].does == Raid.Does.HANDS) wrong("Si è arreso: non sparare!") else { q.hitMan(c, m.n, 0.36f * p); ArmedRun.mark(false) }
             6 -> wrong("Attento, c'è gente!") }
+        if (m.what == 3 || m.what == 4) dents.add(floatArrayOf(o[0], o[1], o[2], d[0], d[1], d[2], m.t))
         strike(m.what, m.x, m.y, m.z, m.nx, m.ny, m.nz, true); q.shot(c, o[0] + d[0] * 0.6f, o[1] + d[1] * 0.6f, o[2] - 0.05f, m.x, m.y, m.z, g.arm.ordinal, m.what)
     }
     private fun wrong(t: String) { civil++; if (warnT <= 0f) { warnT = 5f; say(t) } }

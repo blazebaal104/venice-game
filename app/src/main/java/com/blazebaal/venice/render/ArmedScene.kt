@@ -26,6 +26,8 @@ class ArmedScene(private val ctx: Context) {
         val x = e.x - m[12]; val y = e.y - m[13]; val z = e.z - m[14]; val p = floatArrayOf(x * m[0] + y * m[1] + z * m[2], x * m[4] + y * m[5] + z * m[6], x * m[8] + y * m[9] + z * m[10]); val n = floatArrayOf(e.nx * m[0] + e.ny * m[1] + e.nz * m[2], e.nx * m[4] + e.ny * m[5] + e.nz * m[6], e.nx * m[8] + e.ny * m[9] + e.nz * m[10])
         l.add(Hole(p, n, when (kind) { 1 -> 0.15f; 2 -> 0.045f; else -> 0.055f } * (0.85f + 0.3f * r.nextFloat()), kind, r.nextFloat() * 6.28f)); while (l.size > 40) l.removeAt(0)
     }
+    /** a round that went in where a ray met a hull: [q] = how far, the normal */
+    fun pierce(l: ArrayList<Hole>, m: FloatArray, o: FloatArray, d: FloatArray, q: FloatArray, kind: Int) = hole(l, m, Armed.Ev.Hit(Armed.On.HULL, o[0] + d[0] * q[0], o[1] + d[1] * q[0], o[2] + d[2] * q[0], q[1], q[2], q[3], false), kind)
     fun save() = mine.joinToString(";") { h -> (h.p + h.n + floatArrayOf(h.size, h.kind.toFloat(), h.turn)).joinToString(",") { "%.3f".format(java.util.Locale.US, it) } }
     fun restore(s: String) { mine.clear(); for (q in s.split(';')) { val f = q.split(',').mapNotNull { it.toFloatOrNull() }; if (f.size == 9) mine.add(Hole(floatArrayOf(f[0], f[1], f[2]), floatArrayOf(f[3], f[4], f[5]), f[6], f[7].toInt(), f[8])) } }
 
@@ -146,8 +148,8 @@ class ArmedScene(private val ctx: Context) {
 
     // ---------------------------------------------------------------- light and holes
     private var fxP: Program? = null; private var fxM: DynMesh? = null; private var holeP: Program? = null; private var holeM: DynMesh? = null; private val fd = FloatArray(280 * 6 * 9); private val hd = FloatArray(82 * 6 * 7); private var bad = false
-    fun holes(vp: FloatArray, me: FloatArray, his: FloatArray?, light: FloatArray, camX: Float, camY: Float, camZ: Float) {
-        if (bad || mine.isEmpty() && theirs.isEmpty()) return; if (holeP == null) try { holeP = Program(HVS, HFS, "hole"); holeM = DynMesh(7, intArrayOf(3, 2, 2), hd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "holes", e); bad = true; return }
+    fun holes(vp: FloatArray, me: FloatArray, his: FloatArray?, light: FloatArray, camX: Float, camY: Float, camZ: Float, more: List<Pair<List<Hole>, FloatArray>> = emptyList()) {
+        if (bad || mine.isEmpty() && theirs.isEmpty() && more.isEmpty()) return; if (holeP == null) try { holeP = Program(HVS, HFS, "hole"); holeM = DynMesh(7, intArrayOf(3, 2, 2), hd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "holes", e); bad = true; return }
         var o = 0
         fun put(l: List<Hole>, m: FloatArray) { for (h in l) { if (o + 42 > hd.size) return
             fun w(x: Float, y: Float, z: Float, at: Boolean) = FloatArray(3) { m[it] * x + m[4 + it] * y + m[8 + it] * z + (if (at) m[12 + it] else 0f) }
@@ -155,7 +157,7 @@ class ArmedScene(private val ctx: Context) {
             val a = if (abs(n[2]) < 0.8f) floatArrayOf(-n[1], n[0], 0f) else floatArrayOf(1f, 0f, 0f); val al = max(1e-3f, sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])); for (i in 0..2) a[i] /= al; val b = floatArrayOf(n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0])
             fun v(u: Float, q: Float) { for (i in 0..2) hd[o++] = c[i] + n[i] * 0.005f + (a[i] * u + b[i] * q) * h.size; hd[o++] = u; hd[o++] = q; hd[o++] = h.kind.toFloat(); hd[o++] = h.turn }
             v(-1f, -1f); v(1f, -1f); v(1f, 1f); v(-1f, -1f); v(1f, 1f); v(-1f, 1f) } }
-        put(mine, me); his?.let { put(theirs, it) }; if (o == 0) return; val p = holeP!!; val m = holeM!!; m.upload(hd, o); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uLight", light[0], light[1], light[2]); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND)
+        put(mine, me); his?.let { put(theirs, it) }; for ((l, m) in more) put(l, m); if (o == 0) return; val p = holeP!!; val m = holeM!!; m.upload(hd, o); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uLight", light[0], light[1], light[2]); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND)
     }
     fun fx(vp: FloatArray, camX: Float, camY: Float, camZ: Float, night: Float) {
         if (bad || bits.isEmpty()) return; if (fxP == null) try { fxP = Program(FVS, FFS, "gunfx"); fxM = DynMesh(9, intArrayOf(3, 3, 2, 1), fd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "gunfx", e); bad = true; return }
