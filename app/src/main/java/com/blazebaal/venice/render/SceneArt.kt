@@ -15,11 +15,12 @@ class SceneArt(private val ctx: Context) {
     private var of: SceneRun.Entry? = null; private val who = HashMap<Int, Who>(); private val one = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m = FloatArray(16); private val props = HashMap<String, Mesh>(); private var nextT = 0f; private var clock = 0f; private var offT = 0f
     val on get() = of != null
     private fun drop(gl: Boolean) { of?.clear = true; for (w in who.values) if (gl) w.a.release() else w.a.dropContext(); who.clear(); of = null; SceneRun.heads = emptyList() }
-    fun release() { drop(true); props.values.forEach { it.release() }; props.clear(); cuffsM?.release(); cuffsM = null }
-    fun lost() { drop(false); props.clear(); cuffsM = null }
+    fun release() { drop(true); mates.values.forEach { it.a.release() }; mates.clear(); props.values.forEach { it.release() }; props.clear(); cuffsM?.release(); cuffsM = null }
+    fun lost() { drop(false); mates.values.forEach { it.a.dropContext() }; mates.clear(); props.clear(); cuffsM = null }
 
     /** [frame]: the launch's as you stand to it (render/PoliceScene.landM); [bench]: they are seen on her bench already */
-    fun update(dt: Float, camX: Float, camY: Float, month: Int, frame: FloatArray, bench: Boolean, held: (BodyPose?) -> Unit) {
+    fun update(dt: Float, camX: Float, camY: Float, month: Int, frame: FloatArray, bench: Boolean, dress: (Int) -> String?, held: (BodyPose?) -> Unit) {
+        mates(dt, dress)
         eyeX = camX; eyeY = camY; held(SceneRun.lead?.let { who[it.p.n]?.a?.bodyNow })
         val near = SceneRun.all.filter { hypot(it.e.at.x - camX, it.e.at.y - camY) < 150f }.minByOrNull { hypot(it.e.at.x - camX, it.e.at.y - camY) }
         val was = of; if (near !== was) { offT += dt; if (was == null || near == null && offT > 4f || near != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = near; offT = 0f } } else offT = 0f; if (of == null) return; if (of!!.e.arrived) there += dt; SceneRun.paving(of!!.e.at); if (of!!.e.ended) endT += dt else endT = 0f; val q = of!!;  val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
@@ -31,6 +32,16 @@ class SceneArt(private val ctx: Context) {
             if (e.did("aboard:${p.n}") || e.did("pickup:${p.n}") && SceneRun.fetchId(e, p) in SceneRun.fetched) { w.out = true; continue }; pose(q, p, w, dt); if (!w.out) w.a.update(one, w.act, dt) }
         q.clear = e.people.none { p -> who[p.n]?.let { !it.out && it.a.ready } == true }
     }
+    // ---- colleagues who are ashore (jobs/SceneRun.feet)
+    private class Mate(val a: Actor) { val act = Act(); var x = Float.NaN; var y = 0f; var z = 0f; var yaw = 0f; var seen = true }
+    private val mates = HashMap<Int, Mate>(); private var clockM = 0f; val any get() = of != null || mates.isNotEmpty()
+    private fun mates(dt: Float, dress: (Int) -> String?) {
+        clockM += dt; for ((id, f) in SceneRun.feet) { if (!f.fresh || hypot(f.v[0] - eyeX, f.v[1] - eyeY) > 110f) continue; val look = dress(id) ?: continue; val m = mates.getOrPut(id) { Mate(Actor(ctx)) }; m.a.want(look); if (m.x.isNaN()) { m.x = f.v[0]; m.y = f.v[1]; m.z = f.v[2]; m.yaw = f.v[3] }
+            val k = 1f - exp(-dt * 7f); m.x += (f.v[0] - m.x) * k; m.y += (f.v[1] - m.y) * k; m.z += (f.v[2] - m.z) * k; m.yaw = turn(m.yaw, f.v[3], dt * 5f); val a = m.act; a.x = m.x; a.y = m.y; a.z = m.z; a.yaw = m.yaw; a.clip = Mocap.clip("idle"); a.clipT = clockM; a.clipBack = 0.6f; a.clipLegs = 0f; a.left = null; a.right = null
+            if (f.lead >= 0) of?.takeIf { it.e.id.hashCode() == f.event }?.let { who[f.lead]?.a?.bodyNow }?.let { arm.lead(it, a) }; m.a.update(one, a, dt) }
+        val i = mates.entries.iterator(); while (i.hasNext()) { val (id, m) = i.next(); if (SceneRun.feet[id]?.fresh != true) { m.a.release(); i.remove() } }
+    }
+    private val arm = Arrest(1, 0)
     private var eyeX = 0f; private var eyeY = 0f; private var endT = 0f
     /** in your handcuffs (core/Custody): in the launch's frame, from the quay to her bench */
     private fun cuffed(c: SceneRun.Cuffed, p: SceneEvent.Person, w: Who, dt: Float, frame: FloatArray, bench: Boolean) {
@@ -50,6 +61,8 @@ class SceneArt(private val ctx: Context) {
             else { val b = w.walk!!; b.update(dt, Float.NaN, 0f); b.pose(a, null, w.r); a.right = null; w.x = b.x; w.y = b.y; w.yaw = b.yaw; w.k = max(0f, w.k - dt * 2f); a.clip = if (b.walking) null else Mocap.clip("idle"); a.clipT = clock; a.clipLegs = 0f; a.clipBack = if (b.walking) 0f else 1f; there = !b.walking }
             // only once nobody can see them: behind the corner, or as far off as one can get and out of the picture
             if (there && (w.hidden && far > 6f || !w.seen || far > 85f)) w.out = true; return }
+        // led away by a colleague, as his phone says
+        SceneRun.feet.values.firstOrNull { it.fresh && it.lead == p.n && it.event == e.id.hashCode() }?.let { f -> val k = 1f - exp(-dt * 7f); w.x += (f.v[4] - w.x) * k; w.y += (f.v[5] - w.y) * k; val z = if (a.z == 0f) p.z else a.z; a.x = w.x; a.y = w.y; a.z = z + (f.v[6] - z) * k; w.yaw = turn(w.yaw, f.v[7], dt * 5f); a.yaw = w.yaw; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; Custody.behind(a, w.l, w.r, true, w.a.bodyNow); a.reach = 0.7f; return }
         val down = mood == SceneEvent.Mood.DOWN; val aim = if (SceneRun.open && SceneRun.mine === q && (SceneRun.pick == p.n || talk)) SceneRun.land?.you()?.let { atan2(it[1] - w.y, it[0] - w.x) } ?: p.yaw else p.yaw; if (mood != SceneEvent.Mood.HELD) w.yaw = turn(w.yaw, aim, dt * 2.2f)
         a.x = w.x; a.y = w.y; a.z = p.z; a.yaw = w.yaw; a.lookYaw = 0f; a.lookPitch = 0f; a.bend = 0f; a.left = null; a.right = null
         val clip = when { down -> "s_down"; talk && mood != SceneEvent.Mood.HELD -> if (mood == SceneEvent.Mood.ANGRY) "argue" else "ask"; else -> when (mood) { SceneEvent.Mood.ANGRY -> TURN[(p.n + (clock / 7f).toInt()) % 3]; SceneEvent.Mood.AFRAID -> "s_fear"; SceneEvent.Mood.SAD, SceneEvent.Mood.HELD -> "s_sad"; SceneEvent.Mood.NERVOUS -> if ((clock / 6f).toInt() % 2 == 0) "bored" else "s_over"; SceneEvent.Mood.HURT -> "s_hurt"; SceneEvent.Mood.DRUNK -> "s_drunk"; SceneEvent.Mood.PHONE -> "s_phone"; SceneEvent.Mood.THANKFUL -> if ((clock / 8f).toInt() % 2 == 0) "thanks" else "idle"; SceneEvent.Mood.LOOKING -> if ((p.n + (clock / 9f).toInt()) % 2 == 0) "s_look" else "nod"; else -> "idle" } }
@@ -66,6 +79,7 @@ class SceneArt(private val ctx: Context) {
 
     private val dir = FloatArray(3); private val sun = FloatArray(3); private val sky = FloatArray(3)
     fun draw(vp: FloatArray, sunDir0: FloatArray, sun0: FloatArray, sky0: FloatArray, cam: FloatArray, night: Float, k0: Float, seen: (Float, Float, Float) -> Boolean) {
+        for (m in mates.values) if (m.a.ready && seen(m.x, m.y, 2f)) m.a.draw(vp, false, sunDir0, sun0, sky0, cam, 1f)
         val q = of ?: return; val e = q.e; val n = night.coerceIn(0f, 1f); dir[0] = sunDir0[0] * (1f - n) + e.at.nx * 0.5f * n; dir[1] = sunDir0[1] * (1f - n) + e.at.ny * 0.5f * n; dir[2] = sunDir0[2] * (1f - n) + 0.8f * n; val l = sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).coerceAtLeast(1e-4f)
         // by night the lamps of the quay, and your boat's own when you stand before them
         val lamp = if (SceneRun.open && SceneRun.mine === q) 1.25f else 0.8f; for (i in 0..2) { dir[i] /= l; sun[i] = sun0[i] * (1f - 0.7f * n) + LAMP[i] * lamp * n * k0; sky[i] = sky0[i] + LAMP[i] * 0.24f * n * k0 }

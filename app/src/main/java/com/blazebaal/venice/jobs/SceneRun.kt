@@ -38,8 +38,9 @@ object SceneRun {
         director = d; PatrolRadio.scenes = { x, y, night -> try { d.next(x, y, night, officers(), skill())?.also { add(it, Others.me) } } catch (e: Throwable) { android.util.Log.e("Venice", "scene", e); null } }
         if (!wired) { wired = true
             Others.on("ev") { from, b -> val p = String(b).split('\u001f'); if (p.size == 2) book[p[0]]?.let { q -> if (p[1].startsWith("take:")) q.on.add(from); did(q, p[1], false) } }
+            Others.on("foot") { from, b -> Foot.read(b)?.let { feet[from] = it } }
             Others.on("evs") { from, b -> heard(from, b) }
-            Others.left { id -> val low = duty().minOrNull(); for (q in book.values) { q.on.remove(id); if (q.owner == id) q.owner = low ?: 0 } } }
+            Others.left { id -> feet.remove(id); val low = duty().minOrNull(); for (q in book.values) { q.on.remove(id); if (q.owner == id) q.owner = low ?: 0 } } }
     }
     /** the players on a police shift, by number, you too */
     private var dutyNs = 0L; private var dutyL: List<Int> = emptyList()
@@ -188,10 +189,18 @@ object SceneRun {
         if (tapSkip) { tapSkip = false; if (moving && blackT < 0f) blackT = 0f }
         if (blackT >= 0f) { val was = blackT; blackT += dt; GameState.black = if (blackT < 0.3f) blackT / 0.3f else 1f; if (was < 0.3f && blackT >= 0.3f) { val l = lead; if (l != null) { l.c.skip() } else g.skip() }; if (blackT > 0.55f) blackT = -1f }
         for (c in cuffs.values) { if (c.c.step == Custody.Step.HELD) cuffYaw[c.p.seed] = c.c.him.yaw + g.heading; for (v in c.c.events) if (v == Custody.Ev.CLICK) Audio.event(Audio.EV_CUFFS, 0.8f, boat.x, boat.y); c.c.events.clear() }
-        val l = lead ?: return; val q = landOf ?: return
+        tellFoot(dt, g, landOf); val l = lead ?: return; val q = landOf ?: return
         if (l.c.step == Custody.Step.HELD) { if (!l.come) { lead = null } else if (g.still && hypot(g.walk.x - l.c.behind()[0], g.walk.y - l.c.behind()[1]) < 0.35f || g.still && l.wait++ > 90) { l.c.go(g.edgeFrom(g.world(l.c.him.x, l.c.him.y)[0], g.world(l.c.him.x, l.c.him.y)[1], bodies(q).filter { hypot(it[0] - l.p.x, it[1] - l.p.y) > 0.2f })) } }
         else if (l.c.step == Custody.Step.DONE) { lead = null; g.stand(); did(q, "aboard:${l.p.n}"); StationRun.take(l.p.name, true, -1, boat.x, boat.y); StationRun.hisLook = l.look; mineLook = l.look }
     }
+    // ---- the colleagues see you walk about, and whom you lead
+    class Foot(/** x y z yaw, theirs too: the map's */ val v: FloatArray, /** of whom you hold, -1 nobody */ val lead: Int, val event: Int) { val at = System.nanoTime(); val fresh get() = System.nanoTime() - at < 1_500_000_000L
+        fun bytes(): ByteArray = java.nio.ByteBuffer.allocate(40).also { b -> for (x in v) b.putFloat(x); b.putInt(lead); b.putInt(event) }.array()
+        companion object { fun read(b: ByteArray): Foot? { if (b.size != 40) return null; val q = java.nio.ByteBuffer.wrap(b); val v = FloatArray(8) { q.getFloat() }; return if (v.all { it.isFinite() }) Foot(v, q.getInt(), q.getInt()) else null } } }
+    val feet = java.util.concurrent.ConcurrentHashMap<Int, Foot>(); private var footT = 0f
+    /** away from the wheel of their launch */ fun afoot(who: Int) = feet[who]?.fresh == true
+    private fun tellFoot(dt: Float, g: GoAshore, q: Entry?) { footT -= dt; if (footT > 0f || !g.helm.away || g.step < GoAshore.Step.TIE || !Others.together) return; footT = 0.1f; val y = g.you(); val l = lead?.takeIf { it.c.step >= Custody.Step.WALK }; val h = l?.let { g.world(it.c.him.x, it.c.him.y) }
+        Others.cast("foot", Foot(floatArrayOf(y[0], y[1], y[2], y[3], h?.get(0) ?: 0f, h?.get(1) ?: 0f, l?.c?.him?.z ?: 0f, (l?.c?.him?.yaw ?: 0f) + g.heading), l?.p?.n ?: -1, q?.e?.id.hashCode()).bytes()) }
     // ---- in handcuffs
     /** how the one looks who has just sat down on your bench: render/PoliceScene takes them over */ @Volatile var mineLook = ""
     class Cuffed(val p: SceneEvent.Person, val c: Custody) { /** to the launch now */ var come = false; var wait = 0; /** how they look, for whoever has them next */ var look = "" }
