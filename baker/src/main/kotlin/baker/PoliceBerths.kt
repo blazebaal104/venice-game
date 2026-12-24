@@ -2,7 +2,6 @@
 package baker
 
 import com.blazebaal.venice.core.*
-import java.io.DataInputStream
 import java.io.File
 import java.util.Random
 import kotlin.math.*
@@ -12,8 +11,6 @@ import kotlin.math.hypot
 class PoliceBerths(private val assets: File, bare: Boolean = false) {
     val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
     private val w = run { val o1 = Obstacles.stops; val o2 = Obstacles.bridges; val o3 = Obstacles.landmarkBridges; val o4 = Obstacles.headroom; val o5 = Obstacles.reserved; try { Waters(assets, bare) } finally { Obstacles.stops = o1; Obstacles.bridges = o2; Obstacles.landmarkBridges = o3; Obstacles.headroom = o4; Obstacles.reserved = o5 } }
-    private val traffic = DataInputStream(File(assets, Traffic.ASSET).inputStream().buffered(1 shl 16)).use { Traffic.read(it)!! }
-    private val outs = traffic.loops.flatMap { l -> val v = cat.variants[l.variant]; l.trips.map { k -> TrafficBake.Hour(l.id, k, l.period, l.phase, k.waits[0], v.len / 2, v.beam / 2) } }
     private val keepOff = ArrayList<FloatArray>().apply { for (p in CallPoint.parse(File(assets, "taxi_points.txt").readLines())) add(floatArrayOf(p.x, p.y, 9f)); for (s in w.stops.stops) add(floatArrayOf(s.x, s.y, 34f)); for (s in Workshop.SITES) add(floatArrayOf(s.x, s.y, 45f)); for (s in Station.sites) add(floatArrayOf(s.x, s.y, 16f)); for (s in Fuel.stations) add(floatArrayOf(s.x, s.y, 40f)) }
 
     /** what is wrong with [v] lying there, or null */
@@ -22,7 +19,6 @@ class PoliceBerths(private val assets: File, bare: Boolean = false) {
         for (k in keepOff) if (hypot(k[0] - x, k[1] - y) < k[2] + hl) return "within %.0f m of a stop, a call point or a workshop".format(hypot(k[0] - x, k[1] - y))
         if (!own) { val r = w.hull(x, y, h, hl, hb); if (r < 0f) return "$r m of water beside it" }
         for (i in -6..6) for (j in -1..1) { val px = x + c * hl * i / 6 - s * hb * j * 0.9f; val py = y + s * hl * i / 6 + c * hb * j * 0.9f; if (w.world.solid(px, py) > 0.4f || w.world.marsh(px, py) > 0.4f) return "on land" }
-        for (o in outs) { if (x < o.minX - hl || x > o.maxX + hl || y < o.minY - hl || y > o.maxY + hl) continue; for (i in 0 until o.n step 2) if (Traffic.gap(o.x[i], o.y[i], o.h[i], o.hl, o.hb, x, y, h, hl, hb) < 1f) return "boat ${o.boat} of the timetable passes there" }
         return null
     }
     val why = HashMap<String, Int>()
@@ -61,14 +57,14 @@ class PoliceBerths(private val assets: File, bare: Boolean = false) {
     }
 }
 fun policeFleetTests(assets: File, test: (String, () -> String) -> Unit) {
-    test("police boats: every kind there is, berths in free water out of everybody's way, patrols no bigger than what sailed there") {
+    test("police boats: every kind there is, berths in free water out of everybody's way, patrols in the traffic") {
         val p = PoliceBerths(assets); val c = p.cat; fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
         for (v in c.variants.filter { PoliceFleet.isPolice(it.model) && it.model != "polizia_pilotina" }) { need(c.variants[v.id] === v) { "${v.model}: number ${v.id} isn't its place" }; for (k in listOf("", "_lod")) need(File(assets, "boats/parts/hull_${v.model}$k.mesh").isFile) { "no hull_${v.model}$k" } }
         for (b in PoliceFleet.berths) { val v = c.variants.firstOrNull { it.model == b.model }; need(v != null) { "no ${b.model}" }; val bad = p.wrong(v!!, b.x, b.y, b.h, true); need(bad == null) { "${b.model} at ${b.where}: $bad" } }
         for ((i, b) in PoliceFleet.berths.withIndex()) for (o in PoliceFleet.berths.drop(i + 1)) need(hypot(b.x - o.x, b.y - o.y) > (c.variants.first { it.model == b.model }.len + c.variants.first { it.model == o.model }.len) / 2 + 0.5f) { "${b.model} and ${o.model} at ${b.where} lie in each other" }
-        val t = DataInputStream(File(assets, Traffic.ASSET).inputStream().buffered(1 shl 16)).use { Traffic.read(it)!! }
-        for ((id, m) in PoliceFleet.patrols) { val l = t.loops.getOrNull(id); need(l != null && PoliceFleet.sails(c, id, c.variants[l.variant])?.model == m) { "$m doesn't fit the way of boat $id: choose another (core/PoliceFleet)" }; need(!l!!.speeder) { "boat $id speeds" } }
+        // the kinds that go about: each turns up in the traffic, about one boat in thirty is theirs
+        val n = 6000; val met = (1..n).mapNotNull { PoliceFleet.sails(c, it * 7) }.groupBy { it.model }; for (m in PoliceFleet.patrols.toSet()) need(m in met) { "$m never sails" }; val part = met.values.sumOf { it.size } * 30f / n; need(part in .7f..1.4f) { "$part in thirty are theirs" }
         need(PoliceFleet.berths.map { it.model }.toSet().size >= 5) { "fewer than five kinds tied up" }
-        "${PoliceFleet.berths.size} berths, ${PoliceFleet.patrols.size} patrols of ${t.loops.size} boats, ${(PoliceFleet.berths.map { it.model } + PoliceFleet.patrols.values).toSet().size} kinds"
+        "${PoliceFleet.berths.size} berths, %.1f boats in thirty on patrol, ${(PoliceFleet.berths.map { it.model } + PoliceFleet.patrols).toSet().size} kinds".format(part)
     }
 }
