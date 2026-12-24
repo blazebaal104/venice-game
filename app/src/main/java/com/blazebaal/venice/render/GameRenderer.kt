@@ -1253,7 +1253,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun smooth(x: Float) = x * x * (3f - 2f * x)
     /** the station's pontoon is there to walk on */
-    private fun gangReady(): Boolean { val w = com.blazebaal.venice.jobs.CrewRun.walk ?: return true; return landmarks.none { l -> l.fullM?.asset?.contains(w.site.id) == true && l.nearMesh == null } }
+    private fun gangReady(): Boolean { val w = com.blazebaal.venice.jobs.CrewRun.walk ?: return true; return landmarks.none { l -> l.fullM?.asset?.contains(w.site.id + "_dock") == true && l.nearMesh == null && l.farMesh == null } }
     private fun updateWreck(rdt: Float, sdt: Float) {
         if (respawnHold > 0f) {
             // black, at the start: wait (up to 4 s) for the city there before the picture comes back

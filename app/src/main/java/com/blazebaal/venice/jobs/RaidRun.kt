@@ -226,7 +226,7 @@ object RaidRun {
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return null; val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam)) return null; me?.let { hides = hypot(it.x - cam[0], it.y - cam[1]) < 12f }; return cam
+        hides = false; if (!filming) return null; val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
