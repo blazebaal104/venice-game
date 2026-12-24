@@ -31,12 +31,14 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         DUMP("Rifiuti in acqua", Urgency.ROUTINE, 4, 0.7f, listOf("scarico di macerie in canale, zona %s", "sacchi gettati in acqua a %s"), listOf("individuata l'impresa", "nessuno sul posto")),
         BRIDGE("Barca incastrata", Urgency.SOON, 3, 0.6f, listOf("barcone fermo sotto un ponte, %s, canale bloccato", "carico troppo alto, bloccato a %s"), listOf("canale liberato", "passato con la marea")),
         DOG("Animale in difficoltà", Urgency.ROUTINE, 3, 0.7f, listOf("un cane è finito in acqua a %s", "cigno ferito segnalato in zona %s"), listOf("recuperato, sta bene", "affidato ai volontari")),
-        ESCORT("Scorta", Urgency.ROUTINE, 3, 0.3f, listOf("serve assistenza al passaggio di un trasporto eccezionale, %s", "viabilità acquea per un corteo a %s"), listOf("passaggio terminato", "viabilità ripristinata"))
+        ESCORT("Scorta", Urgency.ROUTINE, 3, 0.3f, listOf("serve assistenza al passaggio di un trasporto eccezionale, %s", "viabilità acquea per un corteo a %s"), listOf("passaggio terminato", "viabilità ripristinata")),
+        /** an event with people on the spot (core/SceneEvent): it says itself what it is; never drawn by lot here */ SCENE("Intervento", Urgency.SOON, 0, 0f, listOf("%s"), listOf("tutto risolto"));
+        /** there is a boat to go after (jobs/PoliceRun): the others happen as events, with somebody there */ val afloat get() = this in setOf(NOISE, WAVES, BREAKDOWN, DRIFT, LIGHTS, THEFT, STOLEN, POACHING, ROBBERY)
     }
     enum class State { OPEN, /** you said you are going */ YOURS, /** another patrol is on its way */ TAKEN, /** somebody is there */ THERE, CLOSED }
-    class Incident(val id: Int, val kind: Kind, val at: CallPoint, val text: String, /** asked of you by name */ val asked: Boolean) { @Volatile var state = State.OPEN; var t = 0f; var by: Patrol? = null; var work = 0f; internal var asks = 0 }
+    class Incident(val id: Int, val kind: Kind, val at: CallPoint, val text: String, /** asked of you by name */ val asked: Boolean, /** what is to be seen there, null: a boat to look for */ val scene: SceneEvent? = null, /** another player's phone keeps its clock */ val far: Boolean = false) { val label get() = scene?.title ?: kind.label; val urgency get() = scene?.let { Urgency.values()[it.kind.urgency] } ?: kind.urgency; @Volatile var state = State.OPEN; /** who is on it, when it is another player */ @Volatile var who = ""; var t = 0f; var by: Patrol? = null; var work = 0f; internal var asks = 0 }
     /** another patrol boat: it lives on the water, cruising from place to place until it takes something */
-    class Patrol(val n: Int, val name: String, var x: Float, var y: Float) { var h = 0f; var v = 0f; @Volatile var route: FloatArray? = null; internal var seg = 0; var job: Incident? = null; internal var waiting = false; internal var rest = 0f; internal var lost = 0; val siren get() = job != null && job!!.state == State.TAKEN && job!!.kind.urgency != Urgency.ROUTINE }
+    class Patrol(val n: Int, val name: String, var x: Float, var y: Float) { var h = 0f; var v = 0f; @Volatile var route: FloatArray? = null; internal var seg = 0; var job: Incident? = null; internal var waiting = false; internal var rest = 0f; internal var lost = 0; val siren get() = job != null && job!!.state == State.TAKEN && job!!.urgency != Urgency.ROUTINE }
     sealed class Ev { /** [who] speaks on the air */ class Say(val who: String, val text: String, val incident: Incident?) : Ev(); class Standing(val by: Float, val why: String) : Ev(); class Gone(val incident: Incident) : Ev() }
 
     private val rnd = Random(seed); private var next = 1; private var nextT = 25f
@@ -58,7 +60,11 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     private fun kind(): Kind { var s = 0f; val w = Kind.values().map { k -> (k.weight * (if (night) k.night else 1f)).also { s += it } }; var u = rnd.nextFloat() * s; for ((i, k) in Kind.values().withIndex()) { u -= w[i]; if (u <= 0f) return k }; return Kind.NOISE }
 
     /** something happens near enough to matter; [asked]: put to you by name */
-    fun happen(px: Float, py: Float, k: Kind = kind(), asked: Boolean? = null): Incident? {
+    fun happen(px: Float, py: Float, k: Kind? = null, asked: Boolean? = null): Incident? {
+        // most of what happens is people: somebody has called, somebody is there
+        val make = scenes; if (make != null && (k == null && rnd.nextFloat() < 0.6f || k != null && !k.afloat)) make(px, py, night)?.let { e -> val d = hypot(e.at.cx - px, e.at.cy - py); val near = patrols.none { it.job == null && hypot(it.x - e.at.cx, it.y - e.at.cy) < d }
+            return Incident(next++, Kind.SCENE, e.at, e.text, asked ?: (near && on && !busy && d < 1500f && rnd.nextFloat() < 0.55f), e).also { incidents.add(it) } }
+        @Suppress("NAME_SHADOWING") val k = k ?: kind().let { if (make == null || it.afloat) it else Kind.WAVES }
         val l = places.filter { it.name.isNotBlank() && hypot(it.cx - px, it.cy - py) in 250f..2200f && incidents.none { i -> i.at === it } }; if (l.isEmpty()) return null
         val at = l[rnd.nextInt(l.size)]; val d = hypot(at.cx - px, at.cy - py)
         val nearest = patrols.none { it.job == null && hypot(it.x - at.cx, it.y - at.cy) < d }
@@ -68,12 +74,12 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     /** you take it */
     fun take(i: Incident, ev: MutableList<Ev>): Boolean {
         if (i.state != State.OPEN) return false
-        i.state = State.YOURS; ev.add(Ev.Say(YOU, "Pattuglia uno, ricevuto. Andiamo noi.", i)); return true
+        i.state = State.YOURS; ev.add(Ev.Say(YOU, "Pattuglia uno, ricevuto. Andiamo noi.", i)); return i.scene == null      // (an event is jobs/SceneRun's from here on)
     }
     /** you say no, plainly: nobody minds much when others are free */
     fun refuse(i: Incident, ev: MutableList<Ev>) { if (i.state != State.OPEN) return; ev.add(Ev.Say(YOU, "Centrale, siamo impegnati. Passo.", i)); if (i.asked) ev.add(Ev.Standing(-0.3f, "Chiamata rifiutata: eri la pattuglia più vicina")); hand(i, ev) }
     /** you are done with it, well ([good]) or not */
-    fun done(i: Incident, good: Boolean, ev: MutableList<Ev>) { if (i.state != State.YOURS && i.state != State.THERE) return; ev.add(Ev.Say(YOU, "Centrale, a ${i.at.name} ${if (good) "tutto risolto" else "non c'è più nessuno"}.", i)); close(i, ev) }
+    fun done(i: Incident, good: Boolean, ev: MutableList<Ev>) { if (i === chase) { caught = if (good) 1 else -1; chase = null }; if (i.state != State.YOURS && i.state != State.THERE) return; ev.add(Ev.Say(YOU, "Centrale, a ${i.at.name} ${if (good) "tutto risolto" else "non c'è più nessuno"}.", i)); close(i, ev) }
     private fun close(i: Incident, ev: MutableList<Ev>) { i.state = State.CLOSED; i.t = 0f; i.by?.let { it.job = null; it.rest = 6f + 10f * rnd.nextFloat(); it.route = null }; ev.add(Ev.Gone(i)) }
     /** the nearest free patrol goes; false: none is free yet */
     private fun hand(i: Incident, ev: MutableList<Ev>): Boolean {
@@ -81,29 +87,30 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         i.state = State.TAKEN; i.by = p; i.t = 0f; p.job = i; p.route = null; p.waiting = false; p.rest = 0f; p.lost = 0
         if (heard(i)) ev.add(Ev.Say(p.name, listOf("ricevuto, andiamo noi.", "siamo in zona, ci pensiamo noi.", "arriviamo in pochi minuti.")[rnd.nextInt(3)], i)); return true
     }
-    private fun heard(i: Incident) = on && (!busy || i.kind == Kind.ROBBERY || i.state == State.YOURS)
+    private fun heard(i: Incident) = on && (!busy || i.urgency == Urgency.NOW && i.scene?.kind?.armed == true || i.kind == Kind.ROBBERY || i.state == State.YOURS)
 
     fun update(dt: Float, px: Float, py: Float, ev: MutableList<Ev>) {
         if (dt <= 0f) return
+        if (later.isNotEmpty()) { ev.addAll(later); later.clear() }
         nextT -= dt
         if (nextT <= 0f) {
-            nextT = 40f + 70f * rnd.nextFloat()
+            nextT = (40f + 70f * rnd.nextFloat()) * pace
             if (incidents.count { it.state != State.CLOSED } < 4) happen(px, py)?.let { i -> if (heard(i)) ev.add(Ev.Say(ROOM, if (i.asked) "Centrale a pattuglia uno: ${i.text}. Siete i più vicini, potete andare?" else "Centrale a tutte le pattuglie: ${i.text}.", i)) }
         }
         val it = incidents.iterator()
         while (it.hasNext()) {
-            val i = it.next(); i.t += dt
+            val i = it.next(); i.t += dt; if (i.far && i.state != State.CLOSED) continue
             when (i.state) {
                 State.OPEN -> {
-                    val wait = if (i.asked) 26f else if (i.kind.urgency == Urgency.NOW) 9f else 16f
+                    val wait = if (i.asked) 26f else if (i.urgency == Urgency.NOW) 14f else 16f
                     if (i.t > wait) {
                         if (i.asked && i.asks == 0 && on && !busy) { i.asks = 1; i.t = 12f; ev.add(Ev.Say(ROOM, "Pattuglia uno, mi ricevete? Serve qualcuno a ${i.at.name}.", i)) }
                         else { if (i.asked && i.asks < 2 && on && !busy) { i.asks = 2; ev.add(Ev.Standing(-0.5f, "Nessuna risposta alla centrale")) }; if (!hand(i, ev) && i.t > 150f) close(i, ev) }
                     }
                 }
                 State.TAKEN -> { val p = i.by!!; if (hypot(p.x - i.at.cx, p.y - i.at.cy) < 14f) { i.state = State.THERE; i.t = 0f; i.work = 25f + 50f * rnd.nextFloat(); if (heard(i)) ev.add(Ev.Say(p.name, "siamo sul posto, ${i.at.name}.", i)) } else if (i.t > 600f) close(i, ev) }
-                State.THERE -> if (i.by != null && i.t > i.work) { if (heard(i)) ev.add(Ev.Say(i.by!!.name, "${i.at.name}: ${i.kind.end[rnd.nextInt(i.kind.end.size)]}.", i)); close(i, ev) }
-                State.YOURS -> if (i.t > 900f) close(i, ev)
+                State.THERE -> if (i.by != null && i.t > i.work) { if (heard(i)) ev.add(Ev.Say(i.by!!.name, "${i.at.name}: ${i.scene?.kind?.end?.replaceFirstChar { q -> q.lowercase() } ?: (i.kind.end[rnd.nextInt(i.kind.end.size)] + ".")}", i)); close(i, ev) }
+                State.YOURS -> if (i.scene == null && i.t > 900f) close(i, ev)
                 State.CLOSED -> if (i.t > 5f) it.remove()
             }
         }
@@ -141,5 +148,17 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         if (d > 1e-3f) { p.x += (tx - p.x) / d * m; p.y += (ty - p.y) / d * m }
         if (left < 5f && p.seg >= n - 2) { p.route = null; p.rest = 12f + 40f * rnd.nextFloat() }
     }
-    companion object { const val ROOM = "Centrale"; const val YOU = "Tu"; private val NAMES = listOf("due", "tre", "quattro", "cinque", "sei", "sette") }
+    // ---- what jobs/SceneRun has to say on the air, and to do to the list
+    private val later = ArrayList<Ev>()
+    /** how much slower things happen, when there are others on duty whose own phones make them happen too */ var pace = 1f
+    fun tell(who: String, text: String, i: Incident? = null) { later.add(Ev.Say(who, text, i)) }
+    fun rate(by: Float, why: String) { later.add(Ev.Standing(by, why)) }
+    fun shut(i: Incident) { if (i.state == State.CLOSED) return; i.state = State.CLOSED; i.t = 0f; i.by?.let { it.job = null; it.rest = 6f; it.route = null }; later.add(Ev.Gone(i)) }
+    /** another player's event, put on your list */
+    fun join(e: SceneEvent): Incident = Incident(next++, Kind.SCENE, e.at, e.text, false, e, true).also { incidents.add(it) }
+    /** whoever did it has got away in a boat: a boat to go after, if you want */
+    fun flee(at: CallPoint, looks: String) { val i = Incident(next++, Kind.ROBBERY, at, "$looks è scappato in barca da ${at.name}", true); incidents.add(i); later.add(Ev.Say(ROOM, "Centrale a pattuglia uno: ${i.text}. Lo inseguite voi?", i)); chase = i }
+    @Volatile var chase: Incident? = null; /** how that ended: 1 you have them, -1 not; read once */ @Volatile var caught = 0
+    companion object { /** makes an event near (x, y); null while there is nobody to make them */ @Volatile var scenes: ((Float, Float, Boolean) -> SceneEvent?)? = null
+        const val ROOM = "Centrale"; const val YOU = "Tu"; private val NAMES = listOf("due", "tre", "quattro", "cinque", "sei", "sette") }
 }

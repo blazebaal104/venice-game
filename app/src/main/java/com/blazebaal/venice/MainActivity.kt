@@ -43,7 +43,7 @@ class MainActivity : Activity(), GameActions {
         com.blazebaal.venice.jobs.Jobs.load(this)
         try { assets.open("jobs/ambulance/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/police_mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { assets.open("jobs/fishing_mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/fishing_rod.bin").use { com.blazebaal.venice.core.RodTrack.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "fishing", e) }
-        try { assets.open("jobs/walk.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/people.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "walk", e) }
+        try { assets.open("jobs/walk.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/people.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/scene.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "walk", e) }
         try { assets.open("jobs/police/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { com.blazebaal.venice.core.JobRules.parse(assets.open("jobs/jobs.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.e("Venice", "jobs.txt", e) }
         com.blazebaal.venice.jobs.JobBook.load(this); com.blazebaal.venice.jobs.JobStats.load(this)

@@ -4,7 +4,7 @@ import bpy, struct, sys, os
 from mathutils import Vector
 SRC, OUT = sys.argv[-2:]
 # name in the game, file, first, last frame (0: to the end), loop, every how many frames
-CLIPS = [('s_fear', 'Terrified', 1, 600, 1, 2), ('s_sad', 'Sad Idle', 1, 0, 1, 2), ('s_down', 'Laying Moaning', 1, 0, 1, 2), ('s_still', 'Receiving Cpr', 1, 0, 1, 3), ('s_cpr', 'Administering Cpr', 1, 0, 1, 2), ('s_hurt', 'Injured Wave Idle', 1, 0, 0, 2), ('s_phone', 'Talking On A Cell Phone', 60, 660, 1, 3), ('s_look', 'Look Around', 1, 0, 1, 2), ('s_over', 'Look Over Shoulder', 1, 0, 0, 2), ('s_salute', 'Salute', 1, 0, 0, 2), ('s_drunk', 'Drunk Idle', 1, 0, 1, 2)]
+CLIPS = [('s_fear', 'Terrified', 1, 600, 1, 2), ('s_sad', 'Sad Idle', 1, 0, 1, 2), ('s_down', 'Laying Moaning', 1, 0, 1, 2), ('s_still', 'Receiving Cpr', 1, 0, 1, 3), ('s_cpr', 'Administering Cpr', 1, 0, 1, 2), ('s_hurt', 'Injured Wave Idle', 1, 0, 0, 2), ('s_phone', 'Talking On A Cell Phone', 60, 660, 1, 3), ('s_look', 'Look Around', 1, 0, 1, 2), ('s_over', 'Look Over Shoulder', 1, 0, 0, 2), ('s_salute', 'Salute', 1, 0, 0, 2), ('s_drunk', 'Drunk Idle', 1, 0, 1, 2), ('s_run', 'Running', 1, 0, 1, 1), ('s_type', 'Typing', 1, 480, 1, 3), ('s_point', 'Sitting And Pointing', 1, 0, 0, 2)]
 P = 'mixamorig:'
 B = ['Hips', 'Spine2', 'Neck', 'Head'] + [s + b for b in ('Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase') for s in ('Left', 'Right')]
 DIR = [('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg'), ('Leg', 'Foot')]

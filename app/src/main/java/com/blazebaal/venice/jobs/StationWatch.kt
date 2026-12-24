@@ -14,7 +14,7 @@ object StationWatch {
     /** [id]: a player's number, a patrol's; [more]: what a tap on it tells */
     class Dot(val what: What, val x: Float, val y: Float, val h: Float, val label: String, val hot: Boolean, val doing: Doing.What = Doing.What.POLICE, val inside: Boolean = false, val id: Int = -1, val more: String = "")
     /** [state]: 0 waiting, 1 on their way, 2 there, 3 yours */
-    class Call(val label: String, val place: String, val state: Int, val x: Float, val y: Float, val by: String, val secs: Float, val grave: Boolean)
+    class Call(val label: String, val place: String, val state: Int, val x: Float, val y: Float, val by: String, val secs: Float, val grave: Boolean, val of: PatrolRadio.Incident? = null)
     class Said(val who: String, val text: String, val hour: Float)
     @Volatile var dots: List<Dot> = emptyList(); private set
     @Volatile var calls: List<Call> = emptyList(); private set
@@ -41,8 +41,8 @@ object StationWatch {
         rd.want?.let { q -> if (way == null) { val ex = exec ?: Executors.newSingleThreadExecutor { r -> Thread(r, "station-watch").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }.also { exec = it }; way = ex.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } } }
         way?.let { if (it.isDone) { rd.route(try { it.get() } catch (e: Exception) { null }); way = null } }
         if (listT <= 0f) { listT = 0.25f
-            dots = people(x, y) + rd.patrols.map { p -> val j = p.job; Dot(What.PATROL, p.x, p.y, p.h, "P${p.n}", p.siren, id = p.n, more = p.name + (if (j == null) " · in perlustrazione" else if (j.state == PatrolRadio.State.THERE) " · sul posto: ${j.kind.label.lowercase()}, ${j.at.name}" else " · in arrivo: ${j.kind.label.lowercase()}, ${j.at.name}")) }
-            calls = rd.incidents.filter { it.state != PatrolRadio.State.CLOSED }.map { i -> Call(i.kind.label, i.at.name, when (i.state) { PatrolRadio.State.OPEN -> 0; PatrolRadio.State.TAKEN -> 1; PatrolRadio.State.THERE -> 2; else -> 3 }, i.at.cx, i.at.cy, i.by?.let { "P${it.n}" } ?: if (i.state == PatrolRadio.State.YOURS) "P1" else "", i.t, i.kind.urgency == PatrolRadio.Urgency.NOW) } }
+            dots = people(x, y) + rd.patrols.map { p -> val j = p.job; Dot(What.PATROL, p.x, p.y, p.h, "P${p.n}", p.siren, id = p.n, more = p.name + (if (j == null) " · in perlustrazione" else if (j.state == PatrolRadio.State.THERE) " · sul posto: ${j.label.lowercase()}, ${j.at.name}" else " · in arrivo: ${j.label.lowercase()}, ${j.at.name}")) }
+            calls = rd.incidents.filter { it.state != PatrolRadio.State.CLOSED }.map { i -> Call(i.label, i.at.name, when (i.state) { PatrolRadio.State.OPEN -> 0; PatrolRadio.State.TAKEN -> 1; PatrolRadio.State.THERE -> 2; else -> 3 }, i.at.cx, i.at.cy, i.who.ifEmpty { i.by?.let { "P${it.n}" } ?: if (i.state == PatrolRadio.State.YOURS) "TU" else "" }, i.t, i.urgency == PatrolRadio.Urgency.NOW, i) } }
     }
     private fun say(who: String, text: String, i: PatrolRadio.Incident?, hear: (String, String, PatrolRadio.Incident?) -> Unit) { said = (said + Said(who, text, com.blazebaal.venice.render.DayCycle.hour)).takeLast(12); hear(who, text, i) }
     /** the players, you among them, each with what he does; the helicopter while there is one */
