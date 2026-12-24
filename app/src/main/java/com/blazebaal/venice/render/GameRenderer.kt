@@ -3522,7 +3522,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.detailDist = Settings.detailDistance
         streamer.prefetchPhysics(boat.x,boat.y)
         dealerTick(dt)
-        workshopTick(dt); doorstepTick(if (paused) 0f else dt)
+        workshopTick(dt); doorstepTick(if (Audio.paused) 0f else dt)
         if (Workshop.inside()) {
             // a workshop's hall: a place of its own (render/WorkshopScene), light, lit for the boat, the city not drawn
             Audio.menu = true

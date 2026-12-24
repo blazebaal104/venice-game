@@ -265,9 +265,9 @@ object SelfTest {
     }
     /** events with people on the quay, played as a player would: the way in, the talk, a search, an arrest, the card at the end */
     private fun events(): List<Step> {
-        val R = com.blazebaal.venice.jobs.SceneRun; val K = com.blazebaal.venice.core.SceneKind; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null
+        val R = com.blazebaal.venice.jobs.SceneRun; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null
         l += Step("eventi-turno", 120f, { Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { t > 9f && com.blazebaal.venice.jobs.PoliceRun.radio != null && frames > 20 }
-        for ((i, k) in listOf(K.FIGHT, K.CIGARETTES, K.ILL, K.FIRE, K.THREECARDS, K.FLAT).withIndex()) { val tag = "eventi-${k.name.lowercase()}"
+        for ((i, k) in listOf("FIGHT", "CIGARETTES", "ILL", "FIRE", "THREECARDS", "FLAT").map { com.blazebaal.venice.core.SceneKind.valueOf(it) }.withIndex()) { val tag = "eventi-${k.name.lowercase()}"
             l += Step("$tag-arrivo", 150f, { n = 0; at0 = 0f; GameState.hourOverride = if (i % 3 == 1) 22.5f else 11f; R.done = null; q = R.test(k, boat); val e = q?.e; if (e == null) problem("no event ${k.name}") else { val a = e.at; go(a.cx, a.cy, atan2(a.nx, -a.ny)) } }) {
                 if (n == 0 && t > 14f && R.offer && frames > 60) { n = 1; at0 = t; shot("$tag-arrivo") }; if (n == 1 && t - at0 > 1f) { n = 2; R.tap = "open"; at0 = t }; if (t > 140f && n == 0) problem("the button never came: ${R.mine != null} ${R.offer}"); n == 2 && t - at0 > 0.5f || t > 142f }
             l += Step("$tag-parla", 120f, { n = 0; at0 = 0f }) { val e = q!!.e; val p = e.people.first(); if (n == 0 && t > 4f && R.heads.size >= min(4, e.people.size) && frames > 40) { n = 1; at0 = t; if (!R.open) problem("not talking"); shot("$tag-guarda"); R.tap = if (e.ill(p)) "help:${p.n}" else "talk:${p.n}" }; if (n == 0 && t > 60f) { n = 1; at0 = t; problem("only ${R.heads.size} of ${e.people.size} people are to be seen"); shot("$tag-guarda") }
