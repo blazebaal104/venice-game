@@ -39,9 +39,9 @@ class HelmPose(val body: BodyPose) {
                 // the palm from outside and from behind, the knuckles over the rim
                 for (i in 0..2) f[i] = wheel.up[i] * cs + wheel.left[i] * sn; unit(f); for (i in 0..2) g.back[i] = f[i] * 0.75f + wheel.out[i] * 0.65f; unit(g.back)
                 if (s == 0) c.left = g else c.right = g }
-            if (tiller != null) { val g = till; for (i in 0..2) { g.p[i] = tiller[i]; g.axis[i] = if (root != null) root[i] - tiller[i] else if (i == 0) -1f else 0f }; unit(g.axis)
+            if (tiller != null) { val g = till; for (i in 0..2) { g.p[i] = tiller[i]; g.axis[i] = if (root != null) tiller[i] - root[i] else if (i == 0) 1f else 0f }; unit(g.axis)
                 // over the top of it, from the driver's side
-                f[0] = 0f; f[1] = -0.35f; f[2] = 1f; val d = f[0] * g.axis[0] + f[1] * g.axis[1] + f[2] * g.axis[2]; for (i in 0..2) g.back[i] = f[i] - g.axis[i] * d; unit(g.back); c.right = g }
+                f[0] = 0f; f[1] = -1f; f[2] = 0.35f; val d = f[0] * g.axis[0] + f[1] * g.axis[1] + f[2] * g.axis[2]; for (i in 0..2) g.back[i] = f[i] - g.axis[i] * d; unit(g.back); c.right = g }
             if (toS >= 0) { val s = toS.coerceIn(0, 1); val g = key[s]; val sd = if (s == 0) 1f else -1f
                 // the fingers come at it from the shoulder, more or less square to its face
                 f[0] = tip[0] - seat[0]; f[1] = tip[1] - seat[1] - sd * 0.18f * h; f[2] = tip[2] - seat[2] - 0.50f * h; unit(f); for (i in 0..2) f[i] = f[i] * 0.8f - face[i] * 0.7f; unit(f)

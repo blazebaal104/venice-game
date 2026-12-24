@@ -45,7 +45,7 @@ object BodyCheck {
     val found = LinkedHashMap<String, Found>(); var frames = 0L; val played = LinkedHashMap<String, Long>()
     /** every frame looked at, for the pictures */ var also: ((BodyPose, Act, Float, Int) -> Unit)? = null
     fun named(b: BodyPose, name: String, around: List<Solid> = emptyList()) { who[b] = name; solids[b] = around }
-    private val WATER = setOf("f_overbrd", "f_tread", "tread", "f_climb", "swim", "f_swim", "w_fall", "climb")
+    private val WATER = setOf("f_overbrd", "f_tread", "tread", "f_climb", "swim", "f_swim", "w_fall", "w_climb", "w_edge", "w_swim", "w_tread", "climb")
     fun start(name: String) { job = name; last.clear(); who.clear(); solids.clear(); allow = emptySet(); group = false; quiet = false }
     /** the people of this movement are in one place, seen together */ var group = false
     /** everybody in this movement, and what is round them */ fun cast(): List<BodyPose> = who.keys.filter { last[it] != null }
