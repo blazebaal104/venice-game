@@ -65,6 +65,17 @@ fun raidTests(world: WorldMap, points: List<CallPoint>, test: (String, () -> Str
     }
 }
 
+/** the last picture as a phone sees it: both boats close, on the water, nothing between them and the eye; what is wrong with it, or null */
+private fun filmed(world: WorldMap, r: Raid, o: FloatArray): String? { val p = r.prize?.boat ?: return "no boat"; val t = r.tug?.boat ?: return "nobody to tow it"; if (!r.picture(((r.stageT - 0.7f) / 11f).coerceIn(0f, 1f), o)) return "no picture, ${hypot(p.x - t.x, p.y - t.y).toInt()} m apart"; if (world.solid(o[0], o[1]) > 0.5f && o[2] < 5f) return "the eye in a wall"
+    if (world.solid(p.x, p.y) > 0.5f || world.solid(t.x, t.y) > 0.5f) return "a boat ashore"; if (hypot(p.x - o[0], p.y - o[1]) > 30f || hypot(t.x - o[0], t.y - o[1]) > 30f) return "too far"; return if (o[2] > 5f) "" else null }
+fun towTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: the last picture has the patrol towing their boat in it, on every phone, wherever it ended") {
+    val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var seen = 0; var bad = 0; var high = 0; val o = FloatArray(6); val why = LinkedHashMap<String, Int>(); var scenes = 0
+    for (seed in 1L..24L) { val n = if (seed % 3 == 0L) 2 else 1; val b = Beat(world, seed + 300, n, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed * 11).nextInt(quays.size)]; repeat(n) { b.Phone(it, seed * 900 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }
+        while (b.all.any { !it.post.ready }) b.step(); b.all[0].raids.report(7, q.name, q.cx, q.cy, seed.toInt()); var k = 0; while (k++ < 200 && b.all.any { it.raids.offers.isEmpty() }) b.step(); for (p in b.all) p.raids.answer(p.raids.offers[0]); var i = 0; var one = false
+        while (i++ < 30 * 600 && b.all.any { it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step(); for (p in b.all) { val r = p.raids.cases.firstOrNull()?.raid ?: continue; if (r.stage != Raid.Stage.TOW || r.stageT < 1.0f || r.stageT > 11.5f || r.men.none { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }) continue; one = true; seen++; val w = filmed(world, r, o); if (w == "") high++ else if (w != null) { bad++; why.merge("$seed: $w", 1, Int::plus) } } }; if (one) scenes++ }
+    need(scenes >= 18) { "only $scenes scenes" }; need(bad * 200 <= seen) { "$bad of $seen pictures wrong: $why" }; "$scenes scenes, $bad of $seen pictures wrong $why, $high from above"
+}
+
 fun callTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: a phone call on the phone that runs it: another goes on within five seconds, and when he is back there is one still, and the same end") {
     val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var worst = 0f; var calls = 0; var two = 0
     for (seed in 1L..6L) { val b = Beat(world, seed + 90, 3, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed).nextInt(quays.size)]; repeat(3) { b.Phone(it, seed * 700 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }

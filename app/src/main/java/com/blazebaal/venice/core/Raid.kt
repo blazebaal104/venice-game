@@ -84,7 +84,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
                 if (craft.none { !it.police && free(it) && it.burst < 0f && !it.empty }) go(Stage.STOPPED, ev) }
             Stage.STOPPED -> { if (men.all { it.out }) go(Stage.CUSTODY, ev) else if (stageT > 150f) for (m in men) if (!m.out) cuff(m, NPC, ev) }
             Stage.CUSTODY -> { gather(dt); if (stageT > 3.5f && (cases.all { it.got } || stageT > 9f)) { for (c in cases) c.got = true; go(Stage.TOW, ev) } }
-            Stage.TOW -> if (stageT > TOW_S) go(Stage.CLOSED, ev)
+            Stage.TOW -> { if (stageT > HITCH_S && !hitched) { hitched = true; hitch(cops) }; if (stageT > TOW_S) go(Stage.CLOSED, ev) }
             Stage.CLOSED -> { }
         }
         if (stage.ordinal in Stage.CHASE.ordinal..Stage.STOPPED.ordinal && men.isNotEmpty() && men.all { it.out }) { if (stage != Stage.STOPPED) go(Stage.STOPPED, ev); go(Stage.CUSTODY, ev) }
@@ -245,6 +245,28 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     // ---- afterwards: the cases in the water picked up, theirs towed away
     private fun gather(dt: Float) { for (c in cases) if (!c.got && stageT > 1f + c.n * 0.6f) { c.got = true; saved++ } }
     val tug get() = craft.firstOrNull { it.police }; /** the one that is towed away */ val prize get() = craft.firstOrNull { !it.police && !it.empty && !it.spare }
+    private var hitched = false
+    /** how far it is open from here, and which way */
+    private fun reach(x: Float, y: Float): FloatArray { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 0f; while (l < 90f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.1f && world.solid(x + cos(a) * l - sin(a) * 2.6f, y + sin(a) * l + cos(a) * 2.6f) < 0.1f && world.solid(x + cos(a) * l + sin(a) * 2.6f, y + sin(a) * l - cos(a) * 2.6f) < 0.1f) l += 2f; if (l > top) { top = l; best = a } }; return floatArrayOf(best, top) }
+    /** while every picture is black: the patrol right ahead of theirs with the rope on, both with open water before them, wherever the two were lying */
+    private fun hitch(cops: List<Cop>) {
+        val p = prize ?: return; if (tug == null) { val c = Craft(craft.size, "polizia", true, p.boat.x, p.boat.y, 0f, world); tune(c); craft.add(c) }; val t = tug ?: return; val gap = p.len * 0.45f + 4.6f + 4.2f; var at: FloatArray? = null; var top = -1f
+        for (ring in 0..9) { for (k in 0 until (if (ring == 0) 1 else 12)) { val x = p.boat.x + cos(k * 0.5236f) * ring * 9f; val y = p.boat.y + sin(k * 0.5236f) * ring * 9f; if (world.solid(x, y) > 0.1f || world.marsh(x, y) > 0.1f) continue; val o = reach(x, y); if (o[1] < gap + 6f) continue
+                val tx = x + cos(o[0]) * gap; val ty = y + sin(o[0]) * gap; if (cops.any { hypot(it.x - tx, it.y - ty) < 9f || ring > 0 && hypot(it.x - x, it.y - y) < 9f } || craft.any { it !== p && it !== t && !it.empty && (hypot(it.boat.x - tx, it.boat.y - ty) < 9f || ring > 0 && hypot(it.boat.x - x, it.boat.y - y) < 9f) }) continue
+                if (o[1] > top) { top = o[1]; at = floatArrayOf(x, y, o[0]) } }
+            if (top > 55f || top > 0f && ring >= 6) break }
+        val q = at ?: return; val b = p.boat; b.x = q[0]; b.y = q[1]; b.heading = q[2]; b.resetMotion(); val c = t.boat; c.x = q[0] + cos(q[2]) * gap; c.y = q[1] + sin(q[2]) * gap; c.heading = q[2]; c.resetMotion(); t.want = null; t.planT = 0f; t.pilot.follow(null)
+    }
+    // where the last picture is taken from: over the water, with nothing between it and the two boats
+    private var eyeA = 9f; private var eyeD = 0f
+    private fun clear(x: Float, y: Float, b: Boat): Boolean { val d = hypot(b.x - x, b.y - y); if (d < 6.5f) return false; var l = 0f; while (l < d) { if (world.solid(x + (b.x - x) / d * l, y + (b.y - y) / d * l) > 0.15f) return false; l += 1f }; return true }
+    /** the last picture, [k] 0..1 through it: eye, what it looks at; null: nothing to show */
+    fun picture(k: Float, o: FloatArray): Boolean {
+        val p = prize?.boat ?: return false; val t = tug?.boat ?: return false; if (hypot(p.x - t.x, p.y - t.y) > 30f) return false; val h = atan2(t.y - p.y, t.x - p.x); val mx = (p.x + t.x) / 2f; val my = (p.y + t.y) / 2f
+        fun at(a: Float, d: Float): Boolean { val w = h + a - (if (abs(a) < 2.9f) sign(a) * 0.5f * k else 0f); o[0] = mx + cos(w) * d; o[1] = my + sin(w) * d; for (i in 0 until 6) if (world.solid(o[0] + cos(i * 1.047f) * 0.9f, o[1] + sin(i * 1.047f) * 0.9f) > 0.1f) return false; return clear(o[0], o[1], p) && clear(o[0], o[1], t) }
+        if (eyeA > 8f || !at(eyeA, eyeD)) { var ok = false; loop@ for (d in EYE_D) for (a in EYE_A) for (s in SIDES) if (at(a * s, d)) { eyeA = a * s; eyeD = d; ok = true; break@loop }; if (!ok) { eyeA = 9f; o[0] = mx - cos(h) * 3f; o[1] = my - sin(h) * 3f; o[2] = 11f; o[3] = mx + cos(h) * 2f; o[4] = my + sin(h) * 2f; o[5] = 0.5f; return true } }
+        o[2] = 1.9f + 0.9f * k; o[3] = mx + cos(h) * 1.5f; o[4] = my + sin(h) * 1.5f; o[5] = 0.9f; return true
+    }
     private fun lead(c: Craft, dt: Float) {
         val b = c.boat; if (c !== tug) { still(c, dt); return }; val p = prize ?: return still(c, dt)
         if (c.want == null && c.planT > -900f) { c.planT = -999f; var far: FloatArray? = null; var top = -1f; for (k in 0 until 24) { val a = k * 0.2618f; var l = 6f; while (l < 160f && world.solid(b.x + cos(a) * l, b.y + sin(a) * l) < 0.2f) l += 4f; val s = l - abs(Pilot.wrap(a - b.heading)) * 12f - (if (abs(Pilot.wrap(atan2(p.boat.y - b.y, p.boat.x - b.x) - a)) < 0.6f) 80f else 0f); if (s > top) { top = s; far = floatArrayOf(b.x, b.y, b.x + cos(a) * l * 0.9f, b.y + sin(a) * l * 0.9f) } }; c.pilot.follow(far) }
@@ -301,10 +323,10 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
             val up = (abs(b.surge) / 24f).coerceIn(0f, 1f); b.pitch += ((0.045f * up + ((b.surge - was) / max(1e-3f, dt) * 0.006f).coerceIn(-0.05f, 0.05f) + 0.012f * sin(clock * 0.9f + c.n)) - b.pitch) * min(1f, dt * 4f); b.roll += ((-q[4] * b.surge * 0.016f).coerceIn(-0.3f, 0.3f) + 0.02f * sin(clock * 1.1f + c.n * 2f) - b.roll) * min(1f, dt * 4f); b.z += (0.10f * up - b.z) * min(1f, dt * 3f) }
     }
     /** from now on this phone runs it: from where everything is */
-    fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.pilot.follow(null) }; swapped = craft.any { it.spare }; moved = men.any { m -> m.nature == Nature.CHANGE && craft.any { it.spare && it.n < m.craft } } }
+    fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.pilot.follow(null) }; swapped = craft.any { it.spare }; moved = men.any { m -> m.nature == Nature.CHANGE && craft.any { it.spare && it.n < m.craft } }; hitched = stage == Stage.TOW && prize?.boat?.let { p -> tug?.boat?.let { t -> hypot(p.x - t.x, p.y - t.y) < 25f } } == true }
 
     companion object {
-        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; const val TOW_S = 12.5f
+        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; const val TOW_S = 12.5f; /** the picture is black from here for a moment */ const val HITCH_S = 0.6f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
         /** which way there is most water from (x, y): the same on every phone, from the map alone */
         fun bow(world: WorldMap, x: Float, y: Float): Float { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 3f; while (l < 140f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.15f && world.solid(x + cos(a) * l - sin(a) * 2.5f, y + sin(a) * l + cos(a) * 2.5f) < 0.2f && world.solid(x + cos(a) * l + sin(a) * 2.5f, y + sin(a) * l - cos(a) * 2.5f) < 0.2f) l += 3f; if (l > top) { top = l; best = a } }; return best }
         private val RADII = floatArrayOf(11f, 14f, 9f, 18f); private val ALL = Nature.values(); private val SOLO = arrayOf(Nature.FLEE, Nature.CHANGE, Nature.PANIC, Nature.HIDE, Nature.BLUFF, Nature.FIGHT, Nature.SURRENDER)

@@ -226,9 +226,7 @@ object RaidRun {
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return null; val rd = raid ?: return null; val p = rd.prize?.boat ?: return null; val t = rd.tug?.boat ?: return null; val k = (scene - 0.7f) / (SCENE_S - 1.3f); val h = atan2(t.y - p.y, t.x - p.x); val mx = (p.x + t.x) / 2f; val my = (p.y + t.y) / 2f
-        fun at(sd: Float): Float { val a = h + sd * (2.35f - 1.15f * k); val d = 13.5f - 2.5f * k; cam[0] = mx + cos(a) * d; cam[1] = my + sin(a) * d; return rd.world.solid(cam[0], cam[1]) }
-        if (at(1f) > 0.2f) at(-1f); cam[2] = 1.9f + 0.9f * k; cam[3] = mx + cos(h) * 1.5f; cam[4] = my + sin(h) * 1.5f; cam[5] = 0.9f; me?.let { hides = hypot(it.x - cam[0], it.y - cam[1]) < 12f }; return cam
+        hides = false; if (!filming) return null; val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam)) return null; me?.let { hides = hypot(it.x - cam[0], it.y - cam[1]) < 12f }; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
