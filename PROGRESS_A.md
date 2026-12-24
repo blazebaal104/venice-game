@@ -54,3 +54,8 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - `core/TaxiFolk` + `render/Passengers`: taxi passengers on the common body. `core/HelmPose` + `render/Driver`: whoever is at a wheel too; the old Poser is gone.
 - `core/CargoWork`, `FishStage`, `AmbulanceScene`: real decks and steps, room between people, the doorway.
 - Not done: see "still weak" in the inventory; NearFolk, event scenes and station furniture are not in the checker; not seen on a phone.
+
+## 25 dic, seconda parte delle animazioni (anim/two)
+- Difetti gravi: 3.173 -> 2.894 (cargo 339 -> 255, ambulanza 737 -> 671, arresti 402 -> 329, stazioni 267 -> 225).
+- Da qui in poi persone, animazioni e motori sono dell'altro Claude; io (A) passo alle barche: tools/blender/boats, modelli, catalog.txt, LOD.
+- Ancora debole: ambulanza (corridoio stretto, barella posata a terra), pesca (console della topa), arresti sui corpi robusti, passeggeri del traghetto; folla lontana, eventi e mobili delle stazioni non sono nel controllore; non visto su un telefono.

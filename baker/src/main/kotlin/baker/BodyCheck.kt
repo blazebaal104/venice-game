@@ -55,7 +55,7 @@ object BodyCheck {
     fun off() { BodyPose.watch = null; last.clear() }
     fun clear() { found.clear(); played.clear(); frames = 0; last.clear() }
 
-    private class Mem(n: Int) { var t = 0f; var frame = 0; val turn = FloatArray(n * 9); val rate = FloatArray(n * 3); val pos = FloatArray(n * 3); val vel = FloatArray(n * 3); var good = 0
+    private class Mem(n: Int) { var resets = 0; var t = 0f; var frame = 0; val turn = FloatArray(n * 9); val rate = FloatArray(n * 3); val pos = FloatArray(n * 3); val vel = FloatArray(n * 3); var good = 0
         val foot = Array(2) { FloatArray(6) }; val slid = FloatArray(2); val on = FloatArray(2); var x = 0f; var y = 0f; var yaw = 0f; var crab = 0f; var skate = 0f; val held = FloatArray(2); var name = "" ; var vx = 0f; var vy = 0f }
     private val last = IdentityHashMap<BodyPose, Mem>()
 
@@ -160,6 +160,7 @@ object BodyCheck {
             val afloat = act.clipLegs > 0.3f && act.clip?.name in WATER
             if (act.hold < 0 && !jump && !afloat) { if (act.body == Act.Body.STAND) hit("feet", "floating over the ground", low, 0.03f, 0.06f, "cm"); hit("feet", "sunk in the ground", under, 0.03f, 0.05f, "cm") }
             if (act.body == Act.Body.STAND && v > 0.35f && v < 4f && !jump) { val a = abs(M.wrap(atan2(vy, vx) - b.yaw)); m.crab = if (a > 0.61f && b.walkShare > 0.5f || a > 0.87f && a < 2.3f && v > 0.65f) m.crab + dt else max(0f, m.crab - 2 * dt); hit("feet", "walks sideways", m.crab, 0.30f, 0.55f, "s") } else m.crab = 0f }
+        if (m.resets != b.resets) { m.resets = b.resets; m.good = 0 }
         // ---- nothing jumps
         if (cut || jump) m.good = 0
         val k60 = (dt * 60f).coerceIn(0.5f, 3f); for (j in 0 until r.n) { val pj = r.parent[j]; if (pj < 0) continue
