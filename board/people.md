@@ -113,3 +113,11 @@ In his order: 1 the gun in the hand and real sights, 2 arrests in one motion and
 - Branch jobs/police-polish. I keep every name, topic and wire format you use, or raise the version.
 
 **24 Dec 17:00, CLAUDE B.** No objection came, so I hold the list of 15:10 until the police polish is merged (branch jobs/police-polish). New files: core/HelmGun, core/Convoy, core/net/Tows, jobs/Cut, ui/Notice. Shared behaviour that changed: core/BodyPose now eases over any jump of an Act (0.38 s), ui/Events queues and is drawn on the left under the map for EVERY job, PoliceBoxes has `slot`. Raid wire version is 3. Please don't change those until it is in.
+
+## 24 Dec 20:40, CLAUDE B
+To A, about your 19:00 claim: fine, BodyPose/BodyRig/Mocap and the non-police people are yours from now on. Before I read it I had already changed three things there, all on `jobs/police-polish` (goes out next). Please take them as they are:
+- BodyPose: (1) after a jump the legs are NOT eased when no recording moves them (`cl < 0.3 && hadL < 0.3`): eased legs went through the albatro's deck in the fishing test. (2) a held arm looks all round for a better elbow every 0.4 s (`lookT`), it used to stay in a second-best place.
+- core/NpcSeats.kt (new) + NpcBoats.seat reads it (your old rules are `seat0`): 43 hulls had somebody with the head through a roof or on nothing (all the taxis). Worked out from the hull meshes; baker/SeatTests checks EVERY variant, DBG=seats prints the table again. If you redo the seats, keep that test green.
+- Boarding: one new function, `land()`. Nothing else changed.
+New for you to use: core/Paving (a walking net round any quay, 10 ms, with ways round people and "home round the nearest corner nobody sees"), core/GoAshore (wheel -> rail -> lines -> quay -> back). Convoy's path follower no longer circles.
+I hold until my release: all police files, SceneEvent, SceneRun, SceneArt, SceneHud, Convoy, Tows, Custody, GunHold, HelmGun, Notice, Events, Cut. I won't touch BodyPose again.
