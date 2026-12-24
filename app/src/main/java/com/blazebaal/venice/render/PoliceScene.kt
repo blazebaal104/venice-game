@@ -104,7 +104,7 @@ class PoliceScene(private val ctx: Context) {
         val R = com.blazebaal.venice.jobs.SceneRun; val l = R.lead?.c
         if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) } }
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
-        if (l != null) { l.hands(act); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
+        if (l != null) { l.hands(act, held); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
         if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); g.helm.sound = 0
         helmWalk.mirror(g.helm); g.frame(stillM); mix(me, stillM, g.ground, landM); o.update(landM, act, dt); holding = false
@@ -462,7 +462,7 @@ class PoliceScene(private val ctx: Context) {
                 else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
                 val q = 1f - exp(-dt * (if (swimming) 14f else 5f)); val ok = outer * outer * (3f - 2f * outer); if (outer > 0f) for (i in 0..2) eyeTo[i] = o.eye[i] + ((me[i] * chaseE[0] + me[4 + i] * chaseE[1] + me[8 + i] * chaseE[2] + me[12 + i]) - o.eye[i]) * ok else o.eye.copyInto(eyeTo); val fw = 0.07f * (1f - ok); val dl = max(0.2f, hypot(l[0], l[1])); eyeTo[0] += (me[0] * l[0] + me[4] * l[1]) / dl * fw; eyeTo[1] += (me[1] * l[0] + me[5] * l[1]) / dl * fw; for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) eyeTo[i] else talkEye[i] + (eyeTo[i] - talkEye[i]) * (1f - exp(-dt * (if (outer > 0f) 20f else 12f))) } }
             else talk = max(0f, talk - dt / 0.6f)
-        } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; seated(); if (!up) officer?.let { it.release(); officer = null } }
+        } else { talk = 0f; talkEye[0] = Float.NaN; val pq = p.call.pose; if (relief != null && pq != null) { relieve(p, decks, pq, min(3, (pq.size - 6) / NpcBoats.RIDER_F), dt); p.waiting = relief != null } else decksFor = null; feet = false; seated(); if (!up) officer?.let { it.release(); officer = null } }
     }
     /** in the seat, the hands on the wheel, ready to get up */
     private fun sit() { val q = HelmWalk.SEAT; act.body = Act.Body.SIT; act.x = q[0]; act.y = q[1]; act.z = q[2]; act.seat = q[2] - SOLE; act.yaw = 0f; act.left = null; act.right = null; act.bend = 0.10f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0.1f; act.stance = 0.26f }
@@ -516,7 +516,7 @@ class PoliceScene(private val ctx: Context) {
         if (held != null) {
             if (relief == null && reliefOf !== p && held.step >= Custody.Step.SIT && d != null && crew?.ready == true) { reliefOf = p; relief = Boarding().also { it.reset(0.02f, 0.10f, SOLE, PI.toFloat()); it.walk(Boarding.Place.OWN, listOf(floatArrayOf(-0.08f, 0.30f, SOLE), floatArrayOf(-0.62f, 0.40f, SOLE), floatArrayOf(-1.12f, 0.40f, SOLE), floatArrayOf(-1.50f, side * 0.45f, SOLE), floatArrayOf(-1.95f, side * 0.62f, SOLE))) }; reliefAt = 0 }
             if (PoliceRun.skipCustody) { PoliceRun.skipCustody = false; if (skipAt < 0f) skipAt = 0f }; if (skipAt >= 0f) { val was = skipAt; skipAt += dt; com.blazebaal.venice.ui.GameState.black = if (skipAt < 0.35f) skipAt / 0.35f else if (skipAt < 0.7f) 1f else 0f; if (was < 0.35f && skipAt >= 0.35f) held.skip() }
-            held.update(dt); faceP[0] = held.him.x; faceP[1] = held.him.y; faceP[2] = held.him.z + (if (held.step <= Custody.Step.CUFF) 1.02f else 1.5f); walk.update(dt, held.him.x, held.him.y); holding = false; walk.pose(act, null, hand); act.ground = steps; held.hands(act); p.custodyText = held.text
+            held.update(dt); faceP[0] = held.him.x; faceP[1] = held.him.y; faceP[2] = held.him.z + (if (held.step <= Custody.Step.CUFF) 1.02f else 1.5f); walk.update(dt, held.him.x, held.him.y); holding = false; walk.pose(act, null, hand); act.ground = steps; held.hands(act, prisoner?.bodyNow); p.custodyText = held.text
             for (e in held.events) if (e == Custody.Ev.CLICK) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_CUFFS, 0.8f, me[12], me[13]); val end = Custody.Ev.DONE in held.events; held.events.clear()
             if (end) { skipAt = -1f; custody = null; p.custody = false }; p.waiting = walk.over || p.custody || relief != null; return true
         }

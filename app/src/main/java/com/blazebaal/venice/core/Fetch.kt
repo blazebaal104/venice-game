@@ -12,7 +12,7 @@ class Fetch(world: WorldMap, /** x y heading nx ny footX footY footZ edge side |
     val officer = Act(); val man = Act()
     init { val o = go.local(x, y); him = Custody(go.walk, go.side, o[0], o[1], d[12], d[13] - d[2], true); him.stands() }
     /** as it is [since] seconds after she lay still */
-    fun update(since: Float, body: BodyPose?) { var n = 0; while (all < since && !over && n++ < 6000) one(1f / 30f); him.pose(man, body); him.hands(officer) }
+    fun update(since: Float, body: BodyPose?) { var n = 0; while (all < since && !over && n++ < 6000) one(1f / 30f); him.pose(man, body); him.hands(officer, body) }
     private fun one(dt: Float) {
         all += dt; t += dt; go.led = him.step == Custody.Step.WALK
         when (step) {

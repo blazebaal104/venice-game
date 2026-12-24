@@ -71,12 +71,13 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
         behind(a, l, r, if (step == Step.TURN) back > 0f else true, at); a.reach = 0.7f
     }
     /** you: only the hands, the rest is [Boarding.pose] */
-    fun hands(a: Act) {
+    /** [his]: how they really stand, in the same frame: broad backs and long arms have their wrists somewhere else than the act says */
+    fun hands(a: Act, his: BodyPose? = null) {
         if (step == Step.CUFF && t < 2.85f) {
             // each hand has one of their wrists; then the cuff goes round the one, round the other
             val c = cos(him.yaw); val s = sin(him.yaw); val bx = him.x - c * BACK; val by = him.y - s * BACK; val z = him.z + UP + 0.085f
             for (h in 0..1) { val g = if (h == 0) ml else mr; val e = if (h == 0) 1f else -1f; val busy = if (h == 1 && t < 1.45f || h == 0 && t > 1.45f && t < 2.45f) 0.02f * sin(min(1f, (t % 1.45f) / 0.9f) * PI.toFloat()) else 0f
-                g.p[0] = bx - s * e * 0.085f - c * (0.03f + busy); g.p[1] = by + c * e * 0.085f - s * (0.03f + busy); g.p[2] = z + busy; g.axis[0] = c * 0.35f; g.axis[1] = s * 0.35f; g.axis[2] = 0.94f; g.back[0] = -s * e * 0.94f - c * 0.2f; g.back[1] = c * e * 0.94f - s * 0.2f; g.back[2] = 0f; ortho(g) }
+                g.p[0] = bx - s * e * 0.085f - c * (0.03f + busy); g.p[1] = by + c * e * 0.085f - s * (0.03f + busy); g.p[2] = z + busy; g.axis[0] = c * 0.35f; g.axis[1] = s * 0.35f; g.axis[2] = 0.94f; g.back[0] = -s * e * 0.94f - c * 0.2f; g.back[1] = c * e * 0.94f - s * 0.2f; g.back[2] = 0f; if (his != null && his.rig.ok) onWrist(g, his, h, e, c, s, busy); ortho(g) }
             a.left = ml; a.right = mr; a.lean = 0.05f; a.bend = 0f; a.lookPitch = 0.62f; a.reach = 0.5f
         } else if (hold > 0.02f) {
             // the upper arm nearer to you
@@ -86,13 +87,22 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
             if (right) a.right = g else a.left = g; a.reach = 0.45f; a.lean = 0.06f
         }
     }
+    private val w3 = FloatArray(3); private val f3 = FloatArray(3)
+    /** my hand on the outside of the real wrist, come up to from behind and not through the arm or the back */
+    private fun onWrist(g: Grip, his: BodyPose, h: Int, e: Float, c: Float, s: Float, busy: Float) {
+        his.joint(his.rig.hand[h], w3); his.joint(his.rig.fore[h], f3); var dx = w3[0] - f3[0]; var dy = w3[1] - f3[1]; var dz = w3[2] - f3[2]; val n = max(0.05f, sqrt(dx * dx + dy * dy + dz * dz)); dx /= n; dy /= n; dz /= n
+        var ox = -c - s * e * 0.8f; var oy = -s + c * e * 0.8f; var oz = 0f; val d = ox * dx + oy * dy; ox -= dx * d; oy -= dy * d; oz -= dz * d; val m = max(0.05f, sqrt(ox * ox + oy * oy + oz * oz)); ox /= m; oy /= m; oz /= m
+        val k = OFF + busy; val far = 0.17f * (1f - (t / 0.75f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }) + 0.12f * ((t - 2.45f) / 0.4f).coerceIn(0f, 1f)
+        g.p[0] = w3[0] - dx * 0.03f + ox * k - c * far; g.p[1] = w3[1] - dy * 0.03f + oy * k - s * far; g.p[2] = w3[2] - dz * 0.03f + oz * k
+        for (i in 0 until 10) { if (his.inBody(g.p, 0.03f) <= 0.002f) break; g.p[0] -= c * 0.02f; g.p[1] -= s * 0.02f }
+    }
     private fun ortho(g: Grip) { val b = g.back; val a = g.axis; val d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; for (i in 0..2) b[i] -= a[i] * d; val n = sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]); for (i in 0..2) b[i] /= n }
 
     companion object {
         /** how near you stand to put them on; where you stand while they come over; where they stop before the bench, and sit */
         const val NEAR = 0.66f; const val HX = -1.55f; const val HY = -0.12f; const val STOP = -2.50f; const val BY = 0.50f; const val SEAT_X = -2.95f
         /** the wrists behind the back: how far back of the hips, how high over the feet */
-        const val BACK = 0.185f; const val UP = 1.03f
+        const val BACK = 0.185f; /** from the middle of a wrist to the palm on it */ const val OFF = 0.05f; const val UP = 1.03f
         /** hands behind the back, wrists together, into [l] and [r], for somebody posed as [a] says and standing as [at] is */
         fun behind(a: Act, l: Grip, r: Grip, on: Boolean, at: BodyPose?) {
             if (!on) { a.left = null; a.right = null; return }
