@@ -43,7 +43,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     }
 
     val armed = ArmedHud(ink)
-    private val raid = RaidHud(ink, armed); private val crew = CrewHud(ink)
+    private val raid = RaidHud(ink, armed); val crew = CrewHud(ink)
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); if (StationRun.button.isNotEmpty()) { s = lay.s; if (box?.lay !== lay) box = PoliceBoxes(lay); button(rf(box!!.main), StationRun.button, blue, true, 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 210f), 12f) }; return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)

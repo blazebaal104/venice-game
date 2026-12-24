@@ -32,6 +32,7 @@ class Decks(mesh: FloatArray, stride: Int) {
     fun sight(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float): Boolean = clear(ax, ay, az, bx, by, bz) || clear(ax, ay, az, bx, by, bz - 0.28f)
     private fun clear(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float): Boolean { val d = hypot(bx - ax, by - ay); val n = (d / (C * 0.5f)).toInt(); for (i in 0..n) { val k = i / max(1f, n.toFloat()); if (k * d < 0.12f || (1f - k) * d < 0.2f) continue; val a = at(ax + (bx - ax) * k, ay + (by - ay) * k); val l = (if (a < 0) null else all[a]) ?: continue; val z = az + (bz - az) * k; for (h in l) if (abs(h - z) < 0.05f) return false }; return true }
 
+    /** a foot is carried there, and there is room for a head */ fun stands(x: Float, y: Float): Boolean { val a = at(x, y); return a >= 0 && room(a) }
     /** the floor there, NaN: nothing to stand on */
     fun height(x: Float, y: Float): Float { val a = at(x, y); return if (a < 0) Float.NaN else floor[a] }
     /** 0 on a flat floor with room for both feet .. 1 on an edge, a rail, a narrow plank */

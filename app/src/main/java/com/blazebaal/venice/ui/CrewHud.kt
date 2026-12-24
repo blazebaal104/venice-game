@@ -34,14 +34,25 @@ class CrewHud(private val ink: Ink) {
     }
     fun draw(lay: HudSafe.Layout, b: PoliceBoxes, top: Float) {
         s = lay.s; talk(lay); off = null; gun = null; sight = null; val c = ink.c
-        if (CrewRun.riding) {
+        walk = null; val dw = CrewRun.deck; if (dw == null || dw.going) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f }
+        if (CrewRun.riding && dw != null) {      // on your feet: the stick, your place, the way off
+            val y = lay.h - lay.margin; val rr = 54 * s; val cx = lay.margin + rr; val cy = y - rr; if (!dw.going) { stick = floatArrayOf(cx, cy, rr); ink.glassCircle(cx, cy, rr, Color.argb(120, 10, 16, 26)); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(cx - CrewRun.stickX * rr * 0.55f, cy - CrewRun.stickY * rr * 0.55f, rr * 0.36f, ink.fill) }
+            val x = cx + rr + 12 * s; walk = RectF(x, y - 86 * s, x + 104 * s, y - 47 * s).also { key(it, if (dw.going) "ARRIVO" else "AL POSTO", blue, 10.5f) }; off = RectF(x, y - 39 * s, x + 104 * s, y).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) }
+        } else if (CrewRun.riding) {
+            if (CrewRun.mayWalk) walk = RectF(lay.margin, lay.h - lay.margin - 96 * s, lay.margin + 104 * s, lay.h - lay.margin - 58 * s).also { key(it, "CAMMINA", Color.argb(210, 40, 52, 74), 10.5f) }
             val y = lay.h - lay.margin; val x = lay.margin; val r = RectF(x, y - 50 * s, x + 214 * s, y); ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (CrewRun.seat == Crew.Seat.GUNNER) "Tiratore, a poppa" else "Radar, in cabina", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
             off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) }
             if (RaidRun.busy) { gun = RectF(x, y - 96 * s, x + 104 * s, y - 58 * s).also { key(it, if (RaidRun.arm == Arm.RIFLE) "PISTOLA" else "FUCILE", Color.argb(210, 40, 52, 74), 10.5f) } }
         }
         if (com.blazebaal.venice.jobs.ArmedRun.gun?.wanted == true) { val f = b.fire; sight = RectF(f[2] - 124 * s, f[1] - 44 * s, f[2], f[1] - 8 * s).also { key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", Color.argb(210, 40, 52, 74), 10.5f) } }
     }
+    // ---- walking about on her deck
+    private var walk: RectF? = null; private var stick: FloatArray? = null; private var stickId = -1
+    fun grab(id: Int, x: Float, y: Float): Boolean { val q = stick ?: return false; if (CrewRun.deck == null || stickId >= 0 || hypot(x - q[0], y - q[1]) > q[2] * 1.25f) return false; stickId = id; move(id, x, y); return true }
+    fun move(id: Int, x: Float, y: Float): Boolean { val q = stick; if (id != stickId || q == null) return false; val u = (q[0] - x) / (q[2] * 0.75f); val v = (q[1] - y) / (q[2] * 0.75f); val m = max(1f, hypot(u, v)); CrewRun.stickX = u / m; CrewRun.stickY = v / m; return true }
+    fun up(id: Int) { if (id == stickId || id == -2) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f } }
     fun down(x: Float, y: Float): Boolean {
+        if (walk?.contains(x, y) == true) { CrewRun.tapFeet = true; return true }
         for (i in rows.indices) if (rows[i].contains(x, y)) { RaidRun.tapWord = i; open = false; return true }; if (talk?.contains(x, y) == true) { open = !open; return true }
         if (off?.contains(x, y) == true) { CrewRun.tapOff = true; return true }
         if (gun?.contains(x, y) == true) { CrewRun.tapSeat = true; return true }; if (sight?.contains(x, y) == true) { RaidRun.aimed = !RaidRun.aimed; return true }; return false

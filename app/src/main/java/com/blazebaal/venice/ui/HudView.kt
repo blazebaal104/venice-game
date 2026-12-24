@@ -316,6 +316,7 @@ class HudView(ctx: Context) : View(ctx) {
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     com.blazebaal.venice.jobs.PoliceRun.on && sceneHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     policeHud.patrol.hold(id, x, y) -> haptic()
+                    policeHud.crew.grab(id, x, y) -> haptic()
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     cargoHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -351,6 +352,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i)
                 if (traghettoHud.move(id, x, y)) continue
                 if (cargoHud.move(id, x, y)) continue
+                if (policeHud.crew.move(id, x, y)) continue
                 fishHud.move(id, x, y)
                 when (id) {
                     leverId -> setLever(y)
@@ -424,7 +426,7 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun release(id: Int) {
         com.blazebaal.venice.jobs.RaidRun.held = false
-        fishHud.up(id); traghettoHud.up(id); ambHud.up(id); policeHud.patrol.up(id); cargoHud.up(id)
+        fishHud.up(id); traghettoHud.up(id); ambHud.up(id); policeHud.patrol.up(id); policeHud.crew.up(id); cargoHud.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }
         if (id == leverId || id == -2) leverId = -1

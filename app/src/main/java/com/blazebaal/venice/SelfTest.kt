@@ -312,6 +312,12 @@ object SelfTest {
         l += Step("sala-blocco", 60f, { n = 0; D.guide = false; D.take(com.blazebaal.venice.core.Desk.DISPATCH); D.tap = "guide"; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
             if (n == 0 && t > 1.5f) { n = 1; at0 = t; D.shift?.let { s -> if (com.blazebaal.venice.core.DeskWork.block(s, "Il rapinatore", 480f, -120f, 2.6f, com.blazebaal.venice.jobs.JobPoints.points!!, "x") == null) problem("nowhere to close") } }; if (n == 1 && t - at0 > 3f) { n = 2; at0 = t; shot("sala-blocco") }; n == 2 && t - at0 > 6f }
         l += Step("sala-fuori", 60f, { com.blazebaal.venice.jobs.StationWatch.test = false; V.tapExit = true }) { !V.on && t > 4f }
+        // carried by a colleague who is under way: up on your feet, about the deck, back to your place
+        l += Step("bordo-cammina", 120f, { n = 0; at0 = 0f; Controls.cameraMode = 2; GameState.hourOverride = 11f; val w = water(-330f, 380f); go(w[0], w[1], 0.7f) }) { val CR = com.blazebaal.venice.jobs.CrewRun; val f = CR.film
+            if (f == null && n == 0 && t > 4f) { CR.film = floatArrayOf(boat.x, boat.y, 0f, boat.heading, 0f, 0f, 2f, 0f, 0f, 0f); at0 = t } else if (f != null) { f[4] = 0.05f * sin(t * 1.7f); f[5] = 0.07f * sin(t * 1.1f); val k = 1f / 20f; f[0] += cos(f[3]) * 1.2f * k; f[1] += sin(f[3]) * 1.2f * k }
+            if (n == 0 && f != null && CR.riding && CR.walk == null && t - at0 > 4f) { shot("bordo-posto"); CR.tapFeet = true; n = 1; at0 = t }
+            if (n in 1..9 && CR.deck != null) { CR.stickY = if (n % 4 == 0) 0f else 1f; CR.stickX = if (n > 5) 0.6f else 0f; if (t - at0 > 1.3f) { at0 = t; shot("bordo-cammina-$n"); n++; Controls.camYawDelta = 0.9f / Settings.cameraSensitivity } } else if (n == 1 && t - at0 > 8f) { problem("cannot get up aboard"); n = 12 }
+            if (n == 10) { n = 11; CR.tapFeet = true; at0 = t }; if (n == 11 && (CR.deck == null || t - at0 > 20f)) { if (CR.deck != null) problem("never back in the place"); shot("bordo-ritorno"); n = 12; at0 = t }; if (n == 12 && t - at0 > 2f || t > 110f) { CR.film = null; true } else false }
         return l
     }
     /** events with people on the quay, played as a player would: the way in, the talk, a search, an arrest, the card at the end */
