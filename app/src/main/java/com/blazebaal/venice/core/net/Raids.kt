@@ -18,7 +18,7 @@ class Raids(private val world: WorldMap, private val post: Post, private val now
         var inc: Incident? = null; internal set; var raid: Raid? = null; internal set
         /** I answered it; I said no */ var on = false; internal set; var no = false; internal set
         /** this phone runs it */ var boss = false; internal set
-        val out = ArrayList<Raid.Ev>(); internal var castT = 0f; internal var keepT = 0f; internal var heard = 0.0; internal var asked = 0.0; internal var orphan = 0f; internal var shutT = 0f; /** seconds since it was over */ val shut get() = shutT; internal var born = now()
+        val out = ArrayList<Raid.Ev>(); internal var castT = 0f; internal var keepT = 0f; internal var heard = 0.0; internal var asked = 0.0; internal var orphan = 0f; /** seconds of my own frames without a word from whose phone runs it */ internal var mute = 0f; internal var shutT = 0f; /** seconds since it was over */ val shut get() = shutT; internal var born = now()
         /** seconds I have really been there: what the pay asks for */ var there = 0f; internal set; /** 0 not yet, 1 asked for, 2 paid */ var pay = 0; internal set; internal var openT = 0f; internal var seed = 0
         val officers get() = post.under("inc/$id/on/").mapNotNull { it.topic.substringAfterLast('/').toLongOrNull(16)?.toInt() }
         val over get() = inc?.over == true
@@ -39,7 +39,7 @@ class Raids(private val world: WorldMap, private val post: Post, private val now
         if (p.size == 2) { if (m.data.isEmpty() || m.op == Post.DEL) { cases.removeAll { it.id == id }; return }; val i = Incident.read(m.data) ?: return; if (i.type != Incident.Type.ROBBERY) return; val c = case(id); c.inc = i; make(c); return }
         val c = cases.firstOrNull { it.id == id } ?: return
         when (p[2]) {
-            "s" -> if (!c.boss) { c.raid?.hear(m.data); c.heard = now() }
+            "s" -> if (!c.boss) { c.raid?.hear(m.data); c.heard = now(); c.mute = 0f }
             "now" -> if (!c.boss && now() - c.heard > 1500) c.raid?.hear(m.data, first = c.heard == 0.0)
             "ev" -> if (!m.isMine()) readEv(m.data)?.let { c.out.addAll(it) }
             "do" -> if (c.boss) act(c, m)
@@ -84,6 +84,9 @@ class Raids(private val world: WorldMap, private val post: Post, private val now
             if (was && !c.boss) c.heard = t
             // nobody runs it: the officers on it in turn, the first a moment before the next
             if (held == null && c.on && !i.over && post.ready) { c.orphan += dt; val turn = c.officers.sorted().indexOf(post.me).coerceAtLeast(0); if (c.orphan > 0.05f + turn * 0.9f && t - c.asked > 1500) { c.asked = t; post.claim(key, ttl = 2) } } else c.orphan = 0f
+            // somebody has it and says nothing (a phone call, the game in the background): it is taken from him, by one only (the revision he had it with)
+            if (held != null && !c.boss && c.on && !i.over && r.stage != Raid.Stage.CLOSED && post.ready) { c.mute += min(dt, 0.1f); val turn = c.officers.filter { it != held.owner }.sorted().indexOf(post.me).coerceAtLeast(0)
+                if (c.mute > MUTE_S + turn * 0.9f && t - c.asked > 1500) { c.asked = t; post.set(key, ByteArray(0), expect = held.rev, ttl = 2) } } else c.mute = 0f
             if (c.boss && !was) { r.takeOver(); keep(c) }
             val here = c.officers.mapNotNull { cop(it) }
             if (c.boss) {
@@ -100,7 +103,7 @@ class Raids(private val world: WorldMap, private val post: Post, private val now
     }
     /** this phone keeps the shelf tidy: one in the room does, the caller knows which */ var clerk = true
 
-    companion object {
+    companion object { /** silence of whoever runs it before another takes it */ const val MUTE_S = 3.5f;
         const val OPEN_S = 95f
         fun writeEv(l: List<Raid.Ev>) = Post.build { writeByte(l.size); for (e in l) when (e) {
             is Raid.Ev.Shot -> { writeByte(0); writeByte(e.man); writeByte(e.craft); writeInt(e.at); writeBoolean(e.hit); writeFloat(e.a); writeFloat(e.b); writeFloat(e.c) }; is Raid.Ev.Burst -> { writeByte(1); writeByte(e.craft) }; is Raid.Ev.Out -> { writeByte(2); writeByte(e.man); writeByte(e.does.ordinal) }
