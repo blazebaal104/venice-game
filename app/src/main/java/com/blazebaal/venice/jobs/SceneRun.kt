@@ -34,7 +34,7 @@ object SceneRun {
     /** how practised you are, 0..1 */ private fun skill() = min(1f, JobStats.of("polizia").tasks / 60f)
     private fun setup(w: WorldMap, c: Context) {
         if (director != null) return; val l = JobPoints.points ?: return; world = w; ctx = c; pts = SceneGround.places(l)
-        val d = SceneDirector(pts, ::spots, java.util.Random(System.nanoTime())); c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("police_stories", "")!!.split(' ').forEach { val q = it.split(':'); if (q.size == 2) d.told[q[0]] = q[1].toIntOrNull() ?: 0 }
+        val d = SceneDirector(pts, ::spots, java.util.Random(System.nanoTime())); c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("police_stories", "")!!.split(' ').forEach { val q = it.split(':'); if (q.size >= 2) { d.told[q[0]] = q[1].toIntOrNull() ?: 0; q.getOrNull(2)?.toIntOrNull()?.let { n -> d.last[q[0]] = n } } }
         director = d; PatrolRadio.scenes = { x, y, night -> try { d.next(x, y, night, officers(), skill())?.also { add(it, Others.me) } } catch (e: Throwable) { android.util.Log.e("Venice", "scene", e); null } }
         if (!wired) { wired = true
             Others.on("ev") { from, b -> val p = String(b).split('\u001f'); if (p.size == 2) book[p[0]]?.let { q -> if (p[1].startsWith("take:")) q.on.add(from); did(q, p[1], false) } }
@@ -161,7 +161,8 @@ object SceneRun {
         if (eur > 0f) { Jobs.credit(eur); JobStats.task("polizia", eur, r.stars.toFloat()) }; done = Done(e, r, eur, System.currentTimeMillis()); synchronized(logs) { logs.add(Log(e.title, e.place, r.stars, eur, r.truth, q.on.toList())) }
         val s = when (r.stars) { 5 -> 0.18f; 4 -> 0.1f; 3 -> 0.02f; 2 -> -0.15f; else -> -0.35f }; rd?.rate(s, if (s < 0f) r.bad.firstOrNull() ?: "Intervento lasciato a metà" else "")
         rd?.tell(PatrolRadio.YOU, "Centrale, ${e.place}: ${if (r.stars >= 3) "intervento concluso" else "abbiamo finito, ma non è andata bene"}.")
-        if (director?.close(e, r.stars) == true) { ctx?.getSharedPreferences("venice", Context.MODE_PRIVATE)?.edit()?.putString("police_stories", director!!.told.entries.joinToString(" ") { "${it.key}:${it.value}" })?.apply(); val g = e.saga!!; if (e.chapter == g.chapters.size - 1) Events.post("CASO CHIUSO: ${g.title.uppercase()}", Events.GOOD, g.chapters.last().after, cooldownMs = 0, life = 6000L) }
+        val on = director?.close(e, r.stars) == true; if (e.saga != null) director?.let { d -> ctx?.getSharedPreferences("venice", Context.MODE_PRIVATE)?.edit()?.putString("police_stories", (d.told.keys + d.last.keys).joinToString(" ") { "$it:${d.told[it] ?: 0}:${d.last[it] ?: 0}" })?.apply() }
+        if (on) { val g = e.saga!!; if (e.chapter == g.chapters.size - 1) Events.post("CASO CHIUSO: ${g.title.uppercase()}", Events.GOOD, g.chapters.last().after, cooldownMs = 0, life = 6000L) }
         open = false; busy = null; offer = false
     }
     // ---- off the launch and among them (core/GoAshore; the body and the eyes: render/PoliceScene, render/SceneArt)

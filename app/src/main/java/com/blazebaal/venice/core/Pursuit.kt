@@ -450,7 +450,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     @Volatile var custody = false; @Volatile var custodyText = ""
     private var backT = 0f
     private fun leave(dt: Float) {
-        if (phase == Phase.LEAVE && auto != null && waiting && (custody || backT < 22f)) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
+        if (phase == Phase.LEAVE && auto != null && waiting && (custody || backT < 32f)) { if (!custody) backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
         look(dt, 0f); line = max(0f, line - dt * 1.5f)
         if (phase == Phase.LOST) { goal = top * 0.9f; return }
         val a = auto
