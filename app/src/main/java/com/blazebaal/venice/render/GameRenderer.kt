@@ -1838,6 +1838,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** Lower the internal resolution when frames are late, raise it again when there is headroom. */
+    /** how many real bodies the phone has room for just now, the traffic's: one more or less every two seconds, none while it is late or hot, so that people never cost a frame */
+    private var bodies = 0; private var bodiesT = 0f
+    private fun peopleRoom(dt: Float): Int {
+        bodiesT += dt; if (bodiesT < 2f) return bodies; bodiesT = 0f; val minS = Settings.minShare(); val free = if (minS > 0.98f) 1f else ((scale - minS) / (1f - minS)).coerceIn(0f, 1f); val most = if (scaler.late || com.blazebaal.venice.Thermal.fps() < 40) 0 else if (free < 0.25f) 0 else if (free < 0.6f) 2 else if (Settings.simple) 2 else if (police.on) 6 else 3
+        raid.room = if (scaler.late || free < 0.25f) 4 else if (Settings.simple) 5 else 9; bodies += (most - bodies).coerceIn(-2, 1); return bodies
+    }
     private fun adaptResolution(dt: Float) {
         val target = 1f / com.blazebaal.venice.Thermal.fps()
         // the surface is already the preset's largest internal resolution (MainActivity): 1 = all of it
@@ -3771,7 +3777,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         Bench.sec(18)
         updateNet()
-        raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else if (Settings.simple) 3 else 6); mb.bodied = folk.shown; MooredBoats.SEEN_M = if (Settings.simple) 245f else 410f; if (mb.personPaint == null) mb.personPaint = { id, k, v -> com.blazebaal.venice.jobs.NpcPeople.let { n -> n.paint(id, n.of(id, v.hp.toInt(), v.len), k) } } } }
+        raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else peopleRoom(dt)); mb.bodied = folk.shown; MooredBoats.SEEN_M = if (Settings.simple) 245f else 410f; if (mb.personPaint == null) mb.personPaint = { id, k, v -> com.blazebaal.venice.jobs.NpcPeople.let { n -> n.paint(id, n.of(id, v.hp.toInt(), v.len), k) } } } }
         raidSafe("crew") { if (!paused) com.blazebaal.venice.jobs.CrewRun.tick(sdt, boat, everybody, remotes); if (com.blazebaal.venice.jobs.CrewRun.jump) { com.blazebaal.venice.jobs.CrewRun.jump = false; GameState.black = 1f; respawnHold = 6f; cameraHome() }; crewFrame(if (paused) 0f else dt) }
         raidSafe("run") { if (!paused) com.blazebaal.venice.jobs.RaidRun.tick(sdt, boat, world, ctx, everybody); raid.update(if (paused) 0f else dt, camX, camY, if (police.on) gunfight else null); if (!paused) raid.smokes { x, y, z, vx, vy -> if (hypot(x - camX, y - camY) < 400f) blast.engineSmoke(sdt, x, y, z, vx, vy, 20f) } }
         Bench.sec(0)

@@ -20,6 +20,7 @@ class RaidScene(private val ctx: Context) {
     private val boats = ArrayList<Seen>()
     /** somebody in the picture: whose, his body, how he moves */
     private inner class One(val key: Long, val of: Raid.Man?, val at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; var used = true; var frame = at.m }
+    /** how many people of a robbery at once (the renderer's, by how the phone is doing) */ var room = 5
     private val folk = LinkedHashMap<Long, One>()
     private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) outboard = Mesh(d) } }; readMeshFloats(ctx, "boats/police/crate.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) crate = Mesh(d) } } } }
     private fun hull(mesh: String): HullModel? { if (mesh in hulls) return hulls[mesh]?.takeIf { it.mesh != null }; hulls[mesh] = null; val g = gen; worker.execute { try { HullModel.load(ctx, mesh)?.let { h -> MeshIndex.prepare(h.data); h.glass?.let { MeshIndex.prepare(it) }; made.add { if (g == gen) { h.upload(); hulls[mesh] = h } } } } catch (e: Throwable) { android.util.Log.e("Venice", "raid hull", e) } }; return null }
@@ -42,7 +43,7 @@ class RaidScene(private val ctx: Context) {
     }
     /** who is near enough to be somebody: the nearest first, no more than the phone can carry; he stays himself as long as he is there */
     private fun people(dt: Float, guns: ArmedScene?) {
-        for (o in folk.values) o.used = false; var room = if (com.blazebaal.venice.ui.Settings.simple) 5 else 9
+        for (o in folk.values) o.used = false; var room = this.room
         for (s in boats.sortedBy { it.d }) { if (!s.on || s.d > 95f) continue; val c = s.c; val rd = s.rd
             if (c.police) { val tow = rd.stage == Raid.Stage.TOW && c === rd.tug; if (RaidRun.filming && !tow && rd === RaidRun.raid) continue
                 for (i in 0..1) { if (room <= 0) break; if (s.d > 60f && i == 1 && !tow) break; room--; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); val aims = rd.stage <= Raid.Stage.STOPPED && c.shot < 5f; o.way.officer(dt, i == 0, if (i == 0) 0.55f else if (tow) -1.75f else -2.55f, if (i == 0) -0.42f else if (tow) 0.55f else 0.15f, 0.86f, 0.36f, if (i == 0) Pilot.wrap(c.aim - c.boat.heading) else if (tow) PI.toFloat() else Pilot.wrap(c.aim - c.boat.heading), aims, s.turn); o.body.update(s.m, o.way.act, dt); if (i == 1 && o.body.ready && !tow) hold(o, s, guns, aims) }
