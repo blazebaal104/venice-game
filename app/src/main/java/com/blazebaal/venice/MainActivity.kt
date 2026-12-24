@@ -43,8 +43,9 @@ class MainActivity : Activity(), GameActions {
         com.blazebaal.venice.jobs.Jobs.load(this)
         try { assets.open("jobs/ambulance/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/police_mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { assets.open("jobs/fishing_mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/fishing_rod.bin").use { com.blazebaal.venice.core.RodTrack.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "fishing", e) }
-        try { assets.open("jobs/walk.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/people.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "walk", e) }
+        try { assets.open("jobs/walk.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/people.bin").use { com.blazebaal.venice.core.Mocap.load(it) }; assets.open("jobs/scene.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.e("Venice", "walk", e) }
         try { assets.open("jobs/police/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
+        try { assets.open("jobs/police/fight.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { com.blazebaal.venice.core.JobRules.parse(assets.open("jobs/jobs.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.e("Venice", "jobs.txt", e) }
         com.blazebaal.venice.jobs.JobBook.load(this); com.blazebaal.venice.jobs.JobStats.load(this)
         com.blazebaal.venice.jobs.PoliceRun.load(this); com.blazebaal.venice.jobs.PoliceVoice.init(this)
@@ -155,7 +156,7 @@ class MainActivity : Activity(), GameActions {
                 if (Bench.phone && Controls.screen != Screen.NONE) glView.queueEvent { Bench.stopPhone() }
                 val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
+                if (overlay != lastOverlay || hud.stale) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
                 if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
                 h.postDelayed(this, 50)

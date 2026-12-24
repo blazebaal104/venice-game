@@ -41,3 +41,22 @@ In `tools/play`: `npx wrangler deploy` with the Cloudflare account of the other 
 When the water changes (new piers, bridges, landmarks, moored boats) the test "traffic: the timetable" says which boat touches what. Then:
 `java -Xmx5g -cp <core and baker>:<kotlin-stdlib> baker.TrafficBake app/src/main/assets app/src/main/assets/traffic/loops.bin 380` (about an hour), raise
 `TrafficBake.VERSION`, and commit the file. Old and new versions then no longer meet in the public lagoons, which is what one wants.
+
+## The room's post: messages and the shelf (core/net/Post, Contract, Wire)
+
+For everything that isn't a boat's position. The game calls `Wire.frame(net)` once a frame; alone, a room for one runs on the phone, so code
+written for several players runs the same offline. All callbacks come on the game's (GL) thread.
+
+- `Wire.post.event("topic", bytes)`: everybody hears it (you too), in the room's order, once, also after a cut link.
+- `Wire.post.set("topic", bytes)`: an entry everybody sees and late comers find. `ttl = n`: it goes n seconds after its player is gone.
+- `Wire.post.claim("topic") { ok -> }`: only if nobody has it. Two at once: one gets `true`, the other `false`. Seats, arrests, rewards, who runs an incident.
+- `set(..., expect = shelf.rev)`: only if nobody changed it since you looked.
+- `Wire.post.cast("topic", bytes)`: many times a second, not kept, not repeated: moving things.
+- `val stop = Wire.post.on("inc/") { mail -> }`: hears everything under a topic, and at once what is already there.
+- `Wire.now()`: the room's clock in ms. `Wire.me`: your number, the same after a reconnect (the seat number in the room is not).
+
+Limits: topic 60 characters, 3000 bytes a message, 400 entries a room, 220 messages a second from one player.
+Types and topics shared by everybody are in `Contract.kt` (`Card`, `Role`, `Crew`, `Incident`, `Suspect`, `Ping`); add fields only at the end, and
+enum values only at the end. Each incident has one boss (`inc/<id>/boss`, a claim); only he writes `inc/<id>`.
+The rules exist twice, `PostRoom` in Kotlin and in `tools/play/room.js`: change both, `tools/play/test/run.sh` and the logic tests `post:` check them.
+A game in the background for 12 seconds leaves the room by itself and comes back when it is opened again.

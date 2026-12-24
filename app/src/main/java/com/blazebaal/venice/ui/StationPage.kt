@@ -14,18 +14,20 @@ import kotlin.math.*
 
 class StationPage(private val ctx: Context, private val ink: Ink, private val gui: Gui, private val host: android.view.View) {
     private val dp = ink.baseDp; private val exit = RectF(); private val map = RectF(); private val doIt = RectF(); private var w = 0f; private var h = 0f
+    private val duty = DutyPage(ink, gui); private val signs = RectF(); @Volatile private var signsOpen = false; private val signKeys = java.util.concurrent.CopyOnWriteArrayList<Pair<RectF, com.blazebaal.venice.core.StationMates.Sign>>()
     private var walkId = -1; private var wx = 0f; private var wy = 0f; private var kx = 0f; private var ky = 0f; private var lookId = -1; private var lx = 0f; private var ly = 0f; private var dx0 = 0f; private var dy0 = 0f; private var t0 = 0L; private var moved = false
     private var press = 0; private var cuts: List<FloatArray> = emptyList(); private var prints: Bitmap? = null; private var sheets: Map<String, FloatArray> = emptyMap(); private var shown = 0f; private var lastNs = 0L
     fun opened() { drop(); shown = 0f; cuts = try { host.rootWindowInsets?.displayCutout?.boundingRects?.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } ?: emptyList() } catch (e: Throwable) { emptyList() } }
     private fun drop() { walkId = -1; lookId = -1; press = 0; StationVisit.ahead = 0f; StationVisit.left = 0f }
-    fun back() { if (StationVisit.card == StationVisit.Card.SCREEN && CityCams.pick >= 0) { CityCams.pick = -1; Audio.ui(true) } else if (StationVisit.card != StationVisit.Card.NONE) { StationVisit.card = StationVisit.Card.NONE; Audio.ui(true) } else StationVisit.tapExit = true }
+    fun back() { if (StationVisit.card == StationVisit.Card.SCREEN && CityCams.pick >= 0) { CityCams.pick = -1; Audio.ui(true) } else if (StationVisit.card == StationVisit.Card.SCREEN && com.blazebaal.venice.jobs.Duty.on) { StationVisit.card = StationVisit.Card.DUTY; Audio.ui(true) } else if (StationVisit.card != StationVisit.Card.NONE) { StationVisit.card = StationVisit.Card.NONE; Audio.ui(true) } else StationVisit.tapExit = true }
 
     fun touch(e: MotionEvent): Boolean {
-        if (StationVisit.card != StationVisit.Card.NONE) { if (walkId >= 0 || lookId >= 0) drop(); gui.touch(e); return true }
+        if (StationVisit.card != StationVisit.Card.NONE) { if (walkId >= 0 || lookId >= 0) drop(); if (camTouch(e)) return true; if (StationVisit.card == StationVisit.Card.DUTY && duty.touch(e, w, h)) return true; gui.touch(e); return true }
         val i = e.actionIndex; val r = 62 * dp
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val x = e.getX(i); val y = e.getY(i); val id = e.getPointerId(i)
                 if (hit(exit, x, y)) { Audio.ui(true); StationVisit.tapExit = true } else if (hit(map, x, y)) { Audio.ui(); StationVisit.card = StationVisit.Card.MAP; drop() }
+                else if (hit(signs, x, y)) { Audio.ui(); signsOpen = !signsOpen } else if (signsOpen && signKeys.any { it.first.contains(x, y) }) { Audio.ui(); StationVisit.wantSign = signKeys.first { it.first.contains(x, y) }.second; signsOpen = false }
                 else if (StationVisit.aim != null && hit(doIt, x, y)) { Audio.ui(); StationVisit.tapDo = true }
                 else if (x < w * 0.44f && walkId < 0) { walkId = id; wx = x; wy = y; kx = x; ky = y }
                 else if (lookId < 0) { lookId = id; lx = x; ly = y; dx0 = x; dy0 = y; t0 = e.eventTime; moved = false } }
@@ -38,13 +40,26 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         }
         return true
     }
+    // ---- a camera alone on the screen: a finger turns it, two bring it nearer
+    private var camX = 0f; private var camY = 0f; private var camGap = 0f; private var camMoved = false
+    private fun camTouch(e: MotionEvent): Boolean {
+        val k = CityCams.pick; if (StationVisit.card != StationVisit.Card.SCREEN || StationVisit.wall != 1 || k !in 0..5) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { camX = e.x; camY = e.y; camMoved = false; camGap = 0f }
+            MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount >= 2) { camGap = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)); camMoved = true }
+            MotionEvent.ACTION_MOVE -> if (e.pointerCount >= 2 && camGap > 0f) { val g = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)); if (g > 10f) { CityCams.zoom(k, g / camGap); camGap = g } }
+                else if (camGap == 0f) { if (!camMoved && hypot(e.x - camX, e.y - camY) > 12 * dp) { camMoved = true; camX = e.x; camY = e.y }; if (camMoved) { CityCams.turn(k, (e.x - camX) / h * 0.9f, (e.y - camY) / h * 0.9f); camX = e.x; camY = e.y } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (camMoved) { camMoved = false; camGap = 0f; val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; gui.touch(c); c.recycle(); return true }
+        }
+        return camMoved
+    }
     private fun hit(q: RectF, x: Float, y: Float) = x > q.left - 8 * dp && x < q.right + 8 * dp && y > q.top - 8 * dp && y < q.bottom + 8 * dp
 
     fun draw(c: Canvas, W: Float, H: Float) {
         w = W; h = H; ink.dp = dp; val now = System.nanoTime(); val dt = ((now - lastNs) / 1e9f).coerceIn(0f, 0.1f); lastNs = now; val m = 16 * dp; shown += ((if (StationVisit.inside && StationVisit.black() < 0.5f) 1f else 0f) - shown) * (1f - exp(-dt * 8f)); if (shown < 0.02f) return
         val a = (shown * 255).toInt(); val s = c.saveLayerAlpha(0f, 0f, W, H, a)
         // the two small keys in the corner on the left, past the hole of the camera
-        if (StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1) { exit.setEmpty(); map.setEmpty() }
+        if (StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1 || StationVisit.card == StationVisit.Card.DUTY) { exit.setEmpty(); map.setEmpty() }
         else { exit.set(m, m, m + 74 * dp, m + 34 * dp); shift(exit); key(c, exit, "ESCI"); map.set(exit.right + 8 * dp, m, exit.right + 90 * dp, m + 34 * dp); shift(map); key(c, map, "MAPPA") }
         if (StationVisit.card == StationVisit.Card.NONE) {
             // the walking thumb: only a faint ring where it rests, when it isn't there
@@ -53,11 +68,16 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
             StationVisit.aim?.let { q -> val tw = max(112 * dp, ink.width(q.label, 15f) + 40 * dp); doIt.set(W - m - tw, H * 0.60f, W - m, H * 0.60f + 50 * dp); shift(doIt); ink.fill.color = Color.argb(232, 255, 199, 44); c.drawRoundRect(doIt, 25 * dp, 25 * dp, ink.fill); ink.label(q.label, doIt.centerX(), doIt.centerY() + 5.4f * dp, 15f, Color.rgb(28, 24, 12), Paint.Align.CENTER)
                 ink.fill.color = Color.argb(150, 255, 255, 255); c.drawCircle(W / 2f, H / 2f, 2.4f * dp, ink.fill) }
         }
+        // the other players: a name over each head, and what they say with their hands
+        if (StationVisit.card == StationVisit.Card.NONE) for (q in StationVisit.heads) { val t = q.name; val tw = ink.width(t, 12f) + 18 * dp; val x = (q.x * W).coerceIn(tw / 2, W - tw / 2); val y = (q.y * H).coerceIn(44 * dp, H - 30 * dp); ink.glass(RectF(x - tw / 2, y - 20 * dp, x + tw / 2, y), 9 * dp, Color.argb(150, 10, 14, 20)); ink.label(t, x, y - 6 * dp, 12f, Theme.TEXT, Paint.Align.CENTER)
+            if (q.word.isNotEmpty()) { val ww = ink.width(q.word, 14f) + 22 * dp; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(235, 246, 248, 252); c.drawRoundRect(RectF(x - ww / 2, y - 52 * dp, x + ww / 2, y - 25 * dp), 12 * dp, 12 * dp, ink.fill); ink.label(q.word, x, y - 33 * dp, 14f, Color.rgb(20, 30, 46), Paint.Align.CENTER) } }
+        // gestures: a small key opens them
+        if (StationVisit.card == StationVisit.Card.NONE) { signs.set(map.right + 8 * dp, map.top, map.right + 82 * dp, map.bottom); shift(signs); key(c, signs, "GESTI"); signKeys.clear(); if (signsOpen) for ((i, g) in com.blazebaal.venice.core.StationMates.Sign.values().withIndex()) { val r = RectF(m + (i % 4) * 104 * dp, m + 44 * dp + (i / 4) * 42 * dp, m + (i % 4) * 104 * dp + 98 * dp, m + 80 * dp + (i / 4) * 42 * dp); shift(r); key(c, r, g.label); signKeys.add(r to g) } } else { signs.setEmpty(); signsOpen = false }
         // words: who speaks, or a note; low in the middle, over neither thumb
         val l = StationVisit.line; val note = StationVisit.noteNow; val text = l?.text ?: note
-        if (text.isNotEmpty() && StationVisit.card != StationVisit.Card.MAP && StationVisit.card != StationVisit.Card.BOARD && StationVisit.card != StationVisit.Card.SCREEN && StationVisit.card != StationVisit.Card.FILE) { val lines = wrap(text, W * 0.42f, 14.5f); val bw = lines.maxOf { ink.width(it, 14.5f, Theme.condensed) } + 28 * dp; val top = if (l != null) 16 * dp else 0f; val bh = lines.size * 19 * dp + top + 14 * dp; val y1 = if (StationVisit.card == StationVisit.Card.TALK) { val k = StationVisit.choices.size; H - m - (if (k > 4) (k + 1) / 2 else k) * 55 * dp - 6 * dp } else H - m; val b = RectF(W / 2f - bw / 2f, y1 - bh, W / 2f + bw / 2f, y1); shift(b)
+        if (text.isNotEmpty() && StationVisit.card != StationVisit.Card.MAP && StationVisit.card != StationVisit.Card.BOARD && StationVisit.card != StationVisit.Card.SCREEN && StationVisit.card != StationVisit.Card.DUTY && StationVisit.card != StationVisit.Card.FILE) { val lines = wrap(text, W * 0.42f, 14.5f); val bw = lines.maxOf { ink.width(it, 14.5f, Theme.condensed) } + 28 * dp; val top = if (l != null) 16 * dp else 0f; val bh = lines.size * 19 * dp + top + 14 * dp; val y1 = if (StationVisit.card == StationVisit.Card.TALK) { val k = StationVisit.choices.size; H - m - (if (k > 4) (k + 1) / 2 else k) * 55 * dp - 6 * dp } else H - m; val b = RectF(W / 2f - bw / 2f, y1 - bh, W / 2f + bw / 2f, y1); shift(b)
             ink.fill.color = Color.argb(168, 8, 14, 24); c.drawRoundRect(b, 9 * dp, 9 * dp, ink.fill); if (l != null) ink.label(l.who.uppercase(), b.centerX(), b.top + 17 * dp, 10.5f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.1f); for ((i, t) in lines.withIndex()) ink.label(t, b.centerX(), b.top + top + (21 + i * 19) * dp, 14.5f, Theme.TEXT, Paint.Align.CENTER, face = Theme.condensed) }
-        when (StationVisit.card) { StationVisit.Card.MAP -> plan(c, W, H, m); StationVisit.Card.BOARD -> board(c, W, H, m); StationVisit.Card.SCREEN -> screen(c, W, H); StationVisit.Card.FILE -> file(c, W, H); StationVisit.Card.TALK -> talk(c, W, H, m); else -> {} }
+        when (StationVisit.card) { StationVisit.Card.MAP -> plan(c, W, H, m); StationVisit.Card.BOARD -> board(c, W, H, m); StationVisit.Card.SCREEN -> { screen(c, W, H); if (StationVisit.wall == 1) duty.strip(c, W, H) }; StationVisit.Card.DUTY -> duty.draw(c, W, H); StationVisit.Card.FILE -> file(c, W, H); StationVisit.Card.TALK -> talk(c, W, H, m); else -> {} }
         c.restoreToCount(s)
     }
     private fun shift(q: RectF) { val d = HudSafe.shiftX(q.left, q.top, q.right, q.bottom, cuts, w, 6 * dp); q.offset(d, 0f) }
@@ -109,12 +129,16 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRect(0f, 0f, W, H, ink.fill); if (b != null) c.drawBitmap(b, Rect(0, 0, b.width, b.height), r, ink.bmp)
         val q = RectF(r.right + 8 * dp, r.top, r.right + 84 * dp, r.top + 34 * dp); if (q.right > W - 6 * dp) q.offset(W - 6 * dp - q.right, 0f); key(c, q, "CHIUDI")
         if (gui.tapped(q)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE; return }
-        gui.tappedAnywhere()?.let { if (!r.contains(it.x, it.y)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE } }
+        // what you tapped, in words, under the lagoon's own head
+        val sel = StationVisit.picked; if (sel.isNotEmpty()) { val W0 = com.blazebaal.venice.jobs.StationWatch; val S0 = com.blazebaal.venice.render.StationScreens
+            val t = W0.dots.firstOrNull { S0.key(it) == sel }?.more ?: W0.calls.firstOrNull { S0.key(it) == sel }?.let { k -> "${k.label} · ${k.place} · " + listOf("nessuno ci sta andando", "${k.by} in arrivo", "${k.by} sul posto", "è tua")[k.state] + " · da ${if (k.secs < 60f) "meno di un minuto" else "${(k.secs / 60f).toInt()} min"}" }
+            if (t == null) StationVisit.picked = "" else { val tw = min(r.width() - 24 * dp, ink.width(t, 14f) + 28 * dp); val q = RectF(r.centerX() - tw / 2f, r.top + 40 * dp, r.centerX() + tw / 2f, r.top + 70 * dp); ink.fill.color = Color.argb(236, 8, 18, 34); c.drawRoundRect(q, 15 * dp, 15 * dp, ink.fill); ink.label(t, q.centerX(), q.centerY() + 5 * dp, 14f, Theme.TEXT, Paint.Align.CENTER) } }
+        gui.tappedAnywhere()?.let { if (!r.contains(it.x, it.y)) { Audio.ui(true); StationVisit.picked = ""; StationVisit.card = StationVisit.Card.NONE } else { val k = com.blazebaal.venice.render.StationScreens.hit((it.x - r.left) / r.width() * 1024f, (it.y - r.top) / r.height() * 576f); if (k != StationVisit.picked) Audio.ui(); StationVisit.picked = k } }
     }
     /** the cameras: the pictures are the renderer's (render/CityCams.full), here is what is written over them and where you tap */
     private fun cams(c: Canvas, W: Float, H: Float) {
         val a = 1024f / 576f; val w = min(W, H * a); val h = w / a; val r = RectF((W - w) / 2f, (H - h) / 2f, (W + w) / 2f, (H + h) / 2f); val k = CityCams.pick
-        fun out() { Audio.ui(true); CityCams.pick = -1; StationVisit.card = StationVisit.Card.NONE }
+        fun out() { Audio.ui(true); CityCams.follow = -1; CityCams.pick = -1; StationVisit.card = StationVisit.Card.NONE }
         val x = RectF(W - 92 * dp, H - 46 * dp, W - 10 * dp, H - 10 * dp)
         if (k < 0) {
             key(c, x, "CHIUDI"); if (gui.tapped(x)) { out(); return }
@@ -126,7 +150,13 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         if (now / 600L % 2L == 0L) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(240, 50, 44); c.drawCircle(r.left + m + 5 * dp, r.top + 45 * dp, 5 * dp, ink.fill) }; ink.label("REC", r.left + m + 15 * dp, r.top + 50 * dp, 13f, face = Theme.condensed)
         val all = RectF(x.left - 92 * dp, x.top, x.left - 10 * dp, x.bottom); val nx = RectF(all.left - 60 * dp, x.top, all.left - 10 * dp, x.bottom); val pv = RectF(nx.left - 60 * dp, x.top, nx.left - 10 * dp, x.bottom)
         key(c, x, "CHIUDI"); key(c, all, "TUTTE"); key(c, nx, ">"); key(c, pv, "<")
-        if (gui.tapped(x)) out() else if (gui.tapped(all)) { Audio.ui(true); CityCams.pick = -1 } else if (gui.tapped(nx)) { Audio.ui(); CityCams.pick = (k + 1) % 6 } else if (gui.tapped(pv)) { Audio.ui(); CityCams.pick = (k + 5) % 6 }
+        // nearer and further, as it hung; whoever is in the picture can be followed with a tap
+        val zp = RectF(r.right - m - 44 * dp, r.top + 54 * dp, r.right - m, r.top + 94 * dp); val zm = RectF(zp.left, zp.bottom + 8 * dp, zp.right, zp.bottom + 48 * dp); val zr = RectF(zp.left, zm.bottom + 8 * dp, zp.right, zm.bottom + 48 * dp); key(c, zp, "+"); key(c, zm, "−"); key(c, zr, "RESET")
+        ink.label("%.1f×".format(CityCams.aim[k][2]), zp.left - 10 * dp, zp.centerY() + 5 * dp, 13f, Theme.TEXT, Paint.Align.RIGHT, face = Theme.condensed)
+        val fol = CityCams.follow; val tg = CityCams.inView; ink.label(if (fol >= 0) "Segue ${tg.firstOrNull { it.first == fol }?.second ?: "il bersaglio"}: le pattuglie lo vedono sulla mappa" else if (tg.isEmpty()) "Trascina per girare, due dita per avvicinare" else "Tocca un riquadro per seguirlo e segnalarlo", r.left + m, r.bottom - 16 * dp, 12f, Theme.TEXT, face = Theme.condensed)
+        if (gui.tapped(zp)) { Audio.ui(); CityCams.zoom(k, 1.4f); return }; if (gui.tapped(zm)) { Audio.ui(); CityCams.zoom(k, 1f / 1.4f); return }; if (gui.tapped(zr)) { Audio.ui(); CityCams.follow = -1; CityCams.aim[k].let { it[0] = 0f; it[1] = 0f; it[2] = 1f }; return }
+        for ((id, _, b) in tg) { val q = RectF(r.left + b[0] * w - 14 * dp, r.bottom - b[3] * h - 26 * dp, r.left + b[2] * w + 14 * dp, r.bottom - b[1] * h + 14 * dp); if (gui.tapped(q)) { Audio.ui(); if (id >= CityCams.NPC) com.blazebaal.venice.jobs.Duty.spotted(id - CityCams.NPC, CityCams.ALL[k].x + cos(CityCams.ALL[k].yaw) * 60f, CityCams.ALL[k].y + sin(CityCams.ALL[k].yaw) * 60f) else CityCams.follow = if (fol == id) -1 else id; return } }
+        if (gui.tapped(x)) out() else if (gui.tapped(all)) { Audio.ui(true); CityCams.pick = -1 } else if (gui.tapped(nx)) { Audio.ui(); CityCams.follow = -1; CityCams.pick = (k + 1) % 6 } else if (gui.tapped(pv)) { Audio.ui(); CityCams.follow = -1; CityCams.pick = (k + 5) % 6 }
     }
     // ---- the notice board, sheet by sheet
     private var at = 0

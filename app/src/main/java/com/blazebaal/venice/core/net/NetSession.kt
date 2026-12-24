@@ -7,7 +7,8 @@ package com.blazebaal.venice.core.net
 import com.blazebaal.venice.core.TrafficNote
 import kotlin.math.*
 
-class NetSession(private val url: String, @Volatile var name: String, /** which traffic this phone has (core/Traffic.version), 0 none */ private val traffic: Int = 0) {
+class NetSession(private val url: String, @Volatile var name: String, /** which traffic this phone has (core/Traffic.version), 0 none */ private val traffic: Int = 0,
+                 /** the room's post: ordered messages and the shelf (null: this link is only for boats) */ private val post: Post? = null) {
     companion object {
         const val SEND_HZ = 30
         /** a link that has heard nothing for this long is dead (the phone slept, the network changed): drop it and dial
@@ -70,18 +71,22 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     private fun loop() {
         var backoff = 1000L
         while (running) {
+            // the game in the background: no ghost of a boat left lying in the water, and nothing left in the hands of a phone that sleeps
+            if (post?.asleep == true) { status = "offline: in pausa"; try { Thread.sleep(100) } catch (_: InterruptedException) { break }; continue }
             try {
                 status = "connecting"
                 val c = WsClient(url, ::onMessage) { why -> status = "offline: $why"; myId = -1 }
                 c.connect()
                 ws = c
-                c.send(Protocol.hello(name, traffic))
+                post?.linked { b -> c.send(b) }
+                c.send(Protocol.hello(name, traffic, post))
                 backoff = 1000L
                 var nextState = 0L; var nextPing = 0L; var sentName = name; var said: Protocol.Indoors? = null
                 val wake0 = wakeups
                 while (running && c.open) {
                     // dead link (pongs come every 1.5 s) or back from the background: dial again now
                     if (wakeups != wake0 || System.nanoTime() - c.lastRx > SILENT_MS * 1_000_000L) { status = "offline: riconnessione"; break }
+                    if (post?.asleep == true) break
                     val now = System.nanoTime()
                     if (now >= nextPing) { nextPing = now + (if (offsetN < 8) 250_000_000L else 1_500_000_000L); c.send(Protocol.ping(now / 1e6)) }
                     // in or out of a building: told once, and no boat is sent from in there. Coming out, the first boat sent is a new one
@@ -98,7 +103,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
                     Thread.sleep(3)
                 }
             } catch (e: InterruptedException) { break } catch (e: Exception) { status = "offline: ${e.message}" }
-            myId = -1; ws?.close(); ws = null
+            post?.linked(null); myId = -1; ws?.close(); ws = null
             if (!running) break
             // wait before the next try, but wake at once if the app comes back (it was the 30 s cap plus a dead socket
             // that took minutes to notice: coming back to the game took ~5 minutes)
@@ -109,6 +114,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     }
 
     private fun onMessage(b: ByteArray) {
+        if (b.isNotEmpty() && b[0] in Post.MAIL..Post.ALL) { post?.receive(b); return }
         when (val m = Protocol.read(b)) {
             is Protocol.Msg.Welcome -> { myId = m.id; status = "online"; odd = 0; players.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0); onLink?.invoke() }
             is Protocol.Msg.Pong -> {

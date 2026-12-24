@@ -44,9 +44,9 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     private val c get() = ink.c
     private var taps = true
     private fun tap(r: RectF) = taps && gui.tapped(r)
-    fun reset() { ask = null }
+    fun reset() { ask = null; friends = false }
     /** back closes the question first */
-    fun back(): Boolean { if (ask == null) return false; ask = null; return true }
+    fun back(): Boolean { if (friends) { friends = false; return true }; if (ask == null) return false; ask = null; return true }
     /** for the self test: bring a job's card to the top */
     fun show(id: String) { showId = id }
     private var showId = ""
@@ -65,7 +65,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
 
     // ---------------------------------------------------------------- the page
     fun draw(W: Float, H: Float, m: Float, k: Float) {
-        taps = ask == null
+        taps = ask == null && !friends
         val area = RectF(m, m + 46 * dp, W - m, H)
         val gap = 11 * dp
         // two whole cards on a phone lying down, the others a flick away
@@ -102,7 +102,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         val bh = area.height() * area.height() / total; val by = area.top + (area.height() - bh) * (if (least < 0f) scroll / least else 0f)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(if (gui.pressed || gui.gliding) 150 else 60, 200, 226, 255)
         c.drawRoundRect(RectF(W - m * 0.55f, by + 4 * dp, W - m * 0.55f + 3 * dp, by + bh - 4 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
-        ask?.let { question(W, H, it) }
+        ask?.let { question(W, H, it) }; if (friends) friendList(W, H)
     }
     private fun window(r: RectF) = RectF(r.left + 9 * dp, r.top + 9 * dp, r.left + 9 * dp + min(r.width() * 0.34f, r.height() * 1.55f), r.bottom - 9 * dp)
 
@@ -141,7 +141,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         val x0 = win.right + 15 * dp; val x1 = r.right - 12 * dp
         val bh = 37 * dp; val sb = RectF(x1 - 148 * dp, r.top + 11 * dp, x1, r.top + 11 * dp + bh)
         // the fish diary has its own button, beside the shift's
-        val q0 = if (k.id == "pesca") RectF(sb.left - 8 * dp - 82 * dp, sb.top, sb.left - 8 * dp, sb.bottom) else null
+        val q0 = if (k.id == "polizia" && Settings.online) RectF(sb.left - 8 * dp - 104 * dp, sb.top, sb.left - 8 * dp, sb.bottom) else if (k.id == "pesca") RectF(sb.left - 8 * dp - 82 * dp, sb.top, sb.left - 8 * dp, sb.bottom) else null
         val tw = (q0 ?: sb).left - 12 * dp - x0
         val bot = r.bottom - 10 * dp; val top = max(sb.bottom + 9 * dp, bot - 76 * dp)
         val ty = r.top + 9 * dp
@@ -159,9 +159,9 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         if (q0 != null) {
             ink.fill.color = Color.argb(80, 0, 26, 40); c.drawRoundRect(q0, bh / 2, bh / 2, ink.fill)
             ink.stroke.color = Color.argb(200, 217, 252, 255); ink.stroke.strokeWidth = 1.3f * dp; c.drawRoundRect(q0, bh / 2, bh / 2, ink.stroke)
-            val qx = q0.centerX() - (ink.width("Diario", 12f, Theme.black) + 20 * dp) / 2
-            ink.icon("fish", qx + 8 * dp, q0.centerY(), Color.WHITE, 0.58f); ink.label("Diario", qx + 20 * dp, q0.centerY() + 4.3f * dp, 12f, Color.WHITE, face = Theme.black)
-            if (visible(q0, area) && tap(q0)) { onDiary(); c.restoreToCount(sv); return }
+            val qx = q0.centerX() - (ink.width(if (k.id == "polizia") "Con un amico" else "Diario", 12f, Theme.black) + 20 * dp) / 2
+            ink.icon(if (k.id == "polizia") "person" else "fish", qx + 8 * dp, q0.centerY(), Color.WHITE, 0.58f); ink.label(if (k.id == "polizia") "Con un amico" else "Diario", qx + 20 * dp, q0.centerY() + 4.3f * dp, 12f, Color.WHITE, face = Theme.black)
+            if (visible(q0, area) && tap(q0)) { if (k.id == "polizia") friends = true else onDiary(); c.restoreToCount(sv); return }
         }
 
         // ---- the ladders: what is fitted now, how far up
@@ -259,6 +259,17 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     }
 
     // ---------------------------------------------------------------- "finish the shift you are on first"
+    private var friends = false
+    /** whoever is on duty in the room: a tap asks to go out with them */
+    private fun friendList(W: Float, H: Float) {
+        val R = com.blazebaal.venice.jobs.CrewRun; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 2, 8, 16); c.drawRect(0f, 0f, W, H, ink.fill); val l = R.mates; val n = min(4, max(1, l.size)); val w = min(W - 60 * dp, 470 * dp); val h = 92 * dp + n * 52 * dp; val r = RectF(W / 2 - w / 2, H / 2 - h / 2, W / 2 + w / 2, H / 2 + h / 2)
+        ink.panel(r, 24 * dp, Color.argb(200, 110, 168, 255)); val x = r.left + 22 * dp; val iw = r.width() - 44 * dp; words("Unisciti a un amico", x, r.top + 16 * dp, iw, 26 * dp, 20f, 14f, Theme.TEXT, Theme.black); words(if (R.asking.isNotEmpty()) "Aspetto la risposta di ${R.asking}..." else "Chi è in servizio adesso. Sali sulla sua lancia come tiratore o al radar.", x, r.top + 42 * dp, iw, 18 * dp, 12f, 9f, Theme.TEXT_DIM, Theme.condensedBold)
+        if (l.isEmpty()) words("Nessun altro è in servizio nella tua stanza. Chiedi a un amico di iniziare il turno di polizia.", x, r.top + 74 * dp, iw, 40 * dp, 13f, 10f, Theme.TEXT, Theme.condensedBold)
+        for (i in 0 until min(4, l.size)) { val m = l[i]; val y = r.top + 68 * dp + i * 52 * dp; val q = RectF(x, y, r.right - 22 * dp, y + 45 * dp); ink.glass(q, 13 * dp, Color.argb(150, 24, 40, 66)); words(m.name, q.left + 13 * dp, q.top + 6 * dp, iw * 0.5f, 18 * dp, 14f, 10f, Theme.TEXT, Theme.black)
+            words(m.what + (if (m.dist >= 0f) " · a " + com.blazebaal.venice.jobs.RaidRun.meters(m.dist) else "") + (if (m.free <= 0) " · al completo" else if (m.free == 1) " · 1 posto" else " · ${m.free} posti"), q.left + 13 * dp, q.top + 24 * dp, iw * 0.58f, 16 * dp, 10.5f, 8f, Theme.TEXT_DIM, Theme.condensedBold)
+            val b = RectF(q.right - 128 * dp, q.top + 5 * dp, q.right - 6 * dp, q.bottom - 5 * dp); if (m.free > 0 && R.asking.isEmpty() && !R.riding) { if (gui.button(b, "CHIEDI", 1)) { R.tapAsk = m.who; friends = false; onClose(); return } } }
+        val out = gui.tappedAnywhere(); if (out != null && !r.contains(out.x, out.y)) friends = false
+    }
     private fun question(W: Float, H: Float, k: Card) {
         val now = cards.firstOrNull { it.id == (JobBook.active ?: if (GameState.taxiOn) "taxi" else "") } ?: run { ask = null; return }
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 2, 8, 16); c.drawRect(0f, 0f, W, H, ink.fill)

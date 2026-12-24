@@ -1,0 +1,36 @@
+# Night shift, CLAUDE A: co-op police on the water (24 December)
+
+Say "continue" and read this. Work goes out in small pull requests; the branch in progress is named under "Now".
+
+## Done
+- [x] Mixamo clips uploaded to the private repository gtactv-animations, with INDEX.md
+- [x] The room's post and the shared types (core/net/Post, Contract, Wire), server deployed: #159, build 604
+- [x] 45 clips converted: assets/jobs/police/fight.bin (tools/actor/mocap_fight.py)
+- [x] core/Raid (the robbery, run by one phone), core/net/Raids (shared, handed over, paid once), tests with 1 and 3 phones, lag, cuts
+
+- [x] Robberies shared by everybody: alert, answer, chase, shots, arrest, tow, summary, pay; seen from start to end on the emulator, by day and by night
+- [x] Join a friend: list on the police card, request, seats, the ride, the wheel handed on; rifle with scope, light, bigger magazine and front grip (they come with your arrests)
+- [x] A colleague who is down gets up again with your help, or an NPC crew's
+- [x] Help in seconds after the motor, no trip back for crates (old chase too); lights only where there is a hull; no bow over 14 degrees
+- [x] One person per boat of the traffic, the same near, far, scanned and stopped, for everybody
+- [x] Searchlights without the solid cone, stronger; the suspects kept in your light
+- [x] One helicopter for the room with hooks for the control room (jobs/HeliLink)
+- [x] Words, marks on the map, roadblocks with a real boat
+- [x] Played by three real clients over the real server code, the one who ran it leaving (tools/play/raid)
+
+- [x] Released: #160 (build 614) robberies together and a friend's launch; #162 (build 621) robbers who change boat, a phone call no longer holds up a robbery; #163 the tow always in the last scene, both hands on the rifle, holes in the hulls
+- [x] Played on the real server (its own test room) by three clients, the one who ran it leaving: the same boats, the same arrests, paid once each
+
+- [x] #164 aboard on foot at a station (core/Gangway), the tow clear of moored boats, no guests while your boat is wrecked
+- [x] The last scene's camera keeps off your own boat; at Tronchetto only the dock is waited for (branch police/raid5)
+
+## Not done
+- New models for the police and NPC boats: the game's own launch and the 15 boats of #157 are used.
+- Walking about on a moving launch: a rider has his place (astern or in the cabin).
+- Not tried on real phones: heat, frame rate, two phones on mobile data.
+
+## Decided while you slept
+- Robbers scale 1 / 3 / 4 / 6 with 1 / 2 / 3 / 4+ officers, boats 1 / 2 / 2 / 3.
+- Nobody is killed: a suspect who is hit goes down alive.
+- The rifle's parts come by themselves with 2, 5, 9 and 14 arrests, nothing to buy.
+- A robbery every 4 to 6 minutes alone, 2 to 4 with others; never more than 3 at once. PAUSE, SETTINGS, "PROVE POLIZIA", "Rapina (tutti)" starts one at once.

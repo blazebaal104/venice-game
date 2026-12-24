@@ -488,7 +488,8 @@ class Driver(private val ctx: Context) {
     }
     private fun flickFail() { flickT = -1f; flickHit?.let { flickHit = null; it() } }
     /** the right hand put somewhere (a pistol held up), and the left brought to it (a magazine): boat frame; [w], [left]: how much, 0..1 */
-    class Reach { val wrist = FloatArray(3); val knuckles = FloatArray(3); val palm = FloatArray(3); var w = 0f; val wrist2 = FloatArray(3); val knuckles2 = FloatArray(3); val palm2 = FloatArray(3); var left = 0f }
+    class Reach { val wrist = FloatArray(3); val knuckles = FloatArray(3); val palm = FloatArray(3); var w = 0f; val wrist2 = FloatArray(3); val knuckles2 = FloatArray(3); val palm2 = FloatArray(3); var left = 0f
+        /** what the right hand closes round (the frame's own): the ends of the grip's middle line; the fingers stop at it */ val g0 = FloatArray(3); val g1 = FloatArray(3); var grip = false }
     var reach: Reach? = null
     private val goal = com.blazebaal.venice.core.Helms.Goal()
     private val metric get() = taxi || helm != null
@@ -524,7 +525,9 @@ class Driver(private val ctx: Context) {
         val al = mx * twX + mz * twZ
         val rx = mx - al * twX; val rz = mz - al * twZ
         // the rim turns with the wheel, but it is a circle: turning doesn't move it
-        hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR)
+        val rim = hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR); val q = reach
+        // a gun's grip is far from the wheel: whichever is nearer is what this finger closes round
+        if (q == null || !q.grip || q.w < 0.3f) rim else { val dx = q.g1[0] - q.g0[0]; val dy = q.g1[1] - q.g0[1]; val dz = q.g1[2] - q.g0[2]; val t = (((bX - q.g0[0]) * dx + (bY - q.g0[1]) * dy + (bZ - q.g0[2]) * dz) / max(1e-6f, dx * dx + dy * dy + dz * dz)).coerceIn(-0.3f, 1.3f); val ex = bX - q.g0[0] - dx * t; val ey = bY - q.g0[1] - dy * t; val ez = bZ - q.g0[2] - dz * t; min(rim, sqrt(ex * ex + ey * ey + ez * ez) + 0.004f) }
     }
 
     /**

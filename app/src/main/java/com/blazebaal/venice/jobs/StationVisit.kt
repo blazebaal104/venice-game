@@ -30,8 +30,9 @@ object StationVisit {
     // ---- what the page shows
     class Aim(val kind: String, val label: String, val spot: StationPlan.Spot?, val door: StationPlan.Door?, val who: StationCrew.Person?)
     @Volatile var aim: Aim? = null; private set
-    enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
+    enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** the desks of the control room: ui/DutyPage */ DUTY, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
     @Volatile var file = 0
+    /** what was tapped on the lagoon: a dot's or a call's own key, "" nothing */ @Volatile var picked = ""
     /** which wall: 0 the lagoon, 1 the cameras; and what hangs on the board you are reading, null: the notices */ @Volatile var wall = 0; @Volatile var sheets: List<String>? = null; private set
     @Volatile var card = Card.NONE; class Choice(val label: String, val sub: String, val act: () -> Unit); @Volatile var choices: List<Choice> = emptyList(); private set; @Volatile var talkTo = ""; private set
     class Line(val who: String, val text: String, val until: Long); @Volatile var line: Line? = null; private set
@@ -44,7 +45,7 @@ object StationVisit {
     /** may you go in now? "" yes, else why not, to be shown */
     fun mayEnter(): String {
         val a = JobBook.active
-        return if (StationRun.aboard != null) "Prima consegna il fermato agli agenti sul pontile" else if (StationRun.life?.busy == true) "Aspetta che il fermato sia dentro" else if (StationRun.dock == StationRun.Dock.IN || StationRun.dock == StationRun.Dock.OUT) "Prima finisci la manovra" else if (GameState.wrecked) "Prima rimetti in sesto la barca" else if (ArmedRun.a != null) "Non adesso: vi stanno sparando" else if (PoliceRun.run != null) "Prima chiudi l'inseguimento" else if (PoliceRun.mission != null) "Prima porta a termine la missione" else if (PoliceRun.lock != null) "Prima finisci il controllo" else if (a != null && a != "polizia" || GameState.taxiOn) "Prima finisci il turno che hai cominciato" else ""
+        return if (StationRun.aboard != null) "Prima consegna il fermato agli agenti sul pontile" else if (StationRun.life?.busy == true) "Aspetta che il fermato sia dentro" else if (StationRun.dock == StationRun.Dock.IN || StationRun.dock == StationRun.Dock.OUT) "Prima finisci la manovra" else if (GameState.wrecked) "Prima rimetti in sesto la barca" else if (RaidRun.busy) "Prima chiudi la rapina" else if (CrewRun.riding) "Prima scendi dalla barca del collega" else if (ArmedRun.a != null) "Non adesso: vi stanno sparando" else if (PoliceRun.run != null) "Prima chiudi l'inseguimento" else if (PoliceRun.mission != null) "Prima porta a termine la missione" else if (PoliceRun.lock != null) "Prima finisci il controllo" else if (a != null && a != "polizia" || GameState.taxiOn) "Prima finisci il turno che hai cominciato" else ""
     }
     /** in through the door of [s]; false: not now, and the reason is on the screen */
     fun enter(s: Station.Site, x: Float = 0.75f, y: Float = 0f, yaw: Float = 0f): Boolean {
@@ -68,7 +69,19 @@ object StationVisit {
             Phase.LEAVING -> { blk = min(1f, blk + dt / 0.4f); if (blk >= 1f) { val a = after; quit(); a?.invoke() } else walk(0f, day, ctx) }
         }
     }
-    private fun quit() { goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
+    // ---- the other players in here
+    val mates = StationMates { plan }; private var tellT = 0f; private var lastTold = ByteArray(0); private var quiet = 0f; private var wired = false; private var signN = 0; private var signC = 0; /** a gesture asked for on the page */ @Volatile var wantSign: StationMates.Sign? = null
+    /** heads in the picture, from the renderer: x, y (0..1), the name, the words */ class Head(val x: Float, val y: Float, val name: String, val word: String); @Volatile var heads: List<Head> = emptyList()
+    private fun mates(p: StationPlan, c: StationCrew, dt: Float) {
+        if (!wired) { wired = true; Others.on("st") { from, b -> StationMates.unpack(b)?.let { (s, n) -> if (phase != Phase.OUT && s == Station.sites.indexOf(site)) mates.hear(from, n) else mates.gone(from) } }; Others.left { mates.gone(it) } }
+        val who = Others.all("who"); for (m in mates.all) if (m.signT > 3f && who[m.who]?.let { Doing.of(it).station.isEmpty() } == true) mates.gone(m.who)
+        for (m in mates.all) m.name = StationWatch.names[m.who] ?: "Collega"; mates.update(dt); c.others = mates.bodies(); c.theirs = mates.all.mapNotNull { it.seat }.toSet()
+        you.seat?.let { if (mates.taken(it, Others.me, true)) { you.stand(); Duty.leave(); say("Il posto è già occupato") } }
+        wantSign?.let { wantSign = null; signN = it.ordinal; signC = (signC + 1) and 0xff; tellT = 0f; line = Line("Tu", it.word, System.currentTimeMillis() + 2200L); PoliceVoice.say(it.word, PoliceVoice.YOU, PoliceVoice.CALL) { null } }
+        if (!Others.together) return; tellT -= dt; quiet += dt; if (tellT > 0f) return; tellT = 0.12f
+        val b = StationMates.pack(Station.sites.indexOf(site), StationMates.Now(you.x, you.y, you.yaw, you.pitch, you.seat?.let { p.spots.indexOf(it) } ?: -1, if (signC > 0) signN else -1, signC, cup > 0f)); if (b.contentEquals(lastTold) && quiet < 1.2f) return; lastTold = b; quiet = 0f; Others.cast("st", b)
+    }
+    private fun quit() { mates.clear(); heads = emptyList(); Duty.leave(); goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
     /** is there water for the boat out there (the renderer knows who is about); somebody lies in your berth: you wait inside, and are told */
     var wayFree: () -> Boolean = { true }
     private var goOut = false
@@ -92,7 +105,7 @@ object StationVisit {
         cutTo?.let { f -> blk = min(1f, blk + dt / 0.18f); if (blk >= 1f) { cutTo = null; f() } }; StationDeeds.tick(dt)
         val still = card != Card.NONE || phase == Phase.LEAVING || cutTo != null || petFrom != null; ev.clear()
         if (dt > 0f) { val foot = you.update(p, dt, if (still) 0f else ahead, if (still) 0f else left, c.bodies()); if (foot) step(p, you.x, you.y, 0.34f, 0f) }
-        petting(dt); c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
+        mates(p, c, dt); petting(dt); c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
         Audio.hear(you.x, you.y, you.yaw); for (e in ev) tell(e, p)
         goRoom?.let { n -> goRoom = null; p.rooms.firstOrNull { it.name == n }?.let { r ->
             // just inside its door, looking in; a room without a door of its own: somewhere free near its middle
@@ -157,7 +170,7 @@ object StationVisit {
 
     // ---------------------------------------------------------------- what is in front of you
     private fun target(p: StationPlan, c: StationCrew): Aim? {
-        if (you.seat != null) return Aim("stand", "ALZATI", null, null, null)
+        if (you.seat != null) return if (Duty.on) Aim("desk", "TORNA AL LAVORO", null, null, null) else Aim("stand", "ALZATI", null, null, null)
         var best: Aim? = null; var bs = 0f; val cy = cos(you.yaw); val sy = sin(you.yaw)
         fun score(x: Float, y: Float, reach: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); if (d > reach) return 0f; val f = if (d < 0.35f) 1f else (dx * cy + dy * sy) / d; return if (f < 0.78f) 0f else f * f * (1.35f - d / reach) }
         // nothing through a wall, a shut door or a pane: what is aimed at last is looked at once more, for whether one gets to it
@@ -165,8 +178,8 @@ object StationVisit {
         for (d in p.doors) if (d.open < 0.3f || d.main) put(score(d.mx, d.my, 1.55f)) { if (d.main) Aim("exit", "ESCI", null, d, null) else Aim("door", "APRI", null, d, null) }
         for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.6f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
         StationDeeds.target(p, { x, y, z, reach -> if (z.isNaN()) score(x, y, reach) else gaze(x, y, z, reach) }) { v, a -> put(v, a) }
-        for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
-            if (s.kind == "seat" && c.people.any { it.here && it.seat === s }) continue
+        for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "disp" -> if (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false)) "" else "SIEDITI AL LAVORO"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
+            if (s.kind == "seat" && (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false))) continue
             // the thing itself is behind the place where one stands to use it
             val k = if (s.kind == "seat" || s.kind == "cat") 0f else 0.55f; put(score(s.x + cos(s.a) * k, s.y + sin(s.a) * k, 1.75f) * (if (s.kind == "seat") 0.8f else 1f)) { Aim(s.kind, l, s, null, null) } }
         return best
@@ -181,6 +194,7 @@ object StationVisit {
     private fun act(a: Aim, p: StationPlan, c: StationCrew) {
         if (StationDeeds.act(a)) return
         when (a.kind) {
+            "desk" -> card = Card.DUTY
             "stand" -> { you.stand(); Audio.inRoom(StationSound.of("chair"), 0.25f) }
             "seat" -> { you.sit(a.spot!!); Audio.inRoom(StationSound.of("chair"), 0.3f) }
             "door" -> { ev.clear(); c.open(a.door!!, ev); for (e in ev) tell(e, p); ev.clear() }
@@ -189,6 +203,7 @@ object StationVisit {
             "water" -> { Audio.inRoom(StationSound.of("water"), 0.5f); say("Acqua fresca") }
             "bigmap", "cams" -> { wall = if (a.kind == "cams") 1 else 0; card = Card.SCREEN; Audio.ui() }
             "cat" -> catLife?.let { if (!it.stroking) { it.stroke(); petFrom = floatArrayOf(you.x, you.y, you.yaw, you.pitch); petNear = floatArrayOf(a.spot!!.x, a.spot.y, a.spot.z); say(of(StationTalk.CAT)) } }
+            "disp" -> card = Card.DUTY
             "white", "chart" -> { sheets = listOf(if (a.kind == "white") "lavagna" else "mappa_carta"); card = Card.BOARD }
             "board" -> { sheets = null; card = Card.BOARD; Audio.inRoom(StationSound.of("paper"), 0.4f) }
             "ticket" -> { ticket = (c.calling + 1 + c.people.count { it.here && it.role == StationCrew.Role.PUBLIC && it.told == 0 }) % 100; Audio.inRoom(StationSound.of("ticket"), 0.5f); say("Numero A $ticket. Adesso servono il ${c.calling}. Ma tu sei di casa: vai pure al banco.") }
@@ -219,6 +234,7 @@ object StationVisit {
         fun told(s: String) { line = Line(q.name, s, System.currentTimeMillis() + 1800L + s.length * 60L); c.air(q, 1.5f + s.length * 0.06f); PoliceVoice.say(s, voiceOf(q), PoliceVoice.CALL) { at } }
         told(d?.quiet?.let { of(it) } ?: of(StationTalk.OPERATOR))
         l.add(Choice("Che succede in giro?", "") { card = Card.NONE; val w = StationWatch.calls; val open = w.filter { it.state == 0 }; told(if (w.isEmpty()) StationTalk.CALM else if (open.isEmpty()) StationTalk.COVERED else StationTalk.WAITING_CALLS); if (w.isNotEmpty()) say(w.take(3).joinToString("  ·  ") { "${it.label}, ${it.place}" }) })
+        l.add(Choice("Lascia fare a me", "Prendi un posto in sala operativa") { card = Card.DUTY })
         if (duty) l.add(Choice("Dammi qualcosa da fare", "Scegli una missione") { missions(q, at) })
         l.add(Choice("Fammi vedere la mappa", "") { wall = 0; card = Card.SCREEN }); l.add(Choice("Ti lascio lavorare", "") { card = Card.NONE }); choices = l; card = Card.TALK
     }
@@ -230,11 +246,7 @@ object StationVisit {
     }
     /** the painter of the two walls asks here */
     val feed = object : com.blazebaal.venice.render.StationScreens.Feed {
-        private var d: List<StationWatch.Dot> = emptyList(); private var k: List<StationWatch.Call> = emptyList()
-        override val dots: List<FloatArray> get() { d = StationWatch.dots; return d.map { floatArrayOf(it.x, it.y, it.h, when (it.what) { StationWatch.What.PATROL -> 0f; StationWatch.What.YOU -> 1f; else -> 2f }, if (it.hot) 1f else 0f) } }
-        override val names get() = d.map { it.label }
-        override val calls: List<Array<String>> get() { k = StationWatch.calls; return k.map { arrayOf(it.label, it.place, it.by, it.state.toString()) } }
-        override val at get() = k.map { floatArrayOf(it.x, it.y, it.state.toFloat()) }
+        override val dots get() = StationWatch.dots; override val calls get() = StationWatch.calls
         override val said get() = StationWatch.said.map { "%02d:%02d  %s: %s".format(it.hour.toInt() % 24, ((it.hour % 1f) * 60f).toInt(), it.who, it.text) }
         override val hour get() = com.blazebaal.venice.render.DayCycle.hour; override val night get() = com.blazebaal.venice.render.DayCycle.night
     }

@@ -2,14 +2,14 @@
 // test/server.mjs in a plain Node server for the tests). Wire format: app/.../core/net/Protocol.kt - keep in step.
 // No template literals (the deploy may embed this file in another script).
 
-export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20 };
+export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20, POST: 8, MAIL: 21, CASTED: 22, ACK: 23, ALL: 24 };
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
 const SNAP_MS = 33;                  // checked 30 times a second (each boat still goes out once per state it sent:
                                      // a 66 ms tick added up to 66 ms of uneven delay to every boat)
 const MAX_MSG = 4096;
-const MAX_PER_SEC = 140; 
+const MAX_PER_SEC = 220; 
 const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
                                      // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
 
@@ -36,6 +36,7 @@ export class RoomCore {
     this.namesDirty = false;
     this.relayAny = false;              // an NPC room ("<room>-n"): whoever sends NPCs is relayed to everyone else
     this.npcFrom = -1;
+    this.post = new PostRoom(now);
     this.out = new Map();              // traffic version * 65536 + boat -> { v, id, owner, op, stamp, f: [4], at, until }
   }
   freeId() { for (let i = 1; i < 255; i++) if (!this.peers.has(i)) return i; return -1; }
@@ -50,6 +51,7 @@ export class RoomCore {
 
   leave(id) {
     if (!this.peers.delete(id)) return;
+    this.post.leave(id);
     this.broadcast(new Uint8Array([P.LEFT, id]));
     for (const o of this.out.values()) if (o.owner === id) this.letGo(o);
     this.tellOdd();
@@ -85,6 +87,7 @@ export class RoomCore {
           const u = readUtf(dv, 2); p.name = u.s; p.hello = true;
           p.knows = u.next < bytes.length ? bytes[u.next] : 0;      // what this version understands (Protocol.KNOWS_INSIDE)
           if ((p.knows & 2) && u.next + 3 <= bytes.length) p.traffic = dv.getUint16(u.next + 1);
+          const po = u.next + 1 + (p.traffic ? 2 : 0);
           const w = new DataView(new ArrayBuffer(11));
           w.setUint8(0, P.WELCOME); w.setUint8(1, id);
           if (this.host < 0 && !p.traffic) this.host = id;
@@ -94,6 +97,7 @@ export class RoomCore {
           if (p.knows & 1) { const l = this.insideList(); if (l[1] > 0) p.send(l); }
           if (p.traffic) { const l = []; for (const o of this.out.values()) if (o.v === p.traffic) l.push(o); for (let i = 0; i < l.length; i += 100) p.send(this.notes(l.slice(i, i + 100))); }
           this.tellOdd();
+          if ((p.knows & 4) && po + 16 <= bytes.length) this.post.join(id, bytes.slice(po, po + 8), dv.getInt32(po + 8), dv.getInt32(po + 12), p.send);
           break;
         }
         case P.PING: {
@@ -161,6 +165,7 @@ export class RoomCore {
           if (on.length) this.toTraffic(p.traffic, this.notes(on), id);
           break;
         }
+        case P.POST: { if (p.knows & 4) this.post.message(id, bytes, dv); break; }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
       }
     } catch (e) { /* a malformed message is dropped */ }
@@ -204,6 +209,7 @@ export class RoomCore {
   /** every SNAP_MS: everyone's latest boat to everyone, the NPCs to everyone but the host, the names when they change */
   tick() {
     const t = this.now();
+    this.post.tick();
     // boats go out the moment they arrive (relayState); the tick only reaps the silent and sends names
     // the silent ones are gone
     for (const [id, p] of this.peers) if (p.lastMsg && t - p.lastMsg > SILENT_MS) { try { p.close(); } catch (e) { } this.leave(id); }
@@ -255,3 +261,68 @@ export class RoomCore {
   broadcast(b) { for (const [, p] of this.peers) if (p.hello) { try { p.send(b); } catch (e) { } } }
 }
 export const TICK_MS = SNAP_MS;
+
+// ---- the room's post: ordered messages, and a shelf of entries everybody sees the same. The same rules as core/net/Post.kt PostRoom: keep in step.
+const EVENT = 1, SET = 2, DEL = 3, CAST = 4, ENTRIES = 400, MISSED = 200, KEEP_MS = 120000, TOPIC = 60, DATA = 3000;
+const enc = new TextEncoder();
+/** a player's public number, from his secret (8 bytes) */
+export function number(b) { let h = -0x7ee3623b; for (let i = 0; i < 8; i++) { h = Math.imul(h ^ b[i], 0x01000193); } return h === 0 ? 1 : h; }
+function join(parts) { let n = 0; for (const x of parts) n += x.length; const o = new Uint8Array(n); let k = 0; for (const x of parts) { o.set(x, k); k += x.length; } return o; }
+function head(n, f) { const w = new DataView(new ArrayBuffer(n)); f(w); return new Uint8Array(w.buffer); }
+function str(s) { const b = enc.encode(s); return join([new Uint8Array([b.length >> 8, b.length & 255]), b]); }
+
+export class PostRoom {
+  constructor(now) { this.now = now; this.epoch = (Math.random() * 0x7fffffff | 0) | 1; this.seq = 0; this.peers = new Map(); this.known = new Map(); this.shelf = new Map(); this.events = []; }
+  join(id, secret, epoch, heard, send) {
+    const who = number(secret); this.peers.set(id, { who: who, send: send });
+    let k = this.known.get(who); if (!k) { k = { last: 0, answers: new Map(), goneAt: -1 }; this.known.set(who, k); } k.goneAt = -1;
+    // (first what he missed, then the shelf, which brings him up to now)
+    if (epoch === this.epoch) for (const [s, b] of this.events) if (s > heard) send(b);
+    const l = [...this.shelf], self = this; let i = 0, first = true;
+    do {
+      let bytes = 0; const part = [];
+      while (i < l.length && (part.length === 0 || bytes + l[i][1].data.length < 16000)) { bytes += l[i][1].data.length + 40; part.push(l[i]); i++; }
+      const f = first ? 1 : 0, last = i >= l.length ? 1 : 0; first = false;
+      const out = [head(13, function (w) { w.setUint8(0, P.ALL); w.setInt32(1, self.epoch); w.setInt32(5, self.seq); w.setUint8(9, f); w.setUint8(10, last); w.setUint16(11, part.length); })];
+      for (const [t, e] of part) out.push(str(t), head(12, function (w) { w.setInt32(0, e.rev); w.setInt32(4, e.owner); w.setUint16(8, e.ttl); w.setUint16(10, e.data.length); }), e.data);
+      send(join(out));
+    } while (i < l.length);
+  }
+  leave(id) {
+    const p = this.peers.get(id); if (!p) return; this.peers.delete(id);
+    for (const q of this.peers.values()) if (q.who === p.who) return;
+    const k = this.known.get(p.who); if (k) k.goneAt = this.now();
+  }
+  message(id, bytes, dv) {
+    const p = this.peers.get(id); if (!p) return;
+    const op = bytes[1], n = dv.getInt32(2), u = readUtf(dv, 6), topic = u.s; let o = u.next;
+    if (!topic || topic.length > TOPIC || bytes.length > DATA + 300) return;
+    if (op === CAST) {
+      const m = join([head(5, function (w) { w.setUint8(0, P.CASTED); w.setInt32(1, p.who); }), str(topic), bytes.subarray(o)]);
+      for (const [i, q] of this.peers) if (i !== id) try { q.send(m); } catch (e) { }
+      return;
+    }
+    const k = this.known.get(p.who), ack = function (ok) { p.send(head(6, function (w) { w.setUint8(0, P.ACK); w.setInt32(1, n); w.setUint8(5, ok ? 1 : 0); })); };
+    if (n <= k.last) { ack(k.answers.has(n) ? k.answers.get(n) : true); return; }       // sent again after a cut: it was done already
+    k.last = n;
+    let expect = -1, ttl = 0; if (op !== EVENT) { expect = dv.getInt32(o); o += 4; } if (op === SET) { ttl = dv.getUint16(o); o += 2; }
+    const cur = this.shelf.get(topic); let ok = expect === -1 || expect === (cur ? cur.rev : 0);
+    if ((op === SET && !cur && this.shelf.size >= ENTRIES) || (op === DEL && !cur) || op < EVENT || op > DEL) ok = false;
+    if (ok) this.put(op, topic, bytes.slice(o), p.who, ttl);
+    k.answers.set(n, ok); if (k.answers.size > 64) k.answers.delete(k.answers.keys().next().value);
+    ack(ok);
+  }
+  put(op, topic, data, who, ttl) {
+    const seq = ++this.seq;
+    if (op === SET) this.shelf.set(topic, { data: data, rev: seq, owner: who, ttl: ttl }); else if (op === DEL) this.shelf.delete(topic);
+    const m = join([head(12, function (w) { w.setUint8(0, P.MAIL); w.setUint8(1, op); w.setInt32(2, seq); w.setInt32(6, who); w.setUint16(10, ttl); }), str(topic), data]);
+    if (op === EVENT) { this.events.push([seq, m]); if (this.events.length > MISSED) this.events.shift(); }
+    for (const q of this.peers.values()) try { q.send(m); } catch (e) { }
+  }
+  tick() {
+    const t = this.now(), gone = [];
+    for (const [topic, e] of this.shelf) if (e.ttl > 0) { const k = this.known.get(e.owner); if (!k || (k.goneAt >= 0 && t - k.goneAt >= e.ttl * 1000)) gone.push(topic); }
+    for (const x of gone) this.put(DEL, x, new Uint8Array(0), 0, 0);
+    for (const [w, k] of this.known) if (k.goneAt >= 0 && t - k.goneAt > KEEP_MS) this.known.delete(w);
+  }
+}

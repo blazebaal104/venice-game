@@ -1162,10 +1162,20 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
+    postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    raidTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    rifleTest(assets, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    gangwayTest({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    towTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    callTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    changeTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    barrierTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     stationRoomTests(assets) { n, f -> test(n, f) }
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
+    run { val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops; sceneTests(assets, world, SceneGround.places(CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) })) { n, f -> test(n) { Ground.reset(); Ground.stops = stops; Ground.world = world; try { f() } finally { Ground.world = null; Ground.stops = emptyList(); Ground.reset() } } } }
     landingTests(assets) { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
