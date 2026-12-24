@@ -36,7 +36,7 @@ fun main(args: Array<String>) {
     println("ids ${s.map { it.myId }}, rtt %.1f ms".format(s[1].rttMs))
     println("players seen: $samples samples, worst interpolation error %.3f m".format(worst))
     println("names ${s[1].names}")
-    s.forEach { it.stop() }; val inside = InsideTest.run(args.getOrNull(0) ?: "8787") and TrafficTest.run(args.getOrNull(0) ?: "8787")
+    s.forEach { it.stop() }; val inside = InsideTest.run(args.getOrNull(0) ?: "8787") and TrafficTest.run(args.getOrNull(0) ?: "8787") and PostTest.run(args.getOrNull(0) ?: "8787")
     val ok = worst < 1.6f && samples > 1000
     println(if (ok && inside) "PASS" else "FAIL")
     System.exit(if (ok && inside) 0 else 1)

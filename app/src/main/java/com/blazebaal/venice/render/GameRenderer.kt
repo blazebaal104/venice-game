@@ -3447,6 +3447,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             lastNs = System.nanoTime()
             // the fleet catches up by itself (LiveBoats measures the real time that went by)
         }
+        wire()
         if (frozen) { drawFrozen(); return }
         val workStart = System.nanoTime()
         Bench.frameBegin()
@@ -5121,6 +5122,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         npcBoats?.sample(npcPoses, npcIds, npcSizes); for (p in npcPoses) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f))
         return o
     }
+    /** the room's post, every frame wherever you are (a station, a menu): core/net/Wire */
+    private fun wire() {
+        com.blazebaal.venice.core.net.Wire.let { w -> w.name = Settings.playerName.ifBlank { "Marinaio" }; w.role = if (com.blazebaal.venice.jobs.PoliceRun.on) com.blazebaal.venice.core.net.Role.OFFICER else com.blazebaal.venice.core.net.Role.NONE; w.homeX = floor(boat.x / 40f) * 40f; w.homeY = floor(boat.y / 40f) * 40f; w.frame(net) }
+    }
     private fun doorstepTick() {
         if (Workshop.scripted()) Workshop.wayFree = { Workshop.current.let { s -> s == null || !Doorstep.taken(s.wx(0f, 0f), s.wy(0f, 0f), s.rot + PI.toFloat(), 20f, afloat()) } }
         if (Dealer.scripted()) Dealer.wayFree = { !Doorstep.taken(Dealer.worldX(Dealer.FRONT, Dealer.GATE_Y), Dealer.worldY(Dealer.FRONT, Dealer.GATE_Y), Dealer.ROT, 14f, afloat()) }
@@ -5136,7 +5141,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
         if (net != null && want != netRoom) { net?.stop(); net = null; npcBoats?.tell = null; remotes.clear(); Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
-        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName(), npcBoats?.traffic?.version ?: 0).also { q -> npcBoats?.let { nb -> q.onTraffic = nb::hear; q.onLink = nb::relink; nb.tell = q::tellTraffic }; q.start() }; netRoom = want; oddSaid = 0 }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName(), npcBoats?.traffic?.version ?: 0, com.blazebaal.venice.core.net.Wire.post).also { q -> npcBoats?.let { nb -> q.onTraffic = nb::hear; q.onLink = nb::relink; nb.tell = q::tellTraffic }; q.start() }; netRoom = want; oddSaid = 0 }
         val n = net ?: return
         if (n.name != wireName()) n.name = wireName()   // renamed, or a new character: the room hears it
         Online.players = if (n.online) n.names.size else 0

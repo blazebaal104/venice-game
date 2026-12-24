@@ -1162,6 +1162,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
+    postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     stationRoomTests(assets) { n, f -> test(n, f) }
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
