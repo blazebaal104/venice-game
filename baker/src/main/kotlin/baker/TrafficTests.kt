@@ -35,7 +35,9 @@ private class Room(val world: WorldMap, val cat: BoatCatalog, val lag: Double, v
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
 internal fun trafficTests(assets: File, put: (String, () -> String) -> Unit) {
     // what lies in the water is everybody's: ours while a test of ours runs, then as it was
-    val O = Obstacles; fun things() = listOf(O.stops, O.bridges, O.landmarkBridges, O.headroom, O.reserved, O.moored, O.boats); fun set(l: List<List<FloatArray>>) { O.stops = l[0]; O.bridges = l[1]; O.landmarkBridges = l[2]; O.headroom = l[3]; O.reserved = l[4]; O.moored = l[5]; O.boats = l[6] }
+    val O = Obstacles
+    fun things() = listOf(O.stops, O.bridges, O.landmarkBridges, O.headroom, O.reserved, O.moored, O.boats)
+    fun set(l: List<List<FloatArray>>) { O.stops = l[0]; O.bridges = l[1]; O.landmarkBridges = l[2]; O.headroom = l[3]; O.reserved = l[4]; O.moored = l[5]; O.boats = l[6] }
     var ours: List<List<FloatArray>>? = null; val water by lazy { Waters(assets) }
     fun test(name: String, f: () -> String) = put(name) { val was = things(); try { water; ours?.let { set(it) } ?: run { ours = things() }; f() } finally { set(was) } }
     val cat by lazy { water.catalog }; val world by lazy { water.world }; val tied by lazy { FleetBake.moored(cat) }
