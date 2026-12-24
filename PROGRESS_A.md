@@ -21,8 +21,8 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - [x] Released: #160 (build 614) robberies together and a friend's launch; #162 (build 621) robbers who change boat, a phone call no longer holds up a robbery; #163 the tow always in the last scene, both hands on the rifle, holes in the hulls
 - [x] Played on the real server (its own test room) by three clients, the one who ran it leaving: the same boats, the same arrests, paid once each
 
-## Now (branch police/raid4, pull request #164)
-- [ ] Aboard on foot at a station (core/Gangway), the tow clear of moored boats, no guests while your boat is wrecked: film, tests, merge, release
+- [x] #164 aboard on foot at a station (core/Gangway), the tow clear of moored boats, no guests while your boat is wrecked
+- [x] The last scene's camera keeps off your own boat; at Tronchetto only the dock is waited for (branch police/raid5)
 
 ## Not done
 - New models for the police and NPC boats: the game's own launch and the 15 boats of #157 are used.
