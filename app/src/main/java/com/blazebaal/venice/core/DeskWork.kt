@@ -15,6 +15,7 @@ enum class Desk(val id: String, val title: String, val colleague: String, val sh
 }
 class DeskTask(val n: Int, val title: String, val text: String, val lines: List<String>, val options: List<Opt>, /** the best answer; others that will do */ val best: Int, val fair: Set<Int>, val secs: Float, /** what it is about, for whoever acts on it */ val ref: String, val why: String) {
     class Opt(val label: String, val sub: String = "", val key: String = "")
+    /** who runs, for the map: x, y, heading */ var flight: FloatArray? = null
     var t = 0f; var answer = -1; val left get() = max(0f, secs - t); val over get() = answer >= 0 || t >= secs
 }
 /** a stretch of work at a desk: its questions, its score */
@@ -50,7 +51,7 @@ object DeskWork {
         fun off(p: CallPoint): Float { var a = atan2(p.cy - y, p.cx - x) - h; while (a > PI) a -= 2f * PI.toFloat(); while (a < -PI) a += 2f * PI.toFloat(); return abs(a) }
         val near = places.filter { it.name.isNotBlank() && hypot(it.cx - x, it.cy - y) in 260f..950f }; val ahead = near.filter { off(it) < 0.5f }.ifEmpty { return null }.minByOrNull { off(it) }!!; val back = near.filter { off(it) > 1.7f && it.name != ahead.name }.shuffled(s.r).distinctBy { it.name }.take(1); val side = near.filter { off(it) in 0.9f..1.7f && it.name != ahead.name }.shuffled(s.r).distinctBy { it.name }.filter { q -> back.none { it.name == q.name } }.take(1); val l = (listOf(ahead) + back + side).shuffled(s.r); if (l.size < 2) return null
         val dir = listOf("est", "nord-est", "nord", "nord-ovest", "ovest", "sud-ovest", "sud", "sud-est")[((h / (PI.toFloat() / 4f)).roundToInt() % 8 + 8) % 8]
-        return s.put("DOVE IL BLOCCO?", "$who fugge verso $dir. Dove gli tagli la strada?", emptyList(), l.map { p -> DeskTask.Opt(p.name, "${(hypot(p.cx - x, p.cy - y) / 50f).roundToInt() * 50} m da lui", "${p.cx},${p.cy}") }, l.indexOf(ahead), emptySet(), 12f, ref, "${ahead.name} era proprio sulla sua rotta.")
+        return s.put("DOVE IL BLOCCO?", "$who fugge verso $dir. Dove gli tagli la strada?", emptyList(), l.map { p -> DeskTask.Opt(p.name, "${(hypot(p.cx - x, p.cy - y) / 50f).roundToInt() * 50} m da lui", "${p.cx},${p.cy}") }, l.indexOf(ahead), emptySet(), 12f, ref, "${ahead.name} era proprio sulla sua rotta.").also { it.flight = floatArrayOf(x, y, h) }
     }
     /** what the picture from an officer shows, and what to tell them */
     fun watch(s: DeskShift, e: SceneEvent, officer: String): DeskTask {

@@ -307,6 +307,8 @@ object SelfTest {
             if (n == 1 && t - at0 > 6f && D.shift?.task != null) { n = 2; at0 = t; asked = D.shift!!.task!!.title }; if (n == 1 && t - at0 > 80f) { n = 3; at0 = t; problem("${d.id} is asked nothing"); shot("sala-${d.id}") }
             if (n == 2 && t - at0 > 9f) { n = 3; at0 = t; shot("sala-${d.id}"); if (d == com.blazebaal.venice.core.Desk.FALCO) D.tap = "heat" else D.tap = "a${D.shift?.task?.best ?: 0}" }
             if (n == 3 && t - at0 > (if (d == com.blazebaal.venice.core.Desk.FALCO) 6f else 1.4f)) { n = 4; at0 = t; shot("sala-${d.id}-poi"); val s = D.shift; if (s == null) problem("${d.id}: put out of the seat") else if (d != com.blazebaal.venice.core.Desk.FALCO && d != com.blazebaal.venice.core.Desk.CAMERAS && s.right == 0) problem("${d.id}: '$asked' answered right and nothing counted"); D.leave(); V.card = com.blazebaal.venice.jobs.StationVisit.Card.NONE }; n == 4 && t - at0 > 1.2f }
+        l += Step("sala-blocco", 60f, { n = 0; D.guide = false; D.take(com.blazebaal.venice.core.Desk.DISPATCH); D.tap = "guide"; V.card = com.blazebaal.venice.jobs.StationVisit.Card.DUTY }) {
+            if (n == 0 && t > 1.5f) { n = 1; at0 = t; D.shift?.let { s -> if (com.blazebaal.venice.core.DeskWork.block(s, "Il rapinatore", 480f, -120f, 2.6f, com.blazebaal.venice.jobs.JobPoints.points!!, "x") == null) problem("nowhere to close") } }; if (n == 1 && t - at0 > 3f) { n = 2; at0 = t; shot("sala-blocco") }; n == 2 && t - at0 > 6f }
         l += Step("sala-fuori", 60f, { com.blazebaal.venice.jobs.StationWatch.test = false; V.tapExit = true }) { !V.on && t > 4f }
         return l
     }
