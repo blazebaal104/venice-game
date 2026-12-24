@@ -45,6 +45,7 @@ object BodyCheck {
     val found = LinkedHashMap<String, Found>(); var frames = 0L; val played = LinkedHashMap<String, Long>()
     /** every frame looked at, for the pictures */ var also: ((BodyPose, Act, Float, Int) -> Unit)? = null
     fun named(b: BodyPose, name: String, around: List<Solid> = emptyList()) { who[b] = name; solids[b] = around }
+    private val WATER = setOf("f_overbrd", "f_tread", "tread", "f_climb", "swim", "f_swim", "w_fall", "climb")
     fun start(name: String) { job = name; last.clear(); who.clear(); solids.clear(); allow = emptySet(); group = false; quiet = false }
     /** the people of this movement are in one place, seen together */ var group = false
     /** everybody in this movement, and what is round them */ fun cast(): List<BodyPose> = who.keys.filter { last[it] != null }
@@ -154,8 +155,10 @@ object BodyCheck {
                 val was = m.foot[s]; if (!jump && m.good > 0 && act.body == Act.Body.STAND) { var sp = 9f; var drag = 0f; for (e in 0..1) if (hgt[e] < 0.03f) { val v0 = hypot(now[e * 3] - was[e * 3], now[e * 3 + 1] - was[e * 3 + 1]) / dt; sp = min(sp, v0) }; if (hgt[0] < 0.008f && hgt[1] < 0.012f && sp in 0.08f..0.7f) drag = sp
                     carry = min(carry, sp); m.slid[s] = m.slid[s] * exp(-dt * 3f) + drag * dt; if (act.hold < 0) hit("feet", "${nam[s]} foot drags", m.slid[s], 0.04f, 0.07f, "cm") } else m.slid[s] = 0f
                 now.copyInto(was) }
-            if (!jump && m.good > 0 && act.body == Act.Body.STAND && act.hold < 0) { m.skate = m.skate * exp(-dt * 3f) + (if (carry in 0.06f..5f) carry * dt else 0f); hit("feet", "slides on the foot it stands on", m.skate, 0.04f, 0.07f, "cm") } else m.skate = 0f
-            if (act.hold < 0 && !jump) { if (act.body == Act.Body.STAND) hit("feet", "floating over the ground", low, 0.03f, 0.06f, "cm"); hit("feet", "sunk in the ground", under, 0.03f, 0.05f, "cm") }
+            if (!jump && m.good > 0 && act.body == Act.Body.STAND && act.hold < 0 && !(act.clipLegs > 0.3f && act.clip?.name in WATER)) { m.skate = m.skate * exp(-dt * 3f) + (if (carry in 0.06f..5f) carry * dt else 0f); hit("feet", "slides on the foot it stands on", m.skate, 0.04f, 0.07f, "cm") } else m.skate = 0f
+            // (in the water, or on the way there, nobody stands on anything)
+            val afloat = act.clipLegs > 0.3f && act.clip?.name in WATER
+            if (act.hold < 0 && !jump && !afloat) { if (act.body == Act.Body.STAND) hit("feet", "floating over the ground", low, 0.03f, 0.06f, "cm"); hit("feet", "sunk in the ground", under, 0.03f, 0.05f, "cm") }
             if (act.body == Act.Body.STAND && v > 0.35f && v < 4f && !jump) { val a = abs(M.wrap(atan2(vy, vx) - b.yaw)); m.crab = if (a > 0.61f && b.walkShare > 0.5f || a > 0.87f && a < 2.3f && v > 0.65f) m.crab + dt else max(0f, m.crab - 2 * dt); hit("feet", "walks sideways", m.crab, 0.30f, 0.55f, "s") } else m.crab = 0f }
         // ---- nothing jumps
         if (cut || jump) m.good = 0

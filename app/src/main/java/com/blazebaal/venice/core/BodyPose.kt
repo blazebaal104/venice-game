@@ -505,8 +505,8 @@ class BodyPose(val rig: BodyRig) {
         for (k in 0..2) { val p = if (k == 0) rig.chest else if (k == 1) rig.upper[s] else rig.fore[s]; val j = if (k == 0) rig.upper[s] else if (k == 1) rig.fore[s] else H; val o = s * 27 + k * 9; val vi = s * 3 + k
             // (what hangs further down the arm goes on in its own way)
             M.tmul(if (k == 0) turn else calmP, if (k == 0) p * 9 else (k - 1) * 9, turn, j * 9, calmR, 0); if (k < 2) M.copy(turn, j * 9, calmP, k * 9)
-            if (started && !on) { for (r in 0..2) for (c in 0..2) mm[r * 3 + c] = calmR[r * 3] * was[o + c * 3] + calmR[r * 3 + 1] * was[o + c * 3 + 1] + calmR[r * 3 + 2] * was[o + c * 3 + 2]
-                M.log(mm, 0, mv, 0); val an = sqrt(mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2]); val lim = min(most * step, wasV[vi] * step + 7f * step); val go = min(an, lim); wasV[vi] = if (step > 1e-5f) go / step else 0f
+            if (started) { for (r in 0..2) for (c in 0..2) mm[r * 3 + c] = calmR[r * 3] * was[o + c * 3] + calmR[r * 3 + 1] * was[o + c * 3 + 1] + calmR[r * 3 + 2] * was[o + c * 3 + 2]
+                M.log(mm, 0, mv, 0); val an = sqrt(mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2]); val lim = min((if (on) max(most, 20f) else most) * step, wasV[vi] * step + (if (on) 14f else 7f) * step); val go = min(an, lim); wasV[vi] = if (step > 1e-5f) go / step else 0f
                 if (an > lim + 1e-4f) { mix(was, o, calmR, 0, lim / an, calmR, 0); moved = true } } else wasV[vi] = 0f
             M.copy(calmR, 0, was, o)
             if (moved) { if (k == 2) for (i in 0..14) { M.tmul(turn, H * 9, turn, rig.finger[s * 15 + i] * 9, calmF, i * 9) }; M.mul(turn, p * 9, calmR, 0, turn, j * 9) } }
