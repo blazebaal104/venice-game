@@ -33,8 +33,12 @@ private class Room(val world: WorldMap, val cat: BoatCatalog, val lag: Double, v
 
 /** The traffic round the players (core/NpcRunner, NpcHelm): that there is some everywhere, that it moves like boats, minds people, and that several phones see the same. */
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
-internal fun trafficTests(assets: File, test: (String, () -> String) -> Unit) {
-    val water by lazy { val w = Waters(assets); w }; val cat by lazy { water.catalog }; val world by lazy { water.world }; val tied by lazy { FleetBake.moored(cat) }
+internal fun trafficTests(assets: File, put: (String, () -> String) -> Unit) {
+    // what lies in the water is everybody's: ours while a test of ours runs, then as it was
+    val O = Obstacles; fun things() = listOf(O.stops, O.bridges, O.landmarkBridges, O.headroom, O.reserved, O.moored, O.boats); fun set(l: List<List<FloatArray>>) { O.stops = l[0]; O.bridges = l[1]; O.landmarkBridges = l[2]; O.headroom = l[3]; O.reserved = l[4]; O.moored = l[5]; O.boats = l[6] }
+    var ours: List<List<FloatArray>>? = null; val water by lazy { Waters(assets) }
+    fun test(name: String, f: () -> String) = put(name) { val was = things(); try { water; ours?.let { set(it) } ?: run { ours = things() }; f() } finally { set(was) } }
+    val cat by lazy { water.catalog }; val world by lazy { water.world }; val tied by lazy { FleetBake.moored(cat) }
     fun moor(x: Float, y: Float) { val l = ArrayList<FloatArray>(); val (tx, ty) = world.tileCoords(x, y); for (i in tx - 1..tx + 1) for (j in ty - 1..ty + 1) world.tile(i, j)?.let { l.addAll(tied(it)) }; Obstacles.moored = l }
     class Spot(val name: String, val x: Float, val y: Float, val city: Boolean)
     val spots = listOf(Spot("Rialto", -330f, 380f, true), Spot("Bacino", 400f, -300f, true), Spot("Cannaregio", -600f, 1000f, true), Spot("Giudecca", -900f, -560f, true), Spot("Murano", 1300f, 2300f, true), Spot("laguna nord", 2200f, 3400f, false), Spot("laguna sud", -1500f, -1800f, false), Spot("verso il Lido", 2300f, -900f, false), Spot("Certosa", 2500f, 700f, false))
