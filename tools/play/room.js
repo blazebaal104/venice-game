@@ -13,7 +13,8 @@ const MAX_PER_SEC = 220;
 const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
                                      // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
 
-// The traffic (app/.../core/Traffic.kt) runs by itself on every phone, from this room's clock. Only the boats that mind somebody are
+// The traffic. From generation 1001 on (core/Traffic.VERSION) each boat is run by one phone, HOLD (or FREE: the police) says where it is (x, y, heading, speed)
+// and BACK that nobody has it any more: the nearest phone goes on with it. Before that every phone had the same timetable, and only the boats that minded somebody were
 // told about, and here is who has which: one player at a time, the first who asks. NOTE is an entry on the wire: u16 boat, u8 op, f64
 // stamp, 4 x f32 (core/NpcRunner.kt TrafficNote). A boat whose player goes quiet is let go in his place, so nobody can keep one by leaving.
 const HOLD = 1, BACK = 2, FREE = 3, HIT = 4, NOTE = 27, QUIET_MS = 3000;
@@ -159,7 +160,7 @@ export class RoomCore {
               if (cur && cur.owner > 0 && cur.owner !== id && !(op === FREE && cur.op === HOLD)) { no.push(cur); continue; }
               const e = { v: p.traffic, id: boat, owner: id, op: op, stamp: st, f: f, at: t, until: 0 }; this.out.set(k, e); on.push(e);
               if (cur && cur.owner > 0 && cur.owner !== id) { const q = this.peers.get(cur.owner); if (q) try { q.send(this.notes([e])); } catch (x) { } }
-            } else if (op === BACK && cur && cur.owner === id) { cur.op = BACK; cur.owner = 0; cur.stamp = st; cur.f = f; cur.until = t + this.spell(f); on.push(cur); }
+            } else if (op === BACK && cur && cur.owner === id) { cur.op = BACK; cur.owner = 0; cur.stamp = st; cur.f = f; cur.until = t + (p.traffic > 1000 ? 12000 : this.spell(f)); on.push(cur); }
           }
           if (no.length) p.send(this.notes(no));
           if (on.length) this.toTraffic(p.traffic, this.notes(on), id);
@@ -183,7 +184,7 @@ export class RoomCore {
   /** its player is gone or silent: it goes back to its way from where it would be by now */
   letGo(o) {
     const t = this.now(), dt = Math.min(4, Math.max(0, (t - o.stamp) / 1000));
-    o.f = o.op === FREE ? [0, 1, 0, 0] : [o.f[0] + (1 - o.f[1]) * dt, o.f[1], o.f[2], 0]; o.op = BACK; o.owner = 0; o.stamp = t; o.until = t + this.spell(o.f);
+    o.f = o.op === FREE || o.v > 1000 ? [0, 1, 0, 0] : [o.f[0] + (1 - o.f[1]) * dt, o.f[1], o.f[2], 0]; o.op = BACK; o.owner = 0; o.stamp = t; o.until = t + this.spell(o.f);
     this.toTraffic(o.v, this.notes([o]), -1);
   }
   /** everyone hears how many here have another traffic than his (another version of the game: he sees other boats) */

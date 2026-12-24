@@ -3,8 +3,8 @@
 //
 // Model: the room server is the referee and the clock. Every player sends its own boat 30 times a second (its own
 // physics stays on its phone: no lag on the helm); the room relays each state to the others the moment it arrives,
-// stamped with when the boat was there. The traffic is on nobody's phone: it follows from the server's clock (core/Traffic).
-// Only the boats that mind a player are told about (TRAFFIC), by the one player who has them for that while.
+// stamped with when the boat was there. Every boat of the traffic is run by one phone, the nearest player's,
+// and told by it (TRAFFIC); the room lets only one have it (core/NpcRunner).
 // Clients draw everything that isn't theirs close to now, dead-reckoned forward from the last samples (core/net/Interp).
 // A wrecked player is flags=1 from the fatal crash until respawn; observers explode him instantly at the impact
 // (the dying player's own slow-motion WASTED sequence is unchanged). No new message: old clients just hide the boat.

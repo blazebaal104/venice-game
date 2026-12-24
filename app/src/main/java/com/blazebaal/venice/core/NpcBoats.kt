@@ -1,7 +1,6 @@
 // Boats driven by NPCs: people going about their day on the boats you really see in Venice (the mototopo delivering goods,
 // the varnished taxi, the barchino and the sandolo with an outboard, the topa, the gondola). What they are, how fast they go
-// and who sits where; where they are is core/Traffic, how they mind the players core/NpcRunner, how their ways are made
-// baker/TrafficBake.
+// and who sits where; where they are and who runs them is core/NpcRunner, how they steer core/NpcHelm.
 package com.blazebaal.venice.core
 
 import java.util.Random
