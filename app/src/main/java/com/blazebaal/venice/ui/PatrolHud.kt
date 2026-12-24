@@ -105,7 +105,7 @@ class PatrolHud(private val ink: Ink) {
     }
     /** the big key */
     private fun stop() {
-        if (PoliceRun.canStop) { val m = rf(box!!.main); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(m.left, m.top + 3 * s, m.right, m.bottom + 3 * s), 16 * s, 16 * s, ink.fill); chip(RectF(m.left - pk * 2 * s, m.top - pk * s, m.right + pk * 2 * s, m.bottom + pk * s), "ALT, POLIZIA!", red, true, true, 14f) { PoliceRun.tapStop = true } }
+        val c = ink.c; if (PoliceRun.canStop) { val m = rf(box!!.main); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(m.left, m.top + 3 * s, m.right, m.bottom + 3 * s), 16 * s, 16 * s, ink.fill); chip(RectF(m.left - pk * 2 * s, m.top - pk * s, m.right + pk * 2 * s, m.bottom + pk * s), "ALT, POLIZIA!", red, true, true, 14f) { PoliceRun.tapStop = true } }
     }
 
     // ---------------------------------------------------------------- alongside

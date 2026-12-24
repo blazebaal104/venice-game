@@ -969,7 +969,7 @@ class HudView(ctx: Context) : View(ctx) {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return
-        PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f; val job = com.blazebaal.venice.jobs.PoliceRun.on; val most = if (job && (com.blazebaal.venice.jobs.RaidRun.offer != null || com.blazebaal.venice.jobs.PoliceRun.missionOffer != null)) 1 else 3
+        com.blazebaal.venice.core.PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f; val job = com.blazebaal.venice.jobs.PoliceRun.on; val most = if (job && (com.blazebaal.venice.jobs.RaidRun.offer != null || com.blazebaal.venice.jobs.PoliceRun.missionOffer != null)) 1 else 3
         if (out != null) { val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f); notice.line(lay, out, 1f - 0.6f * k, (1f - k) * (1f - k), most) }
         if (cur != null) { val t = (now - cur.t0).toFloat(); val inK = (t / 220f).coerceIn(0f, 1f); val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f); notice.line(lay, cur, inK * (2f - inK), min(1f, t / 140f) * (1f - endK) * (if (out != null) ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f), most) }
     }

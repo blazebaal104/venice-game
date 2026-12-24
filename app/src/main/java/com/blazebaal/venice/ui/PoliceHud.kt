@@ -98,7 +98,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     /** a voice on the air: who, what they say; and while it is still open, whether you go */
     private fun radio(lay: HudSafe.Layout, l: PoliceRun.Line, age: Long) {
         val room = l.who == com.blazebaal.venice.core.PatrolRadio.ROOM; val open = l.open; val i = l.incident
-        notice.card(lay, if (room) "${PoliceRun.deskName} · centrale" else l.who, if (open && i != null) i.kind.label else if (room) "Alla radio" else "Alla radio", l.text, if (open && i != null) dist(hypot(i.at.cx - GameState.x, i.at.cy - GameState.y)) else "", "sound", if (i?.asked == true && open) Color.rgb(255, 199, 44) else blue, if (open) 1f - age / 26000f else Float.NaN, age / 1000f, if (open) "RISPONDI" else "", if (open) "NO" else "")
+        notice.card(lay, if (room) "${PoliceRun.deskName} · centrale" else l.who, if (open && i != null) i.kind.label else if (room) "Alla radio" else "Alla radio", l.text, if (open && i != null) dist(kotlin.math.hypot(i.at.cx - GameState.x, i.at.cy - GameState.y)) else "", "sound", if (i?.asked == true && open) Color.rgb(255, 199, 44) else blue, if (open) 1f - age / 26000f else Float.NaN, age / 1000f, if (open) "RISPONDI" else "", if (open) "NO" else "")
     }
     private val notice = Notice(ink)
     private fun yes(r: RectF) = RectF(r.centerX() + 4 * s, r.bottom - 42 * s, r.right - 12 * s, r.bottom - 10 * s)

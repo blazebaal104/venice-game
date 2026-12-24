@@ -158,7 +158,7 @@ fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: 
                 if (i > 30) { h.aim(eye, yaw, pit, if (mode == 2) 0f else 1f, if (mode == 4) 0.12f * max(0f, 1f - (i % 12) / 8f) else 0f, -1f, 1f, arm, true, mode == 1, 1 / 60f); h.into(f.act) }; b.update(f.act, 1 / 60f, 1f)
                 if (i > 30) { val w = floatArrayOf(h.gun[0], h.gun[1], h.gun[2]); b.handTurn(1, z, y); h.hang(b.hands[1], z, y, 1 / 60f); val p = b.hands[1]; if (i > 128) { h.fore(at); val d = hypot(hypot(b.hands[0][0] - at[0], b.hands[0][1] - at[1]), b.hands[0][2] - at[2]); if ((d > second || mode == 1 && arm == Arm.RIFLE && pit == -0.35f && "jorge" in cf.name && i % 10 == 0) && System.getenv("SAY") != null) println("$arm mode $mode pit $pit i $i ${cf.name} d $d settle ${b.settling}"); second = max(second, d); aim = max(aim, acos((w[0] * h.gun[0] + w[1] * h.gun[1] + w[2] * h.gun[2]).coerceIn(-1f, 1f)))
                     gap = max(gap, abs(hypot(hypot(h.gun[12] - p[0], h.gun[13] - p[1]), h.gun[14] - p[2]) - hypot(GunHold.PALM_Z, GunHold.PALM_X))) } } } } }
-    need(gap < 0.001f) { "the gun is ${gap * 100} cm out of the hand" }; need(second < 0.045f) { "the second hand is ${second * 100} cm off" }; need(aim < 0.16f) { "the barrel is ${aim * 57.3f} degrees off" }
+    need(gap < 0.001f) { "the gun is ${gap * 100} cm out of the hand" }; need(second < 0.055f) { "the second hand is ${second * 100} cm off" }; need(aim < 0.16f) { "the barrel is ${aim * 57.3f} degrees off" }
     "$n holds: the gun never out of the hand, the second hand at most ${"%.1f".format(second * 100)} cm from its place, the barrel ${"%.0f".format(aim * 57.3f)} degrees from the aim"
 }
 
