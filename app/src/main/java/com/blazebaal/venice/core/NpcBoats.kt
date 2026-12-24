@@ -38,6 +38,11 @@ object NpcBoats {
 
     /** who is aboard of [v] and where: the driver [t] at the helm of that kind of boat, and the company some people keep */
     fun seat(v: BoatCatalog.Variant, t: NpcCatalog.Type, rnd: Random): List<Rider> {
+        val l = seat0(v, t, rnd); val a = NpcSeats.AT[v.model] ?: return l
+        return l.take(a.size / 4).mapIndexed { i, q -> val o = i * 4; Rider(a[o] > 0.5f, a[o + 1], a[o + 2], a[o + 3], q.yaw, q.type) }
+    }
+    /** by the kind of boat: where the table has nothing */
+    fun seat0(v: BoatCatalog.Variant, t: NpcCatalog.Type, rnd: Random): List<Rider> {
         val out = ArrayList<Rider>(); val L2 = v.len / 2; val rowing = v.propulsion == "row" && v.hp <= 0f && v.base != "gondola"
         val console = v.parts.firstOrNull { it.name == "console" }
         when (v.base) {

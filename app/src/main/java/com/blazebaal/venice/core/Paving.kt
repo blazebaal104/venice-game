@@ -33,7 +33,7 @@ class Paving(world: WorldMap, val cx: Float, val cy: Float, val half: Float = 44
     /** the floor there, NaN: water */ fun height(x: Float, y: Float): Float { val a = at(x, y); return if (a < 0) Float.NaN else z[a] }
     /** room for somebody to stand */ fun free(x: Float, y: Float): Boolean { val a = at(x, y); return a >= 0 && ok[a] }
     /** houses between the two */ fun hidden(x: Float, y: Float, ex: Float, ey: Float): Boolean { val d = hypot(x - ex, y - ey); val s = (d / (C * 0.7f)).toInt() + 1; var k = 0; for (i in 0..s) { val a = at(ex + (x - ex) * i / s, ey + (y - ey) * i / s); if (a >= 0 && wall[a]) { if (++k >= 3) return true } else k = 0 }; return false }
-    private fun line(ax: Float, ay: Float, bx: Float, by: Float, others: List<FloatArray>, room: Float): Boolean { val d = hypot(bx - ax, by - ay); val s = (d / 0.18f).toInt() + 1; for (i in 0..s) { val x = ax + (bx - ax) * i / s; val y = ay + (by - ay) * i / s; val a = at(x, y); if (a < 0 || !ok[a] || others.any { hypot(it[0] - x, it[1] - y) < room && hypot(it[0] - ax, it[1] - ay) > 0.3f }) return false }; return true }
+    private fun line(ax: Float, ay: Float, bx: Float, by: Float, others: List<FloatArray>, room: Float): Boolean { val d = hypot(bx - ax, by - ay); val s = (d / 0.18f).toInt() + 1; for (i in 0..s) { val x = ax + (bx - ax) * i / s; val y = ay + (by - ay) * i / s; val a = at(x, y); if (a < 0 || !ok[a] || others.any { hypot(it[0] - x, it[1] - y) < r(it, room) && hypot(it[0] - ax, it[1] - ay) > 0.3f }) return false }; return true }
     private fun start(x: Float, y: Float): Int { val a = at(x, y); if (a >= 0 && ok[a]) return a; var b = -1; var bd = 1.6f; val r = (1.6f / C).toInt() + 1; if (a < 0) return -1; for (v in -r..r) for (u in -r..r) { val i = a % n + u; val j = a / n + v; if (i !in 0 until n || j !in 0 until n) continue; val q = j * n + i; val d = hypot(X(q) - x, Y(q) - y); if (ok[q] && d < bd) { bd = d; b = q } }; return b }
 
     /** the search from ([x], [y]) until [done] says so; the cells of the way, null: none */
@@ -41,11 +41,12 @@ class Paving(world: WorldMap, val cx: Float, val cy: Float, val half: Float = 44
         val s = start(x, y); if (s < 0) return null; val cost = FloatArray(n * n) { 9e9f }; val from = IntArray(n * n) { -1 }; val open = PriorityQueue<Pair<Float, Int>>(256, compareBy { it.first }); cost[s] = 0f; open.add(guess(s) to s)
         while (open.isNotEmpty()) { val (f, a) = open.poll()!!; val g = cost[a]; if (f > g + guess(a) + 1e-3f) continue; if (g > far) return null
             if (done(a, g)) { val l = ArrayList<Int>(); var q = a; while (q >= 0) { l.add(q); q = from[q] }; l.reverse(); return l.toIntArray() }
-            for ((u, v) in DIRS) { val b = a + v * n + u; if (b !in ok.indices || !ok[b]) continue; if (u != 0 && v != 0 && (!ok[a + u] || !ok[a + v * n])) continue; val bx = X(b); val by = Y(b); if (others.any { hypot(it[0] - bx, it[1] - by) < room && hypot(it[0] - x, it[1] - y) > 0.3f }) continue
+            for ((u, v) in DIRS) { val b = a + v * n + u; if (b !in ok.indices || !ok[b]) continue; if (u != 0 && v != 0 && (!ok[a + u] || !ok[a + v * n])) continue; val bx = X(b); val by = Y(b); if (others.any { hypot(it[0] - bx, it[1] - by) < r(it, room) && hypot(it[0] - x, it[1] - y) > 0.3f }) continue
                 // not along the very edge when there is a choice
                 var tight = 0; for ((p, q) in DIRS) if (b + q * n * 2 + p * 2 in ok.indices && !ok[b + q * n * 2 + p * 2]) tight++; val c = g + C * (if (u != 0 && v != 0) 1.414f else 1f) * (1f + 0.05f * tight); if (c < cost[b] - 1e-4f) { cost[b] = c; from[b] = a; open.add(c + guess(b) to b) } } }
         return null
     }
+    /** how much room this one wants: less if one is to stop right by them */ private fun r(o: FloatArray, room: Float) = if (o.size > 2) o[2] else room
     /** its corners only */
     private fun pull(x: Float, y: Float, w: IntArray, endX: Float, endY: Float, others: List<FloatArray>, room: Float = ROOM): List<FloatArray> {
         val l = ArrayList<FloatArray>(); var px = x; var py = y; var i = 0
@@ -55,7 +56,7 @@ class Paving(world: WorldMap, val cx: Float, val cy: Float, val half: Float = 44
     /** from ([x], [y]) to ([tx], [ty]), points x y z without the first; [others]: who stands about: round them, closer by if it must be; null: no way. [short]: then as near as one gets */
     fun way(x: Float, y: Float, tx: Float, ty: Float, others: List<FloatArray> = emptyList(), short: Boolean = false): List<FloatArray>? {
         val e = start(tx, ty); if (e < 0) return null; val gx = X(e); val gy = Y(e)
-        for (room in floatArrayOf(ROOM, 0.5f)) { var top = hypot(x - gx, y - gy) - 0.5f; var best = -1; val o = others.filter { hypot(it[0] - tx, it[1] - ty) > room + 0.1f }
+        for (room in floatArrayOf(ROOM, 0.5f)) { var top = hypot(x - gx, y - gy) - 0.5f; var best = -1; val o = others.map { val d = hypot(it[0] - tx, it[1] - ty); if (d > room + 0.1f) it else floatArrayOf(it[0], it[1], min(room, d - 0.12f)) }.filter { it.size < 3 || it[2] > 0.1f }
             search(x, y, o, 220f, room, { hypot(X(it) - gx, Y(it) - gy) }) { a, _ -> val d = hypot(X(a) - gx, Y(a) - gy); if (d < top) { top = d; best = a }; a == e }?.let { return pull(x, y, it, tx, ty, o, room) }
             if (room < ROOM && short && best >= 0) return search(x, y, o, 220f, room, { 0f }) { a, _ -> a == best }?.let { pull(x, y, it, Float.NaN, 0f, o, room) } }
         return null

@@ -9,7 +9,7 @@ class GunHold {
     val right = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.GUN, slips = false); val left = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
     /** the gun and its magazine, column-major */ val gun = FloatArray(16); val mag = FloatArray(16); var magIn = true; private set
     private val f = FloatArray(3); private val l = FloatArray(3); private val u = FloatArray(3); private var away = 0f; private var inn = 0f; private var long = false; private var two = false
-    /** the small things that make a hold one a wrist can do (HOLDS), as they are now */ private val T = FloatArray(6); private var knee = 0f; /** his arm is shorter than the hold asks: so much nearer (m) */ private var near = 0f; /** how the gun came to lie against where it was asked for */ private val off = FloatArray(3)
+    /** the small things that make a hold one a wrist can do (HOLDS), as they are now */ private val T = FloatArray(6); private var knee = 0f; /** his arm is shorter than the hold asks: so much nearer (m) */ private var near = 0f; private var stuck = 0f; /** how the gun came to lie against where it was asked for */ private val off = FloatArray(3)
     private fun sm(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
     private fun axes(yaw: Float, pit: Float, cant: Float) { val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pit); val sp = sin(pit); f[0] = cy * cp; f[1] = sy * cp; f[2] = sp; val cc = cos(cant); val sc = sin(cant); val ux = -cy * sp; val uy = -sy * sp; val rx = sy; val ry = -cy
         u[0] = ux * cc + rx * sc; u[1] = uy * cc + ry * sc; u[2] = cp * cc; l[0] = -rx * cc + ux * sc; l[1] = -ry * cc + uy * sc; l[2] = cp * sc }
@@ -39,7 +39,10 @@ class GunHold {
     fun into(a: Act) { a.yaw -= T[5]; a.lookYaw += T[5]; a.right = right; a.left = if (two || inn > 0.02f) left else null; a.reach = 0.12f }
     /** the hand as it came out: [p] the middle of its hold, [z] from the little finger to the index, [y] out of the palm (BodyPose.hands, handTurn): the gun goes there */
     fun hang(p: FloatArray, z: FloatArray, y: FloatArray, dt: Float = 0f) {
-        val r = sqrt((p[0] - right.p[0]).pow(2) + (p[1] - right.p[1]).pow(2) + (p[2] - right.p[2]).pow(2)); if (dt > 0f) near = if (r in 0.004f..0.12f) min(0.12f, near + (r - 0.003f) * min(1f, dt * 6f)) else max(0f, near - dt * 0.003f)
+        val r = sqrt((p[0] - right.p[0]).pow(2) + (p[1] - right.p[1]).pow(2) + (p[2] - right.p[2]).pow(2)); if (dt > 0f) {
+            near = if (r in 0.004f..0.12f) min(0.12f, near + (r - 0.003f) * min(1f, dt * 6f)) else max(0f, near - dt * 0.003f)
+            // nearer didn't bring the hand to it: then it isn't the arm that is too short (it was still on its way there), and so near the wrist can't do it any more. Out again, from the start
+            stuck = if (r < 0.004f) 0f else stuck + dt; if (stuck > 0.6f && near > 0.03f) { near = 0f; stuck = -0.6f } }
         val x = gun[12]; val y0 = gun[13]; val z0 = gun[14]; hang(p, z, y, gun, f, l, u); magAt(); val k = if (dt <= 0f) 0f else min(1f, dt * 14f); val d0 = gun[12] - x; val d1 = gun[13] - y0; val d2 = gun[14] - z0; val n = min(1f, 0.08f / max(1e-4f, sqrt(d0 * d0 + d1 * d1 + d2 * d2))); off[0] += (d0 * n - off[0]) * k; off[1] += (d1 * n - off[1]) * k; off[2] += (d2 * n - off[2]) * k }
     /** where the second hand has its place on the gun as it lies now */
     fun fore(o: FloatArray) { if (long) for (i in 0..2) o[i] = gun[12 + i] + gun[i] * Guns.FORE_X + gun[8 + i] * (Guns.FORE_Z - 0.004f) else for (i in 0..2) o[i] = gun[12 + i] - gun[8 + i] * 0.040f + gun[i] * 0.022f + gun[4 + i] * 0.034f }

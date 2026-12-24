@@ -101,7 +101,7 @@ class PoliceScene(private val ctx: Context) {
         if (ownDecks == null && !askedDeck) { askedDeck = true; worker.execute { try { ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val o = officer ?: Actor(ctx).also { officer = it }; o.want(look); o.bodyNow?.let { g.helm.tall = it.headUp }; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f
         val R = com.blazebaal.venice.jobs.SceneRun; val l = R.lead?.c
-        if (l != null) { g.led = l.step == Custody.Step.WALK; if (!g.led && (l.step != Custody.Step.HELD || g.still)) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) } }
+        if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) } }
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
         if (l != null) { l.hands(act); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
@@ -161,7 +161,7 @@ class PoliceScene(private val ctx: Context) {
     }
     /** the launch, with program [p] ([p] === the generic one, or the shadow's: [shadow]) */
     fun launch(p: Program, reflection: Boolean, simple: Boolean, shadow: Boolean = false) {
-        if (!have || Scope.outside || !shadow && com.blazebaal.venice.jobs.RaidRun.hides) return           // (seen through the scanner your own boat isn't there)
+        if (!have || Scope.outside || com.blazebaal.venice.jobs.RaidRun.hides) return           // (nor a shadow of a boat that isn't shown: that lay on the water all by itself) (seen through the scanner your own boat isn't there)
         val body = (if (reflection || shadow) parts["launch_2"] else if (simple) parts["launch_1"] else parts["launch_0"]) ?: parts["launch_1"] ?: parts["launch_2"] ?: return
         if (!shadow) { bindAtlas(p); glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f) }
         p.mat4("uModel", me); body.draw()

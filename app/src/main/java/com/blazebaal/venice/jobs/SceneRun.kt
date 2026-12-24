@@ -126,7 +126,7 @@ object SceneRun {
         when (v) { "look" -> work("Ti guardi intorno", 3.4f, a, now); "help" -> work("Chiami i soccorsi", 1.4f, a, now)
             "end" -> did(q, "end:done"); "backup" -> { did(q, "backup"); PoliceRun.radio?.tell(PatrolRadio.YOU, "Centrale, ci serve una pattuglia a ${e.place}."); PoliceRun.radio?.tell(PatrolRadio.ROOM, "Ricevuto, una pattuglia a terra vi raggiunge."); note("Centrale, mandate rinforzi.") }
             // near enough for it, or first up to them
-            else -> if (p != null && g != null) { val y = g.you(); if (hypot(y[0] - p.x, y[1] - p.y) > 2.1f && g.to(p.x, p.y, p.z + 1.5f, p.yaw, bodies(q))) { pick = p.n; pend = a to p.n } else act(q, a, p, now) } }
+            else -> if (p != null && g != null) { val y = g.you(); if (hypot(y[0] - p.x, y[1] - p.y) > 2.1f && g.to(p.x, p.y, p.z + (if (e.mood(p) == SceneEvent.Mood.DOWN) 0.35f else 1.55f), p.yaw, bodies(q))) { pick = p.n; pend = a to p.n } else { go(q, p); act(q, a, p, now) } } }
     }
     private fun work(what: String, s: Float, then: String, now: Long) { busy = Busy(what, now, now + (s * 1000f * deskHelp(then.substringBefore(':'))).toLong(), then) }
     /** with somebody you stand in front of */
@@ -208,8 +208,8 @@ object SceneRun {
     private fun call(q: Entry, p: SceneEvent.Person) { if (calls.none { it.p === p }) calls.add(Call(q, p)) }
     private fun calls(dt: Float, boat: Boat, w: WorldMap) {
         for (c in calls) { if (c.busy || c.sent) continue; c.t -= dt; if (c.t > 0f) continue; c.t = 6f; c.tries++; val e = c.q.e; val pv = paving(e.at) ?: continue; val boats = ArrayList<FloatArray>(); boats.add(floatArrayOf(boat.x, boat.y, boat.heading, 4.8f)); e.boat?.let { boats.add(floatArrayOf(it[0], it[1], it[2], 3.6f)) }; for (s in StationWatch.sailing) if (hypot(s[1] - e.at.x, s[2] - e.at.y) < 40f) boats.add(floatArrayOf(s[1], s[2], s[3], 4.8f))
-            val o = bodies(c.q).filter { hypot(it[0] - c.p.x, it[1] - c.p.y) > 0.2f }; val b = GoAshore.berth(w, pv, e.at, boat.heading, o, boats, 45) ?: GoAshore.berth(w, pv, e.at, boat.heading + PI.toFloat(), o, boats, 45); if (b == null) { if (c.tries == 1) PoliceRun.radio?.tell(PatrolRadio.ROOM, "Lì davanti non c'è posto: la pattuglia attracca appena ve ne andate."); continue }
-            c.busy = true; RaidRun.collect(fetchId(e, c.p), (c.p.seed and 0x3fffffff).toInt(), looks[c.p.seed] ?: "", Fetch.pack(b, c.p.x, c.p.y, c.p.z, cuffYaw[c.p.seed] ?: c.p.yaw, o), w) { ok -> c.busy = false; c.sent = ok } }
+            val o = bodies(c.q).filter { hypot(it[0] - c.p.x, it[1] - c.p.y) > 0.2f }; val b = GoAshore.berth(w, pv, e.at, boat.heading, o, boats, 45) ?: GoAshore.berth(w, pv, e.at, boat.heading + PI.toFloat(), o, boats, 45); if (b == null) { android.util.Log.i("Venice", "collect at ${e.place}: no berth, try ${c.tries}"); if (c.tries == 1) PoliceRun.radio?.tell(PatrolRadio.ROOM, "Lì davanti non c'è posto: la pattuglia attracca appena ve ne andate."); continue }
+            c.busy = true; RaidRun.collect(fetchId(e, c.p), (c.p.seed and 0x3fffffff).toInt(), looks[c.p.seed] ?: "", Fetch.pack(b, c.p.x, c.p.y, c.p.z, cuffYaw[c.p.seed] ?: c.p.yaw, o), w) { ok -> c.busy = false; c.sent = ok; android.util.Log.i("Venice", "collect ${c.p.name} at ${e.place}: $ok ${if (ok) "" else RaidRun.tows?.why}, try ${c.tries}") } }
         calls.removeAll { it.sent && it.q.clear }
     }
     /** how somebody of an event looks (render/SceneArt), which way they stood when the cuffs closed */ val looks: MutableMap<Long, String> = java.util.concurrent.ConcurrentHashMap(); val cuffYaw = java.util.concurrent.ConcurrentHashMap<Long, Float>()

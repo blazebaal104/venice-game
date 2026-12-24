@@ -53,13 +53,14 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
         if (r != null && r.armed != null) { val q = RectF(rf(b.fire)); try { armed.draw(ink.c, q, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "armed hud", e) }; if (armed.takes || r.armed!!.step >= com.blazebaal.venice.core.Armed.Step.BURST) return }
-        if (r == null && !Telelaser.open) {
+        val afoot = r == null && com.blazebaal.venice.jobs.SceneRun.land != null       // on your way over the quay the boat's keys are of no use
+        if (r == null && !Telelaser.open && !afoot) {
             val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER)
             if (StationRun.mayEnd) button(rf(b.end), "FINE TURNO", red, true, size = 11f)
         }
-        if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), Telelaser.open, size = 10f)
+        if ((r == null || Telelaser.open) && !afoot) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), Telelaser.open, size = 10f)
         if (r == null) {
-            val m = PoliceRun.mission; button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 10f); if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 10f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 10f)
+            val m = PoliceRun.mission; if (!afoot) button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 10f); if (afoot) { } else if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 10f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 10f)
             if (asked) return; if (big.draw(lay, b, top)) return
             PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(lay, l, age); return } }
             PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }

@@ -75,7 +75,10 @@ class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: B
         val rest = who.filter { hypot(it[0] - x, it[1] - y) > 0.1f }; val g = spot(x, y, yaw, rest); return g != null && along(g[0], g[1], who) || along(x, y, who, true)
     }
     /** to a place on the quay (world) */
-    fun along(x: Float, y: Float, who: List<FloatArray>, short: Boolean = false): Boolean { if (step != Step.ASHORE && step != Step.BACK) return false; val me = you(); val w = pave.way(me[0], me[1], x, y, who, short) ?: return false; walk.walk(Boarding.Place.MIDDLE, w.map { val p = local(it[0], it[1]); floatArrayOf(p[0], p[1], it[2] - lie) }); return true }
+    fun along(x: Float, y: Float, who: List<FloatArray>, short: Boolean = false): Boolean { if (step != Step.ASHORE && step != Step.BACK) return false; val me = you(); var w = pave.way(me[0], me[1], x, y, who, short) ?: return false
+        if (short) { // up to them, not into them
+            val o = ArrayList<FloatArray>(); var px = me[0]; var py = me[1]; for (q in w) { val l = hypot(q[0] - px, q[1] - py); var k = 0f; while (k < l && hypot(px + (q[0] - px) * k / l - x, py + (q[1] - py) * k / l - y) > 0.95f) k += 0.05f; if (k < l) { o.add(floatArrayOf(px + (q[0] - px) * k / l, py + (q[1] - py) * k / l, q[2])); break }; o.add(q); px = q[0]; py = q[1] }; w = o }
+        walk.walk(Boarding.Place.MIDDLE, w.map { val p = local(it[0], it[1]); floatArrayOf(p[0], p[1], it[2] - lie) }); return true }
     /** aboard again: back to where you stepped ashore, over, the lines, the wheel */
     fun leave(who: List<FloatArray>) { if (step != Step.ASHORE || led) return; go(Step.BACK); face[0] = Float.NaN; if (!along(berth.footX, berth.footY, who)) if (!along(berth.footX, berth.footY, emptyList())) walk.walk(Boarding.Place.MIDDLE, listOf(floatArrayOf(foot[0], foot[1], floor))) }
     /** the way from ([x], [y]) (world) to where one steps aboard, in this frame */

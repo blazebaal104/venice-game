@@ -66,15 +66,15 @@ class Convoy(val id: Int, /** server time it sets off (ms) */ val t0: Double, /*
     private fun smooth(way: FloatArray, x0: Float, y0: Float, h0: Float): FloatArray {
         // out of where it lies, a turn no tighter than a launch makes, then along the way
         val o = ArrayList<Float>(); var x = x0; var y = y0; var h = h0; o.add(x); o.add(y); val m = way.size / 2; if (m < 2) { o.add(x + cos(h)); o.add(y + sin(h)); return o.toFloatArray() }
-        val len = FloatArray(m); for (i in 1 until m) len[i] = len[i - 1] + hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]); val far = len[m - 1]; var s = 0f; var k = 0; var g = 0
-        val step = 0.5f
-        while (g++ < 12000) {
-            // the nearest place of the way, never backwards; it steers for a little ahead of it
-            while (k < m - 2 && (len[k + 1] - len[k] < 0.05f || hypot(way[k * 2 + 2] - x, way[k * 2 + 3] - y) < hypot(way[k * 2] - x, way[k * 2 + 1] - y) || ((x - way[k * 2]) * (way[k * 2 + 2] - way[k * 2]) + (y - way[k * 2 + 1]) * (way[k * 2 + 3] - way[k * 2 + 1])) > (len[k + 1] - len[k]) * (len[k + 1] - len[k]))) k++
-            val dx = way[k * 2 + 2] - way[k * 2]; val dy = way[k * 2 + 3] - way[k * 2 + 1]; val d = max(1e-3f, len[k + 1] - len[k]); val a = (((x - way[k * 2]) * dx + (y - way[k * 2 + 1]) * dy) / d).coerceIn(0f, d); s = max(s, len[k] + a)
-            if (far - s < 0.6f || hypot(way[m * 2 - 2] - x, way[m * 2 - 1] - y) < 0.6f) break; val to = min(far, s + 3.2f); var j = k; while (j < m - 2 && len[j + 1] < to) j++; val f = (to - len[j]) / max(1e-3f, len[j + 1] - len[j]); val tx = way[j * 2] + (way[j * 2 + 2] - way[j * 2]) * f; val ty = way[j * 2 + 1] + (way[j * 2 + 3] - way[j * 2 + 1]) * f
-            val off = Pilot.wrap(atan2(ty - y, tx - x) - h); val r = if (abs(off) > 0.9f) 1.3f /* almost on the spot, with the engine */ else 3.2f; h = Pilot.wrap(h + off.coerceIn(-step / r, step / r)); x += cos(h) * step; y += sin(h) * step; o.add(x); o.add(y)
-        }
+        val len = FloatArray(m); for (i in 1 until m) len[i] = len[i - 1] + hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]); val far = len[m - 1]; var k = 0; var g = 0
+        // the way itself, its corners rounded, every half metre
+        val step = 0.5f; val n = max(2, (far / step).toInt() + 1); var l = FloatArray(n * 2); run { var j = 0; for (i in 0 until n) { val q = far * i / (n - 1); while (j < m - 2 && len[j + 1] < q) j++; val f = ((q - len[j]) / max(1e-3f, len[j + 1] - len[j])).coerceIn(0f, 1f); l[i * 2] = way[j * 2] + (way[j * 2 + 2] - way[j * 2]) * f; l[i * 2 + 1] = way[j * 2 + 1] + (way[j * 2 + 3] - way[j * 2 + 1]) * f } }
+        repeat(3) { val b = l.copyOf(); for (i in 1 until n - 1) { val r = min(4, min(i, n - 1 - i)); var u = 0f; var v = 0f; for (q in -r..r) { u += b[(i + q) * 2]; v += b[(i + q) * 2 + 1] }; l[i * 2] = u / (2 * r + 1); l[i * 2 + 1] = v / (2 * r + 1) } }
+        // out of where it lies onto that line: it steers for a little ahead of it until it is on it and points along; the rest is the line
+        while (g++ < 240 && k < n - 8) {
+            var best = k; var bd = 9e9f; for (q in k until min(n, k + 24)) { val d = hypot(l[q * 2] - x, l[q * 2 + 1] - y); if (d < bd - 1e-3f) { bd = d; best = q } }; k = best; val t = min(n - 1, k + 6); val dir = atan2(l[t * 2 + 1] - l[k * 2 + 1], l[t * 2] - l[k * 2]); if (bd < 0.6f && abs(Pilot.wrap(dir - h)) < 0.3f) break
+            val tx = l[t * 2]; val ty = l[t * 2 + 1]; val off = Pilot.wrap(atan2(ty - y, tx - x) - h); val r = if (abs(off) > 0.9f) 1.3f /* almost on the spot, with the engine */ else 3.2f; h = Pilot.wrap(h + off.coerceIn(-step / r, step / r)); x += cos(h) * step; y += sin(h) * step; o.add(x); o.add(y) }
+        val ox = x - l[k * 2]; val oy = y - l[k * 2 + 1]; val soft = max(16f, hypot(ox, oy) * 8f); for (q in k + 1 until n) { val f = (1f - (q - k) / soft).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }; o.add(l[q * 2] + ox * f); o.add(l[q * 2 + 1] + oy * f) }
         return o.toFloatArray()
     }
     /** every boat is pulled by its bow along the line of the one before it, and swings in behind */

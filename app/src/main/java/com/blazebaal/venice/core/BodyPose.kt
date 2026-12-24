@@ -480,7 +480,7 @@ class BodyPose(val rig: BodyRig) {
         val goal = BodyRig.Shape(); val pre = BodyRig.Shape()
         var face = 0f; var faceAt = Grip.Face.EAR; val facePt = FloatArray(3); val faceAxis = FloatArray(3); val faceBack = FloatArray(3); val gb = FloatArray(3); val gp0 = FloatArray(3); val ga0 = FloatArray(3)   // held to the head
         val gp = FloatArray(3); val gr = FloatArray(9); val ga = FloatArray(3)    // the grip in the character's space: place, turn (unrolled), axis
-        var swivel = 0f; var swivelTo = 0f; var turn = 0f                      // the elbow round the shoulder-wrist line; the hand round the bar
+        var swivel = 0f; var swivelTo = 0f; var lookT = 0.6f; var turn = 0f                      // the elbow round the shoulder-wrist line; the hand round the bar
         var scan = true
         val last = FloatArray(9); var late = false; var roll = 0f              // the hand's turn last frame, and whether it is still on its way to where it should be
         val side = FloatArray(6); val sideNow = FloatArray(6)                  // where the elbow points
@@ -674,6 +674,8 @@ class BodyPose(val rig: BodyRig) {
                 for (i in -5..5) for (j in -m..m) { val c = strain(s, a, i * 0.25f, j * lim / 3f); if (c < best) { best = c; bs = i * 0.25f; bt = j * lim / 3f } }
                 a.swivelTo = bs; a.turn = bt
             }
+            // now and then all round again: it only slides downhill from where it is, and a hold that came in askew used to stay in a second-best place for good, the wrist bent and the gun with it
+            a.lookT -= dt; if (a.lookT <= 0f) { a.lookT = 0.4f; val c = strain(s, a, a.swivelTo, a.turn); var best = c; var bs = a.swivelTo; for (i in -5..5) { val q = strain(s, a, i * 0.25f, a.turn); if (q < best) { best = q; bs = i * 0.25f } }; if (best < c * 0.8f) a.swivelTo = bs }
             val g = 0.04f; val step = 5f * dt; val c0 = strain(s, a, a.swivelTo, a.turn)
             a.swivelTo = (a.swivelTo + newton(strain(s, a, a.swivelTo - g, a.turn), c0, strain(s, a, a.swivelTo + g, a.turn), g, step)).coerceIn(-1.5f, 1.5f)
             if (lim > 0f) a.turn = (a.turn + newton(strain(s, a, a.swivelTo, a.turn - g), strain(s, a, a.swivelTo, a.turn), strain(s, a, a.swivelTo, a.turn + g), g, step)).coerceIn(-lim, lim)
@@ -710,7 +712,7 @@ class BodyPose(val rig: BodyRig) {
         for (it in 0..3) {
             val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.0f).pow(2) + (w[1] / 0.50f).pow(2)))
             // the roll carries on from last frame's (half a turn either way is the same hand, not the same arm)
-            val ro = a.roll + M.wrap(w[2] - a.roll); val rl = ro.coerceIn(-1.75f, 1.75f)
+            val ro = (a.roll + M.wrap(w[2] - a.roll)).let { if (abs(it) > 1.75f && abs(M.wrap(w[2])) < abs(it) - 0.01f) M.wrap(w[2]) else it }; val rl = ro.coerceIn(-1.75f, 1.75f)
             if (out < 1.002f && abs(rl - w[2]) < 1e-3f) break
             bent = true; val f = w[0] / out; val d = w[1] / out; val cu = rig.curl[s]; val hf = rig.handFrame[s]
             M.turn(cu[0] * f + hf[3] * d, cu[1] * f + hf[4] * d, cu[2] * f + hf[5] * d, m2, 0)
@@ -940,7 +942,10 @@ class BodyPose(val rig: BodyRig) {
             if (jump) {
                 if (moved3) { rawT.copyInto(turn); rawHip.copyInto(hip) }
                 for (i in 0 until n) { for (a in 0..2) for (c in 0..2) mm[a * 3 + c] = lastT[i * 9 + a * 3] * turn[i * 9 + c * 3] + lastT[i * 9 + a * 3 + 1] * turn[i * 9 + c * 3 + 1] + lastT[i * 9 + a * 3 + 2] * turn[i * 9 + c * 3 + 2]; M.log(mm, 0, offT, i * 3) }
-                for (q in 0..1) offHip[q] = lastHip[q] - hip[q]; offHip[2] = lastHip[2] - (z / h + hip[2]); offK = 0f; lay(1f)
+                for (q in 0..1) offHip[q] = lastHip[q] - hip[q]; offHip[2] = lastHip[2] - (z / h + hip[2])
+                // legs that no recording moves stand on their own feet and get there by themselves: turned back they would go through the deck
+                if (cl < 0.3f && hadL < 0.3f) { offHip.fill(0f); for (j in rig.thigh + rig.calf + rig.foot + rig.toe) for (q in 0..2) offT[j * 3 + q] = 0f }
+                offK = 0f; lay(1f)
             }
         }
         turn.copyInto(lastT); lastHip[0] = hip[0]; lastHip[1] = hip[1]; lastHip[2] = z / h + hip[2]; hadClip = cclip; hadL = cl; hadB = cb
