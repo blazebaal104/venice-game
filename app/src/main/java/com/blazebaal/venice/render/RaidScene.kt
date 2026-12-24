@@ -1,0 +1,92 @@
+// What a robbery looks like (jobs/RaidRun, core/Raid): their boats with everybody in them, the patrols that come to help, the cases in the
+// water, the marks for the HUD. A boat is there with its lights and its people, or not at all. The guns and what flies are ArmedScene's.
+package com.blazebaal.venice.render
+
+import android.content.Context
+import android.opengl.GLES30.*
+import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
+import com.blazebaal.venice.jobs.PoliceRun
+import com.blazebaal.venice.jobs.RaidRun
+import kotlin.math.*
+
+class RaidScene(private val ctx: Context) {
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "raid-models").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private val made = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>(); @Volatile private var gen = 0
+    private val hulls = HashMap<String, HullModel?>(); private var outboard: Mesh? = null; private var crate: Mesh? = null; private var asked = false; private var bad = false; private var idle = 0f; private var time = 0f
+    private val xf = Mat4.HullTransform()
+    /** a boat in the picture: its frame, the frame of its mesh, how far */
+    private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; var on = false }
+    private val boats = ArrayList<Seen>()
+    /** somebody in the picture: whose, his body, how he moves */
+    private inner class One(val key: Long, val of: Raid.Man?, val at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; var used = true; var frame = at.m }
+    /** how many people of a robbery at once (the renderer's, by how the phone is doing) */ var room = 5
+    private val folk = LinkedHashMap<Long, One>()
+    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) outboard = Mesh(d) } }; readMeshFloats(ctx, "boats/police/crate.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) crate = Mesh(d) } } } }
+    private fun hull(mesh: String): HullModel? { if (mesh in hulls) return hulls[mesh]?.takeIf { it.mesh != null }; hulls[mesh] = null; val g = gen; worker.execute { try { HullModel.load(ctx, mesh)?.let { h -> MeshIndex.prepare(h.data); h.glass?.let { MeshIndex.prepare(it) }; made.add { if (g == gen) { h.upload(); hulls[mesh] = h } } } } catch (e: Throwable) { android.util.Log.e("Venice", "raid hull", e) } }; return null }
+    fun release() { if (!asked) return; gen++; made.clear(); hulls.values.forEach { it?.release() }; hulls.clear(); outboard?.release(); outboard = null; crate?.release(); crate = null; folk.values.forEach { it.body.release() }; folk.clear(); boats.clear(); asked = false }
+    fun lost() { gen++; made.clear(); hulls.clear(); outboard = null; crate = null; folk.values.forEach { it.body.dropContext() }; folk.clear(); boats.clear(); asked = false }
+
+    private val cal = java.util.Calendar.getInstance(); private val month = cal.get(java.util.Calendar.MONTH) + 1; private val looks = HashMap<Long, String>()
+    private fun look(seed: Int, police: Boolean) = looks.getOrPut(seed * 2L + (if (police) 1 else 0)) { val r = java.util.Random(seed * 131L + 5L); repeat(3) { r.nextInt() }; val l = Casting.look(r, police && r.nextFloat() < 0.35f, 24 + r.nextInt(24), if (police) Casting.Dress.CASUAL else if (r.nextBoolean()) Casting.Dress.WORKER else Casting.Dress.SPORT, month, com.blazebaal.venice.ui.Settings.simple); (if (police) JobRules.uniforms["polizia"]?.on(l) ?: l else l).encode() }
+
+    /** once a frame, before anything is drawn; [guns]: who draws the pistols */
+    fun update(dt: Float, camX: Float, camY: Float, guns: ArmedScene?) {
+        made.poll()?.invoke(); time += dt; val l = RaidRun.near(camX, camY, 460f); if (bad || l.isEmpty()) { boats.clear(); idle += dt; if (idle > 20f) release(); return }; idle = 0f; load()
+        boats.removeAll { s -> l.none { it === s.rd } || s.c.empty }
+        for (rd in l) for (c in rd.craft) { if (c.empty) continue; val s = boats.firstOrNull { it.c === c } ?: Seen(rd, c).also { boats.add(it) }; val b = c.boat; s.d = hypot(b.x - camX, b.y - camY)
+            xf.set(b.x, b.y, b.z + b.porpZ, b.heading, -(b.pitch + b.porpPitch), b.roll, 1f, 0f, s.m); s.turn += (rd.steer(c) * 1.7f - s.turn) * min(1f, dt * 7f)
+            if (c.police) { s.on = s.d < 420f; continue }
+            val h = hull(c.spec.mesh); if (h != null && s.model !== h) { s.model = h; val e = h.engines(1); s.helm = Helms.forBoat(c.spec.id, h.centre, e[0], e[2], h.engineScale(c.spec.maxHp / max(1, c.spec.engines))); s.helm?.seat?.copyInto(c.seat) }
+            s.on = h != null && s.d < 440f; xf.set(b.x, b.y, b.z + b.porpZ, b.heading, -(b.pitch + b.porpPitch), b.roll, 1f, h?.centre ?: 0f, s.hull) }
+        people(dt, guns)
+    }
+    /** who is near enough to be somebody: the nearest first, no more than the phone can carry; he stays himself as long as he is there */
+    private fun people(dt: Float, guns: ArmedScene?) {
+        for (o in folk.values) o.used = false; var room = this.room
+        for (s in boats.sortedBy { it.d }) { if (!s.on || s.d > 95f) continue; val c = s.c; val rd = s.rd
+            if (c.police) { val tow = rd.stage == Raid.Stage.TOW && c === rd.tug; if (RaidRun.filming && !tow && rd === RaidRun.raid) continue
+                for (i in 0..1) { if (room <= 0) break; if (s.d > 60f && i == 1 && !tow) break; room--; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); val aims = rd.stage <= Raid.Stage.STOPPED && c.shot < 5f; o.way.officer(dt, i == 0, if (i == 0) 0.55f else if (tow) -1.75f else -2.55f, if (i == 0) -0.42f else if (tow) 0.55f else 0.15f, 0.86f, 0.36f, if (i == 0) Pilot.wrap(c.aim - c.boat.heading) else if (tow) PI.toFloat() else Pilot.wrap(c.aim - c.boat.heading), aims, s.turn); o.body.update(s.m, o.way.act, dt); if (i == 1 && o.body.ready && !tow) hold(o, s, guns, aims) }
+                if (tow) { var k = 0; for (m in rd.men) if (m.does == Raid.Does.CUFFED && k < 2 && room > 0) { room--; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.frame = s.m; o.way.taken(dt, -2.95f, if (k == 0) 0.45f else -0.45f, 0.86f, 0.38f); o.body.update(s.m, o.way.act, dt); k++ } }
+                continue }
+            val b = c.boat; val men = rd.men.filter { it.craft == c.n && it.does != Raid.Does.GONE }; if (rd.stage >= Raid.Stage.TOW) continue
+            for (m in men) { if (room-- <= 0) break; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.frame = s.m; val p = rd.spot(m); val mate = men.firstOrNull { it !== m }?.let { rd.spot(it) }; val q = s.helm?.wheel
+                o.way.pose(dt, m.does, m.t, p[0], p[1], p[2], Pilot.wrap(m.yaw - b.heading), q, s.turn, if (mate == null) 0.6f else atan2(mate[1] - p[1], mate[0] - p[0])); o.body.update(s.m, o.way.act, dt); if (o.body.ready && (o.way.armed || o.way.drops)) hold(o, s, guns, m.does == Raid.Does.AIM) } }
+        val i = folk.entries.iterator(); while (i.hasNext()) { val o = i.next().value; if (!o.used) { o.body.release(); i.remove() } }
+    }
+    private fun one(key: Long, m: Raid.Man?, s: Seen, seed: Int, police: Boolean): One { val o = folk.getOrPut(key) { One(key, m, s).also { it.way = Fighter(seed); it.body.want(look(seed, police)) } }; o.used = true; return o }
+    private val at = FloatArray(3); private val dir = FloatArray(3)
+    private fun hold(o: One, s: Seen, guns: ArmedScene?, aims: Boolean) { val g = guns ?: return; val h = o.body.handR; val f = s.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; if (o.way.drops) { g.dropped(at, f[4] * 1.6f, f[5] * 1.6f); return }; val y = o.way.act.yaw; val t = if (aims) 0f else -0.55f; val c = cos(y) * cos(t); val n = sin(y) * cos(t); val z = sin(t); for (i in 0..2) dir[i] = f[i] * c + f[4 + i] * n + f[8 + i] * z; g.held(at, dir) }
+
+    // ---------------------------------------------------------------- drawing
+    private val pt = FloatArray(16)
+    private fun engine(m: FloatArray, x: Float, y: Float, z: Float, a: Float, k: Float) { val c = cos(a) * k; val s = sin(a) * k; for (i in 0..2) { pt[i] = m[i] * c + m[4 + i] * s; pt[4 + i] = -m[i] * s + m[4 + i] * c; pt[8 + i] = m[8 + i] * k; pt[12 + i] = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i] }; pt[3] = 0f; pt[7] = 0f; pt[11] = 0f; pt[15] = 1f }
+    /** the hulls and the cases, with the generic program; [patrol]: draws a launch at that frame, false when it can't (the traffic's stands in) */
+    fun draw(p: Program, reflection: Boolean, camX: Float, camY: Float, t: Float, amp: Float, visible: (Float, Float, Float) -> Boolean, patrol: (FloatArray, Float, Boolean) -> Boolean) {
+        if (boats.isEmpty()) return; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
+        for (s in boats) { val b = s.c.boat; if (!s.on || s.d > (if (reflection) 70f else 430f) || !visible(b.x, b.y, 7f)) continue
+            if (s.c.police) { if (!RaidRun.filming || s.c === s.rd.tug || s.rd !== RaidRun.raid) patrol(s.m, s.d, reflection); continue }
+            val h = s.model ?: continue; p.mat4("uModel", s.hull); h.mesh?.draw(); h.glassMesh?.draw(); val ob = outboard ?: continue; val sp = s.c.spec; val e = h.engines(sp.engines); val k = h.engineScale(sp.maxHp / max(1, sp.engines)); val a = if (s.c.burst >= 0f) 0.5f else -s.rd.steer(s.c) * 0.35f; var i = 0; while (i < e.size) { engine(s.hull, e[i], e[i + 1], e[i + 2], a, k); p.mat4("uModel", pt); ob.draw(); i += 3 } }
+        val cr = crate; if (cr != null && !reflection) { var last: Raid? = null; for (s in boats) { if (s.rd === last) continue; last = s.rd; for (c in s.rd.cases) { if (c.got || hypot(c.x - camX, c.y - camY) > 200f) continue; val z = Waves.height(c.x, c.y, t, amp) + (if (c.t < 0.45f) 0.9f - 4.5f * c.t * c.t else -0.10f); val a = c.n * 1.3f + c.t * 0.05f; val ro = 0.10f * sin(t * 1.4f + c.n); val cy = cos(a); val sy = sin(a); val q = cos(ro); val w = sin(ro)
+            pt[0] = cy; pt[1] = sy; pt[2] = 0f; pt[3] = 0f; pt[4] = -sy * q; pt[5] = cy * q; pt[6] = w; pt[7] = 0f; pt[8] = sy * w; pt[9] = -cy * w; pt[10] = q; pt[11] = 0f; pt[12] = c.x; pt[13] = c.y; pt[14] = z; pt[15] = 1f; p.mat4("uModel", pt); cr.draw() } } }
+    }
+    fun people(vp: FloatArray, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, w: Float, visible: (Float, Float, Float) -> Boolean) {
+        if (bad) return; try { for (o in folk.values) if (o.body.ready && visible(o.at.c.boat.x, o.at.c.boat.y, 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f) } catch (e: Throwable) { android.util.Log.e("Venice", "raid people", e); bad = true }
+        // the marks, for the HUD
+        val on = RaidRun.raid; val l = ArrayList<RaidRun.Mark>(4); if (on != null) for (s in boats) { val c = s.c; if (s.rd !== on || c.police || on.men.none { it.craft == c.n && !it.out }) continue; val x = c.boat.x; val y = c.boat.y; val z = 2.4f; val q = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; if (q < 1f) continue; val men = on.men.filter { it.craft == c.n && !it.out }
+            l.add(RaidRun.Mark((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / q * 0.5f + 0.5f, 0.5f - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / q * 0.5f, s.d, if (men.all { it.does == Raid.Does.HANDS }) 2 else if (c.burst >= 0f) 1 else 0, c.motor, abs(c.boat.surge) * 3.6f)) }; RaidRun.marks = l
+    }
+    /** theirs unless they hide; the blue lamps of the patrols by day too */
+    fun lights(n: NavLights, k: Float) {
+        for (s in boats) { if (!s.on) continue; val m = s.m; val c = s.c; fun glow(x: Float, y: Float, z: Float, r: Float, g: Float, b: Float, q: Float) = n.light(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], r, g, b, q)
+            if (c.police) { val t = (time * 1.9f + c.n * 0.37f) % 1f; val w = 0.75f + 0.55f * k; if (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f) glow(PoliceScene.BAR_X, 0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f) glow(PoliceScene.BAR_X, -0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (k > 0f) { glow(3.08f, 0.83f, 1.06f, k, 0.08f * k, 0.05f * k, 0.09f); glow(3.08f, -0.83f, 1.06f, 0.06f * k, 0.9f * k, 0.35f * k, 0.09f) } }
+            else if (k > 0f && !c.dark && c.burst < 0f) { val x = c.len * 0.40f; glow(x, 0.45f, 0.85f, k, 0.08f * k, 0.05f * k, 0.08f); glow(x, -0.45f, 0.85f, 0.06f * k, 0.9f * k, 0.35f * k, 0.08f); glow(-c.len * 0.40f, 0f, 1.15f, 0.9f * k, 0.85f * k, 0.7f * k, 0.08f) } }
+    }
+    /** the line from the patrol to the boat it tows: the patrol's frame, the bow it is made fast to */
+    inline fun rope(f: (FloatArray, Float, Float, Float) -> Unit) { for (s in tows()) f(s.first, s.second[0], s.second[1], s.second[2]) }
+    fun tows(): List<Pair<FloatArray, FloatArray>> { var o: ArrayList<Pair<FloatArray, FloatArray>>? = null; for (s in boats) if (s.rd.stage == Raid.Stage.TOW && s.c === s.rd.tug && s.on) { val p = s.rd.prize ?: continue; val q = boats.firstOrNull { it.c === p } ?: continue; if (o == null) o = ArrayList(1); val x = p.len * 0.45f; o.add(s.m to FloatArray(3) { q.m[it] * x + q.m[8 + it] * 0.72f + q.m[12 + it] }) }; return o ?: emptyList() }
+    /** engines that smoke: x, y, z, their speed */
+    inline fun smokes(f: (Float, Float, Float, Float, Float) -> Unit) { for (rd in RaidRun.near(0f, 0f, 1e9f)) for (c in rd.craft) if (!c.police && !c.empty && c.motor < 0.6f && rd.stage < Raid.Stage.TOW) { val q = rd.motorAt(c); f(q[0], q[1], q[2] + 0.4f, cos(c.boat.heading) * c.boat.surge, sin(c.boat.heading) * c.boat.surge) } }
+    /** poses for the wakes and the spray: x, y, heading, -, speed, 0 people */
+    fun poses(f: (Int, Raid.Craft) -> Unit) { for (s in boats) if (s.on) f(990100 + (s.rd.id % 50) * 10 + s.c.n, s.c) }
+}
