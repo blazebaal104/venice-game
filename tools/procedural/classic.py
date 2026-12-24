@@ -517,17 +517,18 @@ def open_plastic(h, lod, sole, fdeck, bench_x, side_seats=False, rails=True, she
         q = h.pt(-0.86, 1, s, -0.08, 0.036); cleat(m, *q)
         a, b = h.pt(-0.5, 1, s, -0.09, 0.036), h.pt(-0.28, 1, s, -0.09, 0.036); m.tube([a, add(a, (0.03, 0, 0.05)), add(b, (-0.03, 0, 0.05)), b], 0.011, INOX, segs=5)
         q = h.pt(-1, 0.75, s, -0.22); m.cyl((q[0] - 0.012, q[1], 0.16), (q[0], q[1], 0.16), 0.025, INOX, segs=7)
+    if bench_x + h.L / 2 < 0.7: return m                              # (no room for the petrol tank behind the bench: it is in the locker)
     soft(m, (-h.L / 2 + 0.24, 0.42, sole + 0.12), (0.13, 0.19, 0.11), col(0.72, 0.1, 0.06, 0.4), r=0.03); m.cyl((-h.L / 2 + 0.24, 0.42, sole + 0.23), (-h.L / 2 + 0.24, 0.42, sole + 0.26), 0.03, BLACK, segs=7)     # the petrol tank
     m.tube([(-h.L / 2 + 0.24, 0.42, sole + 0.25), (-h.L / 2 + 0.2, 0.25, sole + 0.2), (-h.L / 2 + 0.06, 0.1, h.D - 0.03)], 0.01, BLACK, segs=4)
     return m
 
 def barchino(lod=False):
     h = Fair(5.3, 1.95, 0.62, 0.22, 'v', ('point', 'transom'), (0.24, 0.04), sw=0.86, fine=2.4, pe=0.68, fore=(0.55, 2.0))
-    return open_plastic(h, lod, 0.12, 0.5, -1.46), h
+    return open_plastic(h, lod, 0.12, 0.5, -2.14), h
 
 def lancia(lod=False):
     h = Fair(6.6, 2.1, 0.5, 0.26, 'v', ('point', 'transom'), (0.24, 0.03), sw=0.86, fine=2.4, pe=0.68, fore=(0.56, 2.0))
-    return open_plastic(h, lod, 0.12, 0.6, -1.75, side_seats=True, stripe=(-0.19, -0.1)), h
+    return open_plastic(h, lod, 0.12, 0.6, -2.35, side_seats=True, stripe=(-0.19, -0.1)), h
 
 def rib(lod=False):
     h = Fair(5.8, 2.0, 0.42, 0.25, 'v', ('point', 'transom'), (0.2, 0.0), sw=0.88, fine=2.5, pe=0.62, fore=(0.5, 1.8))

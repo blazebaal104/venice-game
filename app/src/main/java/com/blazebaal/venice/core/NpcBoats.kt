@@ -32,7 +32,7 @@ object NpcBoats {
         "gondola" to floatArrayOf(-0.9f, 0.05f, 0.36f, 0.28f, 0.31f, 0.31f), "sandolo" to floatArrayOf(-0.17f, 0.2f, 0.26f, 1.13f, 0f, 0.26f),
         "sciopon" to floatArrayOf(0.81f, 0f, 0.21f, 0.81f, 0f, 0.21f), "puparin" to floatArrayOf(-0.21f, 0.2f, 0.26f, 1.5f, 0f, 0.26f),
         "caorlina" to floatArrayOf(-0.24f, 0.3f, 0.34f, 1.7f, -0.3f, 0.34f), "topa" to floatArrayOf(1.14f, 0.4f, 0.43f, 1.14f, -0.4f, 0.43f),
-        "barchino" to floatArrayOf(-1.44f, 0.3f, 0.53f, -1.44f, -0.3f, 0.53f), "lancia" to floatArrayOf(-1.73f, 0.35f, 0.53f, -1.73f, -0.35f, 0.53f),
+        "barchino" to floatArrayOf(-2.12f, 0.3f, 0.53f, -2.12f, -0.3f, 0.53f), "lancia" to floatArrayOf(-2.33f, 0.35f, 0.53f, -2.33f, -0.35f, 0.53f),
         "rib" to floatArrayOf(-1.76f, 0.3f, 0.53f, -1.76f, -0.3f, 0.53f), "cruiser" to floatArrayOf(-1.3f, 0.52f, 0.93f, -2.83f, 0f, 0.53f),
         "motoscafo" to floatArrayOf(-4.15f, 0.35f, 0.84f, -4.15f, -0.35f, 0.84f), "bragozzo" to floatArrayOf(0.1f, 0.25f, 0.35f, 0.1f, -0.25f, 0.35f))
 

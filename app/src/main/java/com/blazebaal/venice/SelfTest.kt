@@ -51,6 +51,7 @@ object SelfTest {
 
     /** one step: `run` is called every frame and returns true when done; `limit` in simulated seconds */
     private class Step(val name: String, val limit: Float, val enter: () -> Unit = {}, val run: () -> Boolean)
+    /** the boats tied up, for their pictures */ @Volatile var boats: com.blazebaal.venice.render.MooredBoats? = null
     /** the city's boats, for their own test */ @Volatile var traffic: com.blazebaal.venice.core.NpcRunner? = null
     private lateinit var boat: Boat; private lateinit var world: WorldMap
     private var steps: List<Step> = emptyList()
@@ -277,6 +278,12 @@ object SelfTest {
         val l = ArrayList<Step>(); var n = 0; var k = 0
         for ((i, q) in listOf(45.43805 to 12.33560, 45.43300 to 12.33900, 45.43090 to 12.32700, 45.44200 to 12.32500).withIndex()) l += Step("traffico-$i", 60f, { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; Settings.showFps = true; n = 0; val a = at(q.first, q.second); val w = water(a[0], a[1]); go(w[0], w[1], 0.6f + i) }) {
             if (n < 3 && t > 7f + n * 5f) { shot("traffico-$i-$n"); n++; val r = traffic; Log.i(TAG, "TRAFFIC $i: ${r?.boxes()?.size} within 150 m, ${r?.minding} minded, step %.2f ms".format(r?.costMs ?: 0f)) }; n == 3 && t > 18.5f }
+        // every classic boat (tools/procedural/classic.py), three at a time in open water
+        val kinds = listOf("gondola", "sandolo", "topa", "barchino", "lancia", "rib", "motoscafo", "cruiser", "bragozzo", "barge", "caorlina", "puparin", "passera", "dinghy", "sciopon")
+        for (g in 0 until 5) l += Step("barche-$g", 60f, { n = 0; val (bx, by) = at(45.42650, 12.35200); go(bx, by, 0f)
+            boats?.let { mb -> mb.parade = (0 until 3).map { j -> val id = mb.catalog.variants.first { v -> v.base == kinds[g * 3 + j] && v.model == v.base && !v.covered }.id
+                floatArrayOf(bx + 11f + (j % 2) * 3f, by + (j - 1) * 9f, 2.2f, id.toFloat()) } } }) {
+            if (n < 2 && t > 9f + n * 3f) { shot("barche-$g-$n"); n++ }; if (n == 2) boats?.parade = emptyList(); n == 2 }
         // across the way of the nearest boat that goes
         l += Step("traffico-incontro", 90f, { n = 0; k = 0 }) {
             val r = traffic; if (n == 0 && t > 1f) { val b = r?.ahead(boat.x, boat.y, 14f); if (b != null) { go(b[0], b[1], b[2] + 1.57f); n = 1 } else if (t > 40f) { problem("no boat goes anywhere near"); n = 9 } }

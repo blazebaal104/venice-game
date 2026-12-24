@@ -315,6 +315,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** the tiles around (x, y): placements computed once per tile; near-list and collision boxes refreshed */
     private var lastX = Float.NaN; private var lastY = Float.NaN; private var lastNs = 0L
     /** other places whose boats stay placed (the city's cameras): x, y */ var keep: List<FloatArray> = emptyList()
+    /** boats laid out by the self test (x, y, heading, variant) */ @Volatile var parade: List<FloatArray> = emptyList()
     fun update(x: Float, y: Float, radius: Float) {
         if (catalog.variants.isEmpty()) return
         // the lists only need refreshing when the camera has moved a little (no garbage every frame)
@@ -340,6 +341,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         near.clear()
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
+        for (b in parade) near.add(b)
         val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep) { onDuty = duty; kept = Station.keep; atStations = Station.moored(catalog, duty) }
         atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind

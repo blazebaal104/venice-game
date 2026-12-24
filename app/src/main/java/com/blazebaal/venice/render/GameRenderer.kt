@@ -296,7 +296,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the routes today's timetable needs: baked into the app, or planned here once (in the background, the loading
         // screen waits for them in bootFrame) - never while playing
         ROUTES to {},
-        "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) } } },
+        "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) }; SelfTest.boats = it } },
         "Le barche in giro" to {
             // people going about their day by boat (core/Traffic: the same boats for everybody), on the moored boats' hulls
             val mb = moored
