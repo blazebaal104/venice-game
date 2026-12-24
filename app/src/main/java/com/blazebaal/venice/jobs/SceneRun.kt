@@ -33,7 +33,7 @@ object SceneRun {
     private fun spots(p: CallPoint): List<FloatArray>? = synchronized(ground) { ground.getOrPut(p) { world?.let { SceneGround.find(it, p) } } }
     /** how practised you are, 0..1 */ private fun skill() = min(1f, JobStats.of("polizia").tasks / 60f)
     private fun setup(w: WorldMap, c: Context) {
-        if (director != null) return; val l = JobPoints.points ?: return; world = w; ctx = c; pts = l.filter { it.name.isNotBlank() }
+        if (director != null) return; val l = JobPoints.points ?: return; world = w; ctx = c; pts = SceneGround.places(l)
         val d = SceneDirector(pts, ::spots, java.util.Random(System.nanoTime())); c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("police_stories", "")!!.split(' ').forEach { val q = it.split(':'); if (q.size == 2) d.told[q[0]] = q[1].toIntOrNull() ?: 0 }
         director = d; PatrolRadio.scenes = { x, y, night -> try { d.next(x, y, night, officers(), skill())?.also { add(it, Others.me) } } catch (e: Throwable) { android.util.Log.e("Venice", "scene", e); null } }
         if (!wired) { wired = true

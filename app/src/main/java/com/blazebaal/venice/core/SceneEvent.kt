@@ -164,7 +164,15 @@ object Said {
 
 /** where people can stand near a mooring point: on the quay or the pontoon by its edge, out of every wall */
 object SceneGround {
-    /** where a police launch can't get to */ private val CUT = setOf<String>()
+    /** where something can happen: every quay one can moor at, called after the stop near it when all it has is the name of its part of the city; never a stop's own
+     *  pontoon (the vaporetti come and go there, and would stand before everything) nor the cemetery, nor where a launch doesn't get to */
+    fun places(all: List<CallPoint>): List<CallPoint> { val stops = all.filter { it.kind == 1 }; return all.filter { p -> p.kind == 0 && "imitero" !in p.name && p.name != "San Michele" && CUT.none { hypot(it[0] - p.x, it[1] - p.y) < 3f } }.mapNotNull { p ->
+        if (p.name !in PARTS && p.name !in WATERS) return@mapNotNull p; val n = stops.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < 240f }
+        val t = n?.let { called(it.name) } ?: if (p.name in WATERS) return@mapNotNull null else p.name; CallPoint(p.x, p.y, p.nx, p.ny, 0, t) } }
+    private fun called(n: String): String { var t = n.replace(Regex(" \\(.*"), "").replace(" - Danieli", "").replace(" - Jolanda", "").replace(Regex(" (SX|DX|[A-G]|B1)$"), "").replace("F.te", "Fondamente").replace("D'oro", "d'Oro"); if (t.startsWith("Piazzale Roma")) t = "Piazzale Roma"; if (t.startsWith("San Marco")) t = "San Marco"; return t.trim() }
+    private val PARTS = setOf("Castello", "Dorsoduro", "Giudecca", "Cannaregio", "Santa Croce", "San Polo", "San Marco"); private val WATERS = setOf("Laguna di Venezia", "Canale Della Giudecca", "Bacino Di San Marco", "Canal Grande")
+    /** quays a launch has no way to (SceneTests says which) */
+    private val CUT = listOf(floatArrayOf(1020.0f, -306.8f), floatArrayOf(-985.7f, -1172.1f), floatArrayOf(-1923.3f, -828.9f), floatArrayOf(-2400.5f, -869.2f), floatArrayOf(-765.7f, -579.0f), floatArrayOf(1889.4f, 465.1f), floatArrayOf(-851.1f, -1048.3f), floatArrayOf(-1562.7f, 1526.7f), floatArrayOf(1129.9f, -378.7f), floatArrayOf(-2610.3f, 1070.6f), floatArrayOf(-847.4f, -1174.1f), floatArrayOf(-2878.4f, 539.0f), floatArrayOf(-906.3f, 961.7f), floatArrayOf(1610.3f, -862.3f), floatArrayOf(-2241.6f, -276.0f), floatArrayOf(-786.2f, -979.2f), floatArrayOf(1527.3f, -53.5f), floatArrayOf(-125.1f, -96.4f), floatArrayOf(-487.0f, -1197.7f), floatArrayOf(1158.1f, 406.1f), floatArrayOf(357.4f, -846.1f), floatArrayOf(-4.6f, -64.1f), floatArrayOf(-867.9f, -114.2f), floatArrayOf(1342.7f, 350.9f), floatArrayOf(484.3f, -26.6f), floatArrayOf(1493.0f, 302.1f))
     private fun walled(w: WorldMap, x: Float, y: Float): Boolean { val (tx, ty) = w.tileCoords(x, y); val t = w.tile(tx, ty) ?: return false; val px = x - t.ox; val py = y - t.oy
         for (b in t.buildings) { var o = 0; for (n in b.ringSizes) { var inn = false; var j = n - 1; var near = false
             for (i in 0 until n) { val xi = b.xy[(o + i) * 2]; val yi = b.xy[(o + i) * 2 + 1]; val xj = b.xy[(o + j) * 2]; val yj = b.xy[(o + j) * 2 + 1]; if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inn = !inn
@@ -174,10 +182,8 @@ object SceneGround {
     private fun free(w: WorldMap, x: Float, y: Float): Boolean { for (q in arrayOf(0f to 0f, 0.38f to 0f, -0.38f to 0f, 0f to 0.38f, 0f to -0.38f)) if (floor(x + q.first, y + q.second).isNaN()) return false; return !walled(w, x, y) }
     /** at least [least] places, the best first: spread out, near the edge, facing the middle of them all with a turn to the water; null: no room for anybody here */
     fun find(w: WorldMap, p: CallPoint, least: Int = 7): List<FloatArray>? {
-        val nx = p.nx; val ny = p.ny; if (abs(nx) + abs(ny) < 0.5f || p.name in CUT) return null; val tx = -ny; val ty = nx; val l = ArrayList<FloatArray>()
-        // on a stop's pontoon only the strip before its cabin, or the glass would hide them
-        val stage = p.half > 0f; val end = if (stage) min(6.4f, p.half - 0.7f) else 6.4f
-        for (d in if (stage) floatArrayOf(0.5f, 1.05f) else floatArrayOf(0.9f, 1.75f, 2.6f)) { var s = 0f; while (s < end) { for (q in if (s == 0f) floatArrayOf(0f) else floatArrayOf(s, -s)) { val o = q + (if (d == 1.75f || d == 1.05f) 0.55f else 0f); val x = p.x - nx * d + tx * o; val y = p.y - ny * d + ty * o; if (free(w, x, y)) l.add(floatArrayOf(x, y, floor(x, y), 0f, hypot(o, d * 0.8f))) }; s += 1.15f } }
+        val nx = p.nx; val ny = p.ny; if (abs(nx) + abs(ny) < 0.5f) return null; val tx = -ny; val ty = nx; val l = ArrayList<FloatArray>()
+        for (d in floatArrayOf(0.9f, 1.75f, 2.6f)) { var s = 0f; while (s < 6.4f) { for (q in if (s == 0f) floatArrayOf(0f) else floatArrayOf(s, -s)) { val o = q + (if (d == 1.75f) 0.55f else 0f); val x = p.x - nx * d + tx * o; val y = p.y - ny * d + ty * o; if (free(w, x, y)) l.add(floatArrayOf(x, y, floor(x, y), 0f, hypot(o, d * 0.8f))) }; s += 1.15f } }
         if (l.size < least) return null; l.sortBy { it[4] }; val few = l.take(12); val r = Random((p.x * 13f + p.y * 7f).toLong()); val out = few.shuffled(r).sortedBy { (it[4] / 2.4f).toInt() }
         val mx = out.take(6).sumOf { it[0].toDouble() }.toFloat() / 6f + nx * 1.6f; val my = out.take(6).sumOf { it[1].toDouble() }.toFloat() / 6f + ny * 1.6f
         for (q in out) q[3] = atan2(my - q[1], mx - q[0]) + (r.nextFloat() - 0.5f) * 0.5f; return out

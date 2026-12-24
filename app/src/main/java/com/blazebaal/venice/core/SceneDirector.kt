@@ -12,7 +12,7 @@ class SceneDirector(private val points: List<CallPoint>, private val spots: (Cal
     /** near enough to [x], [y] to go there by boat, not on top of you; [skill] 0..1: how practised the officers are: more goes otherwise than it looks */
     fun next(x: Float, y: Float, night: Boolean, officers: Int, skill: Float, only: SceneKind? = null): SceneEvent? {
         val k0 = only ?: kind(night, officers); var saga: Saga? = null; var ch = 0
-        if (only == null && n > 0 && n % 4 == 0) Saga.ALL.filter { (told[it.id] ?: 0) < it.chapters.size }.sortedByDescending { told[it.id] ?: 0 }.firstOrNull()?.let { saga = it; ch = told[it.id] ?: 0 }
+        if (only == null && n > 0 && n % 4 == 0) Saga.ALL.filter { val q = told[it.id] ?: 0; q < it.chapters.size && it.chapters[q].kind != kinds.lastOrNull() }.sortedByDescending { told[it.id] ?: 0 }.firstOrNull()?.let { saga = it; ch = told[it.id] ?: 0 }
         val k = saga?.chapters?.get(ch)?.kind ?: k0
         val near = points.filter { it.name.isNotBlank() && it.name !in places && hypot(it.cx - x, it.cy - y) in 220f..1900f }.shuffled(r).ifEmpty { points.filter { it.name.isNotBlank() && hypot(it.cx - x, it.cy - y) in 120f..4000f }.shuffled(r) }
         for (p in near.take(40)) { val s = spots(p) ?: continue; if (s.size < 7) continue
