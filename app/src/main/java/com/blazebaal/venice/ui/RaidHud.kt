@@ -61,7 +61,7 @@ class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
     /** true: the touch was for this */
     fun down(x: Float, y: Float, b: PoliceBoxes): Boolean {
         card?.let { r -> if (yes(r).contains(x, y)) { RaidRun.tapAnswer = 1; return true }; if (no(r).contains(x, y)) { RaidRun.tapAnswer = 2; return true }; return r.contains(x, y) }
-        if (!RaidRun.busy) return false; if (RaidRun.still) return true; mate?.let { if (it.contains(x, y)) { RaidRun.tapMate = true; return true } }; act?.let { if (it.contains(x, y)) { if (RaidRun.canHelp.isNotEmpty()) RaidRun.tapHelp = true else RaidRun.tapCuff = true; return true } }
+        if (!RaidRun.busy) return false; if (RaidRun.down || RaidRun.scene >= 0f || RaidRun.taking) return true; mate?.let { if (it.contains(x, y)) { RaidRun.tapMate = true; return true } }; act?.let { if (it.contains(x, y)) { if (RaidRun.canHelp.isNotEmpty()) RaidRun.tapHelp = true else RaidRun.tapCuff = true; return true } }
         if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true }; if (rf(b.scan).contains(x, y)) { RaidRun.tapLeave = true; return true }
         return armed.takes && armed.down(x, y)
     }
