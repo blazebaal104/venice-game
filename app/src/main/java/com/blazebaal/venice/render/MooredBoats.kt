@@ -432,7 +432,6 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val folk = if (reflection) 180f else 180f * min(zoom, 2.4f)
             val fid = if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1
             if (under && b.size > 6 && d < folk && fid !in bodied) {
-                val who = if (fid in 0 until 990000) com.blazebaal.venice.jobs.NpcPeople.of(fid, v.hp.toInt(), v.len) else null
                 glUniform1f(ditherLoc, 0f)
                 glUniform1f(fadeLoc, folk); lastFade = folk
                 val nr = b[5].toInt()
@@ -440,7 +439,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                     val o = 6 + k * NpcBoats.RIDER_F
                     if (o + NpcBoats.RIDER_F > b.size) break
                     val mesh = meshSoon(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
-                    val own = who?.let { com.blazebaal.venice.jobs.NpcPeople.paint(fid, it, k) }
+                    val own = if (fid in 0 until 990000) personPaint?.invoke(fid, k, v) else null
                     for (j in 0 until 4) {
                         val c = own?.get(j) ?: b[o + 5 + j].toInt(); val q = j * 4
                         paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
@@ -463,6 +462,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
     private var trafficIdsNow: List<Int> = emptyList()
     /** the traffic's boats whose people have real bodies just now (render/NearFolk) */ var bodied: Set<Int> = emptySet()
+    /** the colours of person k aboard boat number id (jobs/NpcPeople): the same somebody from far and near */ var personPaint: ((Int, Int, BoatCatalog.Variant) -> IntArray?)? = null
     /** the frame of a boat of the traffic, as it is drawn: heave, trim and all */
     fun frameOf(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float, out: FloatArray) { pose(b, v, time, amp); model.copyInto(out) }
 
@@ -541,5 +541,5 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         model[12] = x; model[13] = y; model[14] = z; model[15] = 1f
     }
 
-    companion object { const val MAX_KITS = 64; /** how far the hulls of the traffic are drawn: no light of a boat is shown further away than that */ val SEEN_M get() = if (com.blazebaal.venice.ui.Settings.simple) 245f else 410f }
+    companion object { const val MAX_KITS = 64; /** how far the hulls of the traffic are drawn (set by the renderer): no light of a boat is shown further away than that */ var SEEN_M = 410f }
 }

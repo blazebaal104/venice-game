@@ -85,13 +85,14 @@ object RaidRun {
     private fun alert(dt: Float, q: Raids, boat: Boat) {
         val o = q.offers.lastOrNull(); val free = q.mine == null && scene < 0f
         if (o == null || !free) { offer = null; offerT = 0f; tapAnswer = 0; if (o != null && !free) return; return }
-        if (o.id != told) { told = o.id; offerT = 0f; val i = o.inc!!; val d = hypot(i.x - boat.x, i.y - boat.y); Audio.event(Audio.EV_SIREN, 0.7f, boat.x, boat.y); Audio.event(Audio.EV_RADIO, 1f); PoliceRun.onAir(PatrolRadio.ROOM, "Centrale a tutte le pattuglie: rapina in corso, ${i.place}. Uomini in fuga in barca, a ${meters(d)} da voi.") }
+        if (o.id != told) { told = o.id; offerT = 0f; val i = o.inc!!; val d = hypot(i.x - boat.x, i.y - boat.y); Audio.event(Audio.EV_SIREN, 0.7f, boat.x, boat.y); Audio.event(Audio.EV_RADIO, 1f); PoliceRun.onAir(PatrolRadio.ROOM, "Centrale a tutte le pattuglie: rapina in corso, ${i.place}. Uomini in fuga in barca, a ${meters(d)} da voi.", words = false) }
         if (CrewRun.riding && o.officers.any { it != Wire.me && Wire.of(it)?.seat == CrewRun.driverSeat }) { q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; return }      // your boat is going: so are you
         offer = o; offerT += dt; beepT -= dt; if (beepT <= 0f && offerT < 8f) { beepT = 1.6f; Audio.event(Audio.EV_BEEP, 0.7f) }
         val t = tapAnswer; tapAnswer = 0
         if (t == 1) { if (PoliceRun.run != null || PoliceRun.mission != null) PoliceRun.clear(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
         else if (t == 2 || offerT > OFFER_S && PoliceRun.run == null) { q.refuse(o); offer = null }
     }
+    /** the boat your searchlight keeps on, by its key (jobs/PoliceRun.search) */ val lit: Boat? get() { val b = me ?: return null; val rd = raid ?: return null; if (!PoliceRun.search || scene >= 0f || rd.stage >= Raid.Stage.CUSTODY) return null; return rd.craft.filter { !it.police && !it.empty }.minByOrNull { hypot(it.boat.x - b.x, it.boat.y - b.y) }?.boat?.takeIf { hypot(it.x - b.x, it.y - b.y) < 170f } }
     fun meters(d: Float) = if (d < 950f) "${(d / 50f).roundToInt() * 50} metri" else String.format(java.util.Locale.ITALY, "%.1f chilometri", d / 1000f)
 
     // ---- what the phone that runs it owes the others: the ways of the boats, the patrols that come

@@ -99,11 +99,12 @@ class PoliceScene(private val ctx: Context) {
     private fun aim(p: Pursuit?, dt: Float) {
         if (!have) { lampOn = false; return }
         val live = p != null && PoliceRun.run != null && p.phase <= Pursuit.Phase.CHECK; val hunt = PoliceRun.run == null && PoliceRun.searching
-        lampOn = com.blazebaal.venice.ui.Controls.lightsOn || hunt || live && p!!.lamp && p.phase >= Pursuit.Phase.ORDER && p.dist < 160f
+        val rb = if (PoliceRun.run == null) com.blazebaal.venice.jobs.RaidRun.lit else null
+        lampOn = com.blazebaal.venice.ui.Controls.lightsOn || hunt || rb != null || live && p!!.lamp && p.phase >= Pursuit.Phase.ORDER && p.dist < 160f
         val m = at(me, LAMP[0], LAMP[1], LAMP[2] + 0.085f); val ax = m[12]; val ay = m[13]; val az = m[14]; val head = atan2(me[1], me[0])
         val who = if (hunt) PoliceRun.mission?.swimmers?.filter { !it.aboard }?.minByOrNull { hypot(it.x - ax, it.y - ay) }?.takeIf { hypot(it.x - ax, it.y - ay) < 48f } else null
         val seen = live && p!!.phase >= Pursuit.Phase.SPOT && p.dist < 160f
-        val tx = if (seen) p!!.boat.x else who?.x ?: Float.NaN; val ty = if (seen) p!!.boat.y else who?.y ?: Float.NaN
+        val tx = if (rb != null) rb.x else if (seen) p!!.boat.x else who?.x ?: Float.NaN; val ty = if (rb != null) rb.y else if (seen) p!!.boat.y else who?.y ?: Float.NaN
         val yaw: Float; val far: Float
         if (!tx.isNaN()) { yaw = Pilot.wrap(atan2(ty - ay, tx - ax) - head); far = max(4f, hypot(tx - ax, ty - ay)) }
         else { yaw = if (hunt) 0.75f * sin(time * 0.6f) else -wheel.coerceIn(-2.5f, 2.5f) * 0.10f; far = if (hunt) 42f else 55f }

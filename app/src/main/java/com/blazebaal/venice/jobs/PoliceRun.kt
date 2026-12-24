@@ -419,7 +419,7 @@ object PoliceRun {
         val near = radio?.patrols?.sortedBy { hypot(it.x - x, it.y - y) }?.getOrNull(i)?.takeIf { hypot(it.x - x, it.y - y) in 110f..330f && !Pilot.sees(run?.world ?: return@takeIf false, x, y, it.x, it.y) }?.let { floatArrayOf(it.x, it.y, it.h) }; val w = run?.world ?: return done(null); val seed = shift + i * 7L
         placed = (placed ?: emptyList()) + ((exec.submit<FloatArray?> { near ?: RaidRun.place(w, x, y, listOf(floatArrayOf(x, y)), java.util.Random(seed)) ?: Pursuit.place(w, x, y, java.util.Random(seed)) { a, b, c, d -> fit(a, b, c, d, w) } }) to done)
     }
-    fun onAir(who: String, t: String) { if (radioOn) { speak(who, t, null); line = null; Events.post(t, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) deskName else who, cooldownMs = 0, life = 2400L + t.length * 40L, speech = true) } }
+    fun onAir(who: String, t: String, words: Boolean = true) { if (radioOn) { speak(who, t, null); line = null; if (words) Events.post(t, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) deskName else who, cooldownMs = 0, life = 2400L + t.length * 40L, speech = true) } }
     /** the boat put somewhere else (x, y, heading, speed) under a black screen, taken by the renderer; a buzz of the phone (1 your shot, 2 a hit on you) */
     @Volatile var moved: FloatArray? = null; @Volatile var buzz = 0
     fun replace(p: Pursuit) { gone = null; result = null; run = p; asked = p; wpT = 0f; tile = Int.MIN_VALUE; way = null; wayFor = null }
