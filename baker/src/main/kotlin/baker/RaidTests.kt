@@ -11,7 +11,7 @@ private class Beat(val world: WorldMap, val seed: Long, val phones: Int, val cut
     var now = 0.0; val room = PostRoom({ now }, 77); val rnd = Random(seed); var seats = 0; val all = ArrayList<Phone>()
     val points = ArrayList<FloatArray>()
     inner class Phone(val n: Int, secret: Long) {
-        val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; var dead = false
+        val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; var dead = false; /** a phone call: still on the line, but nobody plays */ var still = false
         val raids = Raids(world, post) { now }; var paid = 0; val cop = Raid.Cop(post.me); val trail = ArrayDeque<FloatArray>(); var fire = 1f; var bosses = 0; var wasBoss = false; val planner = RoutePlanner(world); val outs = ArrayList<Raid.Ev>()
         fun open() { id = ++seats; val mine = id; up.clear(); down.clear(); post.linked { b -> if (id == mine) up.addLast(late(up) to b) }; room.join(id, post.secret, post.epoch, post.heard) { b -> if (id == mine) down.addLast(late(down) to b) } }
         fun cut(ms: Double) { if (id == 0) return; room.leave(id); id = 0; post.linked(null); up.clear(); back = now + ms }
@@ -36,7 +36,7 @@ private class Beat(val world: WorldMap, val seed: Long, val phones: Int, val cut
     fun step() { now += 33.0
         for (p in all) { if (p.gone) continue; if (p.id == 0 && now >= p.back) p.open(); if (p.id != 0 && rnd.nextDouble() < cuts) p.cut(300 + rnd.nextDouble() * 4000)
             if (p.id != 0) { while (p.up.isNotEmpty() && p.up.first().first <= now) room.message(p.id, p.up.removeFirst().second); while (p.down.isNotEmpty() && p.down.first().first <= now) p.post.receive(p.down.removeFirst().second) }
-            p.post.pump(); p.play(0.033f) }
+            if (p.still) continue; p.post.pump(); p.play(0.033f) }
         room.tick() }
 }
 
@@ -63,6 +63,20 @@ fun raidTests(world: WorldMap, points: List<CallPoint>, test: (String, () -> Str
             if (rs[0]!!.men.any { it.does != Raid.Does.GONE }) need(on.any { it.paid == 1 }) { "$seed: nobody paid" }; hand += b.all.sumOf { it.bosses } - 1; shots += on[0].outs.count { it is Raid.Ev.Shot }; men.add(rs[0]!!.men.size); need(rs[0]!!.craft.count { !it.police } >= 2) { "$seed: too few boats" } }
         "men $men, handed over $hand times, $shots shots heard, seen on average ${"%.1f".format(sum / max(1, cnt))} m, at most ${far.toInt()} m from where the boss had them"
     }
+}
+
+fun callTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: a phone call on the phone that runs it: another goes on within five seconds, and when he is back there is one still, and the same end") {
+    val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var worst = 0f; var calls = 0; var two = 0
+    for (seed in 1L..6L) { val b = Beat(world, seed + 90, 3, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed).nextInt(quays.size)]; repeat(3) { b.Phone(it, seed * 700 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }
+        while (b.all.any { !it.post.ready }) b.step(); b.all[0].raids.report(7, q.name, q.cx, q.cy, seed.toInt()); var k = 0; while (k++ < 200 && b.all.any { it.raids.offers.isEmpty() }) b.step(); for (p in b.all) p.raids.answer(p.raids.offers[0])
+        fun awake() = b.all.filter { !it.still }
+        fun boss() = awake().firstOrNull { it.raids.cases.any { c -> c.boss } }
+        k = 0; while (k++ < 3000 && (boss()?.raids?.cases?.get(0)?.raid?.stage ?: Raid.Stage.LOADING) < Raid.Stage.CHASE) b.step(); repeat(150) { b.step() }
+        val old = boss(); need(old != null) { "$seed: nobody runs it" }; if (old!!.raids.cases[0].raid!!.stage >= Raid.Stage.CUSTODY) continue; old.still = true; calls++; var i = 0; while (i < 600 && boss() == null) { b.step(); i++ }
+        need(i < 30 * 5.2f) { "$seed: ${i / 30f} s without anybody" }; worst = max(worst, i / 30f); repeat(240) { b.step() }; old.still = false; repeat(60) { b.step() }
+        i = 0; while (i < 30 * 900 && b.all.any { it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step(); i++; if (b.all.count { it.raids.cases.any { c -> c.boss } } > 1) two++ }
+        repeat(60) { b.step() }; val rs = b.all.map { it.raids.cases.firstOrNull()?.raid }; need(rs.all { it?.stage == Raid.Stage.CLOSED }) { "$seed: ${rs.map { it?.stage }}" }; need(rs.map { r -> r!!.men.map { "${it.does}${it.by}" } }.toSet().size == 1) { "$seed: they ended differently" }; for (p in b.all) need(p.paid <= 1) { "$seed: paid ${p.paid}" } }
+    need(calls >= 4) { "only $calls calls" }; need(two < 30) { "two of them ran it for $two frames" }; "$calls calls, at most ${"%.1f".format(worst)} s without anybody, two at once for $two frames"
 }
 
 private class Mates(seed: Long, n: Int, val cuts: Double) {
