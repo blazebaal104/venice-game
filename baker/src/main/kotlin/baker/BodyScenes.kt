@@ -126,7 +126,14 @@ class BodyScenes(val assets: File, private val only: String = "") {
             for (i in 0 until 600) { BodyCheck.quiet = i < 60; val yaw = if (mode == "turning") sin(i * 0.01f) * 1.4f else 0.6f; f.deck(dt, -1.95f, 0.58f, 0.36f, yaw, mode == "kneeling" && i > 120 && i < 400, mode == "down" && i > 200); val up = if (i in 100..450) 1f else 0f; if (i > 0) { val e = b.eye; val c = cos(b.yaw); val s = sin(b.yaw); eye[0] = b.x - e[1] * c - e[0] * s; eye[1] = b.y - e[1] * s + e[0] * c; eye[2] = b.z + e[2] }
                 if (i > 3 && !(mode == "down" && i > 200)) { h.aim(eye, yaw, 0.1f * sin(i * 0.02f), up, if (mode == "firing" && up > 0f) 0.12f * max(0f, 1f - (i % 12) / 8f) else 0f, -1f, 1f, arm, true, mode == "kneeling" && i > 120 && i < 400, dt); h.into(f.act) }; b.update(f.act, dt, 1f) } } } }
 
-    fun taxi() {}
+    // ---- a taxi's passengers: along the quay, down into the cockpit, under the canvas, into the seat, and out again
+    fun taxi() { if (only.isNotEmpty() && "taxi" !in only) return; val world = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16))); val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world).filter { CallPoint.usable(it, world) }
+        for ((gi, id) in listOf("nonna", "famiglia", "lavoro", "turista_foto", "coppia", "studente", "pellegrini", "anziano").withIndex()) { val seed = (1L..2048L).map { it * 7919L }.first { TaxiTalk.pick(12, java.util.Random(it)).id == id }; val sh = TaxiShift(world, pts, places, seed); val p0 = pts[gi * 13 % pts.size]; sh.start(p0.cx, p0.cy, 12, p0)
+            scene("taxi: $id") { var x = 0f; var y = 0f; var h = 0f; val folk = sh.group.map { TaxiFolk(it) }; val b = folk.mapIndexed { i, f -> who(f.m.look.preset.takeIf { it in all } ?: all[(gi * 5 + i) % all.size], "passenger") }; val ids = List(b.size) { it }
+                fun tick(v: Float = 0f) { sh.update(dt, x, y, h, v, 0f, 0f, 12, 1f); sh.auto?.let { x = it.x; y = it.y; h = it.h }; val on = ArrayList<BodyPose>(); for (i in ids) { val f = folk[i]; if (f.m.gone) continue; f.room(b[i], dt); if (f.step(dt, x, y, h)) { val c = cos(h); val s = sin(h); if (f.aboard) b[i].reframe(-(x * c + y * s), x * s - y * c, 0f, -h) else b[i].reframe(x, y, 0f, h) }; b[i].update(f.act, dt, f.m.look.height * f.m.scale); on.add(b[i]) }; if (folk.all { it.aboard == folk[0].aboard }) BodyCheck.together(on) }
+                fun dock() { val q = sh.moorTarget ?: return; x = q.cx; y = q.cy; h = atan2(q.nx, -q.ny); tick(1f); sh.moor(x, y, h) }
+                dock(); var n = 0; while (n++ < 60 * 45 && (sh.phase != TaxiShift.Phase.RIDE || folk.any { it.m.anim != TaxiShift.Anim.SIT })) tick(); repeat(180) { tick(6f) }; dock(); n = 0; while (n++ < 60 * 40 && folk.any { !it.m.gone }) tick() } } }
     fun boats() {}
     companion object { val SITS = setOf("sit", "sitwait", "f_sit", "f_drive"); val LEGS = setOf("s_down", "s_sad", "s_drunk", "s_run", "tread", "kneel", "rise", "cpr") }
 }

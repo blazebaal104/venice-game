@@ -35,6 +35,7 @@ class Actor(private val ctx: Context) {
     /** how far from the camera it was last drawn; the frames and the time since the last pose */
     private var dist = 0f; private var skipped = 0; private var owed = 0f
 
+    /** a child: how tall, of what their look says */ var scale = 1f
     /** loaded and posed at least once */
     /** how far their belly and clothes stand out (m, BodyRig.belly); 0: not known yet */ val belly get() = body?.belly ?: 0f
     val ready get() = posed && model != null
@@ -100,12 +101,12 @@ class Actor(private val ctx: Context) {
         val every = if (dist > 45f) 4 else if (dist > 18f) 2 else 1
         if (!posed || ++skipped >= every) {
             // the world's up as the frame sees it: a person keeps their balance on a heeling boat
-            val c = cos(act.yaw); val s = sin(act.yaw); val h = look.height
+            val c = cos(act.yaw); val s = sin(act.yaw); val h = look.height * scale
             b.update(act, owed, h, frame[2] * c + frame[6] * s, frame[6] * c - frame[2] * s)
             owed = 0f; skipped = 0
             b.hands[0].copyInto(handL); b.hands[1].copyInto(handR)
         }
-        val h = look.height; val cs = cos(b.yaw) * h; val sn = sin(b.yaw) * h
+        val h = look.height * scale; val cs = cos(b.yaw) * h; val sn = sin(b.yaw) * h
         for (i in 0..2) {
             val fx = frame[i]; val fy = frame[4 + i]; val fz = frame[8 + i]
             model4[i] = fy * cs - fx * sn; model4[4 + i] = -(fx * cs + fy * sn); model4[8 + i] = fz * h

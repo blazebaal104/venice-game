@@ -620,7 +620,7 @@ class BodyPose(val rig: BodyRig) {
         swungOut(s, U, F, H, kn)
         // how far that turned the whole arm: it gets there in a moment, not in a frame
         for (r in 0..2) for (c in 0..2) mm[r * 3 + c] = turn[U * 9 + r * 3] * c0[c * 3] + turn[U * 9 + r * 3 + 1] * c0[c * 3 + 1] + turn[U * 9 + r * 3 + 2] * c0[c * 3 + 2]
-        M.log(mm, 0, mv, 0); val o = outs[s]; val more = mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2] > o[0] * o[0] + o[1] * o[1] + o[2] * o[2]; val k = if (!started) 1f else 1f - exp(-step * (if (more) 24f else 7f)); for (q in 0..2) o[q] += (mv[q] - o[q]) * k
+        M.log(mm, 0, mv, 0); val o = outs[s]; val more = mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2] > o[0] * o[0] + o[1] * o[1] + o[2] * o[2]; val k = if (!started) 1f else 1f - exp(-step * (if (more) 38f else 7f)); for (q in 0..2) o[q] += (mv[q] - o[q]) * k
         M.turn(o[0], o[1], o[2], mm, 0); M.mul(mm, 0, c0, 0, turn, U * 9); place(F); M.mul(mm, 0, c0, 9, turn, F * 9); place(H); M.mul(mm, 0, c0, 18, turn, H * 9); for (i in 0..14) M.mul(mm, 0, c0, 27 + i * 9, turn, rig.finger[s * 15 + i] * 9)
         val c = rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s])
     }
@@ -719,7 +719,7 @@ class BodyPose(val rig: BodyRig) {
         if (l > most) { gx *= most / l; gy *= most / l; gz *= most / l }
         var k = if (!started) 1f else 1f - exp(-step * 20f)
         // (it speeds up, it doesn't start at full speed)
-        if (started) { val far = sqrt((gx - a.shove[0]).pow(2) + (gy - a.shove[1]).pow(2) + (gz - a.shove[2]).pow(2)) * k; val v = min(far, min(1.8f * step, a.shoveV * step + 14f * step * step)); if (far > 1e-6f) k *= v / far; a.shoveV = if (step > 0f) v / step else 0f }
+        if (started) { val far = sqrt((gx - a.shove[0]).pow(2) + (gy - a.shove[1]).pow(2) + (gz - a.shove[2]).pow(2)) * k; val v = min(far, min(3f * step, a.shoveV * step + 26f * step * step)); if (far > 1e-6f) k *= v / far; a.shoveV = if (step > 0f) v / step else 0f }
         a.shove[0] += (gx - a.shove[0]) * k; a.shove[1] += (gy - a.shove[1]) * k; a.shove[2] += (gz - a.shove[2]) * k
         a.w[0] = w0 + a.shove[0]; a.w[1] = w1 + a.shove[1]; a.w[2] = w2 + a.shove[2]
     }
