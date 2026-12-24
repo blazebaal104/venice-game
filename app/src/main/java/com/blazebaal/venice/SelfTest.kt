@@ -320,7 +320,7 @@ object SelfTest {
             l += Step("$tag-parla", 120f, { n = 0; at0 = 0f }) { val e = q!!.e; val p = e.people.first(); if (n == 0 && t > 4f && R.heads.size >= min(4, e.people.size) && frames > 40) { n = 1; at0 = t; if (!R.open) problem("not talking"); shot("$tag-guarda"); R.tap = if (e.ill(p)) "help:${p.n}" else "talk:${p.n}" }; if (n == 0 && t > 60f) { n = 1; at0 = t; problem("only ${R.heads.size} of ${e.people.size} people are to be seen"); shot("$tag-guarda") }
                 if (n == 1 && t - at0 > 3.5f) { n = 2; at0 = t; shot("$tag-parla"); R.pick = e.culprits.firstOrNull()?.n ?: 0; R.tap = "look" }; if (n == 2 && t - at0 > 5f) { n = 3; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "talk:${c.n}" }; if (n == 3 && t - at0 > 1.5f) { n = 4; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = "search:${c.n}" }
                 if (n == 4 && t - at0 > 4f) { n = 5; at0 = t; val c = e.culprits.firstOrNull() ?: p; R.tap = (if (e.culprits.isEmpty()) "go" else if (e.wrong.right == com.blazebaal.venice.core.Hand.ARREST) "arrest" else "fine") + ":${c.n}" }; if (n == 5 && t - at0 > 3.5f) { n = 6; at0 = t; shot("$tag-fine"); if (e.log.none { it.startsWith("look") }) problem("nothing was looked at: ${e.log}"); R.tap = "end" }
-                if (n == 6 && t - at0 > 2f) { n = 7; at0 = t; shot("$tag-carta"); if (R.done == null) problem("no card: ${e.log}") }; n == 7 && t - at0 > 1f } }
+                if (n == 6 && t - at0 > 2f) { n = 7; at0 = t; shot("$tag-carta"); if (!e.ended) problem("it did not end: ${e.log}") }; n == 7 && t - at0 > 1f } }
         l += Step("eventi-fine", 60f, { GameState.jobRequest = "-" }) { t > 6f }
         return l
     }
