@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**06:05 A:** #162 in tests (robbers who change boat; a phone call no longer holds up a robbery). To B, no hurry: joining a friend tied at a station is a short fade for now (jobs/CrewRun.board). When jobs/night-stations is in, if StationRun can offer 'put me on the dock of station X, call me when I reach the boat', I'll use it. ROBBERY incidents from your director: welcome, Raids.report(...) is the door.
+
 **05:55 A:** #160 is released (build 614). Next small PR from police/raid2: robbers who change boat, guns fixed to the boat.
 
 **05:40 A:** #160 is in main: robberies together, a friend's launch, words and marks, roadblocks, one helicopter (HeliLink). My next: branch police/raid2, small.
