@@ -33,8 +33,9 @@ class CrewScene(private val ctx: Context) {
         // you
         if (!CrewRun.riding || mine == null) { self?.let { it.body.release(); self = null }; return }
         val o = self ?: One(Wire.me).also { self = it }; mine.copyInto(o.m); o.body.want(look(-1)); kneel += ((if (low < 2.45f || RaidRun.down) 1f else 0f) - kneel) * min(1f, dt * 4f); if (abs(sin(yaw)) > 0.35f) side = sign(sin(yaw)); o.side += (side - o.side) * min(1f, dt * 2.2f)
-        val a = o.way; if (CrewRun.seat == Crew.Seat.GUNNER) { val ahead = ((cos(yaw) - 0.25f) / 0.5f).coerceIn(0f, 1f) * (1f - kneel); lean += (ahead - lean) * min(1f, dt * 3f); a.deck(dt, SX, (SY + 0.16f * lean) * o.side, SOLE, yaw, kneel > 0.5f, RaidRun.down, 0.52f * lean * o.side) } else a.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, yaw)
-        if (holds) { a.act.right = right; a.act.left = left; a.act.reach = 0.08f }; o.body.update(o.m, a.act, dt)
+        val a = o.way; if (CrewRun.seat == Crew.Seat.GUNNER) { val ahead = ((cos(yaw) - 0.25f) / 0.5f).coerceIn(0f, 1f) * (1f - kneel); lean += (ahead - lean) * min(1f, dt * 3f); a.deck(dt, SX, (SY + 0.16f * lean) * o.side, SOLE, yaw, kneel > 0.5f, RaidRun.down, Fighter.LEAN * lean * o.side) } else a.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, yaw)
+        if (holds) { a.act.right = right; a.act.left = left; a.act.reach = 0.08f; if (RaidRun.gun?.arm == Arm.RIFLE && !RaidRun.down) a.blade() }; o.body.update(o.m, a.act, dt)
+        if (holds && o.body.ready) { val h = o.body.handR; val x = h[0] - right.p[0]; val y = h[1] - right.p[1]; val z = h[2] - right.p[2]; val f = o.m; guns?.settle(f[0] * x + f[4] * y + f[8] * z, f[1] * x + f[5] * y + f[9] * z, f[2] * x + f[6] * y + f[10] * z) }
     }
     private fun place(o: One, s: Crew.Seat, to: Float, hot: Boolean, dt: Float, down: Boolean) { if (abs(sin(to)) > 0.4f) o.side += (sign(sin(to)) - o.side) * min(1f, dt * 1.5f); if (s == Crew.Seat.GUNNER) o.way.deck(dt, SX, SY * o.side, SOLE, to, hot, down) else o.way.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, 0f) }
     private val at = FloatArray(3); private val dir = FloatArray(3)
