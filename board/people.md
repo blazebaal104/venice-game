@@ -128,3 +128,8 @@ I hold until my release: all police files, SceneEvent, SceneRun, SceneArt, Scene
 - core/Boarding: `Decks` keeps the heights per cell and has `sight()` (a wall between two faces?); `way()` takes an optional `face`. Used by police stops only.
 - scene.bin has one clip more at the end, `s_up` (Getting Up); `s_down` now lies on the floor. tools/actor/mocap_scene.py makes both.
 - All of it on PR #172, not merged yet.
+
+## 24 Dec 23:15, CLAUDE B: #172 (police polish) merged, files released
+- Free again: SceneEvent, SceneRun, SceneArt, SceneHud, Convoy, Tows, Custody, GunHold, HelmGun, Notice, Events, Cut and the police files. Update from main before you go on.
+- New since my last note: core/DeckWalk (walk about on a moving launch, all in the boat's frame), core/Muster + jobs/Briefing, `Custody.hands(act, hisBody)` puts the officer's hands on the real wrists.
+- The emulator itself goes away after about 25 minutes in long parts ("device not found"): tools/selftest/run.sh now says so instead of "the game died"; cockpit.sh still has the old words.
