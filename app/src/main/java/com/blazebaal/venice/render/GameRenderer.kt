@@ -3002,9 +3002,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val scenes by lazy { SceneArt(ctx) }; private var sceneBad = false
     private inline fun sceneSafe(what: String, f: () -> Unit) { if (!sceneBad) try { f() } catch (e: Throwable) { android.util.Log.e("Venice", "scene $what", e); SelfTest.fault("scene $what: ${e.javaClass.simpleName} ${e.message}"); sceneBad = true; resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) } }
     private val sceneP = Array(4) { FloatArray(6) }; private val sceneSize = Array(4) { FloatArray(2) }
-    /** the boats the events are about, tied up where they are */
+    private val replayP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }
+    /** the boats the events are about, tied up where they are; those of a chase shown again */
     private fun scenePoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
         val vs = moored?.catalog?.variants ?: return; var k = 0
+        if (camShot >= 0) for ((i, b) in com.blazebaal.venice.jobs.Replay.boats.take(replayP.size).withIndex()) { val pol = b[4] == 0f; if (patrolV == -2) patrolV = vs.indexOfFirst { it.model.endsWith("polizia_locale") }; val n = bigV.getOrPut("barchino") { vs.withIndex().filter { it.value.base == "barchino" && it.value.propulsion != "row" && !it.value.covered }.map { it.index } }; val vi = if (pol) patrolV else n.firstOrNull() ?: -1; if (vi < 0) continue
+            val p = replayP[i]; patrolP[0].copyInto(p); p[0] = b[0]; p[1] = b[1]; p[2] = b[2]; p[3] = vi.toFloat(); p[4] = b[3]; p[5] = 1f; p[6] = 1f; p[7] = 0.2f; p[8] = -0.4f; p[9] = 0.45f; p[10] = 0f; p[11] = (if (pol) 0x2C4A86 else 0x101114).toFloat(); p[12] = 0x20242E.toFloat(); p[13] = 0xC68F6E.toFloat(); p[14] = 0x2A211C.toFloat(); poses.add(p); ids.add(990070 + i); sizes.add(patrolSize) }
         for (q in com.blazebaal.venice.jobs.SceneRun.all) { val b = q.e.boat ?: continue; if (k >= sceneP.size || hypot(b[0] - camX, b[1] - camY) > 400f) continue; val base = q.e.kind.boat.ifEmpty { "topa" }
             val n = bigV.getOrPut(base) { vs.withIndex().filter { it.value.base == base && it.value.propulsion != "row" && !it.value.covered && "polizia" !in it.value.model }.map { it.index }.ifEmpty { listOf(vs.indexOfFirst { it.base == "barchino" }) } }; val vi = n[((q.e.seed and 0xffff) % n.size).toInt()]; if (vi < 0) continue
             val p = sceneP[k]; val w = vs[vi]; p[0] = b[0]; p[1] = b[1]; p[2] = b[2]; p[3] = vi.toFloat(); p[4] = 0f; p[5] = 0f; sceneSize[k][0] = w.len / 2f; sceneSize[k][1] = w.beam; poses.add(p); ids.add(990060 + k); sizes.add(sceneSize[k]); k++ }
@@ -5160,7 +5163,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!w.test) { w.names = tie.names; w.sailing = if (n == null) emptyList() else remotes.filter { it.second[9] <= 0.5f }.map { (id, s) -> floatArrayOf(Float.fromBits(tie.who(id)), s[0], s[1], s[3], s[6]) }
         w.indoor = n?.indoors?.map { (id, q) -> com.blazebaal.venice.jobs.StationWatch.Indoor(tie.who(id), q.x, q.y, q.name) } ?: emptyList() }
         com.blazebaal.venice.core.Others.pump(); com.blazebaal.venice.jobs.Duty.presence()
-        sceneSafe("run") { com.blazebaal.venice.jobs.SceneRun.tick(frameDt, boat, world, ctx, !StationVisit.on, Controls.screen == Screen.NONE && !exploded && !police.feet && com.blazebaal.venice.jobs.PoliceRun.run == null && com.blazebaal.venice.jobs.PoliceRun.mission == null && com.blazebaal.venice.jobs.StationRun.dock == com.blazebaal.venice.jobs.StationRun.Dock.OFF); com.blazebaal.venice.jobs.Duty.tick(frameDt, boat, world, ctx) }
+        sceneSafe("run") { com.blazebaal.venice.jobs.SceneRun.tick(frameDt, boat, world, ctx, !StationVisit.on, Controls.screen == Screen.NONE && !exploded && !police.feet && com.blazebaal.venice.jobs.PoliceRun.run == null && com.blazebaal.venice.jobs.PoliceRun.mission == null && com.blazebaal.venice.jobs.StationRun.dock == com.blazebaal.venice.jobs.StationRun.Dock.OFF); com.blazebaal.venice.jobs.Duty.tick(frameDt, boat, world, ctx); com.blazebaal.venice.jobs.Replay.tick(frameDt, boat) }
     }
 
     /** Multiplayer, every frame: start or stop the link with the setting, send this boat, and take the others (and,

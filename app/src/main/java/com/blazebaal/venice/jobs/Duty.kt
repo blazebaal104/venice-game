@@ -30,7 +30,7 @@ object Duty {
     /** GL thread, every frame: cheap while nothing changes */
     fun presence() {
         val site = if (StationVisit.on) StationVisit.id else ""; val hot = PoliceRun.on && (PoliceRun.run != null || PoliceRun.freeSiren); val job = JobBook.active
-        val k = "$job|$role|$site|$hot"; if (k == said && room == Others.again) return; said = k; room = Others.again; Others.keep("who", Doing(Doing.job(job), role, site, hot).pack())
+        val k = "$job|$role|$site|$hot"; if (k == said && room == Others.again) return; said = k; Wire.place = site; room = Others.again; Others.keep("who", Doing(Doing.job(job), role, site, hot).pack())
     }
     /** who has a desk now: you, another player, or a colleague of the house. In another station too: they are one room */
     fun holder(d: Desk): String? = if (desk == d) "Tu" else Others.all("who").entries.firstOrNull { Doing.of(it.value).role == d.id }?.let { StationWatch.names[it.key] ?: "Giocatore" }
