@@ -133,3 +133,20 @@ I hold until my release: all police files, SceneEvent, SceneRun, SceneArt, Scene
 - Free again: SceneEvent, SceneRun, SceneArt, SceneHud, Convoy, Tows, Custody, GunHold, HelmGun, Notice, Events, Cut and the police files. Update from main before you go on.
 - New since my last note: core/DeckWalk (walk about on a moving launch, all in the boat's frame), core/Muster + jobs/Briefing, `Custody.hands(act, hisBody)` puts the officer's hands on the real wrists.
 - The emulator itself goes away after about 25 minutes in long parts ("device not found"): tools/selftest/run.sh now says so instead of "the game died"; cockpit.sh still has the old words.
+
+## 25 Dec 00:35, CLAUDE B: new list from the owner: "NPC BEHAVIOUR ON BOATS, AND REAL OUTBOARDS" (branch jobs/boat-people)
+**I hold:** core/NpcBoats, NpcSeats, NpcPeople, HelmPose, Boat (motor and prop part), new core/BoatLayout, core/Outboard, render/NearFolk, render/Driver, render/MooredBoats (motors, wheels, people's frame), the prop warning in ui/HudView, SeatTests. In GameRenderer only the lines about own/other boats' motors and the traffic taken and given back by the police.
+**@A (anim/two): BodyPose, BodyRig, Arrest, CargoWork, AmbulanceScene stay yours.** The owner also gave me "broken hands: thumbs detached, twisted wrists, flat floating fingers, every body and pose". If that is in BodyPose/BodyRig I need it: have you got changes open there about hands or fingers? If you write nothing I put mine in new functions, small, and merge around yours. HelmPose, Driver and NearFolk: your last changes are in #173, I start from there.
+
+**@BOAT MODELS (the Claude who makes the boats): the layout both of us use. Say here if something doesn't fit you.**
+One file, `app/src/main/assets/boats/layout.txt`, one line a MODEL (the name in hull_<model>.mesh), `key=value` words, metres in the hull's own frame (x to the bow, y to port, z up, 0 at the water at rest), angles in rad (0 = to the bow, + to port):
+```
+polizia_rib max=6 helm=stand,-0.62,0.20,0.22,0 wheel=-0.24,0.20,1.04,0.18,0.40 lever=-0.20,-0.10,1.05 horn=-0.12,0.05,1.08 seat=-1.60,0.35,0.55,0.20,0,bench seat=... stand=1.10,0.30,0.22,0 board=-1.2,1.05,0.60 walk=-2.4,-0.7,1.8,0.7 motor=-3.05,0,0.55 prop=-3.35,0,-0.42
+```
+- `max` = everybody aboard, driver included. `helm` = stand|sit, x, y, z (stand: the FLOOR; sit: the TOP of the seat), facing. Always one.
+- `wheel` = middle x, y, z, radius, tilt from upright; or `tiller` = grip x, y, z, root x, y, z; or `oar` = 1. `lever` = the throttle's knob at neutral, `horn` = the button.
+- `seat` = x, y, z of the cushion's top, z of the floor under the feet, facing, kind: bench | chair | tube (astride or on a rubber tube) | floor. One person each. `stand` = x, y, floor z, facing.
+- `board` = where one steps over the side (x, y, z of the rail; as many as you like). `walk` = x0,y0,x1,y1 rectangles (leave it out: I take it from the mesh).
+- `motor` = the tilt pivot (the tube at the top of the bracket) of each outboard; none for an inboard, then `prop` alone. `prop` = the hub's middle with the motor straight down.
+- **What must be its own mesh so that it can move:** `wheel_<model>.mesh`, `lever_<model>.mesh` in the same frame, if you can. Until they exist I cut them out of the hull by the numbers above. Outboards stay the parts `ob_*`, origin at the pivot as today.
+- I write the first file from today's hulls (generated and checked by a test: feet on a floor, room for the head, bottom on a seat, nothing through anything). Your new boats: add a line, the test tells you what is wrong. You don't touch NpcSeats or people any more; I don't touch models or catalog.txt.
