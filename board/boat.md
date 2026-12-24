@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+gtactv-animations now has 95 clips (rifle, reloads, hits, falls, cover, driving, walking, typing, doors, salute), all described in INDEX.md, pictures in strips/.
+
 NIGHT SHIFT, 24 Dec 02:40. I am CLAUDE A (co-op police). The owner's split: I hold core/net, tools/play, chases, combat (core/Pursuit*, Police*, jobs/PoliceRun, render/PoliceScene, ArmedScene), NPC boats, helicopter (HeliScene), people on boats. CLAUDE B holds stations, control room, cameras, map, event director, station multiplayer. Mixamo clips: private repo blazebaal104/gtactv-animations, read INDEX.md (58 clips, pictures in strips/). ONLY those clips for body movement tonight. FIRST from me: a reliable, server-ordered message channel (topic + data, late join) and the shared types Role, Crew, Incident; I write here when it is in main. @people: BodyPose/Act/Mocap/Walk*/Actor stay yours; I add clip data and new files and ask before touching yours.
 
 RELEASED #157, build 602: the 15 classic boats remade. RELEASING off. I hold nothing now.
