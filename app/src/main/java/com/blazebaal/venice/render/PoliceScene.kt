@@ -128,6 +128,12 @@ class PoliceScene(private val ctx: Context) {
     }
     private fun bindAtlas(p: Program) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, atlas); p.i("uAtlas", 6) }
 
+    /** another officer's launch at frame [m], [d] metres away; false: the models aren't there yet. A closed door, the plain fit-out, a crew of its own */
+    fun launchAt(p: Program, m: FloatArray, d: Float, reflection: Boolean, blue: Boolean): Boolean {
+        val far = parts["launch_2"]; val body = (if (reflection || d > 130f) far else if (d < 22f && !com.blazebaal.venice.ui.Settings.simple) parts["launch_0"] else parts["launch_1"]) ?: parts["launch_1"] ?: far ?: return false
+        bindAtlas(p); glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f); p.mat4("uModel", m); body.draw(); parts["door_1"]?.draw(); parts["eng_single"]?.draw(); if (d < 60f && !reflection) { parts["interior_1"]?.draw(); parts["fenders"]?.draw(); parts["wheel"]?.draw() }
+        if (blue) { val t = (time * 1.9f) % 1f; if (t < 0.09f || t in 0.16f..0.25f) parts["lens_l"]?.draw(); if (t in 0.5f..0.59f || t in 0.66f..0.75f) parts["lens_r"]?.draw() }; return true
+    }
     /** the launch, with program [p] ([p] === the generic one, or the shadow's: [shadow]) */
     fun launch(p: Program, reflection: Boolean, simple: Boolean, shadow: Boolean = false) {
         if (!have || Scope.outside) return           // (seen through the scanner your own boat isn't there)
@@ -721,7 +727,7 @@ class PoliceScene(private val ctx: Context) {
     /** the blue lamps by day and night, the navigation lights after dark ([k] 0..1) */
     fun lights(n: NavLights, k: Float) {
         // the other patrols on their way with the blue lamps going
-        PoliceRun.radio?.let { r -> val t = (time * 1.9f) % 1f; for (i in r.patrols.indices) { val p = r.patrols[i]; if (!p.siren) continue; val a = (t + i * 0.37f) % 1f; val on = a < 0.12f || a in 0.2f..0.32f; val s = if (on) 1.2f else 0f; if (s > 0f) n.light(p.x, p.y, 2.5f, 0.12f * s, 0.34f * s, 1.5f * s, 0.34f) } }
+        PoliceRun.radio?.let { r -> val t = (time * 1.9f) % 1f; for (i in r.patrols.indices) { val p = r.patrols[i]; if (!p.siren || hypot(p.x - me[12], p.y - me[13]) > MooredBoats.SEEN_M) continue; val a = (t + i * 0.37f) % 1f; val on = a < 0.12f || a in 0.2f..0.32f; val s = if (on) 1.2f else 0f; if (s > 0f) n.light(p.x, p.y, 2.5f, 0.12f * s, 0.34f * s, 1.5f * s, 0.34f) } }
         com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val t = (time * 1.9f) % 1f; for ((i, m) in a.mates.withIndex()) { val q = (t + i * 0.41f) % 1f; if (q < 0.12f || q in 0.2f..0.32f) n.light(m.boat.x, m.boat.y, 2.5f, 0.16f, 0.45f, 1.9f, 0.36f) } }
         if (!have || Scope.outside) return
         val s = 0.75f + 0.55f * k
@@ -746,6 +752,7 @@ class PoliceScene(private val ctx: Context) {
     }
 
     companion object {
+        const val BAR_X = 0.92f; const val BAR_Z = 2.052f
         /** the scanner's photographs by their number (ui/ScopeHud shows them) */
         val PHOTOS = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.Bitmap>()
         private val ENG = Array(6) { "eng_$it" }; private val GEAR = Array(6) { "gear_$it" }; private val HULL = Array(6) { "hull_$it" }

@@ -1,0 +1,43 @@
+// How somebody in a robbery moves (core/Raid says what he does): one recording for each thing, played from its beginning when it changes,
+// the hands led only where they hold something of the boat's or are behind his back. Mixamo's recordings, tools/actor/mocap_fight.py. Pure.
+package com.blazebaal.venice.core
+
+import kotlin.math.*
+
+class Fighter(seed: Int) {
+    val act = Act(); private val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(-1f, 0f, 0f), 0.012f, Grip.Kind.WRAP, slips = false); private val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(-1f, 0f, 0f), 0.012f, Grip.Kind.WRAP, slips = false)
+    private var was = Raid.Does.GONE; private var yaw = Float.NaN; private var t = (seed and 15) * 0.3f; private val alt = seed and 1; private val up = Surrender(alt)
+    /** the gun is in his hand (else let go, or none) */ var armed = false; private set; /** just let go of it */ var drops = false; private set; private var let = false
+    private fun clip(n: String, at: Float, legs: Float = 1f, back: Float = 1f) { act.clip = Mocap.clip(n); act.clipT = at; act.clipLegs = legs; act.clipBack = back; act.clipHead = 1f }
+    private fun rest() { act.left = null; act.right = null; act.bend = 0f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0f; act.stand = null; act.reach = 0.3f; act.stance = 0.34f; act.clipMirror = false; act.clipLow = 0f; act.clipLean = 0f }
+    /** a hand behind the back, at the belt */
+    private fun behind(g: Grip, sd: Float, z: Float) { val c = cos(act.yaw); val s = sin(act.yaw); val f = -0.17f; val q = sd * 0.055f; g.p[0] = act.x + c * f - s * q; g.p[1] = act.y + s * f + c * q; g.p[2] = z; g.axis[0] = 0f; g.axis[1] = 0f; g.axis[2] = -1f; g.back[0] = -c * 0.3f - s * sd * 0.95f; g.back[1] = -s * 0.3f + c * sd * 0.95f; g.back[2] = 0f }
+    /** [does] since [since] s; at (x, y, z) of the boat's frame ([z] the floor; at the wheel the seat); [to] where he faces in it; [wheel] x, y, z, its radius, [turn] how far it is turned; [other] where the one beside him is */
+    fun pose(dt: Float, does: Raid.Does, since: Float, x: Float, y: Float, z: Float, to: Float, wheel: FloatArray?, turn: Float, other: Float) {
+        t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = z; drops = false
+        if (yaw.isNaN() || does == Raid.Does.WHEEL && was != does) yaw = if (does == Raid.Does.WHEEL) 0f else to
+        val turning = does == Raid.Does.AIM || does == Raid.Does.COVER || does == Raid.Does.WAIT || does == Raid.Does.HANDS && since < 1.2f; if (turning) yaw = Pilot.wrap(yaw + Pilot.wrap(to - yaw).coerceIn(-3.2f * dt, 3.2f * dt)) else if (does == Raid.Does.WHEEL) yaw = Pilot.wrap(yaw + Pilot.wrap(0f - yaw).coerceIn(-4f * dt, 4f * dt)); a.yaw = yaw; a.body = Act.Body.STAND; if (was != does) { if (does == Raid.Does.HANDS) let = false; was = does }
+        when (does) {
+            Raid.Does.WHEEL -> { a.body = Act.Body.SIT; a.seat = 0.46f; clip("f_drive", t, 0f, 0.75f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.35f, 1.35f) * (if (sin(t * 0.55f) > 0.35f) 1f else 0f); a.bend = 0.06f; armed = false
+                if (wheel != null) { val q = turn; for (i in 0..1) { val g = if (i == 0) l else r; val an = (if (i == 0) 2.75f else 0.4f) - q; val w = wheel[3]; g.p[0] = wheel[0] - 0.42f * sin(an) * w; g.p[1] = wheel[1] - cos(an) * w; g.p[2] = wheel[2] + 0.9f * sin(an) * w; g.axis[0] = 0f; g.axis[1] = sin(an); g.axis[2] = cos(an); val n = max(1e-3f, hypot(g.axis[1], g.axis[2])); g.axis[1] /= n; g.axis[2] /= n; g.back[0] = -0.5f; g.back[1] = 0f; g.back[2] = 0.866f }; a.left = l; a.right = r } }
+            Raid.Does.WAIT, Raid.Does.COVER -> { armed = true; clip("f_pkneel", t); a.clipLow = 0.10f; a.clipLean = 0.22f; a.clipHead = 0.5f }
+            Raid.Does.AIM -> { armed = true; clip("f_pkneel", t) }
+            Raid.Does.RELOAD -> { armed = true; clip("f_rkload", min(6.8f, since * 1.55f)); a.clipLow = 0.04f }
+            Raid.Does.HURT -> { armed = false; clip(if (alt == 0) "f_hit2" else "f_hit", since) }
+            Raid.Does.THROW -> { armed = false; clip("f_throw", since) }
+            Raid.Does.HANDS -> { up.give(a, dt, since, yaw, other); armed = up.dropped <= 0f; if (up.dropped > 0f && !let) { let = true; drops = true } }
+            Raid.Does.CUFFED -> { armed = false; val k = Mocap.clip("f_kneel"); clip("f_kneel", if (k == null) 0f else k.seconds); behind(l, 1f, z + 0.42f); behind(r, -1f, z + 0.42f); a.left = l; a.right = r; a.lookPitch = 0.3f; a.clipHead = 0.6f }
+            Raid.Does.DOWN -> { armed = false; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(since, k.seconds)) }
+            Raid.Does.GONE -> { armed = false }
+        }
+    }
+    /** sitting at the stern of the launch, the hands behind the back, on the way to the station */
+    fun taken(dt: Float, x: Float, y: Float, seat: Float, floor: Float) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; yaw = 0f; was = Raid.Does.CUFFED; clip("f_sit", t, 0f, 0.7f); a.clipHead = 0.5f; a.bend = 0.18f; a.lookPitch = 0.32f; behind(l, 1f, seat + 0.13f); behind(r, -1f, seat + 0.13f); a.left = l; a.right = r; armed = false }
+    /** an officer of a patrol: at its wheel, or astern on one knee with the gun up while they shoot, else on his feet */
+    fun officer(dt: Float, helm: Boolean, x: Float, y: Float, z: Float, floor: Float, to: Float, aims: Boolean, turn: Float) {
+        t += dt; rest(); val a = act; a.x = x; a.y = y; if (yaw.isNaN()) yaw = 0f
+        if (helm) { a.z = z; pose(0f, Raid.Does.WHEEL, 1f, x, y, z, to, WHEEL, turn, 0f); return }
+        a.z = floor; a.body = Act.Body.STAND; yaw = Pilot.wrap(yaw + Pilot.wrap(to - yaw).coerceIn(-2.4f * dt, 2.4f * dt)); a.yaw = yaw; armed = true; clip(if (aims) "f_pkneel" else "f_pstand", t); was = Raid.Does.COVER
+    }
+    companion object { private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
+}

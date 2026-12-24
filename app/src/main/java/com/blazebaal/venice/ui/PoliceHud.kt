@@ -9,6 +9,7 @@ import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.Banners
 import com.blazebaal.venice.jobs.JobStats
 import com.blazebaal.venice.jobs.PoliceRun
+import com.blazebaal.venice.jobs.RaidRun
 import com.blazebaal.venice.jobs.StationRun
 import kotlin.math.*
 
@@ -42,9 +43,11 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     }
 
     val armed = ArmedHud(ink)
+    private val raid = RaidHud(ink, armed)
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); if (StationRun.button.isNotEmpty()) { s = lay.s; if (box?.lay !== lay) box = PoliceBoxes(lay); button(rf(box!!.main), StationRun.button, blue, true, 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 210f), 12f) }; return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
+        if (RaidRun.busy || RaidRun.offer != null && PoliceRun.run == null && !Telelaser.open) { try { if (raid.draw(lay, box!!, bannerBottom)) return } catch (e: Throwable) { android.util.Log.e("Venice", "raid hud", e) } }
         if (patrol.draw(lay, bannerBottom)) return
         top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
@@ -165,6 +168,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     fun down(x: Float, y: Float): Boolean {
         if (!PoliceRun.on) { if (StationRun.button.isNotEmpty() && box != null && rf(box!!.main).contains(x, y)) { StationRun.tap = true; return true }; return false }
         val b = box ?: return false
+        if ((RaidRun.busy || RaidRun.offer != null && PoliceRun.run == null && !Telelaser.open) && raid.down(x, y, b)) return true; if (RaidRun.busy) return false
         if (PoliceRun.run?.armed != null) { if (armed.takes) return armed.down(x, y); if (PoliceRun.run!!.phase >= Pursuit.Phase.STOPPED) return false }
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }

@@ -377,7 +377,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
-            if (hiddenId >= 0 && bi >= near.size && trafficIdsNow.getOrElse(bi - near.size) { -1 } == hiddenId) continue
+            if (bi >= near.size) { val tid = trafficIdsNow.getOrElse(bi - near.size) { -1 }; if (hiddenId >= 0 && tid == hiddenId || tid >= 990100) continue }        // (drawn by their own scenes: render/PoliceScene, render/RaidScene)
             val under = b.size > 4                     // under way (NPC traffic), not tied up
             val ddx = b[0] - cx; val ddy = b[1] - cy
             val d2 = ddx * ddx + ddy * ddy
@@ -535,5 +535,5 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         model[12] = x; model[13] = y; model[14] = z; model[15] = 1f
     }
 
-    companion object { const val MAX_KITS = 64 }
+    companion object { const val MAX_KITS = 64; /** how far the hulls of the traffic are drawn: no light of a boat is shown further away than that */ val SEEN_M get() = if (com.blazebaal.venice.ui.Settings.simple) 245f else 410f }
 }

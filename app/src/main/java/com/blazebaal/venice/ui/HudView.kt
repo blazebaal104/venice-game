@@ -451,7 +451,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
         // the cut to the engine: nothing but the picture
-        if (com.blazebaal.venice.jobs.ArmedRun.cut >= 0f) { hudHiddenWas = true; postInvalidateOnAnimation(); return }
+        if (com.blazebaal.venice.jobs.ArmedRun.cut >= 0f || com.blazebaal.venice.jobs.RaidRun.scene in 0.9f..com.blazebaal.venice.jobs.RaidRun.SCENE_S - 0.7f) { hudHiddenWas = true; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
         val stop = stopping(); if (stop && !stopWas) { release(-2); Controls.lever = 0f }; stopWas = stop
         if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
@@ -506,7 +506,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (!away && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
         drawEvents()
-        com.blazebaal.venice.jobs.ArmedRun.black.let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
+        kotlin.math.max(com.blazebaal.venice.jobs.ArmedRun.black, com.blazebaal.venice.jobs.RaidRun.black).let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
         com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
         // (not over the catch, its card or the receipt: they are there to be read)
         if (Settings.showFps && !(com.blazebaal.venice.jobs.FishingRun.away && com.blazebaal.venice.jobs.FishingRun.reading)) drawFps()

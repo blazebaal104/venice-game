@@ -37,6 +37,9 @@ object Banners {
             "merci" -> return CargoRun.banner()
             "polizia" -> {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
+                if (RaidRun.busy) { val q = RaidRun.raid; val pl = RaidRun.case?.inc?.place?.replaceFirstChar { it.uppercase() } ?: ""; val S = com.blazebaal.venice.core.Raid.Stage.LOADING
+                    return when { RaidRun.down -> b(job, "Agente a terra", pl); q == null || q.stage == S -> b(job, "Raggiungi la rapina", pl, true); RaidRun.canCuff -> b(job, "Tocca AMMANETTA", pl); q.men.any { it.does == com.blazebaal.venice.core.Raid.Does.HANDS } -> b(job, "Affianca piano chi si è arreso", pl, true)
+                        q.stage == com.blazebaal.venice.core.Raid.Stage.CHASE -> b(job, "Stagli dietro", pl, true); q.stage == com.blazebaal.venice.core.Raid.Stage.SHOOTOUT -> b(job, if (RaidRun.gun?.wanted == true) "Mira al motore" else "Sono armati: estrai la pistola", pl, true); q.stage == com.blazebaal.venice.core.Raid.Stage.STOPPED -> b(job, "Sono fermi: attento, possono sparare", pl, true); else -> b(job, "Li avete presi", pl) } }
                 if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: (if (StationRun.life?.busy == true && StationRun.dock == StationRun.Dock.TIED) b(job, "Il fermato passa ai colleghi", StationRun.site?.name ?: "") else null) ?: StationRun.aboard?.let { b(job, "Porta il fermato in stazione", StationRun.site?.name ?: "", true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
                 val c = r.call; val kmh = "${(kotlin.math.abs(r.boat.surge) * 3.6f).toInt()} km/h"
                 r.armed?.let { a -> val S = com.blazebaal.venice.core.Armed.Step.FLIGHT; return when (a.step) {

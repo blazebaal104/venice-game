@@ -52,6 +52,7 @@ class ArmedScene(private val ctx: Context) {
     /** [me], [his]: the frames of the two boats' meshes; [hisData], [hisGlass]: theirs as numbers; [splash]: water thrown up at (x, y) */
     fun update(dt: Float, me: FloatArray, his: FloatArray?, hisData: FloatArray?, hisGlass: FloatArray?, splash: (Float, Float, Float) -> Unit) {
         time += dt; made.poll()?.invoke(); val a = ArmedRun.a; me.copyInto(myFrame); flash[3] = max(0f, flash[3] - dt / 0.06f)
+        if (ArmedRun.gun != null) load()
         if (a != null) { load(); if (theirOf !== a.p) { theirOf = a.p; theirs.clear() }
             a.surface = { o, d, m -> if (m) myHull?.let { RayMesh.hit(it, myFrame, o, d, 160f) }?.copyOf(4) else if (his != null && hisData != null) { val h = RayMesh.hit(hisData, his, o, d, 260f); val g = hisGlass?.let { RayMesh.hit(it, his, o, d, 260f) }; if (g != null && (h == null || g[0] < h[0])) { g[4] = 1f; g } else h?.also { it[4] = 0f } } else null }
         }
@@ -91,7 +92,7 @@ class ArmedScene(private val ctx: Context) {
     private val W = FloatArray(3); private val K = FloatArray(3); private val L = FloatArray(3)
     /** puts the arm where the gun is: [eye] and [head] (your boat's heading) in the world; the gun follows core/Sidearm */
     fun hand(d: Driver?, me: FloatArray, eye: FloatArray, head: Float) {
-        val g = ArmedRun.a?.gun; if (g == null || g.up <= 0.01f || d == null || !d.ready || eye[0].isNaN()) { gunShown = false; magShown = false; d?.reach = null; return }
+        val g = ArmedRun.gun; if (g == null || g.up <= 0.01f || d == null || !d.ready || eye[0].isNaN()) { gunShown = false; magShown = false; d?.reach = null; return }
         val b = ArmedRun.barrel; val up = g.up * g.up * (3f - 2f * g.up); val rl = if (g.reload < 0f) 0f else { val t = g.reload; sm(t / 0.38f) * (1f - sm((t - 1.32f) / 0.33f)) }
         val pit = asin(b[2].coerceIn(-1f, 1f)) + g.kick * 0.75f - 1.15f * (1f - up) + 0.34f * rl; val yaw = atan2(b[1], b[0]) + 0.42f * rl; val f = floatArrayOf(cos(yaw) * cos(pit), sin(yaw) * cos(pit), sin(pit)); val rt = floatArrayOf(sin(yaw), -cos(yaw), 0f); var u = floatArrayOf(rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]); if (u[2] < 0f) u = floatArrayOf(-u[0], -u[1], -u[2])
         // rolled inward while it is reloaded, a hair of cant otherwise
@@ -117,7 +118,7 @@ class ArmedScene(private val ctx: Context) {
     /** the solid things, with the generic program */
     fun draw(p: Program, inside: Boolean) {
         if (parts.isEmpty()) { other.clear(); return }; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
-        if (gunShown && inside) gun(p, gunAt, ArmedRun.a?.gun?.slide ?: 0f, if (magShown) magAt else null)
+        if (gunShown && inside) gun(p, gunAt, ArmedRun.gun?.slide ?: 0f, if (magShown) magAt else null)
         for (m in other) gun(p, m, 0f, m); other.clear()
         for (l in listOf(cases, guns)) for (c in l) { val s = sin(c.a); val q = cos(c.a); val m = floatArrayOf(q, s * 0.8f, s * 0.6f, 0f, -s * 0.8f, q, 0f, 0f, -s * 0.6f, 0f, q, 0f, c.p[0], c.p[1], c.p[2], 1f); if (c.what == "pistol") gun(p, m, 0f, m) else { p.mat4("uModel", m); parts[c.what]?.draw() } }
     }

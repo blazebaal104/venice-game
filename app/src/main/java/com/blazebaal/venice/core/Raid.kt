@@ -39,6 +39,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         val len get() = if (police) 8.2f else spec.lengthM; val beam get() = if (police) 2.5f else spec.beamM
         fun route(r: FloatArray?) { want = null; if (r != null && r.size >= 4) pilot.follow(r) }
         val stopped get() = abs(boat.surge) < 0.9f
+        /** the seat at the wheel in its own frame (forward, left, up), from the hull once it is there */ var seat = floatArrayOf(-0.4f, 0.25f, 0.82f)
     }
     class Case(val n: Int, var x: Float, var y: Float) { var t = 0f; internal set; var got = false; internal set }
     /** an officer as the game sees him now; filled by the caller every frame */
@@ -108,11 +109,14 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         }
         // lone at the wheel he drives; with the engine gone, or cornered, he turns round
         if (m.wheel && m.does == Does.WHEEL && c.burst >= 1.2f) { m.wheel = false; m.go(Does.COVER); m.next = 1.5f + r.nextFloat() }
-        if (m.does != Does.WHEEL && c.burst < 0f && men.none { it.craft == c.n && it.free && it.wheel } && m.does != Does.HURT && m.t > 1.2f) { m.wheel = true; m.go(Does.WHEEL) }
+        val lead = men.none { it !== m && it.craft == c.n && it.free && it.does == Does.WHEEL } && c.burst < 0f
+        if (lead && m.does != Does.WHEEL && m.does != Does.HURT && m.does != Does.AIM && m.does != Does.THROW && m.t > (if (m.wheel) 0.4f else 1.6f)) { m.wheel = true; m.go(Does.WHEEL); m.next = 8f + 6f * r.nextFloat(); return }
+        // alone: now and then he lets the wheel go, turns round and shoots, the boat running on by itself
+        if (m.wheel && m.does == Does.WHEEL && men.none { it !== m && it.craft == c.n && it.free } && m.nature != Nature.SURRENDER && m.nature != Nature.PANIC && sees && d < 75f && heatT > 6f) { m.next -= dt; if (m.next <= 0f && c.pilot.ahead > 30f) { m.go(Does.AIM); m.left = 2 + r.nextInt(3); m.next = 0.8f }; return }
         if (m.nerve <= 0f && (c.stopped || c.burst >= 0f) && m.does != Does.HURT) { if (d < 130f || m.nerve < -0.6f) { m.go(Does.HANDS); ev.add(Ev.Out(m.n, Does.HANDS)); say("yield", ev) }; return }
         when (m.does) {
             Does.HURT -> if (m.t > 1.7f) m.go(if (m.wheel) Does.WHEEL else Does.COVER)
-            Does.RELOAD -> if (m.t > 3.2f) { m.rounds = 12; m.go(Does.COVER); m.next = 0.6f }
+            Does.RELOAD -> if (m.t > 4.4f) { m.rounds = 12; m.go(Does.COVER); m.next = 0.6f }
             Does.THROW -> { if (m.t > 1.05f && m.dumped == 1) { m.dumped = 2; toss(c, ev) }; if (m.t > 2.2f) { m.dumped = 0; m.go(Does.COVER); m.next = 2f } }
             Does.WHEEL -> { }
             Does.WAIT, Does.COVER, Does.AIM -> {
@@ -133,6 +137,34 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         else { val a = r.nextFloat() * 6.283f; val e = 2f + 5f * r.nextFloat(); ev.add(Ev.Shot(m.n, c.n, foe.who, false, foe.x + cos(a) * e, foe.y + sin(a) * e, if (r.nextFloat() < 0.6f) 0f else 1.5f + 1.8f * r.nextFloat())) }
     }
     private fun toss(c: Craft, ev: MutableList<Ev>) { if (c.loot <= 0) return; c.loot--; val b = c.boat; val x = b.x - cos(b.heading) * c.len * 0.5f; val y = b.y - sin(b.heading) * c.len * 0.5f; cases.add(Case(cases.size, x, y)); ev.add(Ev.Loot(x, y)) }
+
+    /** where somebody is in his boat: forward, left, the floor under him. Clear of the console, the seat and each other */
+    fun spot(m: Man): FloatArray {
+        val c = craft[m.craft]; val s = c.seat; val fl = max(0.18f, s[2] - 0.46f); if (m.does == Does.WHEEL) return floatArrayOf(s[0], s[1], s[2]); val low = -c.len * 0.33f; var k = 0; for (o in men) { if (o === m) break; if (o.craft == m.craft && o.does != Does.WHEEL && o.does != Does.GONE) k++ }
+        val sd = if (k % 2 == 0) 1f else -1f; return floatArrayOf(max(low, s[0] - 1.25f - 0.62f * k), sd * min(0.36f, c.beam * 0.17f), fl)
+    }
+    fun world(c: Craft, x: Float, y: Float, z: Float): FloatArray { val b = c.boat; val q = cos(b.heading); val s = sin(b.heading); return floatArrayOf(b.x + q * x - s * y, b.y + s * x + q * y, b.z + z) }
+    fun motorAt(c: Craft) = world(c, -c.len * 0.46f, 0f, 0.62f)
+
+    // ---- a round through the air, the same sums for whoever shoots
+    /** what it meets first: [what] 0 nothing, 1 water, 2 a wall, 3 a hull, 4 an engine, 5 a man, 6 another boat; [n] which craft or man */
+    class Mark(val what: Int, val n: Int, val t: Float, val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float)
+    fun ray(o: FloatArray, d: FloatArray, others: List<FloatArray>, far: Float = 260f): Mark {
+        var best = far; var what = 0; var n = 0; val nor = floatArrayOf(-d[0], -d[1], -d[2])
+        var t = 1.2f; while (t < far) { val x = o[0] + d[0] * t; val y = o[1] + d[1] * t; val z = o[2] + d[2] * t; if (z <= 0f) { best = if (d[2] < -1e-3f) o[2] / -d[2] else t; what = 1; nor[0] = 0f; nor[1] = 0f; nor[2] = 1f; break }; if (z < 9f && world.solid(x, y) > 0.5f) { best = t; what = 2; break }; t += 0.5f }
+        val q = FloatArray(3)
+        for (c in craft) { if (c.empty) continue; val b = c.boat; val h = box(o, d, b.x, b.y, b.heading, c.len * 0.49f, c.beam * 0.48f, b.z - 0.3f, b.z + (if (c.police) 1.5f else 1.0f), q); if (!h.isNaN() && h < best && h > 0.4f) { best = h; what = if (c.police) 6 else 3; n = c.n; q.copyInto(nor) }
+            if (c.police) continue; val m = motorAt(c); val e = box(o, d, m[0], m[1], b.heading, 0.42f, 0.34f, b.z + 0.05f, b.z + 1.30f, q); if (!e.isNaN() && e < best + 0.3f) { best = e; what = 4; n = c.n; q.copyInto(nor) } }
+        for (m in men) { if (m.out) continue; val c = craft[m.craft]; val s = spot(m); val sit = m.does == Does.WHEEL; val lo = if (sit) s[2] - 0.05f else s[2] + 0.35f; val p = world(c, s[0], s[1], lo); val h = box(o, d, p[0], p[1], m.yaw, 0.24f, 0.27f, p[2], p[2] + (if (sit) 0.95f else 0.95f), q); if (!h.isNaN() && h < best + 0.05f) { best = h; what = 5; n = m.n; q.copyInto(nor) } }
+        for (b in others) { val h = box(o, d, b[0], b[1], b[2], b[3], b[4], -0.2f, 1.4f, q); if (!h.isNaN() && h < best && h > 0.4f && craft.none { hypot(it.boat.x - b[0], it.boat.y - b[1]) < 3f }) { best = h; what = 6; q.copyInto(nor) } }
+        return Mark(what, n, best, o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best, nor[0], nor[1], nor[2])
+    }
+    private fun box(o: FloatArray, d: FloatArray, x: Float, y: Float, h: Float, hl: Float, hb: Float, z0: Float, z1: Float, n: FloatArray): Float {
+        val c = cos(h); val s = sin(h); val px = o[0] - x; val py = o[1] - y; var t0 = 0f; var t1 = 1e9f; var ax = 0; var g = 0f
+        for (i in 0..2) { val a = if (i == 0) px * c + py * s else if (i == 1) -px * s + py * c else o[2]; val v = if (i == 0) d[0] * c + d[1] * s else if (i == 1) -d[0] * s + d[1] * c else d[2]; val lo = if (i == 0) -hl else if (i == 1) -hb else z0; val hi = if (i == 0) hl else if (i == 1) hb else z1
+            if (abs(v) < 1e-6f) { if (a < lo || a > hi) return Float.NaN; continue }; var q = (lo - a) / v; var w = (hi - a) / v; if (q > w) { val k = q; q = w; w = k }; if (q > t0) { t0 = q; ax = i; g = -sign(v) }; t1 = min(t1, w); if (t0 > t1) return Float.NaN }
+        n[0] = if (ax == 0) g * c else if (ax == 1) -g * s else 0f; n[1] = if (ax == 0) g * s else if (ax == 1) g * c else 0f; n[2] = if (ax == 2) g else 0f; return t0
+    }
 
     // ---- their boats
     private fun sail(c: Craft, dt: Float, cops: List<Cop>, ev: MutableList<Ev>) {
