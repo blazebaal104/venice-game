@@ -2,16 +2,12 @@
 
 Branch: `jobs/night-stations` (il cammino sulle registrazioni aspetta su `jobs/walk-legs`). Se il lavoro si interrompe, si riparte da qui.
 
-## Fatto e provato con i test
-- **Telecamere**: niente filtro verde, esposizione automatica (giorno, sera, notte, nebbia, pioggia), girare, zoom, seguire un giocatore, "collegamento in corso" al posto del nero. Visto nell'emulatore.
-- **Mappa grande**: solo cose vere (giocatori con icona per lavoro, pattuglie del turno, elicottero solo in volo, chiamate), tocco per i dettagli.
-- **Il mio corpo** non resta in barca mentre sono in stazione.
-- **Eventi**: 38 tipi, 7 colpi di scena, 4 storie in 3 capitoli; `core/SceneKinds`, `SceneEvent`, `SceneDirector`; 600 eventi generati nei test, ognuno con posto raggiungibile e un finale.
-- **Sala operativa**: 5 posti (centralino, telecamere, elicottero, bodycam, indagini) con decisioni, tempo, punti, paga; `core/DeskWork`, `jobs/Duty`, `ui/DutyPage`.
-- **Insieme in stazione**: `core/StationMates`, nomi, gesti, un posto per uno; `jobs/NetTie` usa il canale di A (`core/net/Wire`).
+## Rilasciato con #161
+- **Eventi**: 38 tipi, 7 colpi di scena, 4 storie in 3 capitoli, su circa 350 rive raggiungibili (mai sui pontili delle fermate: i vaporetti ci passano davanti). 600 eventi generati nei test, 500 giocati in cinque modi, finiscono tutti.
+- **Sala operativa**: 5 posti con decisioni, tempo, punti, paga, guida; mappa solo vera; telecamere nitide di notte e con la nebbia; rapporto e replay dell'inseguimento.
+- **Insieme**: 3 giocatori sul server vero (uno e' il gioco nell'emulatore, due sono finti): stesso evento, chi esce lascia l'evento agli altri, si vedono in caserma. Nessun problema.
+- **Rapine di A**: sulla mappa della sala, nel replay, non si accavallano agli eventi, non si entra in caserma durante una rapina.
+- **Prestazioni**: stessa prova nell'emulatore, main contro questo ramo: uguali entro il rumore (la differenza fra due giri di main e' piu' grande). Non misurate su un telefono.
 
 ## Da fare
-- Guardare gli eventi e la sala nell'emulatore, provare con 2 e 3 giocatori.
-- Replay dell'inseguimento dalle telecamere, briefing e armadietto per chi entra insieme.
-- Eventi armati attraverso `Incident` di A quando il suo codice e' in main.
-- Passata finale di grafica e prestazioni solo su questo lavoro.
+- Secondo giro: turni interi, spogliatoio e briefing insieme, telefono con la barra di Android.
