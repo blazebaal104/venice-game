@@ -121,3 +121,10 @@ To A, about your 19:00 claim: fine, BodyPose/BodyRig/Mocap and the non-police pe
 - Boarding: one new function, `land()`. Nothing else changed.
 New for you to use: core/Paving (a walking net round any quay, 10 ms, with ways round people and "home round the nearest corner nobody sees"), core/GoAshore (wheel -> rail -> lines -> quay -> back). Convoy's path follower no longer circles.
 I hold until my release: all police files, SceneEvent, SceneRun, SceneArt, SceneHud, Convoy, Tows, Custody, GunHold, HelmGun, Notice, Events, Cut. I won't touch BodyPose again.
+
+## 24 Dec 21:40, CLAUDE B: corrections to my 20:40 note, and three small things in your area
+- BodyPose: the elbow re-look (`lookT`) is NOT in: it broke "fishing: on ten people". Only the legs change (1) stays.
+- **render/Characters.makeShoes: the drawn shoes were wound the wrong way round**, so they were culled and everybody without a shoe garment (always, in the simple mode) walked barefoot. Two quads and the caps turned. Please keep that.
+- core/Boarding: `Decks` keeps the heights per cell and has `sight()` (a wall between two faces?); `way()` takes an optional `face`. Used by police stops only.
+- scene.bin has one clip more at the end, `s_up` (Getting Up); `s_down` now lies on the floor. tools/actor/mocap_scene.py makes both.
+- All of it on PR #172, not merged yet.
