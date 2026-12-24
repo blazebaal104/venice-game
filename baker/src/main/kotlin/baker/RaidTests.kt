@@ -137,19 +137,18 @@ fun changeTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> St
     need(tried >= 3) { "only $tried of them" }; need(over * 2 >= tried) { "$over of $tried changed$why" }; "$over of $tried changed boat, $on of them away at speed ten seconds later"
 }
 
-/** both hands of somebody carried on a friend's launch really are on the rifle, whichever way he looks, leaning out too */
-fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: both hands on the rifle, standing and leaning out, whichever way he looks") {
+/** a gun is in the hand and the other hand on the gun: every body of the game, both guns, standing, on a knee, lowered, turning, firing */
+fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: guns are held: every body, both guns, up, level and down, on a knee, lowered, turning and firing") {
     for (f in listOf("jobs/ambulance/mocap.bin", "jobs/police_mocap.bin", "jobs/walk.bin", "jobs/people.bin", "jobs/police/mocap.bin", "jobs/police/fight.bin")) java.io.File(assets, f).takeIf { it.exists() }?.inputStream()?.use { Mocap.load(it) }
-    val rig = java.io.File(assets, "characters/mhp_mateo.chr").inputStream().use { BodyRig.read(it) }; var worst = 0f; var lean = 0f; var cases = 0
-    for (yaw in listOf(0f, 0.5f, 1.2f, 2.4f, 3.1f, -0.5f, -1.2f, -2.4f)) for (sd in listOf(1f, -1f)) for (out in listOf(0f, Fighter.LEAN)) { if (out > 0f && abs(yaw) > 0.8f) continue; cases++
-        val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.WRAP, slips = false); val l = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
-        val b = BodyPose(rig); val f = Fighter(3); val eye = FloatArray(3); val c = cos(yaw); val s = sin(yaw); val gun = FloatArray(3)
-        fun set(o: FloatArray, x: Float, y: Float, z: Float, at: FloatArray?, one: Boolean) { o[0] = c * x - s * y + (at?.get(0) ?: 0f); o[1] = s * x + c * y + (at?.get(1) ?: 0f); o[2] = z + (at?.get(2) ?: 0f); if (one) { val n = hypot(hypot(o[0], o[1]), o[2]); for (k in 0..2) o[k] /= n } }
-        for (i in 0 until 120) { f.deck(1 / 60f, -1.95f, (0.58f + 0.16f * out / Fighter.LEAN) * sd, 0.36f, yaw, false, false, out * sd); f.blade(); if (i > 0) { val e = b.eye; val p = cos(b.yaw); val q = sin(b.yaw); eye[0] = b.x - e[1] * p - e[0] * q + c * 0.09f; eye[1] = b.y - e[1] * q + e[0] * p + s * 0.09f; eye[2] = b.z + e[2] }
-            if (i > 5) { set(gun, Fighter.HIP_X, -0.115f, -0.225f, eye, false); set(r.p, 0.004f, 0f, -0.016f, gun, false); set(r.axis, -0.28f, 0f, 0.96f, null, true); set(r.back, 0f, -1f, 0f, null, true); set(l.p, Guns.FORE_X, 0f, Guns.FORE_Z - 0.004f, gun, false); val a = Fighter.FORE_AXIS; set(l.axis, a[0], a[1], a[2], null, true); val k = Fighter.FORE_BACK; set(l.back, k[0], k[1], k[2], null, true); f.act.right = r; f.act.left = l; f.act.reach = 0.08f }
-            b.update(f.act, 1 / 60f, 1f)
-            if (i > 60) for ((h, g) in listOf(0 to l, 1 to r)) { val p = b.hands[h]; val d = hypot(hypot(p[0] - g.p[0], p[1] - g.p[1]), p[2] - g.p[2]); if (out > 0f) lean = max(lean, d) else worst = max(worst, d) } } }
-    need(worst < 0.01f && lean < 0.02f) { "off by ${worst * 100} cm, leaning ${lean * 100} cm" }; "$cases ways to stand, at most ${"%.1f".format(worst * 100)} cm off, leaning ${"%.1f".format(lean * 100)} cm"
+    var second = 0f; var aim = 0f; var n = 0; var gap = 0f
+    for (cf in java.io.File(assets, "characters").listFiles()!!.filter { it.name.endsWith(".chr") }.sortedBy { it.name }) { val rig = cf.inputStream().use { BodyRig.read(it) }; if (!rig.ok) continue
+        for (arm in Arm.values()) for (mode in 0..4) for (pit in listOf(-0.35f, 0f, 0.3f)) { n++; val b = BodyPose(rig); val f = Fighter(3); val h = GunHold(); val eye = FloatArray(3); val z = FloatArray(3); val y = FloatArray(3); val at = FloatArray(3)
+            for (i in 0 until 150) { val yaw = if (mode == 3) sin(i * 0.03f) else 0.6f; f.deck(1 / 60f, -1.95f, 0.58f, 0.36f, yaw, mode == 1, false); if (i > 0) { val e = b.eye; val c = cos(b.yaw); val s = sin(b.yaw); eye[0] = b.x - e[1] * c - e[0] * s; eye[1] = b.y - e[1] * s + e[0] * c; eye[2] = b.z + e[2] }
+                if (i > 3) { h.aim(eye, yaw, pit, if (mode == 2) 0f else 1f, if (mode == 4) 0.12f * max(0f, 1f - (i % 12) / 8f) else 0f, -1f, 1f, arm, true, mode == 1, 1 / 60f); h.into(f.act) }; b.update(f.act, 1 / 60f, 1f)
+                if (i > 3) { val w = floatArrayOf(h.gun[0], h.gun[1], h.gun[2]); b.handTurn(1, z, y); h.hang(b.hands[1], z, y, 1 / 60f); val p = b.hands[1]; if (i > 100) { h.fore(at); val d = hypot(hypot(b.hands[0][0] - at[0], b.hands[0][1] - at[1]), b.hands[0][2] - at[2]); second = max(second, d); aim = max(aim, acos((w[0] * h.gun[0] + w[1] * h.gun[1] + w[2] * h.gun[2]).coerceIn(-1f, 1f)))
+                    gap = max(gap, abs(hypot(hypot(h.gun[12] - p[0], h.gun[13] - p[1]), h.gun[14] - p[2]) - hypot(GunHold.PALM_Z, GunHold.PALM_X))) } } } } }
+    need(gap < 0.001f) { "the gun is ${gap * 100} cm out of the hand" }; need(second < 0.045f) { "the second hand is ${second * 100} cm off" }; need(aim < 0.16f) { "the barrel is ${aim * 57.3f} degrees off" }
+    "$n holds: the gun never out of the hand, the second hand at most ${"%.1f".format(second * 100)} cm from its place, the barrel ${"%.0f".format(aim * 57.3f)} degrees from the aim"
 }
 
 /** a friend's launch tied at either station: along the planks, round whoever stands there, over the rail, into your place */

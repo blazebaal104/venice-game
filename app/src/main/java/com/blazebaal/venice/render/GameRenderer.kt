@@ -1692,6 +1692,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val v = ArmedScene.GameSpeed.v; v[0] = cos(boat.heading) * boat.surge; v[1] = sin(boat.heading) * boat.surge; val h = police.theirHull()
         com.blazebaal.venice.jobs.RaidRun.let { q -> for (e in q.bursts) blast.motor(e[0], e[1], e[2], e[3], e[4]); q.bursts.clear(); for (e in q.splashes) fx.burst(e[0], e[1], e[2]); q.splashes.clear() }
         val before = com.blazebaal.venice.jobs.ArmedRun.out.any { it === com.blazebaal.venice.core.Armed.Ev.Burst }; if (before) com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val q = a.spot(a.motorAt); blast.motor(q[0], q[1], q[2] + 0.1f, cos(a.p.boat.heading) * a.p.boat.surge, sin(a.p.boat.heading) * a.p.boat.surge) }
+        ArmedScene.GameSpeed.dt = dt
         g.update(dt, m, h?.first, h?.second, h?.third) { x, y, s -> fx.burst(x, y, s) }
         g.hand(if (exploded || driverBroken) null else driver, m, com.blazebaal.venice.jobs.ArmedRun.eye, boat.heading, if (com.blazebaal.venice.jobs.CrewRun.riding) crew else null)
         if (g.mine.isNotEmpty() && com.blazebaal.venice.jobs.ArmedRun.a == null && abs(boat.surge) < 1.5f && Workshop.SITES.any { hypot(boat.x - it.wx(0f, 0f), boat.y - it.wy(0f, 0f)) < 45f }) { holesT += dt; if (holesT > 3f) { holesT = 0f; g.mine.clear(); g.dirty = true; Events.post("BARCA RIPARATA", Events.GOOD, "i fori sono stati chiusi", cooldownMs = 0) } } else holesT = 0f
@@ -5394,7 +5395,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val duty = officerSeat(id); d.want(if (duty) uniformed(looks[id] ?: "") else looks[id] ?: ""); d.helm = if (duty) Helms.PILOTINA else null
             val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
-            d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
+            val arm = if (duty) com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.gunOf(it.who) } else null; if (arm != null && police.on) gunfight.wheelArm(d, f, arm.yaw, arm.pitch, arm.up) else d.reach = null      // the pistol in his hand is seen here too
+            d.update(f, 0f, 0f, 0.12f, dt, visible = seen); if (arm != null && police.on && seen) gunfight.wheelGun(d)
             if (d.ready && seen)
                 d.draw(vp, false, sunDir, litSun(k), litSky(k), litCam(), 1f)
         }

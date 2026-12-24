@@ -22,7 +22,7 @@ object Station {
     private fun f(vararg v: Float) = v
     /** the launches' berths of a site, one for each officer: the launch's own, those off the pontoon's ends and along the quay, then whatever free water there is
      *  farther on ([world] tells). x, y, turn in the site's frame; the same list on every phone */
-    fun berths(s: Site, world: WorldMap?): List<FloatArray> { spots[s]?.let { return it }; val l = ArrayList<FloatArray>(); l.add(s.launch); for (x in if (s === HQ) floatArrayOf(18.7f, -17.9f, 27.9f, -27.1f) else floatArrayOf(-15.5f, 33.2f, -24.8f, 42.4f)) l.add(f(x, if (s === HQ) 2.5f else 1.75f, 0f)); if (world == null) return l
+    fun berths(s: Site, world: WorldMap?): List<FloatArray> { spots[s]?.let { return it }; val l = ArrayList<FloatArray>(); l.add(s.launch); for (x in if (s === HQ) floatArrayOf(18.7f, -17.9f, 27.9f, -27.1f) else floatArrayOf(-15.5f, 33.2f, -24.8f, 42.4f)) l.add(f(x, if (s === HQ) 2.5f else if (x < -20f || x > 40f) 2.7f else 2.1f, 0f)); if (world == null) return l
         fun free(x: Float, y: Float): Boolean { for (i in -5..5) for (j in -1..1) { val a = s.wx(x + i, y + j * 1.5f); val b = s.wy(x + i, y + j * 1.5f); if (world.solid(a, b) > 0.05f || world.marsh(a, b) > 0.05f) return false }; return l.none { abs(it[0] - x) < 9.2f && abs(it[1] - y) < 3.6f } && s.seized.none { abs(it[0] - x) < 9f && abs(it[1] - y) < 8f } }
         for (y in floatArrayOf(2.2f, 7f, 11f, 15f)) for (k in 0..22) for (g in intArrayOf(1, -1)) { val x = g * (4f + k * 4.6f); if (l.size < 40 && free(x, y)) l.add(f(x, y, 0f)) }
         spots = spots + (s to l); return l }

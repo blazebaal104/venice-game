@@ -453,14 +453,16 @@ class PoliceScene(private val ctx: Context) {
         val w = giveActs[1]; w.x = max(low + 0.9f, st[0] - 0.42f); w.y = -0.30f; w.z = floor; val to2 = atan2(ly - w.y, lx - w.x); val o1 = atan2(w.y - g.y, w.x - g.x); val o2 = atan2(g.y - w.y, g.x - w.x)
         val s0 = a.yielding(0); val s1 = a.yielding(1)
         if (s0 >= 0f) gives[0].give(g, dt, s0, to, o1) else if (a.step == Armed.Step.STOPPED) gives[0].rise(g, dt, a.stepT, to) else gives[0].fight(g, dt, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, max(0f, 1f - a.theirShot / 0.16f))
+        if (s0 < 0f && a.step <= Armed.Step.FIGHT) gunHands[0].before(m, g, his, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, Arm.PISTOL, false, dt)
         m.update(his, g, dt)
         // the other: at the wheel until the engine goes, then up from there
         if (a.step >= Armed.Step.BURST) { val o = second ?: Actor(ctx).also { second = it }; o.want(suspectLook); if (s1 >= 0f) gives[1].give(w, dt, s1, to2, o2) else if (a.step == Armed.Step.STOPPED) gives[1].rise(w, dt, a.stepT, to2) else gives[1].fight(w, dt, to2, 0f, 0f, 0f); o.update(his, w, dt); if (o.ready) onFeet = true }
         val sc = armed ?: return
         for (i in 0..1) { val x = (if (i == 0) m else second) ?: continue; if (!x.ready || i == 1 && !onFeet) continue; val h = x.handR; val at = FloatArray(3) { his[it] * h[0] + his[4 + it] * h[1] + his[8 + it] * h[2] + his[12 + it] }
             if (gives[i].dropped > 0f && (if (i == 0) s0 else s1) >= 0f) { if (!fell[i]) { fell[i] = true; val y = (if (i == 0) g else w).yaw - 1.2f; val c = cos(y) * 1.5f; val n = sin(y) * 1.5f; sc.dropped(at, his[0] * c + his[4] * n, his[1] * c + his[5] * n) }; continue }
-            val y = (if (i == 0) g else w).yaw; val up = if (i == 0 && a.step <= Armed.Step.FIGHT) a.raise else 0f; val tl = -1.1f * (1f - up); val c = cos(y) * cos(tl); val n = sin(y) * cos(tl); val z = sin(tl); sc.held(at, FloatArray(3) { his[it] * c + his[4 + it] * n + his[8 + it] * z }) }
+            gunHands[i].after(x, his, dt, sc) }
     }
+    private val gunHands = Array(2) { GunHand() }
     /** their boat's mesh: frame, numbers, glass (for the rounds) */
     fun theirHull(): Triple<FloatArray, FloatArray, FloatArray?>? = hull?.takeIf { it.mesh != null }?.let { Triple(hisHull, it.data, it.glass) }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
