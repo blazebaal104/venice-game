@@ -36,7 +36,7 @@ class CrewScene(private val ctx: Context) {
         val o = self ?: One(Wire.me).also { self = it }; mine.copyInto(o.m); o.body.want(look(-1)); kneel += ((if (low < 2.45f || RaidRun.down) 1f else 0f) - kneel) * min(1f, dt * 4f); if (abs(sin(yaw)) > 0.35f) side = sign(sin(yaw)); o.side += (side - o.side) * min(1f, dt * 2.2f)
         val a = o.way; if (CrewRun.seat == Crew.Seat.GUNNER) { val ahead = ((cos(yaw) - 0.25f) / 0.5f).coerceIn(0f, 1f) * (1f - kneel); lean += (ahead - lean) * min(1f, dt * 3f); a.deck(dt, SX, (SY + 0.16f * lean) * o.side, SOLE, yaw, kneel > 0.5f, RaidRun.down, Fighter.LEAN * lean * o.side) } else a.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, yaw)
         if (holds) { hold.into(a.act); a.act.reach = 0.08f }; o.body.update(o.m, a.act, dt)
-        if (holds && o.body.ready && RaidRun.sight < 0.6f) o.body.bodyNow?.let { n -> n.handTurn(1, hz, hy); hold.hang(o.body.handR, hz, hy, dt); guns?.put(o.m, hold) }
+        if (holds && o.body.ready) o.body.bodyNow?.let { n -> n.handTurn(1, hz, hy); hold.hang(o.body.handR, hz, hy, dt); guns?.put(o.m, hold) }
     }
     private fun place(o: One, s: Crew.Seat, to: Float, hot: Boolean, dt: Float, down: Boolean) { if (abs(sin(to)) > 0.4f) o.side += (sign(sin(to)) - o.side) * min(1f, dt * 1.5f); if (s == Crew.Seat.GUNNER) o.way.deck(dt, SX, SY * o.side, SOLE, to, hot, down) else o.way.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, 0f) }
     fun draw(vp: FloatArray, inside: Boolean, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {

@@ -167,9 +167,10 @@ object RaidRun {
     private var read = false
     /** the lamp under the barrel lights where you aim */ val torch get() = fitted(Part.LIGHT) && (gun?.up ?: 0f) > 0.6f
     /** the finger is held on the trigger: the rifle goes on by itself */ @Volatile var held = false
+    /** nearer to the eye, for whoever has [g] in his hand */ fun look(dt: Float, g: Sidearm) { if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f) }
     private fun shoot(dt: Float, q: Raids, c: Raids.Case, rd: Raid, boat: Boat) {
         if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
-        ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
+        ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; look(dt, g); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
         may = scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
         if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }

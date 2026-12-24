@@ -371,6 +371,19 @@ object SelfTest {
             if (n in 1..3 && t > 7.5f + n * 1.6f) { shot("volanti-giro-$id-$n"); n++ }; n >= 4 }
         return l
     }
+    /** the pistol at the wheel through your own eyes and from outside: ahead, at the sights, to both sides, reloading */
+    private fun guns(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; var at0 = 0f; val AR = com.blazebaal.venice.jobs.ArmedRun; val PR = com.blazebaal.venice.jobs.PoliceRun; val RR = com.blazebaal.venice.jobs.RaidRun; var looked = 0f
+        fun face(a: Float) { Controls.camYawDelta += (a - looked) / max(0.05f, Settings.cameraSensitivity); looked = a }
+        l += Step("armi-inizio", 90f, { Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; GameState.jobRequest = "polizia" }) { PR.on && t > 8f }
+        l += Step("armi-estrae", 150f, { n = 0; PR.test = "ferma"; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) { val a = AR.a
+            if (t > 7f && a == null && n == 0) { n = 1; PR.test = "spari" }; if (a != null && !a.gun.wanted && AR.canDraw) AR.tapDraw = true; if (a != null && a.gun.up in 0.05f..0.95f && n < 5) { n++; shot("armi-estrae-$n") }; a != null && a.gun.up > 0.99f }
+        val looks = listOf("avanti" to 0f, "mirino" to 0f, "sinistra" to 0.8f, "sinistra2" to 1.6f, "destra" to -0.8f, "destra2" to -1.5f)
+        for (m in listOf(2, 0)) for ((k, y) in looks) { if (m == 0 && k == "mirino") continue; l += Step("armi-$m-$k", 30f, { n = 0; Controls.cameraMode = m; RR.aimed = k == "mirino"; face(y); AR.a?.gun?.let { if (it.wanted) it.yaw = y } }) { AR.a?.gun?.let { if (!it.wanted) AR.tapDraw = true }; if (t > 3.5f && n == 0) { n = 1; if (AR.a == null) problem("the chase is over"); shot("armi-$m-$k") }; n == 1 && t > 4f } }
+        l += Step("armi-ricarica", 40f, { n = 0; at0 = 0f; Controls.cameraMode = 2; RR.aimed = false; face(0f) }) { val g = AR.a?.gun; if (g != null && g.rounds == g.mag && t > 1.5f) AR.tapFire = 1; if (g != null && g.rounds < g.mag && g.reload < 0f && n == 0 && t > 2.5f) { AR.tapReload = true; n = 1 }; if (g != null && g.reload > 0.15f && n in 1..7 && t - at0 > 0.12f) { at0 = t; shot("armi-ricarica-$n"); n++ }; n > 7 || t > 30f }
+        l += Step("armi-fine", 10f, { PR.test = "ferma" }) { frames > 4 }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
@@ -379,6 +392,7 @@ object SelfTest {
         if (only == "insieme") return together()
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
+        if (only == "armi") return guns()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {

@@ -5401,8 +5401,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val duty = officerSeat(id); d.want(if (duty) uniformed(looks[id] ?: "") else looks[id] ?: ""); d.helm = if (duty) Helms.PILOTINA else null
             val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
-            val arm = if (duty) com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.gunOf(it.who) } else null; if (arm != null && police.on) gunfight.wheelArm(d, f, arm.yaw, arm.pitch, arm.up) else d.reach = null      // the pistol in his hand is seen here too
-            d.update(f, 0f, 0f, 0.12f, dt, visible = seen); if (arm != null && police.on && seen) gunfight.wheelGun(d)
+            val arm = if (duty) com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.gunOf(it.who) } else null; gunfight.wheelArm(d, arm.takeIf { police.on })      // the pistol in his hand is seen here too
+            d.update(f, 0f, 0f, 0.12f, dt, visible = seen); if (police.on && seen) gunfight.wheelGun(d)
             if (d.ready && seen && !(duty && com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.away(it.who) } == true))      // (he is over there making an arrest)
                 d.draw(vp, false, sunDir, litSun(k), litSky(k), litCam(), 1f)
         }

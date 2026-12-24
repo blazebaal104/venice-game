@@ -273,10 +273,6 @@ class Poser(private val d: ChrData) {
     }
 
     /** the middle finger's first joint below this hand (its knuckle), or -1 */
-    /** a hand as it was last posed, through [m]: wrist, middle knuckle, out of the palm; [left] or right */
-    fun handNow(left: Boolean, m: FloatArray, w: FloatArray, k: FloatArray, n: FloatArray): Boolean {
-        val a = arms.firstOrNull { (rp[it.a * 3] > 0f) == left } ?: return false; val mid = midKnuckle(a.c); if (mid < 0) return false; val p = palmNormal(a.c, D[a.c]) ?: return false; val b = bone(a.c, mid, D[a.c])
-        for (i in 0..2) { w[i] = m[i] * P[a.c * 3] + m[4 + i] * P[a.c * 3 + 1] + m[8 + i] * P[a.c * 3 + 2] + m[12 + i]; k[i] = w[i] + m[i] * b[0] + m[4 + i] * b[1] + m[8 + i] * b[2]; n[i] = m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] }; val l = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).coerceAtLeast(1e-5f); for (i in 0..2) n[i] /= l; return true }
     private fun midKnuckle(hand: Int): Int {
         val fk = kids[hand].filter { it in fingers }
         if (fk.isEmpty()) return -1
@@ -421,7 +417,7 @@ class Driver(private val ctx: Context) {
     private val boneTex: Int
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "driver").apply { priority = Thread.NORM_PRIORITY - 1 } }
-    private var loading: Future<ChrData>? = null
+    private var loading: Future<Pair<ChrData, com.blazebaal.venice.core.HelmGun?>>? = null
     private val gate = LoadGate<Look>()   // coalesced latest look, no stale queue, no failed-load retry loop
     private var model: ChrModel? = null
     private var poser: Poser? = null
@@ -448,7 +444,7 @@ class Driver(private val ctx: Context) {
         if (l == null) { release(); return }
         look = l
         if (gate.want(l.modelKey(), l))
-            loading = worker.submit<ChrData> { ChrData.loadLook(ctx, l, true) }
+            loading = worker.submit<Pair<ChrData, com.blazebaal.venice.core.HelmGun?>> { val d = ChrData.loadLook(ctx, l, true); d to (try { com.blazebaal.venice.core.HelmGun(Actor.bodyOf(d, l)).takeIf { it.body.rig.ok } } catch (e: Exception) { null }) }
     }
 
     private fun poll() {
@@ -457,11 +453,11 @@ class Driver(private val ctx: Context) {
         loading = null
         val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "driver load", e); null }
             catch (e: OutOfMemoryError) { android.util.Log.e("Venice", "driver load OOM", e); null }
-        if (d != null) { model?.release(); model = ChrModel(d); poser = Poser(d); pose = FloatArray(d.joints.size * 12) }
+        if (d != null) { model?.release(); model = ChrModel(d.first); poser = Poser(d.first); pose = FloatArray(d.first.joints.size * 12); gun = d.second }
         gate.finished(d != null)?.let { (_, q) -> want(q.encode()) }
     }
 
-    fun release() { flickFail(); loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
+    fun release() { flickFail(); loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; poser = null; gun = null; eye[0] = Float.NaN; posed = false }
     fun shutdown() { release(); worker.shutdownNow() }
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
 
@@ -491,11 +487,9 @@ class Driver(private val ctx: Context) {
         return true
     }
     private fun flickFail() { flickT = -1f; flickHit?.let { flickHit = null; it() } }
-    /** the right hand put somewhere (a pistol held up), and the left brought to it (a magazine): boat frame; [w], [left]: how much, 0..1 */
-    class Reach { val wrist = FloatArray(3); val knuckles = FloatArray(3); val palm = FloatArray(3); var w = 0f; val wrist2 = FloatArray(3); val knuckles2 = FloatArray(3); val palm2 = FloatArray(3); var left = 0f
-        /** what the right hand closes round (the frame's own): the ends of the grip's middle line; the fingers stop at it */ val g0 = FloatArray(3); val g1 = FloatArray(3); var grip = false
-        /** the right hand as it came out (the world): the wrist, the knuckles, out of the palm */ val gotW = FloatArray(3); val gotK = FloatArray(3); val gotP = FloatArray(3); var got = false }
-    var reach: Reach? = null
+    /** a pistol in the right hand, the left still on the wheel (core/HelmGun): what is asked of it is set before [update]; null until somebody is there */
+    var gun: com.blazebaal.venice.core.HelmGun? = null; private set
+    /** the frame of the boat [update] had last: the gun's own is in it */ val frameNow = FloatArray(16)
     private val goal = com.blazebaal.venice.core.Helms.Goal()
     private val metric get() = taxi || helm != null
     private fun bx(x: Float) = if (metric) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
@@ -521,7 +515,7 @@ class Driver(private val ctx: Context) {
     /** how far a point (this character's model space) is from the middle of the wheel's rim tube, in metres-ish
      *  (the wheel's own units; it is stretched a little with the hull) */
     private var gapH = 1f
-    private val gap: (Float, Float, Float) -> Float = { x, y, z ->
+    private val gap: (Float, Float, Float) -> Float = gap@{ x, y, z ->
         val h = gapH
         val bX = seatB[0] - h * y; val bY = seatB[1] + h * x; val bZ = seatB[2] + h * z
         val mx = if (metric) bX - wX else (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - wX
@@ -530,9 +524,7 @@ class Driver(private val ctx: Context) {
         val al = mx * twX + mz * twZ
         val rx = mx - al * twX; val rz = mz - al * twZ
         // the rim turns with the wheel, but it is a circle: turning doesn't move it
-        val rim = hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR); val q = reach
-        // a gun's grip is far from the wheel: whichever is nearer is what this finger closes round
-        if (q == null || !q.grip || q.w < 0.3f) rim else { val dx = q.g1[0] - q.g0[0]; val dy = q.g1[1] - q.g0[1]; val dz = q.g1[2] - q.g0[2]; val t = (((bX - q.g0[0]) * dx + (bY - q.g0[1]) * dy + (bZ - q.g0[2]) * dz) / max(1e-6f, dx * dx + dy * dy + dz * dz)).coerceIn(-0.3f, 1.3f); val ex = bX - q.g0[0] - dx * t; val ey = bY - q.g0[1] - dy * t; val ez = bZ - q.g0[2] - dz * t; min(rim, sqrt(ex * ex + ey * ey + ez * ez) + 0.004f) }
+        return@gap hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR)
     }
 
     /**
@@ -631,8 +623,6 @@ class Driver(private val ctx: Context) {
             val l = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f); for (q in 0..2) palms[hi][q] /= l
             if (flickT > b + 0.26f) flickT = -1f
         }
-        reach?.let { q -> for (hi in 0..1) { val w = if (hi == 1) q.w else q.left; if (w <= 0f) continue; val a = toModel(if (hi == 1) q.wrist else q.wrist2, h); val b = toModel(if (hi == 1) q.knuckles else q.knuckles2, h); val n = if (hi == 1) q.palm else q.palm2; val pl = toModel(FloatArray(3) { seatB[it] + n[it] * h }, h)
-            for (k in 0..2) { grips[hi][k] += (a[k] - grips[hi][k]) * w; knuck[hi][k] += (b[k] - knuck[hi][k]) * w; palms[hi][k] += (pl[k] - palms[hi][k]) * w }; val l = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f); for (k in 0..2) palms[hi][k] /= l } }
         val fX = helm?.feet?.get(0) ?: if (taxi) 0.66f else 1.62f; val fZ = helm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
@@ -643,10 +633,13 @@ class Driver(private val ctx: Context) {
         val s = Mat4.identity(); s[0] = h; s[5] = h; s[10] = h
         mm = Mat4.mul(mm, s)
         mm.copyInto(model4)
-        reach?.let { q -> q.got = ps.handNow(false, mm, q.gotW, q.gotK, q.gotP) }
+        frame.copyInto(frameNow); val hw = helm?.wheel; val hg = gun
+        if (hg != null) { if (hw != null) hg.update(dt, h, seatB, fZ - 0.09f, hw, floatArrayOf(upX, upZ), floatArrayOf(twX, twZ), wheel, pose) else hg.up = 0f }
         // the eyes: a little in front of and above the head joint, along the face
         val ex = ps.headPos[0] + ps.headFwd[0] * 0.09f; val ey = ps.headPos[1] + ps.headFwd[1] * 0.09f; val ez = ps.headPos[2] + 0.07f
         eye[0] = mm[0] * ex + mm[4] * ey + mm[8] * ez + mm[12]; eye[1] = mm[1] * ex + mm[5] * ey + mm[9] * ez + mm[13]; eye[2] = mm[2] * ex + mm[6] * ey + mm[10] * ez + mm[14]
+        // with a pistol up the eyes are those of whoever aims it, on the line of its sights
+        if (hg != null && hg.w > 0f && !hg.eye[0].isNaN()) for (i in 0..2) { val v = frame[i] * hg.eye[0] + frame[4 + i] * hg.eye[1] + frame[8 + i] * hg.eye[2] + frame[12 + i]; eye[i] += (v - eye[i]) * hg.w }
         // the air over the boat: the ends of long hair stream back (model space: +Y is aft), more the faster
         time += dt
         val sp = (abs(speed) / 30f).coerceIn(0f, 1f)

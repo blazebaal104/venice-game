@@ -39,7 +39,7 @@ class CrewHud(private val ink: Ink) {
             off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) }
             if (RaidRun.busy) { gun = RectF(x, y - 96 * s, x + 104 * s, y - 58 * s).also { key(it, if (RaidRun.arm == Arm.RIFLE) "PISTOLA" else "FUCILE", Color.argb(210, 40, 52, 74), 10.5f) } }
         } else if (CrewRun.aboard.isNotEmpty()) { val n = CrewRun.aboard.size; val r = RectF(lay.margin, lay.h * 0.42f - 30 * s, lay.margin + 118 * s, lay.h * 0.42f - 6 * s); ink.glass(r, 12 * s, Color.argb(150, 10, 16, 26)); fit(if (n == 1) "1 collega a bordo" else "$n colleghi a bordo", r.left + 10 * s, r.centerY() + 3.4f * s, r.width() - 20 * s, 9.5f, Theme.TEXT) }
-        if (RaidRun.gun?.wanted == true) { val f = b.fire; sight = RectF(f[2] - 124 * s, f[1] - 44 * s, f[2], f[1] - 8 * s).also { key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", Color.argb(210, 40, 52, 74), 10.5f) } }
+        if (com.blazebaal.venice.jobs.ArmedRun.gun?.wanted == true) { val f = b.fire; sight = RectF(f[2] - 124 * s, f[1] - 44 * s, f[2], f[1] - 8 * s).also { key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", Color.argb(210, 40, 52, 74), 10.5f) } }
     }
     fun down(x: Float, y: Float): Boolean {
         for (i in rows.indices) if (rows[i].contains(x, y)) { RaidRun.tapWord = i; open = false; return true }; if (talk?.contains(x, y) == true) { open = !open; return true }

@@ -62,7 +62,7 @@ object ArmedRun {
         // ---- the gun
         if (tapDraw) { tapDraw = false; if (q.step <= Armed.Step.FIGHT && canDraw || q.gun.wanted) { q.gun.toggle(gv); if (q.gun.wanted) Controls.cameraMode = 2 } }
         if (tapReload) { tapReload = false; q.gun.startReload(gv) }
-        q.gun.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
+        RaidRun.look(dt, q.gun); q.gun.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
         while (tapFire > 0) { tapFire--; if (q.free && !eye[0].isNaN() && q.gun.trigger(gv)) { val o = eye.copyOf(); val d = barrel.copyOf(); q.shoot(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats, ev) } }
         if (q.step >= Armed.Step.STOPPED && q.gun.wanted && q.stepT > 6f) q.gun.holster(gv)
         for (e in gv) when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> snd(12, 0.8f); Sidearm.Ev.SHOT -> { snd(0, 1f); PoliceRun.buzz = 1 }; Sidearm.Ev.CLICK -> snd(13, 0.6f); Sidearm.Ev.MAG_OUT -> snd(2, 0.6f); Sidearm.Ev.MAG_IN -> snd(2, 0.8f); Sidearm.Ev.SLIDE -> snd(2, 1f) }
