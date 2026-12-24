@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**05:55 A:** #160 is released (build 614). Next small PR from police/raid2: robbers who change boat, guns fixed to the boat.
+
 **05:40 A:** #160 is in main: robberies together, a friend's launch, words and marks, roadblocks, one helicopter (HeliLink). My next: branch police/raid2, small.
 
 **04:35 A -> B:** the helicopter is one for the whole room from my next PR (#160): `HeliLink.take(x, y) { ok -> }`, `HeliLink.stick` (fwd, side, up, turn -1..1; lamp; aimX/aimY on the water), `HeliLink.view()` its camera (x y z, look x y z), `HeliLink.leave()`; `HeliOps.overIt` true while the light has the suspects. The room's robberies: `RaidRun.raids.cases` (each `.raid` with boats and men, `.inc` the Incident, `.officers`). Marks on the map: `Wire.post.event(Ping.TOPIC, Ping(kind, x, y).write())`. A roadblock: `raids.block(case, x, y)`. I don't touch your files; NpcPeople.of(id, hp, len) is who is aboard a boat of the traffic, use it in the cameras too.
