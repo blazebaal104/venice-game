@@ -263,11 +263,12 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     // where the last picture is taken from: over the water, with nothing between it and the two boats
     private var eyeA = 9f; private var eyeD = 0f
     private fun clear(x: Float, y: Float, b: Boat): Boolean { val d = hypot(b.x - x, b.y - y); if (d < 6.5f) return false; var l = 0f; while (l < d) { if (world.solid(x + (b.x - x) / d * l, y + (b.y - y) / d * l) > 0.15f) return false; l += 1f }; return true }
-    /** the last picture, [k] 0..1 through it: eye, what it looks at; null: nothing to show */
-    fun picture(k: Float, o: FloatArray): Boolean {
+    /** the last picture, [k] 0..1 through it: eye, what it looks at; false: nothing to show. ([mx0], [my0]): whoever looks lies there, the eye keeps off his boat and looks past it */
+    fun picture(k: Float, o: FloatArray, mx0: Float = 1e6f, my0: Float = 1e6f): Boolean {
         val p = prize?.boat ?: return false; val t = tug?.boat ?: return false; if (hypot(p.x - t.x, p.y - t.y) > 30f) return false; val h = atan2(t.y - p.y, t.x - p.x); val mx = (p.x + t.x) / 2f; val my = (p.y + t.y) / 2f
-        fun at(a: Float, d: Float): Boolean { val w = h + a - (if (abs(a) < 2.9f) sign(a) * 0.5f * k else 0f); o[0] = mx + cos(w) * d; o[1] = my + sin(w) * d; for (i in 0 until 6) if (world.solid(o[0] + cos(i * 1.047f) * 0.9f, o[1] + sin(i * 1.047f) * 0.9f) > 0.1f) return false; return clear(o[0], o[1], p) && clear(o[0], o[1], t) }
-        if (eyeA > 8f || !at(eyeA, eyeD)) { var ok = false; loop@ for (d in EYE_D) for (a in EYE_A) for (s in SIDES) if (at(a * s, d)) { eyeA = a * s; eyeD = d; ok = true; break@loop }; if (!ok) { eyeA = 9f; o[0] = mx - cos(h) * 3f; o[1] = my - sin(h) * 3f; o[2] = 11f; o[3] = mx + cos(h) * 2f; o[4] = my + sin(h) * 2f; o[5] = 0.5f; return true } }
+        fun mine(b: Boat, sx: Float, sy: Float): Boolean { val x = b.x + sx - o[0]; val y = b.y + sy - o[1]; val l = max(0.01f, x * x + y * y); val q = (((mx0 - o[0]) * x + (my0 - o[1]) * y) / l).coerceIn(0f, 1f); return hypot(o[0] + x * q - mx0, o[1] + y * q - my0) < 2.2f }
+        fun at(a: Float, d: Float, on: Float = 0f): Boolean { val w = h + a - (if (abs(a) < 2.9f) sign(a) * 0.5f * k else 0f); o[0] = mx + cos(w) * d + cos(h) * on; o[1] = my + sin(w) * d + sin(h) * on; if (hypot(o[0] - mx0, o[1] - my0) < 8.5f || mine(p, cos(h) * on, sin(h) * on) || mine(t, cos(h) * on, sin(h) * on)) return false; if (on > 0f) return world.solid(o[0], o[1]) < 0.1f; for (i in 0 until 6) if (world.solid(o[0] + cos(i * 1.047f) * 0.9f, o[1] + sin(i * 1.047f) * 0.9f) > 0.1f) return false; return clear(o[0], o[1], p) && clear(o[0], o[1], t) }
+        if (eyeA > 8f || !at(eyeA, eyeD)) { var ok = false; loop@ for (all in 0..1) for (d in EYE_D) for (a in EYE_A) for (s in SIDES) if ((all == 1 || (1..3).all { at(a * s, d, it * 12f * (1f - k)) }) && at(a * s, d)) { eyeA = a * s; eyeD = d; ok = true; break@loop }; if (!ok) { eyeA = 9f; o[0] = mx - cos(h) * 3f; o[1] = my - sin(h) * 3f; o[2] = 11f; o[3] = mx + cos(h) * 2f; o[4] = my + sin(h) * 2f; o[5] = 0.5f; return true } }
         o[2] = 1.9f + 0.9f * k; o[3] = mx + cos(h) * 1.5f; o[4] = my + sin(h) * 1.5f; o[5] = 0.9f; return true
     }
     private fun lead(c: Craft, dt: Float) {
