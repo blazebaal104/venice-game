@@ -8,19 +8,25 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - [x] 45 clips converted: assets/jobs/police/fight.bin (tools/actor/mocap_fight.py)
 - [x] core/Raid (the robbery, run by one phone), core/net/Raids (shared, handed over, paid once), tests with 1 and 3 phones, lag, cuts
 
-## Now (branch police/raid)
-- [ ] jobs/RaidRun, render/RaidScene, ui/RaidHud: alert, accept, chase, shots, arrest, tow, summary
+- [x] Robberies shared by everybody: alert, answer, chase, shots, arrest, tow, summary, pay; seen from start to end on the emulator, by day and by night
+- [x] Join a friend: list on the police card, request, seats, the ride, the wheel handed on; rifle with scope, light, bigger magazine and front grip (they come with your arrests)
+- [x] A colleague who is down gets up again with your help, or an NPC crew's
+- [x] Help in seconds after the motor, no trip back for crates (old chase too); lights only where there is a hull; no bow over 14 degrees
+- [x] One person per boat of the traffic, the same near, far, scanned and stopped, for everybody
+- [x] Searchlights without the solid cone, stronger; the suspects kept in your light
+- [x] One helicopter for the room with hooks for the control room (jobs/HeliLink)
+- [x] Words, marks on the map, roadblocks with a real boat
+- [x] Played by three real clients over the real server code, the one who ran it leaving (tools/play/raid)
+
+## Now (branch police/raid, pull request #160)
+- [ ] Film of the rider again (branch jobs/raid-shots), tests, merge, release
 
 ## Then
-- [ ] Join a friend: list, request, seats, the ride, taking the wheel
-- [ ] Weapons: rifle for the passenger, scope, upgrades, downed and revived
-- [ ] Old single chase: help in seconds after the motor, no trip back for crates
-- [ ] Boats seen as lights without a hull; bow on throttle
-- [ ] One identity per NPC, no swap; people never through doors
-- [ ] Beam without a solid cone, stronger lights, hooks for the helicopter
-- [ ] Pings, preset radio lines, blockades
-- [ ] Bug hunt, live test, morning report
+- [ ] Walking aboard at a station dock (now: a short fade everywhere)
+- [ ] Full shifts again, bug hunt, live test, morning report
 
 ## Decided while you slept
 - Robbers scale 1 / 3 / 4 / 6 with 1 / 2 / 3 / 4+ officers, boats 1 / 2 / 2 / 3.
 - Nobody is killed: a suspect who is hit goes down alive.
+- The rifle's parts come by themselves with 2, 5, 9 and 14 arrests, nothing to buy.
+- A robbery every 4 to 6 minutes alone, 2 to 4 with others; never more than 3 at once. PAUSE, SETTINGS, "PROVE POLIZIA", "Rapina (tutti)" starts one at once.
