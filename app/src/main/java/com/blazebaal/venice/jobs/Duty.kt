@@ -62,12 +62,18 @@ object Duty {
         if (a != null) { if (a.startsWith("a") && t != null) act(d, s, t, a.substring(1).toIntOrNull() ?: -1, rd, w) else if (a == "leave") { leave(); StationVisit.card = StationVisit.Card.NONE; return } else if (a == "heat") CityCams.thermal = !CityCams.thermal else if (a == "lamp") CityCams.lamp = !CityCams.lamp else if (a == "next") watching++ }
         if (s.tick(dt)) { Audio.event(Audio.EV_BEEP, 0.5f, boat.x, boat.y); stage = 0 }
         if (d == Desk.FALCO) helicopter(dt, w, s) else if (d == Desk.BODYCAM) bodycam(s)
-        if (s.free) { gapT -= dt; if (gapT <= 0f) { gapT = 2.5f; ask(d, s, rd) } }
+        if (!s.free || d != Desk.BODYCAM) hint = ""; if (s.free) { gapT -= dt; if (gapT <= 0f) { gapT = 2.5f; ask(d, s, rd) } }
     }
     private var wired = false
     private fun officers(): List<DeskWork.Unit> { val l = ArrayList<DeskWork.Unit>(); val duty = Others.all("who").mapValues { Doing.of(it.value) }; for (q in StationWatch.sailing) { val id = q[0].toRawBits(); val o = duty[id] ?: continue; if (o.what == Doing.What.POLICE) l.add(DeskWork.Unit("$id", StationWatch.names[id] ?: "Giocatore", q[1], q[2], !o.hot && SceneRun.all.none { id in it.on }, true)) }; return l }
     private fun units(rd: PatrolRadio?) = officers() + (rd?.patrols?.map { DeskWork.Unit("P${it.n}", it.name, it.x, it.y, it.job == null, false) } ?: emptyList())
 
+    /** what goes on while nothing is asked, "" nothing */ @Volatile var hint = ""; private var airNs = 0L
+    /** at the bodycams with nobody on a quay: who is on the way to one; if nobody is, somebody is sent */
+    private fun busyAir(rd: PatrolRadio?) { rd ?: return; val on = rd.incidents.filter { it.scene != null && it.by != null && it.state == PatrolRadio.State.TAKEN }.minByOrNull { hypot(it.at.cx - it.by!!.x, it.at.cy - it.by!!.y) }
+        if (on != null) { hint = "${on.by!!.name} sta arrivando: ${on.label}, ${on.at.name}."; return }; hint = "Nessuno è sul posto."; val now = System.nanoTime(); if (now < airNs) return; airNs = now + 12_000_000_000L
+        val p = rd.patrols.filter { it.job == null }.ifEmpty { return }; val i = rd.incidents.filter { it.scene != null && it.state == PatrolRadio.State.OPEN }.minByOrNull { q -> p.minOf { hypot(q.at.cx - it.x, q.at.cy - it.y) } } ?: run { val a = p.random(); rd.happen(a.x, a.y, PatrolRadio.Kind.SCENE, asked = false); return }
+        rd.send(i, p.minByOrNull { hypot(i.at.cx - it.x, i.at.cy - it.y) }!!.n) }
     /** something real to decide about, if there is anything; else nothing for now */
     private fun ask(d: Desk, s: DeskShift, rd: PatrolRadio?) { when (d) {
         Desk.DISPATCH -> { val open = rd?.incidents?.filter { it.state == PatrolRadio.State.OPEN } ?: return; val inc = Wire.post.under("inc/").filter { it.topic.count { c -> c == '/' } == 1 }.mapNotNull { com.blazebaal.venice.core.net.Incident.read(it.data) }.firstOrNull { it.stage == com.blazebaal.venice.core.net.Incident.Stage.CHASE }
@@ -77,7 +83,7 @@ object Duty {
             if (stage == 0 || k !in asked) { asked.add(k); stage = 1; i.t = 0f; i.hold = true; Audio.event(Audio.EV_RADIO, 0.8f, 0f, 0f); DeskWork.urgency(s, i.text, i.urgency.ordinal, k) } else if (DeskWork.send(s, "${i.label} · ${i.at.name}", i.at.cx, i.at.cy, units(rd), k) == null) { stage = 0; i.hold = false } }
         Desk.CAMERAS -> { val l = CityCams.passing.filter { it.id !in seenBoats }.shuffled(s.r); val b = l.firstOrNull { q -> l.count { it.type == q.type && it.cam == q.cam } == 1 } ?: return; seenBoats.add(b.id); if (seenBoats.size > 40) seenBoats.remove(seenBoats.first()); wanted = b.id; wantedType = b.type; CityCams.marked = -1
             s.put("CERCA QUESTA BARCA", "${b.type.replaceFirstChar { it.uppercase() }}: segnalazione da ${CityCams.ALL[b.cam].name.lowercase().split(' ', '·').filter { it.isNotBlank() }.joinToString(" ") { q -> q.replaceFirstChar { it.uppercase() } }}", listOf("Apri la telecamera, trovala e toccala."), listOf(DeskTask.Opt("NON SI VEDE PIÙ", "segnala che è uscita"), DeskTask.Opt("TROVATA")), 1, emptySet(), 40f, "boat:${b.id}", "Era ${b.type}.") }
-        Desk.BODYCAM -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.arrived && !e.e.did("warn") && e.e.id !in asked } ?: rd?.incidents?.firstOrNull { it.state == PatrolRadio.State.THERE && it.scene != null && it.scene.id !in asked }?.scene?.let { sc -> SceneRun.all.firstOrNull { it.e === sc } } ?: return
+        Desk.BODYCAM -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.arrived && !e.e.did("warn") && e.e.id !in asked } ?: rd?.incidents?.firstOrNull { it.state == PatrolRadio.State.THERE && it.scene != null && it.scene.id !in asked }?.scene?.let { sc -> SceneRun.all.firstOrNull { it.e === sc } } ?: run { busyAir(rd); return }
             asked.add(q.e.id); val o = q.on.firstOrNull { it != Others.me }?.let { StationWatch.names[it] } ?: rd?.incidents?.firstOrNull { it.scene === q.e }?.by?.name ?: "Una pattuglia"; DeskWork.watch(s, q.e, o) }
         Desk.RECORDS -> { val q = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.id !in asked && e.e.culprits.isNotEmpty() && (e.e.arrived || e.on.isNotEmpty()) }; if (q != null) { asked.add(q.e.id); if (DeskWork.suspects(s, q.e) != null) return }; DeskWork.records(s) }
         Desk.FALCO -> { val f = SceneRun.all.firstOrNull { e -> !e.e.ended && e.e.people.any { p -> e.e.fled(p) } && "f${e.e.id}" !in asked }; val pts = JobPoints.points ?: return; val from = f?.e?.at ?: pts.filter { it.kind == 0 && hypot(it.x - fly[0], it.y - fly[1]) in 250f..1200f }.let { if (it.isEmpty()) return else it[s.r.nextInt(it.size)] }
