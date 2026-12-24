@@ -36,6 +36,7 @@ class Actor(private val ctx: Context) {
     private var dist = 0f; private var skipped = 0; private var owed = 0f
 
     /** loaded and posed at least once */
+    /** how far their belly and clothes stand out (m, BodyRig.belly); 0: not known yet */ val belly get() = body?.belly ?: 0f
     val ready get() = posed && model != null
     /** where the hands ended up (the palm's hold), in update's frame: hang props from here */
     val handL = FloatArray(3); val handR = FloatArray(3)

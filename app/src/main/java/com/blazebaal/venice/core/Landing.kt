@@ -189,6 +189,8 @@ class Landing(private val rnd: java.util.Random) {
     private var side1 = 0.92f; private var rail = 0.41f; private var inner = 0.76f; private var floor = 0.05f; private var x0 = 0f; private var stand = 0.4f
     /** where the net lies when nobody needs it (its hoop's middle, x, o, z) */
     val rest = FloatArray(3)
+    /** which way along the boat the left hand is from the right one: +1, -1 when fishing from the other side (they face the other way) */ var hand = 1f
+    /** the person's belly past a slim one's (m): the net that much further from them */ var room = 0f
     private var flurry = 0f; private var calm = 2f; private var strength = 0.5f; private var easy = false; private var gx = 0f; private var go = 0f; private var gz = -0.12f; private var wander = 0f; private var wasIn = false
     private val from = FloatArray(3); private val fromN = FloatArray(3); private var time = 0f
     val holding get() = step != Step.DONE
@@ -203,7 +205,9 @@ class Landing(private val rnd: java.util.Random) {
         sim.size(cm, kg, girth); sim.reset(); this.strength = strength; this.easy = easy; tries = 0; out = Out.NONE; strain = 0f; time = 0f; splash = 0f; wasIn = false
         sim.rail0 = inner - 0.04f; sim.rail1 = side1; sim.railZ = rail; sim.floor = floor; sim.bodyX = standX; sim.bodyO = standO
         sim.fish = true; sim.hooked = true; sim.inside = false; sim.put(x0 + 0.20f, side1 + 0.70f, -0.10f); sim.tip[0] = x0 + 0.1f; sim.tip[1] = standO + 1.2f; sim.tip[2] = floor + 3.4f
-        aimX = -0.45f; aimO = 0.55f; long = 0f; rest.copyInto(c); n[0] = 0f; n[1] = 0f; n[2] = 1f; gx = x0 + 0.2f; go = side1 + 0.6f; calm = 2.2f; go(Step.FETCH)
+        aimX = -0.45f; aimO = 0.55f; long = 0f; n[0] = 0f; n[1] = 0f; n[2] = 1f; gx = x0 + 0.2f; go = side1 + 0.6f; calm = 2.2f
+        // the picture opens with the net in the hand, beside you: nobody wants to see it picked up off the floor
+        c[0] = x0 - 0.12f * hand; c[1] = max(inner - 0.10f - sim.r * 0.25f, standO + sim.bodyR + sim.r + 0.09f); c[2] = max(rail + sim.deep * 1.18f + 0.08f, floor + 1.0f); go(Step.FETCH); t = PICK_S
     }
     /** let go of the net: up with it */
     fun lift() { if (step == Step.AIM && t > 0.25f) go(Step.LIFT) }
@@ -236,18 +240,18 @@ class Landing(private val rnd: java.util.Random) {
             Step.BACK -> { val u = sm(t / 0.55f); put(from[0] + (ax - from[0]) * u, from[1] + (ao - from[1]) * u, from[2] + (dn - from[2]) * u); tilt(0.30f * u, 1f); if (t > 0.55f) go(Step.AIM) }
             Step.RAISE -> { // out of the water with its weight in it, high enough over the gunwale, in
                 val w = (0.25f + 0.75f * (s.kg / 3f).coerceIn(0f, 1f)); val secs = 1.2f + 0.9f * w; val a = sm(t / (secs * 0.62f)); val b = sm((t - secs * 0.50f) / (secs * 0.5f)); val top = max(rail + s.deep * 1.18f + 0.07f, floor + 0.56f + s.deep); strain = w * (1f - 0.6f * b)
-                val shake = 0.012f * w * sin(time * 17f) * (1f - b); val inn = max(inner - 0.10f - s.r * 0.25f, standO + s.bodyR + s.r + 0.09f)
-                put(from[0] + (x0 - 0.10f - from[0]) * b, from[1] + (side1 + s.r + 0.06f - from[1]) * a * (1f - b) + (inn - from[1]) * b, from[2] + (top - from[2]) * a + shake); tilt(0f, 1f); long = 1f - b
+                val shake = 0.012f * w * sin(time * 17f) * (1f - b); val inn = max(inner - 0.10f - s.r * 0.25f, standO + s.bodyR + s.r + 0.09f + room)
+                put(from[0] + (x0 - 0.12f * hand - from[0]) * b, from[1] + (side1 + s.r + 0.06f - from[1]) * a * (1f - b) + (inn - from[1]) * b, from[2] + (top - from[2]) * a + shake); tilt(0f, 1f); long = 1f - b
                 s.hooked = false; s.push = 0f; s.wild = (0.9f * tired * exp(-t * 0.55f)); if (t > secs + 0.25f) { go(Step.TAKE) } }
             Step.TAKE -> { // the rod goes down first; then the hand in the bag, and the fish up through the opening
-                strain *= exp(-dt * 3f); put(from[0], from[1], from[2] - 0.05f * sm(t / 0.6f)); tilt(0f, 1f); long = 0f; s.wild = 0.25f * tired * exp(-t * 0.8f)
+                strain *= exp(-dt * 3f); put(from[0], from[1], from[2] + (max(from[2], floor + 1.36f) - from[2]) * sm(t / 1.2f)); tilt(0f, 1f); long = 0f; s.wild = 0.25f * tired * exp(-t * 0.8f)
                 if (t > TAKE_AT && !wasIn) { wasIn = true; s.fish = false; s.inside = false }
                 if (t > TAKE_S) { out = Out.ABOARD; go(Step.STOW) } }
-            Step.STOW -> { // two shakes over the side, and down where it lies
-                val a = sm((t - 1.2f) / 0.9f); val sh = if (t < 0.9f) 0.05f * sin(t * 21f) * (1f - t / 0.9f) else 0f; put(from[0] + (rest[0] - from[0]) * a, from[1] + (rest[1] - from[1]) * a, from[2] + (rest[2] + 0.03f - from[2]) * a + sh + 0.10f * sin(PI.toFloat() * a)); if (t > STOW_S) step = Step.DONE }
+            Step.STOW -> { // the picture is on you and your fish by now: it lies where it is kept
+                put(rest[0], rest[1], rest[2] + 0.03f); if (t > STOW_S) step = Step.DONE }
             Step.DONE -> {}
         }
-        s.laid = step == Step.FETCH && t < PICK_S + 0.45f || step == Step.STOW && t > 1.3f
+        s.laid = step == Step.STOW
         s.update(dt, c, n, water)
         // breaking the surface
         if (step == Step.RAISE && t - dt <= 0f) splashAtFish(0.4f + 0.4f * strength)
@@ -265,7 +269,7 @@ class Landing(private val rnd: java.util.Random) {
     private fun put(x: Float, o: Float, z: Float) { c[0] = x; c[1] = o; c[2] = z }
     /** the opening: up, leaning outwards by [a] */
     private fun tilt(a: Float, k: Float) { n[0] = 0f; n[1] = sin(a) * k; n[2] = cos(a * k); val l = sqrt(n[1] * n[1] + n[2] * n[2]); n[1] /= l; n[2] /= l }
-    companion object { const val LIFT_S = 0.48f; const val TAKE_AT = 1.7f; const val TAKE_S = 2.7f; const val STOW_S = 2.9f; /** the step to where the net is kept, before it is lifted */ const val PICK_S = 0.65f
+    companion object { const val LIFT_S = 0.48f; const val TAKE_AT = 1.7f; const val TAKE_S = 2.7f; const val STOW_S = 1.0f; /** the step to where the net is kept, before it is lifted */ const val PICK_S = 0.65f
         /** half as thick as the body is long, by its shape (assets/jobs/fishing.txt) */
         fun girth(shape: String) = when (shape) { "eel" -> 0.030f; "flat" -> 0.065f; "junk" -> 0.16f; "cuttle" -> 0.15f; "mantis" -> 0.09f; "crab" -> 0.30f; else -> 0.095f } }
 }

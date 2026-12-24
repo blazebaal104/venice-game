@@ -1752,6 +1752,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the lamp over the fishmonger's bench, while you are near it: the glow the boat isn't using */
     private val stallAt = FloatArray(3)
     private fun stallLight() {
+        // fishing in the dark: the work light over the side, on you, the net and the water by the boat
+        if (fishing.on && !fishing.market.feet && DayCycle.night > 0.05f && fishing.workLight(stallAt)) {
+            blGlowP[0] = stallAt[0]; blGlowP[1] = stallAt[1]; blGlowP[2] = stallAt[2]; blGlowP[3] = DayCycle.night * 1.9f; blGlowC[0] = 1f; blGlowC[1] = 0.90f; blGlowC[2] = 0.72f; return
+        }
         if (!fishing.on || DayCycle.night < 0.05f || !fishing.market.lamp(stallAt) || hypot(stallAt[0] - camX, stallAt[1] - camY) > 70f) return
         blGlowP[0] = stallAt[0]; blGlowP[1] = stallAt[1]; blGlowP[2] = stallAt[2] - 0.1f; blGlowP[3] = DayCycle.night * 1.5f; blGlowC[0] = 1f; blGlowC[1] = 0.80f; blGlowC[2] = 0.52f
     }
@@ -4226,7 +4230,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (fishing.on && !exploded) fishSafe("people") {
             val k = lowK()
             // under the fishmonger's lamp in the dark, and only there
-            val sk = litSky(k); if (fishing.market.feet) { val e = 0.55f * k * DayCycle.night; sk[0] += e; sk[1] += e * 0.82f; sk[2] += e * 0.58f }
+            val sk = litSky(k); if (fishing.market.feet || DayCycle.night > 0.05f && fishing.workLight(stallAt)) { val e = 0.55f * k * DayCycle.night; sk[0] += e; sk[1] += e * 0.82f; sk[2] += e * 0.58f }
             fishing.people(vp, sunDir, litSun(k), sk, litCam()); resetState()
             fishing.fishes(vp, sunDir, litSun(k), sk, litCam()); resetState()
             fishing.faces(vp, litCam(), sk, DayCycle.night, 0.85f * k); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0)

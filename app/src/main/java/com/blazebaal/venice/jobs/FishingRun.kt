@@ -68,7 +68,13 @@ object FishingRun {
     /** the fight: REEL held; the rod left (+1) .. right (-1) */
     fun reel(held: Boolean) { f.reeling = held }
     /** the net: where the hoop is wanted, moved by a drag (parts of the reach along the boat and outwards), and up with it */
-    fun net(dx: Float, dy: Float) { val l = f.landing; l.aimX = (l.aimX + dx).coerceIn(-0.95f, 0.95f); l.aimO = (l.aimO + dy).coerceIn(0f, 1f) }
+    fun net(dx: Float, dy: Float) {
+        // the hoop goes the way the finger goes in the picture, whichever side it is taken from
+        val l = f.landing; val c = kotlin.math.cos(view); val s = kotlin.math.sin(view)
+        l.aimX = (l.aimX + s * dx + c * dy).coerceIn(-0.95f, 0.95f); l.aimO = (l.aimO + (-c * dx + s * dy) * f.side).coerceIn(0f, 1f)
+    }
+    /** which way the picture looks, in the boat's frame (rad) */
+    @Volatile var view = 0f
     fun scoop() = ask(Ask.SCOOP)
     fun rod(k: Float) { f.rodWant = k.coerceIn(-1f, 1f) }
     /** "Smetti di pescare" */
