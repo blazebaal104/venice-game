@@ -356,9 +356,11 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 // fingers under its two ends
                 // (which end is the left hand's is settled by how it lies once it is in the arms: it never changes hands on the way)
                 val cc = cos(c4[3]); val ss = sin(c4[3]); val hy = p.yaw + PI_ / 2; val whole = c4[3] + if (p.grab >= 0.999f) 0f else turnOf(p) * (1f - p.grab); val s = (if (cos(whole - hy) >= 0f) 1f else -1f) * (if (cos(hy) * lx + sin(hy) * lq >= 0f) 1f else -1f)
+                // the hand goes on in the forearm's line: down beside a piece on the floor, forward beside one in the arms; the thumb's side away from it
+                val th = ((1.05f - (hz - z)) / 0.75f).coerceIn(0f, 1f) * 1.35f; val af = sin(th); val az = cos(th)
                 if (p.t > TAKE_S * 0.30f || p.t == 0f || p.grab > 0f) {
-                    a.left = grip(a.left, c4[0] + cc * half * s, c4[1] + ss * half * s, hz, p.aboard, fx, fq, 0f, cc * s, ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
-                    a.right = grip(a.right, c4[0] - cc * half * s, c4[1] - ss * half * s, hz, p.aboard, fx, fq, 0f, -cc * s, -ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
+                    a.left = grip(a.left, c4[0] + cc * half * s, c4[1] + ss * half * s, hz, p.aboard, fx * af, fq * af, az, cc * s, ss * s, -0.12f, 0.02f, Grip.Kind.HOOK)
+                    a.right = grip(a.right, c4[0] - cc * half * s, c4[1] - ss * half * s, hz, p.aboard, fx * af, fq * af, az, -cc * s, -ss * s, -0.12f, 0.02f, Grip.Kind.HOOK)
                 }
             }
             p.levers -> {
