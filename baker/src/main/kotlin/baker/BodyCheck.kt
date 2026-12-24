@@ -40,11 +40,12 @@ object BodyCheck {
     var job = ""
     /** the bodies' names, as given to [named] */
     private val who = IdentityHashMap<BodyPose, String>(); private val solids = IdentityHashMap<BodyPose, List<Solid>>()
+    /** getting into place before it begins: not seen */ var quiet = false
     /** what this movement does on purpose: "kind|part" beginnings */ var allow: Set<String> = emptySet()
     val found = LinkedHashMap<String, Found>(); var frames = 0L; val played = LinkedHashMap<String, Long>()
     /** every frame looked at, for the pictures */ var also: ((BodyPose, Act, Float, Int) -> Unit)? = null
     fun named(b: BodyPose, name: String, around: List<Solid> = emptyList()) { who[b] = name; solids[b] = around }
-    fun start(name: String) { job = name; last.clear(); who.clear(); solids.clear(); allow = emptySet(); group = false }
+    fun start(name: String) { job = name; last.clear(); who.clear(); solids.clear(); allow = emptySet(); group = false; quiet = false }
     /** the people of this movement are in one place, seen together */ var group = false
     /** everybody in this movement, and what is round them */ fun cast(): List<BodyPose> = who.keys.filter { last[it] != null }
     fun solidsOf(b: BodyPose): List<Solid> = solids[b] ?: emptyList()
@@ -58,7 +59,7 @@ object BodyCheck {
     private val last = IdentityHashMap<BodyPose, Mem>()
 
     private fun hit(m: Mem, kind: String, part: String, v: Float, limit: Float, serious: Float, unit: String) {
-        if (!(v > limit)) return; if (allow.any { "$kind|$part".startsWith(it) }) return
+        if (quiet || !(v > limit)) return; if (allow.any { "$kind|$part".startsWith(it) }) return
         val k = "$job|${m.name}|$kind|$part"; val f = found.getOrPut(k) { Found(job, m.name, kind, part, limit, serious, unit).also { it.from = m.t } }
         f.frames++; f.last = m.frame; if (v > f.worst) { f.worst = v; f.frame = m.frame; f.t = m.t }
     }
