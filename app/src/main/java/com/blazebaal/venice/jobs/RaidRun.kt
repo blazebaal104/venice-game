@@ -60,7 +60,7 @@ object RaidRun {
         while (true) (back.poll() ?: break)()
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
         q.clerk = Wire.others().none { it.who < Wire.me }; if (on) dispatch(dt, q, boat, world)
-        q.tick(dt, ::cop) { c -> paid(c, ctx) }
+        q.tick(dt, ::cop) { c -> paid(c, ctx) }; if (on || HeliLink.mine) HeliOps.ready(world); HeliLink.tick(dt, q.mine?.boss == true); if (!on && HeliLink.mine) HeliOps.fly(dt, world)
         for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
         for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
         if (!on) { marks = emptyList(); pins = emptyList(); return }

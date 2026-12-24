@@ -41,6 +41,8 @@ object HeliOps {
     /** [p]: the boat it would be after; [x], [y]: the player's */
     fun update(dt: Float, p: Pursuit?, x: Float, y: Float, world: WorldMap, radio: (String, String) -> Unit) {
         if (skyOf !== world) { skyOf = world; sky = Skyline(world) }
+        if (HeliLink.remote) return      // it is flown on another phone (jobs/HeliLink)
+        if (HeliLink.mine) { val q = heli ?: return; val s = HeliLink.stick; com.blazebaal.venice.live.Weather.windVecInto(w); q.windX = w[0].coerceIn(-14f, 14f); q.windY = w[1].coerceIn(-14f, 14f); says.clear(); q.hands = s; val t = RaidRun.prey; q.update(dt, s.aimX, s.aimY, 0f, 0f, false, DayCycle.night > 0.35f, says); overIt = t != null && q.lit && hypot(s.aimX - t.x, s.aimY - t.y) < 11f; return }
         val dark = DayCycle.night > 0.35f; val rb = if (p == null) RaidRun.prey else null; val live = p != null && !p.over || rb != null; val tb = p?.boat ?: rb; val halted = if (p != null) p.phase >= Pursuit.Phase.STOPPED else RaidRun.preyStill; rest -= dt
         val h = heli
         bait?.let { b -> b[0] += cos(b[2]) * b[3] * dt; b[1] += sin(b[2]) * b[3] * dt
@@ -72,6 +74,12 @@ object HeliOps {
         if (h.phase == Heli.Phase.GONE) { heli = null; rest = 240f; p?.skyLit = false }
     }
     private var tx = 0f; private var ty = 0f; private var tvx = 0f; private var tvy = 0f
+    /** the control room's: one in the air near (x, y), for whoever has taken the stick */
+    fun scramble(x: Float, y: Float) { val s = sky ?: return; if (heli == null) heli = Heli(s, r.nextLong(), x - 260f, y - 120f, x, y) }
+    /** the one another phone flies */
+    fun remote(s: FloatArray): Heli? { val k = sky ?: return null; return heli ?: Heli(k, 5L, s[0], s[1], s[0] + 1f, s[1]).also { heli = it } }
+    /** the roofs it flies over; the control room calls it too */ fun ready(world: WorldMap) { if (skyOf !== world) { skyOf = world; sky = Skyline(world) } }
+    /** the control room's own frame, when nobody here is on patrol */ fun fly(dt: Float, world: WorldMap) = update(dt, null, 0f, 0f, world) { _, _ -> }
     fun stop() { heli = null; bait = null; view = 0; asked = null; due = -1f; force = false }
 }
 
