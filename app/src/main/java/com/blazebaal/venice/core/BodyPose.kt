@@ -70,7 +70,7 @@ class BodyPose(val rig: BodyRig) {
     fun update(act: Act, dtIn: Float, height: Float, upF: Float = 0f, upL: Float = 0f) {
         if (!rig.ok) return
         val dt = dtIn.coerceIn(0f, 0.1f); h = height; time += dt; step = dt
-        stepDt = dt; root(act, dt)
+        unlay(); stepDt = dt; root(act, dt)
         val b = ease(0, act.bend.coerceIn(0f, 1f), 7f, dt); val tw = ease(1, act.twist.coerceIn(-1.4f, 1.4f), 10f, dt)
         val ln = ease(2, act.lean.coerceIn(-0.6f, 0.6f), 9f, dt) + ease(6, upF.coerceIn(-0.3f, 0.3f) * 0.7f, 5f, dt)
         val si = ease(3, act.side.coerceIn(-0.6f, 0.6f), 9f, dt) + ease(7, upL.coerceIn(-0.3f, 0.3f) * 0.7f, 5f, dt)
@@ -932,10 +932,10 @@ class BodyPose(val rig: BodyRig) {
     private fun smoothly() {
         for (i in 0 until n) if (rig.hipJoint[i]) M.copy(hipD, 0, turn, i * 9) else if (!own[i]) M.copy(turn, rig.parent[i] * 9, turn, i * 9)
         if (!started) offK = 1f else if (step > 0f) {
-            offK = min(1f, offK + step / EASE); if (offK < 1f) { turn.copyInto(rawT); hip.copyInto(rawHip); lay(1f - M.smooth(offK)) }
+            offK = min(1f, offK + step / EASE); turn.copyInto(rawT); hip.copyInto(rawHip); hipD.copyInto(rawHipD); pos.copyInto(rawPos); if (offK < 1f) { lay(1f - M.smooth(offK)) }
             // still further than a body goes in this time: from here on, out of the last frame
             val most = 17f * step + 0.03f; var jump = (cclip == null) != (hadClip == null) || abs(cl - hadL) > 0.3f || abs(cb - hadB) > 0.3f
-            if (!jump) for (j in big) { var tr = 0f; for (q in 0..8) tr += lastT[j * 9 + q] * turn[j * 9 + q]; if (tr < 1f + 2f * cos(min(3.1f, most))) { jump = true; break } }
+            if (!jump) for ((bi, j) in big.withIndex()) { if (bi in 2..5 && arm[bi and 1].held && arm[bi and 1].t >= 1f) continue /* it holds something: that is what moves it */; var tr = 0f; for (q in 0..8) tr += lastT[j * 9 + q] * turn[j * 9 + q]; if (tr < 1f + 2f * cos(min(3.1f, most))) { jump = true; break } }
             if (!jump) jump = abs(hip[0] - lastHip[0]) + abs(hip[1] - lastHip[1]) > 4f * step + 0.03f || abs(z / h + hip[2] - lastHip[2]) > 3.5f * step + 0.03f
             if (jump) {
                 if (moved3) { rawT.copyInto(turn); rawHip.copyInto(hip) }
@@ -953,7 +953,9 @@ class BodyPose(val rig: BodyRig) {
         for (q in 0..2) hip[q] += offHip[q] * w
         moved3 = true
     }
-    private var moved3 = false; private val rawT = FloatArray(n * 9); private val rawHip = FloatArray(3)
+    private var moved3 = false; private val rawT = FloatArray(n * 9); private val rawHip = FloatArray(3); private val rawHipD = FloatArray(9); private val rawPos = FloatArray(n * 3)
+    /** the joints go on from where they had them reckoned, not from where they were shown */
+    private fun unlay() { if (!moved3) return; rawT.copyInto(turn); rawHip.copyInto(hip); rawHipD.copyInto(hipD); rawPos.copyInto(pos); moved3 = false }
     private fun finish() {
         moved3 = false; smoothly()
         val r = rig.rest

@@ -79,6 +79,10 @@ object RaidRun {
     /** [then]: the moment it can be seen, for whoever showed it until now */
     fun adopt(model: String, fit: String, b: Boat, place: String, looks: List<String>, mates: List<FloatArray>, then: () -> Unit): Boolean { val q = raids ?: return false; val m = me ?: return false; if (q.mine != null) return false; val id = Raids.OWN + (System.currentTimeMillis() / 100L % 400_000_000L).toInt(); quiet = id; dressed = false; quietT = 0f; shown = then; q.adopt(Raid.caught(q.world, id, r.nextInt(), model, fit, b.x, b.y, b.heading, looks, m.x, m.y, mates), place); told = id; hp = 1f; downT = 0f; civil = 0; armedSaid = 1; return true }
     private fun undress(dt: Float) { if (quiet == 0) return; quietT += dt; if (dressed || quietT > 7f) { quiet = 0; shown?.invoke(); shown = null } }
+    /** the self-test: a robbery that has just ended near ([x], [y]), its patrol and two arrested, sent to the station; [watch] looks at it */
+    @Volatile var watch: FloatArray? = null
+    fun filmTow(x: Float, y: Float, h: Float): Int { val q = raids ?: return 0; val w = tows ?: return 0; val id = 900 + (System.currentTimeMillis() / 1000 % 90).toInt(); val rd = Raid.caught(q.world, id, 77, "selemar", "hc=3;dc=1", x, y, h, listOf("", ""), x, y, listOf(floatArrayOf(x + cos(h + 1.9f) * 9f, y + sin(h + 1.9f) * 9f, h + 2.4f)))
+        val ev = ArrayList<Raid.Ev>(); for (m in rd.men) { rd.cuff(m, rd.patrolId(1), ev) }; val l = w.plan(rd, planner ?: RoutePlanner(q.world).also { planner = it }) { true }; if (l.isNotEmpty()) w.send(rd, l); return if (l.isEmpty()) 0 else id }
     // ---- the control room: every so often something happens somewhere, to whoever is on duty
     private fun dispatch(dt: Float, q: Raids, boat: Boat, world: WorldMap) {
         val of = officers(); if (of.any { it.who < Wire.me }) { nextT = max(nextT, 25f); if (!force) return }
@@ -96,7 +100,7 @@ object RaidRun {
         if (CrewRun.riding && o.officers.any { it != Wire.me && Wire.of(it)?.seat == CrewRun.driverSeat }) { q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; return }      // your boat is going: so are you
         offer = o; offerT += dt; beepT -= dt; if (beepT <= 0f && offerT < 8f) { beepT = 1.6f; Audio.event(Audio.EV_BEEP, 0.7f) }
         val t = tapAnswer; tapAnswer = 0
-        if (t == 1) { if (PoliceRun.run != null || PoliceRun.mission != null) PoliceRun.clear(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
+        if (t == 1) { PoliceRun.handOver(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
         else if (t == 2 || offerT > OFFER_S && PoliceRun.run == null) { q.refuse(o); offer = null }
     }
     /** the boat your searchlight keeps on, by its key (jobs/PoliceRun.search) */ val lit: Boat? get() { val b = me ?: return null; val rd = raid ?: return null; if (!PoliceRun.search || scene >= 0f || rd.stage >= Raid.Stage.CUSTODY) return null; return rd.craft.filter { !it.police && !it.empty && !it.spare }.minByOrNull { hypot(it.boat.x - b.x, it.boat.y - b.y) }?.boat?.takeIf { hypot(it.x - b.x, it.y - b.y) < 170f } }
@@ -290,7 +294,7 @@ object RaidRun {
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return arrestCam(); val rd = tows?.job(sceneOf)?.raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
+        watch?.let { return it }; hides = false; if (!filming) return arrestCam(); val rd = tows?.job(sceneOf)?.raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }

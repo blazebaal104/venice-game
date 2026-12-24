@@ -385,6 +385,23 @@ object SelfTest {
         l += Step("armi-fine-$who", 10f, { PR.test = "ferma" }) { frames > 4 } }
         return l
     }
+    /** the tow, from where they were arrested to the station's door: what it looks like at every stage (core/Convoy) */
+    private fun tow(): List<Step> {
+        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val RR = com.blazebaal.venice.jobs.RaidRun; var id = 0; var at0 = 0f; val o = FloatArray(4); val c = FloatArray(6); val last = HashMap<String, Int>()
+        val s = com.blazebaal.venice.core.Station.SAN_MARCO
+        l += Step("traino-inizio", 90f, { Settings.character = Look("rb_m01").encode(); Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; GameState.jobRequest = "polizia" }) { PR.on && t > 8f }
+        l += Step("traino-parte", 60f, { PR.test = "ferma"; Controls.cameraMode = 0; id = 0; at0 = 0f; val w = water(446f, 428f); go(w[0] + 14f, w[1], 0f) }) { if (t > 6f && id == 0) { val w = water(446f, 428f); id = RR.filmTow(w[0], w[1], w[2]); if (id == 0) problem("no tow from here") }; id != 0 && RR.tows?.job(id)?.ways?.isNotEmpty() == true }
+        l += Step("traino", 420f, { at0 = 0f }) {
+            val j = RR.tows?.job(id); val w = j?.ways?.firstOrNull { it.prizes.isNotEmpty() }; if (j == null || w == null) { RR.watch = null; return@Step t > 5f }
+            val q = w.time(com.blazebaal.venice.core.net.Wire.now()); w.pose(0, q, o); val ph = w.phase(q); val site = ph >= com.blazebaal.venice.core.Convoy.Phase.MOOR && ph != com.blazebaal.venice.core.Convoy.Phase.OUT
+            if (site) { val a = if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE && q > w.moored + 22f) floatArrayOf(-3f, 5.5f, 3.4f, -4.5f, -4f, 1.6f) else floatArrayOf(-15f, 6.5f, 4.2f, 2f, 1.5f, 1f); c[0] = s.wx(a[0], a[1]); c[1] = s.wy(a[0], a[1]); c[2] = a[2]; c[3] = s.wx(a[3], a[4]); c[4] = s.wy(a[3], a[4]); c[5] = a[5] }
+            else { val h = o[2]; val back = if (ph == com.blazebaal.venice.core.Convoy.Phase.OUT) 9f else 13f; c[0] = o[0] - cos(h) * back + sin(h) * 2.2f; c[1] = o[1] - sin(h) * back - cos(h) * 2.2f; c[2] = 4.6f; c[3] = o[0] - cos(h) * 4f; c[4] = o[1] - sin(h) * 4f; c[5] = 0.8f }
+            RR.watch = c; val n = last[ph.name] ?: 0; val every = if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE) 2.2f else 5f
+            if (t - at0 > every && n < (if (ph == com.blazebaal.venice.core.Convoy.Phase.ASHORE) 16 else 6)) { at0 = t; last[ph.name] = n + 1; shot("traino-${ph.name.lowercase()}-${n + 1}") }
+            ph == com.blazebaal.venice.core.Convoy.Phase.DONE || (last["OUT"] ?: 0) >= 3 }
+        l += Step("traino-fine", 10f, { RR.watch = null; PR.test = "ferma" }) { frames > 4 }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
@@ -394,6 +411,7 @@ object SelfTest {
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
         if (only == "armi") return guns()
+        if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {

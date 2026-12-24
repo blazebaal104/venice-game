@@ -88,18 +88,23 @@ class PatrolHud(private val ink: Ink) {
             for (a in intArrayOf(-1, 1)) for (b in intArrayOf(-1, 1)) { c.drawLine(x + a * w, y + b * h, x + a * (w - q), y + b * h, ink.stroke); c.drawLine(x + a * w, y + b * h, x + a * w, y + b * (h - q), ink.stroke) }
         }
         if (Telelaser.ready && Controls.cameraMode == 2) return
-        val o = rf(box!!.radio(top)); val r = RectF(o.left, o.top, o.right, o.top + 62 * s); below = r.bottom - 2 * s
+        if (com.blazebaal.venice.jobs.RaidRun.offer != null || PoliceRun.missionOffer != null || PoliceRun.line?.let { it.open || System.currentTimeMillis() - it.at < 7000L } == true) { stop(); return }
+        val o = rf(box!!.radio(top)); val r = RectF(o.left, o.top, o.right, o.top + 82 * s)
         ink.panel(r, 14 * s, if (t.over > 0f) red else blue)
         val seen = t.seen; ink.label(if (seen) "${t.kmh.roundToInt()}" else "--", r.left + 14 * s, r.top + 37 * s, 27f, if (t.over > 0f) red else Theme.TEXT, face = Theme.black)
         ink.label("km/h", r.left + 14 * s, r.top + 52 * s, 9f, Theme.TEXT_DIM)
         // the limit, as on the signs
-        val lx = r.left + 92 * s; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.WHITE; c.drawCircle(lx, r.top + 30 * s, 17 * s, ink.fill); ink.stroke.color = Color.rgb(210, 30, 30); ink.stroke.strokeWidth = 4 * s; c.drawCircle(lx, r.top + 30 * s, 15.5f * s, ink.stroke)
+        val lx = r.left + 76 * s; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.WHITE; c.drawCircle(lx, r.top + 30 * s, 17 * s, ink.fill); ink.stroke.color = Color.rgb(210, 30, 30); ink.stroke.strokeWidth = 4 * s; c.drawCircle(lx, r.top + 30 * s, 15.5f * s, ink.stroke)
         ink.label("${t.limit}", lx, r.top + 35.5f * s, 14.5f, Color.BLACK, Paint.Align.CENTER, Theme.black)
-        val x = r.left + 120 * s; val bw = 74 * s; val w = r.right - bw - 14 * s - x
+        val x = r.left + 100 * s; val bw = (r.right - 8 * s - x - 5 * s) / 2; val w = r.right - 8 * s - x
         fit(t.name, x, r.top + 18 * s, w, 13f, Theme.TEXT, Theme.black); fit("${t.plate}  ·  ${t.dist.roundToInt()} m  ·  ${t.water}", x, r.top + 33 * s, w, 10f, Theme.TEXT_DIM)
-        fit(if (!seen) "Coperta alla vista" else if (t.saved > 0f) "Lettura salvata: ${t.saved.roundToInt()} km/h" else if (t.over > 0f) "Oltre il limite di ${t.over.roundToInt()} km/h" else "Nei limiti", x, r.top + 48 * s, w, 10.5f, if (t.saved > 0f) gold else if (t.over > 0f) red else green)
-        chip(RectF(r.right - bw - 8 * s, r.top + 8 * s, r.right - 8 * s, r.top + 32 * s), if (t.saved > 0f) "SALVATA" else "SALVA", gold, t.saved > 0f, seen && t.saved == 0f, 10f) { PoliceRun.tapSave = true }
-        chip(RectF(r.right - bw - 8 * s, r.top + 35 * s, r.right - 8 * s, r.bottom - 6 * s), "LASCIA", Color.GRAY, false, true, 10f) { PoliceRun.unlock() }
+        fit(if (!seen) "Coperta alla vista" else if (t.saved > 0f) "Lettura salvata: ${t.saved.roundToInt()} km/h" else if (t.over > 0f) "Oltre il limite di ${t.over.roundToInt()} km/h" else "Nei limiti", x, r.top + 46 * s, w, 10f, if (t.saved > 0f) gold else if (t.over > 0f) red else green)
+        chip(RectF(x, r.bottom - 29 * s, x + bw, r.bottom - 6 * s), if (t.saved > 0f) "SALVATA" else "SALVA", gold, t.saved > 0f, seen && t.saved == 0f, 10f) { PoliceRun.tapSave = true }
+        chip(RectF(x + bw + 5 * s, r.bottom - 29 * s, r.right - 8 * s, r.bottom - 6 * s), "LASCIA", Color.GRAY, false, true, 10f) { PoliceRun.unlock() }
+        stop()
+    }
+    /** the big key */
+    private fun stop() {
         if (PoliceRun.canStop) { val m = rf(box!!.main); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(m.left, m.top + 3 * s, m.right, m.bottom + 3 * s), 16 * s, 16 * s, ink.fill); chip(RectF(m.left - pk * 2 * s, m.top - pk * s, m.right + pk * 2 * s, m.bottom + pk * s), "ALT, POLIZIA!", red, true, true, 14f) { PoliceRun.tapStop = true } }
     }
 

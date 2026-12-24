@@ -78,6 +78,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     }
     /** you say no, plainly: nobody minds much when others are free */
     fun refuse(i: Incident, ev: MutableList<Ev>) { if (i.state != State.OPEN) return; ev.add(Ev.Say(YOU, "Centrale, siamo impegnati. Passo.", i)); if (i.asked) ev.add(Ev.Standing(-0.3f, "Chiamata rifiutata: eri la pattuglia più vicina")); hand(i, ev) }
+    /** yours no more, something urgent has come: another patrol goes on with it, and nobody minds */ fun pass(i: Incident, ev: MutableList<Ev>) { if (i.state == State.CLOSED) return; if (i === chase) chase = null; i.state = State.OPEN; i.t = 0f; hand(i, ev) }
     /** you are done with it, well ([good]) or not */
     fun done(i: Incident, good: Boolean, ev: MutableList<Ev>) { if (i === chase) { caught = if (good) 1 else -1; chase = null }; if (i.state != State.YOURS && i.state != State.THERE) return; ev.add(Ev.Say(YOU, "Centrale, a ${i.at.name} ${if (good) "tutto risolto" else "non c'è più nessuno"}.", i)); close(i, ev) }
     private fun close(i: Incident, ev: MutableList<Ev>) { i.state = State.CLOSED; i.t = 0f; i.by?.let { it.job = null; it.rest = 6f + 10f * rnd.nextFloat(); it.route = null }; ev.add(Ev.Gone(i)) }

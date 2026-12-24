@@ -168,6 +168,11 @@ object PoliceRun {
     fun siren(on: Boolean) { freeSiren = on }
     /** whatever you were at is somebody else's now */
     fun clear() { HeliOps.stop(); ArmedRun.stop(); run = null; gone = null; mission = null; missionOffer = null; mine = null; going = null; unpin() }
+    /** something urgent has come in between: what you were at goes to a patrol of the radio's, nothing of it is lost and nobody blames you */
+    fun handOver() {
+        val had = run != null || mission != null || going != null || mine != null; val i = mine ?: going; val rd = radio; if (i != null && rd != null) { air.clear(); rd.pass(i, air); air.clear() }
+        if (SceneRun.hand() || had) speak(PatrolRadio.ROOM, "Ricevuto, a quello che stavate facendo ci pensa un'altra pattuglia.", null); if (had) clear()
+    }
     /** somebody handed over at the station: a little for the trip, and it counts */
     fun handed(name: String, cuffed: Boolean, ctx: Context) { Cases.handed(name, cuffed, ctx); val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
 
@@ -280,7 +285,7 @@ object PoliceRun {
                 if (tap == 1) { missionOffer = null; mission = o.mission; lastBig = o.mission.kind; stepWas = null; line = null; search = true; speak(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.", null); line = null; freeSiren = o.mission.kind != PoliceMission.Kind.STAKEOUT; val (x, y) = boat.x to boat.y; bigLen = exec.submit<FloatArray?> { plan(x, y, o.mission.tx, o.mission.ty, world) } }
                 else if (tap == 2 || age > MISSION_S || run != null) { missionOffer = null; missionT = 300f + 240f * bigR.nextFloat(); if (tap == 2) { speak(PatrolRadio.YOU, "Centrale, non riusciamo. Mandate un'altra pattuglia.", null); line = null } }
                 return }
-            if (run != null || going != null || next != null || Scope.active || !radioOn || gone != null && crate != null) return
+            if (run != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null || Scope.active || !radioOn || gone != null && crate != null) return
             missionT -= dt; val f = making; if (StationRun.dock != StationRun.Dock.OFF) { missionT = max(missionT, 14f); return }      // not while you lie at the station
             if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
                 making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
@@ -466,7 +471,7 @@ object PoliceRun {
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
         if (run == null && tapSiren) freeSiren = !freeSiren
         if (run != null) freeSiren = false; if (mission != null && run == null && tapLamp) search = !search
-        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
+        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
         air.clear(); rd.update(dt, x, y, air); if (mission != null || missionOffer != null) air.removeAll { it is PatrolRadio.Ev.Say }      // one thing at a time on the air
         // the other patrols' ways, after yours and the suspect's
         rd.want?.let { q -> if (radioWay == null && way == null && next == null) { radioWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } } }      // one at a time: it is asked for until it is answered

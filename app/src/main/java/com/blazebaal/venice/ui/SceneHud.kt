@@ -21,9 +21,11 @@ class SceneHud(private val ink: Ink) {
     /** outside the talk: the way there, the button when you are there, the card at the end */
     fun draw(lay: HudSafe.Layout, top: Float) {
         s = lay.s; keys.clear(); enter.setEmpty(); drop.setEmpty(); card.setEmpty(); val c = ink.c; result(lay)?.let { return }; val q = SceneRun.mine ?: return; val e = q.e; if (com.blazebaal.venice.jobs.PoliceRun.run != null || e.ended) return
-        val b = PoliceBoxes(lay).radio(top); val busy = com.blazebaal.venice.jobs.PoliceRun.line != null && System.currentTimeMillis() - com.blazebaal.venice.jobs.PoliceRun.line!!.at < 9000L; val y = b[1] + (if (busy) 60 * s else 0f); val r = RectF(b[0], y, b[2], y + 44 * s)
+        val b = PoliceBoxes(lay).radio(top); val busy = com.blazebaal.venice.jobs.PoliceRun.line != null && System.currentTimeMillis() - com.blazebaal.venice.jobs.PoliceRun.line!!.at < 9000L; val y = b[1]; val r = RectF(b[0], y, b[2], y + 44 * s)
+        if (!busy) {
         ink.panel(r, 14 * s, if (e.kind.urgency == 2) red else gold); ink.badge(r.left + 21 * s, r.centerY(), 12 * s, if (e.kind.urgency == 2) red else gold, "person"); drop = RectF(r.right - 34 * s, r.top + 6 * s, r.right - 6 * s, r.bottom - 6 * s); ink.label(if (sure == "drop") "?" else "×", drop.centerX(), drop.centerY() + 6 * s, 17f, if (sure == "drop") red else Theme.TEXT_DIM, Paint.Align.CENTER, Theme.black)
         fit(e.title.uppercase() + (if (e.saga != null) "  ·  CAPITOLO ${e.chapter + 1}" else "") + "  ·  " + e.place, r.left + 40 * s, r.top + 17 * s, drop.left - r.left - 46 * s, 11f, gold, Theme.black); fit(if (SceneRun.offer) "Sei arrivato: accosta e intervieni" else (e.saga?.chapters?.get(e.chapter)?.intro ?: e.text.replaceFirstChar { it.uppercase() }), r.left + 40 * s, r.top + 34 * s, drop.left - r.left - 46 * s, 12.5f, Theme.TEXT, Theme.condensed)
+        }
         if (SceneRun.offer) { val m = PoliceBoxes(lay).main; enter = RectF(m[0] - 30 * s, m[1] - 4 * s, m[2], m[3]); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = gold; c.drawRoundRect(enter, 16 * s, 16 * s, ink.fill); ink.stroke.color = Color.argb((90 + 150 * pk).toInt(), 255, 255, 255); ink.stroke.strokeWidth = 2 * s; c.drawRoundRect(enter, 16 * s, 16 * s, ink.stroke); fit("INTERVIENI", enter.centerX(), enter.centerY() + 5.5f * s, enter.width() - 16 * s, 16f, Color.rgb(22, 18, 6), Theme.black, Paint.Align.CENTER) }
     }
     private fun result(lay: HudSafe.Layout): Boolean? {

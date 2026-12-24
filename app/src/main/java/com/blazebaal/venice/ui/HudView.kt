@@ -969,90 +969,11 @@ class HudView(ctx: Context) : View(ctx) {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return
-        // under the navigator's arrow and its distance, never on them
-        // (under the top-right row too: a long line used to run into the fuel and money pills); from the helm, a small
-        // chip up in the top row, never floating over the windscreen like a name painted on the bow
-        val helm = Controls.cameraMode == 2
-        val y = if (Settings.tutorial && tutorialHud.bottom > 0f) tutorialHud.bottom + 26 * s
-                else if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
-                else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
-        val radio = com.blazebaal.venice.jobs.PoliceRun.let { p -> p.on && p.run == null && p.mission == null && p.line?.let { l -> val a = now - l.at; l.open && a < 26000L || a < 7000L + l.text.length * 40L } == true }; val under = if (radio) max(0f, jobBanner.bottom + 84 * s - y) else 0f
-        // the catch card: the face and the fish are where the words would be; they go to the foot of the picture
-        val card = com.blazebaal.venice.jobs.JobBook.active == "pesca" && com.blazebaal.venice.jobs.JobBook.fishing.phase == com.blazebaal.venice.core.Fishing.Phase.CARD
-        ink.c.save(); ink.c.translate(0f, if (card) height - margin - 14 * s - y else under); try { eventLines(now, cur, out, outT0, y, helm) } finally { ink.c.restore() }
+        PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f; val job = com.blazebaal.venice.jobs.PoliceRun.on; val most = if (job && (com.blazebaal.venice.jobs.RaidRun.offer != null || com.blazebaal.venice.jobs.PoliceRun.missionOffer != null)) 1 else 3
+        if (out != null) { val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f); notice.line(lay, out, 1f - 0.6f * k, (1f - k) * (1f - k), most) }
+        if (cur != null) { val t = (now - cur.t0).toFloat(); val inK = (t / 220f).coerceIn(0f, 1f); val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f); notice.line(lay, cur, inK * (2f - inK), min(1f, t / 140f) * (1f - endK) * (if (out != null) ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f), most) }
     }
-    private fun eventLines(now: Long, cur: Events.E?, out: Events.E?, outT0: Long, y: Float, helm: Boolean) {
-        // the one being replaced: lifts up a little, grows and fades out quickly
-        if (out != null) {
-            val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)
-            eventText(out, y - 6 * s * k, 1f + 0.12f * k, (1f - k) * (1f - k))
-        }
-        if (cur != null) {
-            val t = (now - cur.t0).toFloat()
-            // pops in from small to big (ease-out with a slight overshoot), then fades and shrinks a touch at the end
-            val inK = (t / 240f).coerceIn(0f, 1f)
-            val pop = 1f + 1.7f * (inK - 1f).let { it * it * it } + 0.7f * (inK - 1f).let { it * it }      // easeOutBack
-            val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f)
-            val scale = (0.45f + 0.55f * pop) * (1f - 0.08f * endK)
-            val alpha = min(1f, t / 120f) * (1f - endK) * (if (out != null) 0.4f + 0.6f * ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f)
-            eventText(cur, y, scale, alpha)
-        }
-    }
-
-    private val emoji = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val lines2 = ArrayList<String>(2)
-    private fun eventText(e: Events.E, y: Float, scale: Float, a: Float) {
-        if (a <= 0.01f) return
-        val c = ink.c
-        if (Controls.cameraMode == 2) {
-            // a chip: dark glass, a dot of the event's colour, the words in it - clearly the HUD's, not the world's
-            val txt = e.text.uppercase()
-            var sz = 11f
-            val maxW = (rowLeft - 16 * s - (margin + 228 * s)).coerceAtLeast(160 * s) - 40 * s
-            while (sz > 8f && ink.width(txt, sz, Theme.black, 0.06f) > maxW) sz -= 0.5f
-            val tw = min(ink.width(txt, sz, Theme.black, 0.06f), maxW)
-            val col = if (e.speech) Color.WHITE else e.color
-            val cr = RectF(width / 2f - tw / 2 - 24 * s, y - 15 * s, width / 2f + tw / 2 + 14 * s, y + 9 * s)
-            c.save(); c.scale(scale, scale, cr.centerX(), cr.centerY())
-            val layer = c.saveLayerAlpha(cr.left - 4 * s, cr.top - 4 * s, cr.right + 4 * s, cr.bottom + 4 * s, (a * 255).toInt())
-            ink.glass(cr, cr.height() / 2)
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawCircle(cr.left + 12 * s, cr.centerY(), 3.6f * s, ink.fill)
-            ink.label(txt, cr.left + 21 * s, cr.centerY() + sz * 0.36f * s, sz, col, Paint.Align.LEFT, Theme.black, 0.06f)
-            c.restoreToCount(layer); c.restore()
-            return
-        }
-        c.save(); c.scale(scale, scale, width / 2f, y - 5 * s)
-        if (e.speech) {
-            // a passenger speaking: exactly the boat's event words (heavy, stretched, the same pop), in white and in
-            // capitals, wrapped to two lines when long, with the speech emoji beside the first line
-            val txt = e.text.uppercase()
-            val maxW = width * 0.62f / 1.18f
-            val sz0 = 13.6f; var sz = sz0
-            lines2.clear()
-            if (ink.width(txt, sz, Theme.black, 0.06f) <= maxW) lines2.add(txt)
-            else {
-                val words = txt.split(' ')
-                var best = 1; var bd = Float.MAX_VALUE
-                for (i in 1 until words.size) { val l = ink.width(words.take(i).joinToString(" "), sz, Theme.black, 0.06f); val r = ink.width(words.drop(i).joinToString(" "), sz, Theme.black, 0.06f); if (abs(l - r) < bd) { bd = abs(l - r); best = i } }
-                lines2.add(words.take(best).joinToString(" ")); lines2.add(words.drop(best).joinToString(" "))
-            }
-            while (sz > 10f && lines2.any { ink.width(it, sz, Theme.black, 0.06f) > maxW }) sz -= 0.5f
-            val lh = sz * 1.25f * s
-            val w0 = ink.width(lines2[0], sz, Theme.black, 0.06f) * 1.18f
-            ink.text.textScaleX = 1.18f
-            ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 190).toInt(), 0, 0, 0))
-            for ((i, l) in lines2.withIndex()) ink.label(l, width / 2f, y + i * lh, sz, Color.argb((a * 255).toInt(), 255, 255, 255), Paint.Align.CENTER, Theme.black, 0.06f)
-            ink.text.clearShadowLayer(); ink.text.textScaleX = 1f
-            emoji.textSize = sz * 1.35f * s; emoji.alpha = (a * 255).toInt()
-            c.drawText("\uD83D\uDCAC", width / 2f - w0 / 2 - 14 * s, y + 1 * s, emoji)
-            c.restore(); return
-        }
-        ink.text.textScaleX = 1.18f                     // stretched a little horizontally
-        ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 190).toInt(), 0, 0, 0))
-        ink.label(e.text, width / 2f, y, 13.6f, Color.argb((a * 255).toInt(), Color.red(e.color), Color.green(e.color), Color.blue(e.color)), Paint.Align.CENTER, Theme.black, 0.06f)
-        ink.text.clearShadowLayer(); ink.text.textScaleX = 1f
-        c.restore()
-    }
+    private val notice = Notice(ink)
 
     private fun dist(d: Float) = if (d < 1000f) "${d.roundToInt()} m" else String.format("%.1f km", d / 1000f).replace('.', ',')
 
