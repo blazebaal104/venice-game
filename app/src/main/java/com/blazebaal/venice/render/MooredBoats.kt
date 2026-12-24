@@ -78,6 +78,19 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (damage.size > 120) damage.remove(damage.keys.first())
     }
     private var dentSet = false
+    /** world -> boat of the matrix in [model] (turned, moved, maybe stretched along its axes): its planks' grain is read in it */
+    private val boatInv = FloatArray(16)
+    private fun grain(p: Program, on: Boolean) {
+        boatInv.fill(0f)
+        if (on) {
+            for (i in 0 until 3) {
+                val o = i * 4; val a = model[o]; val b = model[o + 1]; val c = model[o + 2]; val k = 1f / max(a * a + b * b + c * c, 1e-6f)
+                boatInv[i] = a * k; boatInv[4 + i] = b * k; boatInv[8 + i] = c * k; boatInv[12 + i] = -(a * model[12] + b * model[13] + c * model[14]) * k
+            }
+            boatInv[15] = 1f
+        }
+        p.mat4("uBoatInv", boatInv)
+    }
     /** the damage setting (set by the game; the map editor shares this class and has no settings) */
     @Volatile var damageOn = true
     private fun dentUniforms(p: Program, b: FloatArray, id: Int) {
@@ -211,7 +224,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
         p.f("uPaintOn", 1f)
-        p.mat4("uModel", model)
+        p.mat4("uModel", model); grain(p, true)
         glUniform1f(p.loc("uDither"), 0f)
         // the hull with its six upgradable materials recoloured, then the kit with the variant's own paints
         glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); if (!job) p.f("uRecolor", 1f) else { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(p.loc("uPaint"), 6, paint, 0) }
@@ -223,7 +236,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         movingKit(v)?.draw()
         if (playerFenders && !job) fenders()?.draw()
-        p.f("uPaintOn", 0f)
+        p.f("uPaintOn", 0f); grain(p, false)
     }
     var decals = 0; private set
     private val people = HashMap<String, Mesh?>()
@@ -302,6 +315,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** the tiles around (x, y): placements computed once per tile; near-list and collision boxes refreshed */
     private var lastX = Float.NaN; private var lastY = Float.NaN; private var lastNs = 0L
     /** other places whose boats stay placed (the city's cameras): x, y */ var keep: List<FloatArray> = emptyList()
+    /** boats laid out by the self test (x, y, heading, variant) */ @Volatile var parade: List<FloatArray> = emptyList()
     fun update(x: Float, y: Float, radius: Float) {
         if (catalog.variants.isEmpty()) return
         // the lists only need refreshing when the camera has moved a little (no garbage every frame)
@@ -327,6 +341,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         near.clear()
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
+        for (b in parade) near.add(b)
         val duty = Station.duty; if (duty != onDuty || atStations == null || kept !== Station.keep) { onDuty = duty; kept = Station.keep; atStations = Station.moored(catalog, duty) }
         atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
@@ -386,7 +401,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 model[0] *= st; model[1] *= st; model[2] *= st
             }
             if (lastPaint !== v.paint) { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(loc, 6, paint, 0); lastPaint = v.paint }
-            p.mat4("uModel", model)
+            p.mat4("uModel", model); grain(p, true)
             if (!reflection) dentUniforms(p, b, if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1)
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
             val f = if (!whole) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
@@ -440,7 +455,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         }
         glUniform1f(ditherLoc, 0f)
         glUniform1f(fadeLoc, 0f)
-        p.f("uPaintOn", 0f)
+        p.f("uPaintOn", 0f); grain(p, false)
         if (dentSet) { p.i("uDentN", 0); dentSet = false }
     }
     private var trafficIdsNow: List<Int> = emptyList()

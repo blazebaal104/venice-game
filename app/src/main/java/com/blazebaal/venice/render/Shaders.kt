@@ -684,7 +684,7 @@ $COMMON_LOW
 in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA;
 uniform mediump sampler2D uAtlas; uniform mediump sampler2D uSign; uniform highp vec4 uSignRect;
 uniform highp float uFadeDist;
-uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uPaintOn; uniform vec4 uPaint[6]; uniform highp mat4 uBoatInv;
 uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
 uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its cabin's side windows cut out (world -> boat)
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
@@ -740,7 +740,10 @@ void main() {
     else if (m >= 0.0) {
         // one planar read along the dominant axis instead of three (triplanar) + three normal maps
         vec3 an = abs(n);
-        highp vec2 q = an.z > max(an.x, an.y) ? vW.xy : (an.x > an.y ? vW.yz : vW.xz);
+        highp vec3 wp = vW;
+        // a boat's planks belong to the boat (uBoatInv: world -> boat): in the city's own coordinates they slid along it as it went
+        if (uBoatInv[3][3] > 0.5) { wp = (uBoatInv * vec4(vW, 1.0)).xyz; an = abs((uBoatInv * vec4(n, 0.0)).xyz); }
+        highp vec2 q = an.z > max(an.x, an.y) ? wp.xy : (an.x > an.y ? wp.yz : wp.xz);
         // west hero decks/roads were authored in trachyte (layer 25), whose alternating slabs read
         // as a checkerboard at quay scale: same tint family on the fine grain of layer 5, 5 m repeat
         bool westAsphalt = m > 24.5 && m < 25.5 && vW.x < -1400.0;
@@ -963,7 +966,7 @@ $COMMON
 in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vA;
 uniform sampler2D uAtlas; uniform sampler2D uSign; uniform vec4 uSignRect;
 uniform float uFadeDist;     // > 0: dissolve out (dithered) towards this distance - vegetation and close-up detail
-uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uPaintOn; uniform vec4 uPaint[6]; uniform highp mat4 uBoatInv;
 uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
 uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its cabin's side windows cut out (world -> boat)
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
@@ -1032,11 +1035,13 @@ void main() {
         vec3 tintG = A.yzw * (westAsphalt ? 0.28 : 1.0);
         if (westAsphalt) layer = 5.0;
         float s = westAsphalt ? 0.2 : 1.0 / layerScale(layer);
-        vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
+        highp vec3 wp = vW; vec3 wn = n;
+        if (uBoatInv[3][3] > 0.5) { wp = (uBoatInv * vec4(vW, 1.0)).xyz; wn = (uBoatInv * vec4(n, 0.0)).xyz; }      // a boat's planks belong to the boat
+        vec3 w = pow(abs(wn), vec3(4.0)); w /= (w.x + w.y + w.z);
         vec3 nx, ny, nz;
-        vec4 ax = matSample(vW.yz * s, layer, tintG, nx);
-        vec4 ay = matSample(vW.xz * s, layer, tintG, ny);
-        vec4 az = matSample(vW.xy * s, layer, tintG, nz);
+        vec4 ax = matSample(wp.yz * s, layer, tintG, nx);
+        vec4 ay = matSample(wp.xz * s, layer, tintG, ny);
+        vec4 az = matSample(wp.xy * s, layer, tintG, nz);
         vec4 a = ax * w.x + ay * w.y + az * w.z;
         alb = a.rgb; rough = a.a;
 
