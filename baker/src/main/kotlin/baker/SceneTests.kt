@@ -37,8 +37,8 @@ fun sceneTests(assets: File, world: WorldMap, points: List<CallPoint>, test: (St
         if (System.getenv("DBG") != null) for (e in l.take(60)) println("${e.kind} ${e.twist}: ${e.text} | ${e.trace} | " + e.people.joinToString(" / ") { "${it.role} ${it.looks}: ${it.says.first()} ${it.asked} [${it.has}]" })
         need(kinds.size >= 30) { "only ${kinds.size} kinds" }; "${l.size} events, ${kinds.size} of ${SceneKind.values().size} kinds, ${twists.size} twists, ${named.size} places, at least $least people" }
     test("scenes: a boat can get to them: a way from a station that a launch fits through") {
-        val l = make(120, 9L).distinctBy { it.place }.take(24); val pl = RoutePlanner(world); var far = 0f
-        for (e in l) { val s = Station.nearest(e.at.cx, e.at.cy); val q = s.world(s.launch); val w = pl.routeFit(q[0], q[1], e.at.cx, e.at.cy, 2.65f, 2.45f); need(w != null && w.size >= 4 && hypot(w[w.size - 2] - e.at.cx, w[w.size - 1] - e.at.cy) < SceneEvent.NEAR - 6f) { "no way to ${e.place}" }; far = max(far, RoutePlanner.length(w!!)) }
+        val l = make(900, 9L).distinctBy { it.place }; val lost = ArrayList<String>(); val pl = RoutePlanner(world); var far = 0f
+        for (e in l) { val s = Station.nearest(e.at.cx, e.at.cy); val q = s.world(s.launch); val w = pl.routeFit(q[0], q[1], e.at.cx, e.at.cy, 2.65f, 2.45f); if (w == null || w.size < 4 || hypot(w[w.size - 2] - e.at.cx, w[w.size - 1] - e.at.cy) >= SceneEvent.NEAR - 6f) { lost.add(e.place); continue }; far = max(far, RoutePlanner.length(w)) }; need(lost.isEmpty()) { "no way to $lost" }
         "${l.size} places, the longest way %.0f m".format(far) }
     test("scenes: every event ends, solved or not, with the police there, away, idle or never come; played well it is worth it") {
         val r = Random(3L); val all = make(500, 21L); var good = 0; var idle = 0f; val stars = IntArray(6); val said = StringBuilder()

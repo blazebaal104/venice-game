@@ -19,7 +19,7 @@ class SceneArt(private val ctx: Context) {
 
     fun update(dt: Float, camX: Float, camY: Float, month: Int) {
         val near = SceneRun.all.filter { hypot(it.e.at.x - camX, it.e.at.y - camY) < 150f }.minByOrNull { hypot(it.e.at.x - camX, it.e.at.y - camY) }
-        val was = of; if (near !== was) { offT += dt; if (was == null || near == null && offT > 4f || near != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = near; offT = 0f } } else offT = 0f; if (of == null) return; val q = of!!;  val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
+        val was = of; if (near !== was) { offT += dt; if (was == null || near == null && offT > 4f || near != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = near; offT = 0f } } else offT = 0f; if (of == null) return; if (of!!.e.arrived) there += dt; val q = of!!;  val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
         for (p in e.people.take(most)) {
             val w = who[p.n] ?: run { if (nextT > 0f) null else { nextT = 0.15f; Who(Actor(ctx)).also { n -> val r = java.util.Random(p.seed); val d = if (p.anziano) Casting.Dress.RETIRED else if (e.kind == SceneKind.TOURIST && p.role == SceneEvent.Role.VICTIM) Casting.Dress.TOURIST else if (p.ragazzo) Casting.Dress.STUDENT else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER
                 n.a.want(Casting.look(r, p.woman, p.age, d, month, Settings.simple).encode()); n.x = p.x; n.y = p.y; n.yaw = p.yaw; who[p.n] = n } } } ?: continue
@@ -58,7 +58,8 @@ class SceneArt(private val ctx: Context) {
         if (mine) SceneRun.heads = h
     }
     /** where it smokes: the boat that burns, until it has been seen to */
-    fun smoke(): FloatArray? { val e = of?.e ?: return null; val b = e.boat ?: return null; return if (e.kind.fire && !e.ended && e.t < 150f) floatArrayOf(b[0], b[1]) else null }
+    fun smoke(): FloatArray? { val e = of?.e ?: return null; val b = e.boat ?: return null; if (q0 !== of) { q0 = of; there = 0f }; return if (e.kind.fire && !e.ended && there < 55f) floatArrayOf(b[0], b[1]) else null }
+    private var q0: SceneRun.Entry? = null; private var there = 0f
     private val LAMP = floatArrayOf(0.62f, 0.50f, 0.33f)
     /** what lies on the ground, with the generic program */
     fun things(p: Program, seen: (Float, Float, Float) -> Boolean) {

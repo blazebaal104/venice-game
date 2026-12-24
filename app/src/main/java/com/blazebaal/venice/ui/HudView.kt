@@ -444,9 +444,12 @@ class HudView(ctx: Context) : View(ctx) {
     private var hudBlurred = false
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
+    /** a page has the whole screen: nothing of the HUD; and what the last picture of it was made for, so that MainActivity can ask for another if they differ (it stayed over the station's rooms once) */
+    private val hiddenNow get() = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+    private var drewHidden = false; val stale get() = drewHidden != hiddenNow
     override fun onDraw(canvas: Canvas) {
         if (!com.blazebaal.venice.Bench.on("hud")) { postInvalidateOnAnimation(); return }          // the performance test: what drawing all this costs
-        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+        val hidden = hiddenNow; drewHidden = hidden
         if (hidden) { hudHiddenWas = true; return }
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()

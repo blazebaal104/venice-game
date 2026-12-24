@@ -164,6 +164,7 @@ object Said {
 
 /** where people can stand near a mooring point: on the quay or the pontoon by its edge, out of every wall */
 object SceneGround {
+    /** where a police launch can't get to */ private val CUT = setOf<String>()
     private fun walled(w: WorldMap, x: Float, y: Float): Boolean { val (tx, ty) = w.tileCoords(x, y); val t = w.tile(tx, ty) ?: return false; val px = x - t.ox; val py = y - t.oy
         for (b in t.buildings) { var o = 0; for (n in b.ringSizes) { var inn = false; var j = n - 1; var near = false
             for (i in 0 until n) { val xi = b.xy[(o + i) * 2]; val yi = b.xy[(o + i) * 2 + 1]; val xj = b.xy[(o + j) * 2]; val yj = b.xy[(o + j) * 2 + 1]; if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inn = !inn
@@ -173,8 +174,10 @@ object SceneGround {
     private fun free(w: WorldMap, x: Float, y: Float): Boolean { for (q in arrayOf(0f to 0f, 0.38f to 0f, -0.38f to 0f, 0f to 0.38f, 0f to -0.38f)) if (floor(x + q.first, y + q.second).isNaN()) return false; return !walled(w, x, y) }
     /** at least [least] places, the best first: spread out, near the edge, facing the middle of them all with a turn to the water; null: no room for anybody here */
     fun find(w: WorldMap, p: CallPoint, least: Int = 7): List<FloatArray>? {
-        val nx = p.nx; val ny = p.ny; if (abs(nx) + abs(ny) < 0.5f) return null; val tx = -ny; val ty = nx; val l = ArrayList<FloatArray>()
-        for (d in floatArrayOf(0.9f, 1.75f, 2.6f)) { var s = 0f; while (s < 6.4f) { for (q in if (s == 0f) floatArrayOf(0f) else floatArrayOf(s, -s)) { val o = q + (if (d == 1.75f) 0.55f else 0f); val x = p.x - nx * d + tx * o; val y = p.y - ny * d + ty * o; if (free(w, x, y)) l.add(floatArrayOf(x, y, floor(x, y), 0f, hypot(o, d * 0.8f))) }; s += 1.15f } }
+        val nx = p.nx; val ny = p.ny; if (abs(nx) + abs(ny) < 0.5f || p.name in CUT) return null; val tx = -ny; val ty = nx; val l = ArrayList<FloatArray>()
+        // on a stop's pontoon only the strip before its cabin, or the glass would hide them
+        val stage = p.half > 0f; val end = if (stage) min(6.4f, p.half - 0.7f) else 6.4f
+        for (d in if (stage) floatArrayOf(0.5f, 1.05f) else floatArrayOf(0.9f, 1.75f, 2.6f)) { var s = 0f; while (s < end) { for (q in if (s == 0f) floatArrayOf(0f) else floatArrayOf(s, -s)) { val o = q + (if (d == 1.75f || d == 1.05f) 0.55f else 0f); val x = p.x - nx * d + tx * o; val y = p.y - ny * d + ty * o; if (free(w, x, y)) l.add(floatArrayOf(x, y, floor(x, y), 0f, hypot(o, d * 0.8f))) }; s += 1.15f } }
         if (l.size < least) return null; l.sortBy { it[4] }; val few = l.take(12); val r = Random((p.x * 13f + p.y * 7f).toLong()); val out = few.shuffled(r).sortedBy { (it[4] / 2.4f).toInt() }
         val mx = out.take(6).sumOf { it[0].toDouble() }.toFloat() / 6f + nx * 1.6f; val my = out.take(6).sumOf { it[1].toDouble() }.toFloat() / 6f + ny * 1.6f
         for (q in out) q[3] = atan2(my - q[1], mx - q[0]) + (r.nextFloat() - 0.5f) * 0.5f; return out
