@@ -21,6 +21,7 @@ class HelmWalk {
     /** what is to be heard now: 1 the door moves, 2 it is shut */
     var sound = 0
     private fun grip(k: Float) = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), k)
+    /** only the door, as another one has it */ fun mirror(o: HelmWalk) { door = o.door }
     fun reset() { step = Step.HELM; t = 0f; door = 0f; speed = 0f; sound = 0 }
     private fun to(s: Step) { step = s; t = 0f }
 

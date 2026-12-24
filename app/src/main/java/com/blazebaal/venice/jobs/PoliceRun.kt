@@ -159,7 +159,7 @@ object PoliceRun {
     /** nobody of yours is at the wheel: on the way to the rail, on the other boat, on the way back (render/PoliceScene, core/HelmWalk) */
     @Volatile var away = false
     /** where the player's boat is held while it is alongside */
-    val auto get() = if (CrewRun.riding) null else RaidRun.auto ?: (run ?: gone)?.auto ?: StationRun.auto
+    val auto get() = if (CrewRun.riding) null else SceneRun.auto ?: RaidRun.auto ?: (run ?: gone)?.auto ?: StationRun.auto
     /** the pay of something done with the others (jobs/RaidRun) */
     fun bonus(e: Float, stars: Int, text: String, ctx: Context) { shown0 = Result(e, stars, text); earned += e; count++; Jobs.credit(e); standing = min(5f, standing + 0.12f); save(ctx) }
     private var shown0: Result? = null

@@ -6,10 +6,10 @@ import com.blazebaal.venice.core.net.Wire
 
 object Cut {
     /** something to skip is on the screen */
-    val on: Boolean get() = when { ArmedRun.cut in 0.3f..ArmedRun.CUT_S - 0.5f -> true; RaidRun.scene in 0.9f..RaidRun.SCENE_S - 1.5f -> true; RaidRun.taking && !RaidRun.unseen && !CrewRun.riding -> true; StationRun.camera() != null -> true; else -> PoliceRun.run.let { it ?: PoliceRun.last0 }?.custody == true }
+    val on: Boolean get() = when { ArmedRun.cut in 0.3f..ArmedRun.CUT_S - 0.5f -> true; RaidRun.scene in 0.9f..RaidRun.SCENE_S - 1.5f -> true; RaidRun.taking && !RaidRun.unseen && !CrewRun.riding -> true; StationRun.camera() != null -> true; SceneRun.moving -> true; else -> PoliceRun.run.let { it ?: PoliceRun.last0 }?.custody == true }
     /** only the picture (true), or the button stands over the ordinary HUD */
     val bare: Boolean get() = ArmedRun.cut >= 0f || RaidRun.scene in 0.9f..RaidRun.SCENE_S - 0.7f
-    fun skip() { when { ArmedRun.cut >= 0f -> ArmedRun.tapSkip = true; RaidRun.scene >= 0f -> RaidRun.tapSkip = true; RaidRun.taking -> RaidRun.tapSkip = true; StationRun.camera() != null -> StationRun.tapSkip = true; else -> PoliceRun.skipCustody = true } }
+    fun skip() { when { ArmedRun.cut >= 0f -> ArmedRun.tapSkip = true; RaidRun.scene >= 0f -> RaidRun.tapSkip = true; RaidRun.taking -> RaidRun.tapSkip = true; StationRun.camera() != null -> StationRun.tapSkip = true; SceneRun.moving -> SceneRun.tapSkip = true; else -> PoliceRun.skipCustody = true } }
     /** nobody else plays here: then what is skipped is really over at once */
     fun alone() = Wire.others().isEmpty()
 }

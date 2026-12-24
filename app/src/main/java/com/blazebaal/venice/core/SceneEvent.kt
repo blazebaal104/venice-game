@@ -12,7 +12,7 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
     /** how they carry themselves: which recording */
     enum class Mood { CALM, ANGRY, AFRAID, SAD, NERVOUS, HURT, DOWN, DRUNK, PHONE, HELD, LOOKING, THANKFUL }
     class Person(val n: Int, val role: Role, val woman: Boolean, val age: Int, val name: String, val guilty: Boolean, /** says what isn't so */ val lies: Boolean, val hurt: Boolean, val record: String, /** where they stand: x y z yaw */ val x: Float, val y: Float, val z: Float, val yaw: Float, val seed: Long) {
-        /** how the others would describe them: no two alike in one event */ var looks = ""; var says = emptyList<String>(); var asked = ""; var has = ""
+        /** how the others would describe them: no two alike in one event */ var looks = ""; var says = emptyList<String>(); var asked = ""; var has = ""; /** won't show their papers at first */ var balks = false
         val ragazzo get() = age < 27; val anziano get() = age > 62
     }
     val people: List<Person>
@@ -58,12 +58,13 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
                 else -> listOf(fill(NOTHING[r.nextInt(NOTHING.size)], null, null, p))
             }
             p.asked = fill(if (p.guilty) SHAKY[r.nextInt(SHAKY.size)] else if (p.role == Role.VICTIM) SURE_V[r.nextInt(SURE_V.size)] else if (p.role == Role.WITNESS && kind.sawSays.isNotEmpty() && twist != Twist.LIAR) SURE[r.nextInt(SURE.size)] else CALM[r.nextInt(CALM.size)], null, null, p)
+            p.balks = Random(p.seed * 77 + 5).nextFloat() < (if (p.guilty) 0.4f else 0.07f)
             p.has = when { p.guilty && twist == Twist.LIAR -> if (kind.thing.isEmpty()) "un messaggio: «stasera lo rovino»" else fill("{o}, che diceva di non avere più", null, null); p.guilty && p === c.first() -> clues[0]; p.guilty -> "la parte del complice: ${LOOT[r.nextInt(LOOT.size)]}"; else -> "" }
         }
         trace = when { saga != null -> saga.chapters[chapter].find; help && kind.clue.isNotEmpty() -> clues[0]; twist == Twist.LIAR -> "nessun segno di quello che racconta chi ha chiamato"; twist == Twist.WITNESS -> fill("un'impronta che porta dritta a {c}", c.first(), null).replaceFirstChar { it.lowercase() }; twist == Twist.OVER || twist == Twist.HOAX -> clues[clues.size - 1]; clues.size > 1 -> clues[1] + (if (c.isNotEmpty()) Said.join(": è di ${c.first().looks}") else ""); else -> clues[0] }
         val put = ArrayList<Thing>(); for ((i, t) in kind.things.withIndex()) { val q = spots[(l.size + i) % spots.size]; put.add(Thing(t, q[0], q[1], q[2], r.nextFloat() * 6.28f)) }; things = put
         // alongside, along the quay, clear of where you moor
-        boat = if (kind.boat.isEmpty() && !kind.inWater) null else { val tx = -at.ny; val ty = at.nx; val s = if (r.nextBoolean()) 1f else -1f; floatArrayOf(at.x + at.nx * 1.35f + tx * 9.5f * s, at.y + at.ny * 1.35f + ty * 9.5f * s, atan2(ty * s, tx * s)) }
+        boat = if (kind.boat.isEmpty() && !kind.inWater) null else { val tx = -at.ny; val ty = at.nx; val s = if (r.nextBoolean()) 1f else -1f; floatArrayOf(at.x + at.nx * 1.35f + tx * 12.5f * s, at.y + at.ny * 1.35f + ty * 12.5f * s, atan2(ty * s, tx * s)) }
     }
 
     // ---------------------------------------------------------------- what has been done
@@ -73,9 +74,12 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
     /** true: that was new */ fun apply(a: String): Boolean = synchronized(done) { !ended && done.add(a) || a.startsWith("end:") && done.add(a) }
     val arrived get() = did("arrive"); val ended get() = done.any { it.startsWith("end:") }; val how get() = done.firstOrNull { it.startsWith("end:") }?.substring(4) ?: ""
     fun hand(p: Person): Hand? = when { did("arrest:${p.n}") -> Hand.ARREST; did("fine:${p.n}") -> Hand.FINE; did("go:${p.n}") -> Hand.GO; else -> null }
+    /** which reason the ticket has, -1 none written */ fun ticket(p: Person) = synchronized(done) { done.firstOrNull { it.startsWith("ticket:${p.n}.") } }?.substringAfter('.')?.toIntOrNull() ?: -1
     fun fled(p: Person) = did("fled:${p.n}") && !did("caught:${p.n}"); fun helped(p: Person) = did("help:${p.n}")
     /** needs a doctor now */ fun ill(p: Person) = !helped(p) && (p.hurt || did("ill:${p.n}"))
-    fun gone(p: Person) = fled(p) || hand(p) == Hand.GO && did("left:${p.n}")
+    fun gone(p: Person) = fled(p) || away(p) || did("left:${p.n}")
+    /** in cuffs and seen to: on somebody's launch, or fetched by another patrol */ fun away(p: Person) = did("aboard:${p.n}") || did("pickup:${p.n}")
+    /** in cuffs and nobody has seen to them yet: nobody is left standing on a quay like that */ fun waits(p: Person) = hand(p) == Hand.ARREST && !away(p)
     /** what is known against somebody: found on them, or the trace that points at them */
     fun proof(p: Person) = (if (did("search:${p.n}") && p.has.isNotEmpty()) 1 else 0) + (if (did("look") && p.guilty) 1 else 0) + (if (did("ask:${p.n}") && p.guilty) 1 else 0) + (if (did("scan:${p.n}") && p.record.isNotEmpty()) 1 else 0)
     /** faced with what was found, they give up lying */ fun owns(p: Person) = p.guilty && did("ask:${p.n}") && (did("search:${p.n}") || did("look"))
@@ -90,22 +94,22 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
     fun tick(dt: Float, here: Boolean, helpers: Int): List<String> {
         age += dt; if (ended) return emptyList(); val out = ArrayList<String>(2)
         if (!arrived) { if (age > PATIENCE) out.add("end:late"); return out }
-        t += dt; away = if (here) 0f else away + dt; if (away > AWAY || t > LONGEST) { out.add("end:left"); return out }
+        t += dt; away = if (here) 0f else away + dt; if (away > AWAY || t > LONGEST) { for (p in people) if (waits(p)) out.add("pickup:${p.n}"); out.add("end:left"); return out }
         val c = culprits.firstOrNull { hand(it) == null && !fled(it) }; val cover = did("warn") || did("backup") && t > (backT ?: t.also { backT = it }) + 18f
         if (twist == Twist.RUNS && c != null && c.role != Role.VICTIM && !did("fled:${c.n}") && !cover && helpers == 0 && (did("ask:${c.n}") || did("search:${c.n}") || t > 75f)) { runT += dt; if (runT > 1.2f) out.add("fled:${c.n}") }
         if (twist == Twist.COLLAPSE && t > 32f) people.firstOrNull { !it.guilty && !it.hurt && hand(it) == null }.let { it ?: people.firstOrNull { q -> !q.hurt } }?.let { if (!did("ill:${it.n}") && people.none { q -> did("ill:${q.n}") }) out.add("ill:${it.n}") }
         // help that never comes is an end too: somebody else calls the ambulance after a while
         for (p in people) if (ill(p) && t > 240f) out.add("help:${p.n}")
-        for (p in people) if (hand(p) == Hand.GO && !did("left:${p.n}")) out.add("left:${p.n}")
+        for (p in people) if ((hand(p) == Hand.GO || hand(p) == Hand.FINE) && !did("left:${p.n}")) { val since = calm.getOrPut(p.n) { t }; if (t - since > (if (hand(p) == Hand.FINE) 5.5f else 2.2f)) out.add("left:${p.n}") }
         if (settled) { calmT += dt; if (calmT > 40f) out.add("end:done") } else calmT = 0f
         return out
     }
-    private var away = 0f; private var runT = 0f; private var calmT = 0f; private var backT: Float? = null
+    private val calm = HashMap<Int, Float>(); private var away = 0f; private var runT = 0f; private var calmT = 0f; private var backT: Float? = null
     /** everybody has been decided about, and nobody is still waiting for a doctor */
-    val settled get() = arrived && people.none { ill(it) } && people.all { hand(it) != null || fled(it) || it.role == Role.VICTIM && !it.guilty || it.role == Role.OTHER || it.role == Role.WITNESS && !it.guilty || help } && (!help || did("look") || people.any { helped(it) })
+    val settled get() = arrived && people.none { ill(it) || waits(it) } && people.all { hand(it) != null || fled(it) || it.role == Role.VICTIM && !it.guilty || it.role == Role.OTHER || it.role == Role.WITNESS && !it.guilty || help } && (!help || did("look") || people.any { helped(it) })
     /** what may be done to or with [p] now */
     fun may(p: Person): List<String> {
-        if (ended || fled(p)) return emptyList(); val l = ArrayList<String>(); if (ill(p)) l.add("help"); if (mood(p) == Mood.DOWN) return l; val h = hand(p); if (h != null) return l
+        if (ended || fled(p)) return emptyList(); val l = ArrayList<String>(); if (ill(p)) l.add("help"); if (mood(p) == Mood.DOWN) return l; val h = hand(p); if (h != null) { if (waits(p)) { l.add("aboard"); l.add("pickup") }; return l }
         l.add(if (!did("talk:${p.n}")) "talk" else "ask"); if (!did("scan:${p.n}")) l.add("scan"); if (!did("search:${p.n}")) l.add("search")
         if (did("talk:${p.n}")) { l.add("fine"); l.add("arrest"); l.add("go") }; return l
     }
@@ -115,7 +119,7 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
     fun result(): Result {
         var s = 0; val good = ArrayList<String>(); val bad = ArrayList<String>(); val c = culprits; val right = wrong.right
         if (c.isEmpty()) { val hit = people.filter { hand(it) == Hand.ARREST || hand(it) == Hand.FINE }; if (hit.isEmpty()) { s += 45; good.add("Nessuno accusato senza motivo") } else bad.add("Hai punito ${hit.first().looks}, che non aveva fatto niente") }
-        else for (p in c) { val h = hand(p); val k = 45 / c.size; when { h == right -> { s += k; good.add("${p.looks.replaceFirstChar { it.uppercase() }}: ${h.of(p.woman)}, come doveva essere") }; did("fled:${p.n}") && did("caught:${p.n}") -> { s += k * 3 / 4; good.add("Fermato dopo la fuga") }; fled(p) -> bad.add("Il colpevole è scappato"); h == null -> bad.add("Il colpevole è rimasto senza conseguenze"); h == Hand.GO -> bad.add("Hai lasciato andare il colpevole: ${p.looks}"); else -> { s += k / 3; bad.add(if (h == Hand.FINE) "Una multa era troppo poco" else "L'arresto era troppo") } } }
+        else for (p in c) { val h = hand(p); val k = 45 / c.size; when { h == Hand.FINE && h == right && ticket(p) >= 0 && !Ticket.right(this, p, ticket(p)) -> { s += k / 2; bad.add("Verbale con il motivo sbagliato: sarà annullato") }; h == right -> { s += k; good.add("${p.looks.replaceFirstChar { it.uppercase() }}: ${h.of(p.woman)}, come doveva essere") }; did("fled:${p.n}") && did("caught:${p.n}") -> { s += k * 3 / 4; good.add("Fermato dopo la fuga") }; fled(p) -> bad.add("Il colpevole è scappato"); h == null -> bad.add("Il colpevole è rimasto senza conseguenze"); h == Hand.GO -> bad.add("Hai lasciato andare il colpevole: ${p.looks}"); else -> { s += k / 3; bad.add(if (h == Hand.FINE) "Una multa era troppo poco" else "L'arresto era troppo") } } }
         val poor = people.filter { !it.guilty && hand(it) != null && hand(it) != Hand.GO }; if (c.isNotEmpty()) { if (poor.isEmpty()) s += 15 else bad.add("Innocente punito: ${poor.first().looks}") }; s -= 12 * poor.size
         val need = people.filter { it.hurt || did("ill:${it.n}") }; val got = need.count { helped(it) }; if (need.isEmpty()) s += 15 else { s += 15 * got / need.size; if (got == need.size) good.add("Soccorsi chiamati in tempo") else bad.add("Qualcuno aveva bisogno di un medico") }
         val seen = (if (did("look")) 1 else 0) + people.count { did("search:${it.n}") && it.has.isNotEmpty() } + people.count { did("talk:${it.n}") }.coerceAtMost(2); s += min(15, seen * 5); if (seen >= 3) good.add("Indagine accurata") else if (c.isNotEmpty()) bad.add("Poche prove raccolte")
@@ -125,6 +129,19 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
         return Result(s, stars, if (how == "late") "Se n'è occupata un'altra pattuglia" else if (stars >= 4) (saga?.chapters?.get(chapter)?.after ?: kind.end) else if (stars >= 2) "Intervento chiuso, ma non tutto torna." else "Un intervento da dimenticare.", truth, good, bad)
     }
     private val Boolean.i get() = if (this) 1 else 0
+
+    /** the one thing to do next, in a few words */
+    fun goal(): String {
+        if (ended) return "Torna in barca"; if (!arrived) return "Raggiungi $place"; val r = people.filter { !gone(it) }; fun n(p: Person) = p.looks
+        r.firstOrNull { ill(it) }?.let { return Said.join("Chiama i soccorsi per ${n(it)}") }; r.firstOrNull { waits(it) }?.let { return "Porta in barca chi hai arrestato, o chiama il trasporto" }
+        people.firstOrNull { fled(it) }?.let { if (r.none { q -> hand(q) == null && q.role != Role.OTHER }) return "Falco 1 lo sta cercando: aspetta sulla radio" }
+        r.firstOrNull { it.role == Role.VICTIM && !did("talk:${it.n}") }?.let { return Said.join("Ascolta ${n(it)}: ha chiamato ${if (it.woman) "lei" else "lui"}") }
+        r.firstOrNull { it.role == Role.WITNESS && !did("talk:${it.n}") }?.let { return "Senti il testimone: ${n(it)}" }
+        if (!did("look")) return "Cerca indizi: guardati intorno"; r.firstOrNull { it.role == Role.CULPRIT && !did("talk:${it.n}") }?.let { return "Senti chi è accusato: ${n(it)}" }
+        if (settled) return "Hai finito: torna in barca"; r.firstOrNull { it.role == Role.CULPRIT && hand(it) == null && !did("search:${it.n}") }?.let { return "Controlla ${n(it)}: documenti e perquisizione" }
+        return if (help) "Controlla che stiano tutti bene" else "Decidi: multa, arresta o lascia andare"
+    }
+    /** who they are to you, over their head */ fun roleOf(p: Person) = when (p.role) { Role.VICTIM -> "HA CHIAMATO"; Role.WITNESS -> "TESTIMONE"; Role.CULPRIT -> if (kind.victim) (if (p.woman) "ACCUSATA" else "ACCUSATO") else "DA CONTROLLARE"; Role.HURT -> "FERITO"; Role.OTHER -> if (ill(p)) "STA MALE" else "PASSANTE" }
 
     /** enough to make the same event on another phone */
     fun pack() = listOf(id, kind.name, seed.toString(), at.x.toString(), at.y.toString(), twist.name, saga?.id ?: "", chapter.toString(), log.joinToString(",")).joinToString("\u001f").toByteArray()

@@ -320,6 +320,9 @@ object RaidRun {
     /** it is over: the journeys of its boats, worked out once, by the phone that ran it */
     private fun send(c: Raids.Case, world: WorldMap) { val rd = c.raid ?: return; val w = tows ?: return; if (rd.stage != Raid.Stage.TOW || rd.sent || planning == c.id || w.job(c.id) != null) return; planning = c.id; val copy = Raid(world, rd.id, rd.seed, rd.x0, rd.y0); copy.hear(rd.write(), first = true); val busy = BooleanArray(Station.sites.size) { StationRun.berths.held(it, 0) }
         exec.execute { val l = try { w.plan(copy, planner ?: RoutePlanner(world).also { planner = it }) { !busy[it] } } catch (e: Throwable) { android.util.Log.e("Venice", "raid tow", e); emptyList() }; back.add { if (rd.stage == Raid.Stage.TOW) { if (l.isNotEmpty()) w.send(rd, l); rd.sent = true } } } }
+    /** a patrol for somebody in handcuffs on a quay: [then] true when it is on its way */
+    fun collect(id: Int, seed: Int, look: String, stop: FloatArray, world: WorldMap, then: (Boolean) -> Unit) { val w = tows ?: return then(false); val busy = BooleanArray(Station.sites.size) { StationRun.berths.held(it, 0) }
+        exec.execute { val l = try { w.fetch(id, seed, look, stop, planner ?: RoutePlanner(world).also { planner = it }) { !busy[it] } } catch (e: Throwable) { android.util.Log.e("Venice", "collect", e); null }; back.add { if (l != null) w.send(l.first, listOf(l.second)); then(l != null) } } }
     /** one frame of whatever is on its way */
     private fun haul(dt: Float, boat: Boat, world: WorldMap) {
         val w = tows ?: Tows(world, Wire.post) { Wire.now() }.also { tows = it }; val e = eyeAt; w.tick(dt, if (e[0].isNaN()) boat.x else e[0], if (e[0].isNaN()) boat.y else e[1], boat.time, boat.waveAmp, raids?.clerk != false)

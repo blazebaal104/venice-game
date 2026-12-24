@@ -3856,7 +3856,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else { police.release(); heli.release(); gunfight.release() }
         stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }
-        sceneSafe("update") { scenes.update(if (paused) 0f else sdt, if (camShot >= 0) camPose[0] else camX, if (camShot >= 0) camPose[1] else camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1); scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
+        sceneSafe("update") { scenes.update(if (paused) 0f else sdt, if (camShot >= 0) camPose[0] else camX, if (camShot >= 0) camPose[1] else camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1, police.landM, police.benchReady) { police.held = it }; scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
         police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
         raidSafe("riders") { crewFrame(if (paused) 0f else dt) }          // (after the launch has its place for this frame: they stand on it)
         if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
@@ -4182,7 +4182,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val proj = Mat4.perspective(Math.toRadians((camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         // the cut to the engine that goes up, and nobody's eyes
-        cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.RaidRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: com.blazebaal.venice.jobs.SceneRun.camera(rawDt) ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
+        cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.RaidRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
         outPane?.let { skyVP = Mat4.mul(proj, view); Mat4.oblique(proj, view, it) }
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])
@@ -4717,7 +4717,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (remotes.isNotEmpty()) drawRemotes()
         stationSafe("fuel boats") { fuelBoats.draw(generic, reflection, camX, camY, seenFn) }
         if (!reflection && station.on) stationSafe("things") { station.things(generic, seenFn) }
-        if (!reflection && scenes.on) sceneSafe("things") { scenes.things(generic, seenFn) }
+        if (!reflection) com.blazebaal.venice.jobs.SceneRun.land?.let { g -> if (g.line > 0.01f) sceneSafe("lines") { moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, true, g.line, g.lines, g.side, com.blazebaal.venice.core.GoAshore.CLEAT, -com.blazebaal.venice.core.GoAshore.CLEAT, 1.05f) } } }
+        if (!reflection && scenes.on) sceneSafe("things") { scenes.things(generic, police.landM, seenFn) }
         raidSafe("boats") { raid.draw(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn) { m, d, r -> police.on && police.launchAt(generic, m, d, r, true) } }
         if (police.on) policeSafe("others") {
             police.others(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn)

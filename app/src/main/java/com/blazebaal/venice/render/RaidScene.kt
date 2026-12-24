@@ -92,11 +92,15 @@ class RaidScene(private val ctx: Context) {
         com.blazebaal.venice.jobs.StationRun.let { sr -> sr.next?.let { sr.hisLook = sr.nextLook.ifEmpty { look(it.second, false) } } }
         for (rd in boats.map { it.rd }.distinct()) for (m in rd.men) { if (m.does != Raid.Does.CUFFED || m.by == Raid.NPC) continue; val pt = rd.patrolOf(m.by); val job = RaidRun.tows?.job(rd.id)?.takeIf { it.raid === rd }; if (job != null && (pt != null || m.n in job.off) || m.by == com.blazebaal.venice.core.net.Wire.me && RaidRun.hides) continue; val l = launch(rd, m.by) ?: continue
             val s = boats.first { it.rd === rd }; val a = seats[m.bench and 3] ?: Arrest.seated(m.bench and 3).also { seats[m.bench and 3] = it }; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.aboard(m.by, l); o.cuffs = true; o.body.update(l, a.man, dt) }
-        if (folk.isEmpty()) { arrests.clear(); wet.clear() }
+        if (folk.isEmpty()) { arrests.clear(); wet.clear(); fetches.clear() }
     }
     // ---- on the way to the station (core/Convoy): the crew, whoever they bring, and the walk in
     private val sites = Array(Station.sites.size) { i -> val q = Station.sites[i]; val c = cos(q.rot); val n = sin(q.rot); floatArrayOf(c, n, 0f, 0f, -n, c, 0f, 0f, 0f, 0f, 1f, 0f, q.x, q.y, 0f, 1f) }
     private val ashore = HashMap<Long, Ashore>(); private val lead = Arrest(1, 0)
+    /** somebody is collected from a quay on the way (core/Fetch) */
+    private class Fetched(w: WorldMap, d: FloatArray) { val f = Fetch(w, d); var man: One? = null; private val a = FloatArray(16); private val b = FloatArray(16)
+        fun mix(m: FloatArray, g: GoAshore, k: Float = g.ground): FloatArray { g.frame(a); for (i in 0..15) b[i] = m[i] + (a[i] - m[i]) * k; return b } }
+    private val fetches = HashMap<Int, Fetched>()
     private fun journey(s: Seen, j: com.blazebaal.venice.core.net.Tows.Job, w: Convoy, k: Int, dt: Float) {
         val rd = s.rd; val c = s.c; val t = w.time(com.blazebaal.venice.core.net.Wire.now()); val f = w.file; val walkers = ArrayList<Boarding>()
         fun goes(i: Int, o: One, sx: Float, sy: Float, tied: Boolean): Boolean {
@@ -105,8 +109,11 @@ class RaidScene(private val ctx: Context) {
             o.aboard("site${w.site}", sites[w.site]); a.update(dt, t - w.rises(i), o.body.bodyNow); if (a.inside) { o.gone = true; return true }; walkers.add(a.walk)
             if (!tied && i > 0) { val p = folk[rd.id * 1000L + 500 + f[i - 1][0]]; if (p != null && !p.gone && p.body.ready) p.body.bodyNow?.let { lead.lead(it, a.act) } }
             o.body.update(sites[w.site], a.act, dt); return true }
-        if (k == 0) for (i in 0..1) { val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); if (o.gone) continue; if (t < w.moored) o.aboard(c, s.m); val x = if (i == 0) 0.55f else -1.75f; val y = if (i == 0) -0.42f else 0.62f
+        val fe = if (k == 0 && w.stop.isNotEmpty() && t > w.there && t < w.laid + w.wait) fetches.getOrPut(rd.id) { Fetched(RaidRun.tows!!.world, w.stop) } else null; val ft = fe?.f; if (ft != null) { val fr = if (t >= w.laid) { ft.update(t - w.laid, fe.man?.body?.bodyNow); fe.mix(s.m, ft.go) } else { ft.update(0f, fe.man?.body?.bodyNow); fe.mix(s.m, ft.go, 1f) }
+            rd.men.firstOrNull()?.let { m -> val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); fe.man = o; o.cuffs = true; o.aboard("quay", fr); o.body.update(fr, ft.man, dt); if (o.body.ready) com.blazebaal.venice.jobs.SceneRun.fetched.add(rd.id) } }
+        if (k == 0) for (i in 0..1) { if (i == 0 && ft != null && t >= w.laid) { val o = one(rd.id * 1000L + c.n * 10, null, s, rd.seed + c.n * 17, true); val fr = fe!!.mix(s.m, ft.go); o.aboard("wheel", fr); if (ft.him.step == Custody.Step.WALK) fe.man?.body?.bodyNow?.let { lead.lead(it, ft.officer) }; o.body.update(fr, ft.officer, dt); continue }; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); if (o.gone) continue; if (t < w.moored) o.aboard(c, s.m); val x = if (i == 0) 0.55f else -1.75f; val y = if (i == 0) -0.42f else 0.62f
             if (i == 1 && goes(f.indexOfFirst { it[0] == -1 }, o, x, y, false)) continue; val h = c.boat.yawRate; s.turn += ((h * 2.2f).coerceIn(-1.4f, 1.4f) - s.turn) * min(1f, dt * 3f); val look = if (i == 0) (h * 1.2f).coerceIn(-0.6f, 0.6f) else if (w.prizes.isEmpty() || t > w.arrives) 0.4f * sin(time * 0.3f) else PI.toFloat() + 0.25f * sin(time * 0.4f); o.way.officer(dt, i == 0, x, y, 0.86f, 0.36f, look, false, s.turn); if (i == 1) { o.way.act.clip = Mocap.clip("idle"); o.way.act.clipT = time }; o.body.update(s.m, o.way.act, dt) }
+        if (k == 0 && w.stop.isNotEmpty() && t < w.laid + w.wait) return
         for (m in rd.men) { val q = w.men.firstOrNull { it[0] == m.n && it[1] == k } ?: continue; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); if (o.gone) continue; o.cuffs = true; if (t < w.moored) { if (k == 0) o.aboard(m.by, s.m) else o.aboard(c, s.m) }
             val b = Arrest.bench(m.bench); val p = rd.spot(m); if (goes(f.indexOfFirst { it === q || it[0] == m.n }, o, if (k == 0) b[0] + 0.42f else p[0], if (k == 0) b[1] else p[1], true)) continue
             if (k == 0) { val a = seats[m.bench and 3] ?: Arrest.seated(m.bench and 3).also { seats[m.bench and 3] = it }; o.body.update(s.m, a.man, dt) } else { o.way.pose(dt, Raid.Does.CUFFED, m.t, p[0], p[1], p[2], 0f, null, 0f, 0.6f); o.body.update(s.m, o.way.act, dt) } }

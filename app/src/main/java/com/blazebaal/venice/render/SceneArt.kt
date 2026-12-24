@@ -10,30 +10,47 @@ import com.blazebaal.venice.ui.Settings
 import kotlin.math.*
 
 class SceneArt(private val ctx: Context) {
-    private class Who(val a: Actor) { val act = Act(); var clip = ""; var t = 0f; var len = 9f; var k = 0f; val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); var x = 0f; var y = 0f; var yaw = 0f; var out = false }
+    private class Who(val a: Actor) { val act = Act(); var clip = ""; var t = 0f; var len = 9f; var k = 0f; val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.03f, Grip.Kind.WRAP, slips = false); var x = 0f; var y = 0f; var yaw = 0f; var out = false
+        /** off home, or running: the way (world), and whether its end is out of sight; tied: which frame the body is in, true the launch's */ var walk: Boarding? = null; var way: List<FloatArray>? = null; var hidden = false; var at = 0; var seen = true; var tied = false; var goT = 0f; var job: java.util.concurrent.Future<Pair<List<FloatArray>, Boolean>?>? = null }
     private var of: SceneRun.Entry? = null; private val who = HashMap<Int, Who>(); private val one = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m = FloatArray(16); private val props = HashMap<String, Mesh>(); private var nextT = 0f; private var clock = 0f; private var offT = 0f
     val on get() = of != null
-    private fun drop(gl: Boolean) { for (w in who.values) if (gl) w.a.release() else w.a.dropContext(); who.clear(); of = null; SceneRun.heads = emptyList() }
-    fun release() { drop(true); props.values.forEach { it.release() }; props.clear() }
-    fun lost() { drop(false); props.clear() }
+    private fun drop(gl: Boolean) { of?.clear = true; for (w in who.values) if (gl) w.a.release() else w.a.dropContext(); who.clear(); of = null; SceneRun.heads = emptyList() }
+    fun release() { drop(true); props.values.forEach { it.release() }; props.clear(); cuffsM?.release(); cuffsM = null }
+    fun lost() { drop(false); props.clear(); cuffsM = null }
 
-    fun update(dt: Float, camX: Float, camY: Float, month: Int) {
+    /** [frame]: the launch's as you stand to it (render/PoliceScene.landM); [bench]: they are seen on her bench already */
+    fun update(dt: Float, camX: Float, camY: Float, month: Int, frame: FloatArray, bench: Boolean, held: (BodyPose?) -> Unit) {
+        eyeX = camX; eyeY = camY; held(SceneRun.lead?.let { who[it.p.n]?.a?.bodyNow })
         val near = SceneRun.all.filter { hypot(it.e.at.x - camX, it.e.at.y - camY) < 150f }.minByOrNull { hypot(it.e.at.x - camX, it.e.at.y - camY) }
-        val was = of; if (near !== was) { offT += dt; if (was == null || near == null && offT > 4f || near != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = near; offT = 0f } } else offT = 0f; if (of == null) return; if (of!!.e.arrived) there += dt; val q = of!!;  val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
+        val was = of; if (near !== was) { offT += dt; if (was == null || near == null && offT > 4f || near != null && offT > 1.2f || SceneRun.all.none { it === was }) { drop(true); of = near; offT = 0f } } else offT = 0f; if (of == null) return; if (of!!.e.arrived) there += dt; SceneRun.paving(of!!.e.at); if (of!!.e.ended) endT += dt else endT = 0f; val q = of!!;  val e = q.e; clock += dt; nextT -= dt; val most = if (Settings.simple) 4 else 6
         for (p in e.people.take(most)) {
             val w = who[p.n] ?: run { if (nextT > 0f) null else { nextT = 0.15f; Who(Actor(ctx)).also { n -> val r = java.util.Random(p.seed); val d = if (p.anziano) Casting.Dress.RETIRED else if (e.kind == SceneKind.TOURIST && p.role == SceneEvent.Role.VICTIM) Casting.Dress.TOURIST else if (p.ragazzo) Casting.Dress.STUDENT else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER
-                n.a.want(Casting.look(r, p.woman, p.age, d, month, Settings.simple).encode()); n.x = p.x; n.y = p.y; n.yaw = p.yaw; who[p.n] = n } } } ?: continue
-            pose(q, p, w, dt); if (!w.out) w.a.update(one, w.act, dt) }
+                n.a.want(Casting.look(r, p.woman, p.age, d, month, Settings.simple).encode()); SceneRun.looks[p.seed] = n.a.wears.encode(); n.x = p.x; n.y = p.y; n.yaw = p.yaw; who[p.n] = n } } } ?: continue
+            val c = if (SceneRun.mine === q || w.tied) SceneRun.cuffs[p.n] else null; if (c != null) { cuffed(c, p, w, dt, frame, bench); continue }
+            if (w.tied) { w.tied = false; w.a.reframe(frame, one); if (e.did("aboard:${p.n}")) w.out = true }
+            if (e.did("aboard:${p.n}") || e.did("pickup:${p.n}") && SceneRun.fetchId(e, p) in SceneRun.fetched) { w.out = true; continue }; pose(q, p, w, dt); if (!w.out) w.a.update(one, w.act, dt) }
+        q.clear = e.people.none { p -> who[p.n]?.let { !it.out && it.a.ready } == true }
+    }
+    private var eyeX = 0f; private var eyeY = 0f; private var endT = 0f
+    /** in your handcuffs (core/Custody): in the launch's frame, from the quay to her bench */
+    private fun cuffed(c: SceneRun.Cuffed, p: SceneEvent.Person, w: Who, dt: Float, frame: FloatArray, bench: Boolean) {
+        if (w.out) return; if (c.look.isEmpty()) c.look = w.a.wears.encode(); if (!w.tied) { w.tied = true; w.a.reframe(one, frame) }; val a = w.act; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.ground = null; a.hold = -1; a.soft = false; a.lean = 0f; a.side = 0f; a.twist = 0f
+        c.c.pose(a, w.a.bodyNow); w.a.update(frame, a, dt); val m = frame; w.x = m[0] * a.x + m[4] * a.y + m[12]; w.y = m[1] * a.x + m[5] * a.y + m[13]; w.yaw = a.yaw + atan2(m[1], m[0]); if (c.c.step == Custody.Step.DONE && bench) w.out = true
     }
     private fun pose(q: SceneRun.Entry, p: SceneEvent.Person, w: Who, dt: Float) {
         val e = q.e; val a = w.act; val mood = e.mood(p); val talk = SceneRun.line?.let { it.n == p.n } == true && SceneRun.mine === q; val ran = q.ran[p.n]
-        if (ran != null) { // away along the quay for as long as there is ground under their feet
-            val s = if ((p.x - e.at.x) * -e.at.ny + (p.y - e.at.y) * e.at.nx >= 0f) 1f else -1f; w.yaw = atan2(e.at.nx * s, -e.at.ny * s); val nx = w.x + cos(w.yaw) * RUN * dt; val ny = w.y + sin(w.yaw) * RUN * dt; if (ran > 6f || Ground.at(nx, ny, Float.NaN).isNaN()) w.out = true else { w.x = nx; w.y = ny }
-            play(w, "s_run", dt, true, true); a.x = w.x; a.y = w.y; a.z = Ground.at(w.x, w.y, p.z); a.yaw = w.yaw; return }
-        if (e.did("left:${p.n}")) { // home, over the quay
-            val yaw = atan2(-e.at.ny, -e.at.nx); val d = hypot(w.x - p.x, w.y - p.y); val nx = w.x + cos(yaw) * 1.2f * dt; val ny = w.y + sin(yaw) * 1.2f * dt; w.k = max(0f, w.k - dt * 2f); w.yaw = turn(w.yaw, yaw, dt * 3.5f); if (d > 3.2f || Ground.at(nx, ny, Float.NaN).isNaN()) { w.out = true; return }; w.x = nx; w.y = ny
-            a.x = w.x; a.y = w.y; a.z = Ground.at(w.x, w.y, p.z); a.yaw = w.yaw; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.left = null; a.right = null; return }
-        val down = mood == SceneEvent.Mood.DOWN; val aim = if (SceneRun.open && SceneRun.mine === q && (SceneRun.pick == p.n || talk)) atan2(e.at.ny, e.at.nx) else p.yaw; w.yaw = turn(w.yaw, aim, dt * 2.2f)
+        if (mood == SceneEvent.Mood.HELD) SceneRun.cuffYaw[p.seed]?.let { w.yaw = turn(w.yaw, it, dt * 3f) }
+        val home = e.did("left:${p.n}") || e.ended && !e.waits(p) && !e.away(p) && endT > 1.5f + p.n * 1.4f && mood != SceneEvent.Mood.DOWN
+        if (ran != null || home) { // away along the quay, round the first corner: nobody goes up in the air
+            if (w.way == null) { val eyes = listOf(floatArrayOf(e.at.cx, e.at.cy), floatArrayOf(e.at.x, e.at.y)); val o = e.people.filter { it !== p && who[it.n]?.out == false && !e.gone(it) }.map { floatArrayOf(it.x, it.y) }; val fx = w.x; val fy = w.y; val f = w.job ?: SceneRun.paving(e.at)?.let { pv -> SceneRun.later { pv.leave(fx, fy, eyes, o, if (ran != null) 9f else 5f) } }?.also { w.job = it }
+                if (f != null && f.isDone) { val l = try { f.get() } catch (x: Exception) { null }; w.way = l?.first ?: emptyList(); w.hidden = l?.second ?: false; w.at = 0; w.walk = Boarding().also { it.reset(w.x, w.y, p.z, w.yaw); if (ran == null) it.walk(Boarding.Place.MIDDLE, w.way!!) } } else { a.x = w.x; a.y = w.y; a.z = p.z; a.yaw = w.yaw; return } }
+            val way = w.way!!; val far = hypot(w.x - eyeX, w.y - eyeY); var there = false
+            if (ran != null) { var left = RUN * min(1f, w.goT * 1.2f) * dt; w.goT += dt; while (left > 0f && w.at < way.size) { val g = way[w.at]; val d = hypot(g[0] - w.x, g[1] - w.y); if (d <= left) { w.x = g[0]; w.y = g[1]; left -= d; w.at++ } else { w.yaw = turn(w.yaw, atan2(g[1] - w.y, g[0] - w.x), dt * 6f); w.x += (g[0] - w.x) / d * left; w.y += (g[1] - w.y) / d * left; left = 0f } }; there = w.at >= way.size
+                if (there) { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f } else play(w, "s_run", dt, true, true); a.x = w.x; a.y = w.y; a.z = Ground.at(w.x, w.y, p.z); a.yaw = w.yaw }
+            else { val b = w.walk!!; b.update(dt, Float.NaN, 0f); b.pose(a, null, w.r); a.right = null; w.x = b.x; w.y = b.y; w.yaw = b.yaw; w.k = max(0f, w.k - dt * 2f); a.clip = if (b.walking) null else Mocap.clip("idle"); a.clipT = clock; a.clipLegs = 0f; a.clipBack = if (b.walking) 0f else 1f; there = !b.walking }
+            // only once nobody can see them: behind the corner, or as far off as one can get and out of the picture
+            if (there && (w.hidden && far > 6f || !w.seen || far > 85f)) w.out = true; return }
+        val down = mood == SceneEvent.Mood.DOWN; val aim = if (SceneRun.open && SceneRun.mine === q && (SceneRun.pick == p.n || talk)) SceneRun.land?.you()?.let { atan2(it[1] - w.y, it[0] - w.x) } ?: p.yaw else p.yaw; if (mood != SceneEvent.Mood.HELD) w.yaw = turn(w.yaw, aim, dt * 2.2f)
         a.x = w.x; a.y = w.y; a.z = p.z; a.yaw = w.yaw; a.lookYaw = 0f; a.lookPitch = 0f; a.bend = 0f; a.left = null; a.right = null
         val clip = when { down -> "s_down"; talk && mood != SceneEvent.Mood.HELD -> if (mood == SceneEvent.Mood.ANGRY) "argue" else "ask"; else -> when (mood) { SceneEvent.Mood.ANGRY -> TURN[(p.n + (clock / 7f).toInt()) % 3]; SceneEvent.Mood.AFRAID -> "s_fear"; SceneEvent.Mood.SAD, SceneEvent.Mood.HELD -> "s_sad"; SceneEvent.Mood.NERVOUS -> if ((clock / 6f).toInt() % 2 == 0) "bored" else "s_over"; SceneEvent.Mood.HURT -> "s_hurt"; SceneEvent.Mood.DRUNK -> "s_drunk"; SceneEvent.Mood.PHONE -> "s_phone"; SceneEvent.Mood.THANKFUL -> if ((clock / 8f).toInt() % 2 == 0) "thanks" else "idle"; SceneEvent.Mood.LOOKING -> if ((p.n + (clock / 9f).toInt()) % 2 == 0) "s_look" else "nod"; else -> "idle" } }
         play(w, clip, dt, down || clip == "s_sad" || clip == "s_drunk", false); if (mood == SceneEvent.Mood.HELD) { Custody.behind(a, w.l, w.r, true, null); a.reach = 0.7f }
@@ -53,7 +70,7 @@ class SceneArt(private val ctx: Context) {
         // by night the lamps of the quay, and your boat's own when you stand before them
         val lamp = if (SceneRun.open && SceneRun.mine === q) 1.25f else 0.8f; for (i in 0..2) { dir[i] /= l; sun[i] = sun0[i] * (1f - 0.7f * n) + LAMP[i] * lamp * n * k0; sky[i] = sky0[i] + LAMP[i] * 0.24f * n * k0 }
         val h = ArrayList<FloatArray>(); val mine = SceneRun.mine === q
-        for (p in e.people) { val w = who[p.n] ?: continue; if (w.out || !w.a.ready || !seen(w.x, w.y, 2f)) continue; w.a.draw(vp, false, dir, sun, sky, cam, 1f)
+        for (p in e.people) { val w = who[p.n] ?: continue; w.seen = seen(w.x, w.y, 2f); if (w.out || !w.a.ready || !w.seen) continue; w.a.draw(vp, false, dir, sun, sky, cam, 1f)
             if (mine) { val z = w.act.z + (if (e.mood(p) == SceneEvent.Mood.DOWN) 0.7f else 1.98f); val cw = vp[3] * w.x + vp[7] * w.y + vp[11] * z + vp[15]; if (cw > 0.5f) h.add(floatArrayOf((vp[0] * w.x + vp[4] * w.y + vp[8] * z + vp[12]) / cw * 0.5f + 0.5f, 0.5f - (vp[1] * w.x + vp[5] * w.y + vp[9] * z + vp[13]) / cw * 0.5f, p.n.toFloat())) } }
         if (mine) SceneRun.heads = h
     }
@@ -61,8 +78,13 @@ class SceneArt(private val ctx: Context) {
     fun smoke(): FloatArray? { val e = of?.e ?: return null; val b = e.boat ?: return null; if (q0 !== of) { q0 = of; there = 0f }; return if (e.kind.fire && !e.ended && there < 55f) floatArrayOf(b[0], b[1]) else null }
     private var q0: SceneRun.Entry? = null; private var there = 0f
     private val LAMP = floatArrayOf(0.62f, 0.50f, 0.33f)
+    /** the handcuffs, between the wrists of whoever wears them */
+    private fun cuffs(p: Program, frame: FloatArray) { val e = of?.e ?: return; for (q in e.people) { if (!e.did("arrest:${q.n}")) continue; val w = who[q.n] ?: continue; if (w.out || !w.a.ready || !w.seen || (SceneRun.cuffs[q.n]?.c?.closed ?: 2) == 0) continue; val f = if (w.tied) frame else one; val a = w.a.handL; val b = w.a.handR; var dx = a[0] - b[0]; var dy = a[1] - b[1]; val n = hypot(dx, dy); if (n < 0.02f || n > 0.45f) continue; dx /= n; dy /= n
+        val g = cuffsM ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffsM = it }; for (i in 0..2) { m[i] = f[i] * dy - f[4 + i] * dx; m[4 + i] = f[i] * dx + f[4 + i] * dy; m[8 + i] = f[8 + i]; m[12 + i] = f[i] * (a[0] + b[0]) / 2f + f[4 + i] * (a[1] + b[1]) / 2f + f[8 + i] * ((a[2] + b[2]) / 2f + 0.075f) + f[12 + i] }; m[3] = 0f; m[7] = 0f; m[11] = 0f; m[15] = 1f; p.mat4("uModel", m); g.draw() } }
+    private var cuffsM: Mesh? = null
     /** what lies on the ground, with the generic program */
-    fun things(p: Program, seen: (Float, Float, Float) -> Boolean) {
+    fun things(p: Program, frame: FloatArray, seen: (Float, Float, Float) -> Boolean) {
+        cuffs(p, frame)
         val e = of?.e ?: return; if (!seen(e.at.x, e.at.y, 9f)) return; p.f("uPaintOn", 0f)
         for (t in e.things) { if (e.how == "done" || t.name == "bag" && e.people.any { it.guilty && e.hand(it) != null }) continue; val g = props.getOrPut(t.name) { val d = model(t.name); MeshIndex.prepare(d); Mesh(d) }; val c = cos(t.a); val s = sin(t.a); m.fill(0f); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; m[10] = 1f; m[12] = t.x; m[13] = t.y; m[14] = t.z; m[15] = 1f; p.mat4("uModel", m); g.draw() }
     }

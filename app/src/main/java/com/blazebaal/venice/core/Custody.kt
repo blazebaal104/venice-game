@@ -5,8 +5,8 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-class Custody(private val me: Boarding, private val side: Float, x: Float, y: Float, z: Float, yaw: Float) {
-    enum class Step { /** they turn their back to you */ TURN, /** up to them */ CLOSE, CUFF, /** you go first */ LEAD, /** you hold their arm, they step over */ OVER, /** to the bench */ BENCH, SIT, DONE }
+class Custody(private val me: Boarding, private val side: Float, x: Float, y: Float, z: Float, yaw: Float, /** on a quay, not on their boat: in cuffs they wait there until [go]; then you walk behind them, and they are the one who steps aboard */ private val quay: Boolean = false) {
+    enum class Step { /** they turn their back to you */ TURN, /** up to them */ CLOSE, CUFF, /** on the quay: they stand there in cuffs */ HELD, /** to the edge, you behind them with a hand on their arm */ WALK, /** you go first */ LEAD, /** you hold their arm, they step over */ OVER, /** to the bench */ BENCH, SIT, DONE }
     @Volatile var step = Step.TURN; private set
     var t = 0f; private set
     private var all = 0f
@@ -21,17 +21,20 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
     private fun grip() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.030f, Grip.Kind.WRAP, slips = false)
     private fun go(s: Step) { step = s; t = 0f }
     /** what is going on, for the screen */
-    val text get() = when (step) { Step.TURN -> "Si giri. Mani dietro la schiena."; Step.CLOSE, Step.CUFF -> "Ammanetti il fermato"; Step.LEAD, Step.OVER -> "Accompagnalo sulla pilotina"; else -> "Seduto a poppa" }
+    val text get() = when (step) { Step.TURN -> "Si giri. Mani dietro la schiena."; Step.CLOSE, Step.CUFF -> "Ammanetti il fermato"; Step.HELD -> "In manette"; Step.WALK, Step.LEAD, Step.OVER -> "Accompagnalo sulla pilotina"; else -> "Seduto a poppa" }
 
+    /** in cuffs already, waiting to be fetched */ fun stands() { clicks = 2; back = 1f; go(Step.HELD) }
     /** the rest of it at once: he sits there, you stand on your own deck */
-    fun skip() { if (step == Step.DONE) return; while (clicks < 2) { clicks++; events.add(Ev.CLICK) }; back = 1f; hold = 0f; him.reset(STOP, BY, Boarding.SOLE, 0f); me.reset(HX, side * HY, Boarding.SOLE, PI.toFloat()); go(Step.DONE); events.add(Ev.DONE) }
+    fun skip() { if (step == Step.DONE) return; while (clicks < 2) { clicks++; events.add(Ev.CLICK) }; back = 1f; hold = 0f; if (quay && step <= Step.HELD) { go(Step.HELD); return }; if (quay) { him.reset(STOP, BY, Boarding.SOLE, 0f); go(Step.DONE); events.add(Ev.DONE); return }; him.reset(STOP, BY, Boarding.SOLE, 0f); me.reset(HX, side * HY, Boarding.SOLE, PI.toFloat()); go(Step.DONE); events.add(Ev.DONE) }
     fun update(dt: Float) {
         if (dt <= 0f || step == Step.DONE) return
         t += dt; all += dt; val dx = me.x - px; val dy = me.y - py; val d = max(0.01f, hypot(dx, dy))
         when (step) {
             Step.TURN -> { him.update(dt, him.x - dx, him.y - dy); back = min(1f, max(0f, (t - 0.7f) / 0.9f)); if (t > 1.9f && abs(turned(dx, dy)) < 0.2f || t > 3.2f) { go(Step.CLOSE); if (d > NEAR + 0.04f) me.walk(me.place, listOf(floatArrayOf(px + dx / d * NEAR, py + dy / d * NEAR, me.z))) } }
             Step.CLOSE -> if (!me.walking && t > 0.5f) go(Step.CUFF)
-            Step.CUFF -> { if (clicks == 0 && t > 1.35f || clicks == 1 && t > 2.35f) { clicks++; events.add(Ev.CLICK) }; if (t > 3.1f) { go(Step.LEAD); if (!me.back(side, HX, side * HY)) go(Step.DONE) } }
+            Step.CUFF -> { if (clicks == 0 && t > 1.35f || clicks == 1 && t > 2.35f) { clicks++; events.add(Ev.CLICK) }; if (t > 3.1f) { if (quay) go(Step.HELD) else { go(Step.LEAD); if (!me.back(side, HX, side * HY)) go(Step.DONE) } } }
+            Step.HELD -> { }
+            Step.WALK -> if (!him.walking && t > 0.4f) { me.beside(him); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))); go(Step.OVER) }
             // room first, then they come after you as far as the rail
             Step.LEAD -> { if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f || t > 5f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))) } }
             Step.OVER -> if (!him.hopping && t > 1f) go(Step.BENCH)
@@ -39,11 +42,25 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
             Step.SIT -> if (t > 1.6f) go(Step.DONE)
             Step.DONE -> { }
         }
-        if (all > 60f) go(Step.DONE)
+        if (!quay && all > 60f || quay && step > Step.WALK && t > 25f) go(Step.DONE)
         if (step == Step.DONE) { events.add(Ev.DONE); return }
-        if (step > Step.TURN) { if (him.walking) him.update(dt, Float.NaN, 0f) else if (step == Step.LEAD) him.update(dt, me.x, me.y) else if (step == Step.BENCH) him.update(dt, him.x + 1f, him.y) }
+        if (step == Step.WALK) { him.update(dt, Float.NaN, 0f); follow(dt) }
+        else if (step == Step.HELD) him.update(dt, him.x + cos(him.yaw), him.y + sin(him.yaw))
+        else if (step > Step.TURN) { if (him.walking) him.update(dt, Float.NaN, 0f) else if (step == Step.LEAD) him.update(dt, me.x, me.y) else if (step == Step.BENCH) him.update(dt, him.x + 1f, him.y) }
         // a hand for their arm while they balance without theirs
         val near = hypot(me.x - him.x, me.y - him.y); val want = step == Step.OVER && near in 0.35f..0.98f && t > 0.4f; hold = (hold + dt / (if (want) 0.4f else -0.3f)).coerceIn(0f, 1f)
+    }
+    // ---- on the quay
+    private val trail = ArrayList<FloatArray>()
+    /** where you stand to take their arm (this frame) */ fun behind() = floatArrayOf(him.x - cos(him.yaw) * NEAR, him.y - sin(him.yaw) * NEAR)
+    /** along [way] (this frame) to where one steps aboard; you stand behind them already */
+    fun go(way: List<FloatArray>) { if (step != Step.HELD) return; trail.clear(); trail.add(floatArrayOf(me.x, me.y, me.z)); trail.add(floatArrayOf(him.x, him.y, him.z)); me.put(me.x, me.y, me.z, me.yaw); him.walk(Boarding.Place.MIDDLE, way); go(Step.WALK) }
+    /** you, a step behind them on the way they went */
+    private fun follow(dt: Float) {
+        if (hypot(him.x - trail.last()[0], him.y - trail.last()[1]) > 0.06f) trail.add(floatArrayOf(him.x, him.y, him.z)); var left = NEAR + 0.04f; var x = him.x; var y = him.y; var z = him.z; var i = trail.size - 1
+        while (i >= 0) { val q = trail[i]; val d = hypot(q[0] - x, q[1] - y); if (d >= left) { val k = left / max(1e-4f, d); x += (q[0] - x) * k; y += (q[1] - y) * k; z = q[2]; left = 0f; break }; left -= d; x = q[0]; y = q[1]; z = q[2]; i-- }
+        val k = 1f - exp(-dt * 7f); val nx = me.x + (x - me.x) * k; val ny = me.y + (y - me.y) * k; var a = atan2(him.y - ny, him.x - nx) - me.yaw; val p = PI.toFloat(); while (a > p) a -= 2 * p; while (a < -p) a += 2 * p
+        me.put(nx, ny, z, me.yaw + a * (1f - exp(-dt * 5f)))
     }
     private fun turned(dx: Float, dy: Float): Float { var a = atan2(-dy, -dx) - him.yaw; val p = PI.toFloat(); while (a > p) a -= 2 * p; while (a < -p) a += 2 * p; return a }
 

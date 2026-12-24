@@ -74,6 +74,8 @@ class Boarding {
     private val legs = ArrayList<Any>(); private var i = 0; private var started = false; private var pace = SPEED; private var speed = 0f; private var hopT = -1f; private var nHold = 0; private var segI = -1; private var fromY = 0f; private var fromZ = 0f; private var sloping = false; private var stepI = -1
     val hopping get() = hopT >= 0f
     fun reset(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; over = false; walking = false; place = Place.OWN; legs.clear(); i = 0; started = true; path = null; hop = null; hopT = -1f; speed = 0f }
+    /** on the other side already (after [visit]), nobody saw you step over */
+    fun land(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; over = true; walking = false; legs.clear(); hopT = -1f; speed = 0f }
     /** put there by whoever leads them (core/StationLife) */
     fun put(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; walking = false; legs.clear(); hopT = -1f; speed = 0f }
     private fun go(p: Place, l: List<Any>, from: FloatArray) { if (!started) return; segI = -1; place = p; legs.clear(); legs.addAll(l); i = 0; walking = l.isNotEmpty(); var s = 0f; var q = from; for (k in l) { val e = if (k is Hop) floatArrayOf(k.x, k.d[0]) else k as FloatArray; if (k !is Hop) s += hypot(e[0] - q[0], e[1] - q[1]); q = e }; pace = (s / 6f).coerceIn(SPEED, 1.35f); if (p != Place.OWN) over = true }

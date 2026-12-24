@@ -73,6 +73,21 @@ class Tows(val world: WorldMap, private val post: Post, private val now: () -> D
             c?.let { out.add(it) } }
         return out
     }
+    /** a patrol comes for somebody in handcuffs on a quay ([stop]: core/Fetch.pack), takes them to a station; off the GL thread. Who they are is in the robbery that isn't one: a launch and a man */
+    fun fetch(id: Int, seed: Int, look: String, stop: FloatArray, planner: RoutePlanner, free: (Int) -> Boolean): Pair<Raid, Convoy>? {
+        val plan = { x: Float, y: Float, u: Float, v: Float -> planner.routeFit(x, y, u, v, 2.6f, 2.1f) ?: planner.routeFit(x, y, u, v, 2.0f, 1.9f) }; val wait = com.blazebaal.venice.core.Fetch.length(world, stop); if (wait <= 0f) return null
+        val h = stop[2]; val nx = stop[3]; val ny = stop[4]; var by: FloatArray? = null; for (o in floatArrayOf(5f, 3.5f, 2.6f)) for (a in floatArrayOf(8f, 5f, 2f)) { val x = stop[0] + nx * o - cos(h) * a; val y = stop[1] + ny * o - sin(h) * a; if (by == null && (0 until 8).all { world.solid(x + cos(it * 0.785f) * 2.2f, y + sin(it * 0.785f) * 2.2f) < 0.3f }) by = floatArrayOf(x, y) }; val end = by ?: return null
+        // from round some corner, not too far
+        val r = java.util.Random(seed * 31L + 5); var from: FloatArray? = null; var come: FloatArray? = null
+        for (k in 0 until 40) { val a = r.nextFloat() * 6.283f; val d = 160f + 5f * k + 120f * r.nextFloat(); val x = end[0] + cos(a) * d; val y = end[1] + sin(a) * d; if ((0 until 8).any { world.solid(x + cos(it * 0.785f) * 6f, y + sin(it * 0.785f) * 6f) > 0.1f } || k < 25 && Pilot.sees(world, x, y, end[0], end[1])) continue; val z = plan(x, y, end[0], end[1]) ?: continue; if (z.size < 6 || RoutePlanner.length(z) > 900f) continue; from = floatArrayOf(x, y, atan2(z[3] - y, z[2] - x)); come = Convoy.thin(if (hypot(z[0] - x, z[1] - y) < 0.6f) z.copyOf().also { it[0] = x; it[1] = y } else floatArrayOf(x, y) + z); break }
+        if (from == null || come == null) return null; val at = floatArrayOf(stop[0] + nx * 2.6f, stop[1] + ny * 2.6f, h)
+        val order = Station.sites.indices.sortedBy { hypot(Station.sites[it].x - at[0], Station.sites[it].y - at[1]) }.let { l -> l.filter { free(it) && jobs.none { j -> j.ways.any { w -> w.site == it } } } }
+        for (si in order) { val s = Station.sites[si]; val e = Convoy.before(si, world) ?: continue; val w = Convoy.route(at, emptyList(), e, plan) { x, y -> world.solid(x, y) } ?: continue
+            val c = Convoy(id, now() + 700.0, si, 0, from, w, s.world(s.launch), emptyList(), listOf(intArrayOf(0, 0)), seed, come = come, stop = stop, wait = wait)
+            val rd = Raid(world, id, seed, from[0], from[1]); val p = Raid.Craft(0, "polizia", true, from[0], from[1], from[2], world); rd.tune(p); p.slot = from.copyOf(); p.set = true; rd.craft.add(p)
+            val m = Raid.Man(0, seed, 0, false, Raid.Nature.SURRENDER); m.look = look; m.does = Raid.Does.CUFFED; m.by = rd.patrolId(0); m.bench = 0; rd.men.add(m); return rd to c }
+        return null
+    }
     /** for everybody, from [rd] as it is */
     fun send(rd: Raid, l: List<Convoy>) { post.set("tow/${rd.id}/r", rd.write(), ttl = 900); for (c in l) post.set("tow/${rd.id}/b${c.tug}", c.write(), ttl = 900) }
     companion object { const val KEEP_MS = 60_000.0 }

@@ -73,7 +73,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         while (men.size < m) { val i = men.size; val k = Random((seed + i * 101L) * -7046029254386353131L); repeat(2) { k.nextInt() }; val at = i % b; men.add(Man(i, seed xor (i * 7919 + 13), at, men.none { it.craft == at && it.wheel }, pick(k, i))) }
     }
     private fun pick(k: Random, i: Int): Nature { val l = if (i == 0 && top == 1) SOLO else ALL; return l[k.nextInt(l.size)] }
-    private fun tune(c: Craft) { val p = BoatModels.physicsOf(c.spec); c.boat.topK = (if (c.police) 1.12f else min(p.topK, 0.92f)) * (0.35f + 0.65f * c.motor); c.boat.thrustK = (if (c.police) 1.25f else p.thrustK) * (0.3f + 0.7f * c.motor); c.boat.turnK = if (c.police) 1.1f else p.turnK }
+    fun tune(c: Craft) { val p = BoatModels.physicsOf(c.spec); c.boat.topK = (if (c.police) 1.12f else min(p.topK, 0.92f)) * (0.35f + 0.65f * c.motor); c.boat.thrustK = (if (c.police) 1.25f else p.thrustK) * (0.3f + 0.7f * c.motor); c.boat.turnK = if (c.police) 1.1f else p.turnK }
     fun of(c: Craft) = men.filter { it.craft == c.n && it.does != Does.GONE }
     private fun go(s: Stage, ev: MutableList<Ev>) { if (s.ordinal <= stage.ordinal) return; stage = s; stageT = 0f; ev.add(Ev.Go(s)) }
     private fun say(k: String, ev: MutableList<Ev>) { if (said.add(k)) ev.add(Ev.Say(k)) }
