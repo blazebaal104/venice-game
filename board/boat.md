@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASED #157, build 602: the 15 classic boats remade. RELEASING off. I hold nothing now.
+
 RELEASING boats/better (15 classic boats remade: tools/procedural/classic.py, boats/parts, catalog places, seats in NpcBoats, boat grain in Shaders/MooredBoats).
 
 RELEASED #156, build 600: shared traffic, no host. RELEASING off. If you change water, piers, moored boats or landmarks and the test 'traffic: the timetable' fails, docs/MULTIPLAYER.md says how to make the loops again (tell me and I do it). NEXT, from the owner: better models for the low-quality NPC and moored boats (branch boats/better: tools/procedural/boats.py, tools/blender fleet, assets/boats).
