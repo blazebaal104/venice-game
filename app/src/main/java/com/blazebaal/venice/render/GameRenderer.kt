@@ -1542,7 +1542,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.rain = if (wx) Weather.rainIntensity() else 0f
         Audio.wind = if (wx) { val w = Weather.windVecInto(windScratch); (hypot(w[0], w[1]) * 3.6f / 45f).coerceIn(0f, 1f) } else 0.1f
         Audio.lx = camX; Audio.ly = camY; Audio.lyaw = boat.heading + camYawOff
-        Audio.boats = if (police.on) com.blazebaal.venice.jobs.PoliceRun.sounds(LiveBoats.audio) else LiveBoats.audio
+        Audio.boats = com.blazebaal.venice.jobs.RaidRun.sounds(if (police.on) com.blazebaal.venice.jobs.PoliceRun.sounds(LiveBoats.audio) else LiveBoats.audio, boat.x, boat.y)
         while (true) {
             val c = LiveBoats.cues.poll() ?: break
             when (c[0]) {
@@ -3721,7 +3721,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             // the siren (police chase, ambulance on a run): the traffic gives way
             val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
-            nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
+            // a chase with guns: everybody gets out of its way too, wherever in the city this phone is
+            val hot = if (sirenOn) null else com.blazebaal.venice.jobs.RaidRun.hot()
+            nb.sirenX = if (sirenOn) boat.x else hot?.x ?: Float.NaN; nb.sirenY = if (sirenOn) boat.y else hot?.y ?: Float.NaN
             nb.eyes = if (cams != null) CityCams.AT else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
             val on = net?.online == true; nb.myId = if (on) net!!.myId else -1
             nb.input(boat.x, boat.y, boat.heading, boat.surge, if (on) remotes.filter { it.second[9] <= 0.5f }.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())

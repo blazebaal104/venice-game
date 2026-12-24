@@ -165,6 +165,7 @@ object RaidRun {
     /** the lamp under the barrel lights where you aim */ val torch get() = fitted(Part.LIGHT) && (gun?.up ?: 0f) > 0.6f
     /** the finger is held on the trigger: the rifle goes on by itself */ @Volatile var held = false
     private fun shoot(dt: Float, q: Raids, c: Raids.Case, rd: Raid, boat: Boat) {
+        if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
         ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
         may = scene < 0f && !down && (hot && rd.craft.any { !it.police && !it.empty && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
@@ -230,6 +231,16 @@ object RaidRun {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
         val e = JobRules.eurHour / 3600f * (210f + 45f * rd.men.size) * 1.5f * (0.5f + 0.5f * caught / max(1, rd.men.size)) * (1f + 0.06f * by) * max(0.6f, 1f - 0.08f * civil)
         val st = if (civil == 0 && caught == rd.men.size) 5 else if (caught * 2 >= rd.men.size) 4 else 3; val t = "$caught su ${rd.men.size} presi" + (if (by > 0) ", $by da te" else "") + (if (rd.loot > 0) " · refurtiva ${rd.loot - rd.cases.count { !it.got }}/${rd.loot}" else "") + (if (n > 1) " · in $n agenti" else ""); PoliceRun.bonus(e, st, t, ctx)
+    }
+    /** a boat of theirs that is running or shooting, the traffic keeps clear of it */
+    fun hot(): Boat? = raids?.cases?.firstNotNullOfOrNull { c -> c.raid?.takeIf { it.stage == Raid.Stage.CHASE || it.stage == Raid.Stage.SHOOTOUT }?.craft?.firstOrNull { !it.police && !it.empty && it.burst < 0f }?.boat }
+    fun patrols(x: Float, y: Float, f: (Int, Float, Float) -> Unit) { val l = raids?.cases ?: return; for (c in l) { val q = c.raid ?: continue; if (q.stage < Raid.Stage.CUSTODY) for (k in q.craft) if (k.police && !k.set && hypot(k.boat.x - x, k.boat.y - y) < 800f) f(k.n, k.boat.x, k.boat.y) } }
+    private var heardOf: List<FloatArray>? = null; private var heardN: List<FloatArray> = emptyList(); private val motors = HashMap<Int, FloatArray>()
+    /** their engines with everybody else's, in LiveBoats.audio's format */
+    fun sounds(others: List<FloatArray>, x: Float, y: Float): List<FloatArray> {
+        val l = near(x, y, 420f); if (l.isEmpty()) return others
+        val out = ArrayList<FloatArray>(others.size + 4); for (q in l) for (k in q.craft) { if (k.empty || k.burst >= 0f || hypot(k.boat.x - x, k.boat.y - y) > 420f) continue; val id = 990100 + (q.id % 50) * 10 + k.n; val e = motors.getOrPut(id) { FloatArray(9) }; val v = abs(k.boat.surge); e[0] = k.boat.x; e[1] = k.boat.y; e[2] = k.boat.surge; e[3] = 9f; e[4] = 0f; e[5] = (0.16f + 0.84f * v / 26f).coerceIn(0f, 1f); e[6] = k.boat.heading; e[7] = id.toFloat(); e[8] = 1f; out.add(e) }
+        if (out.isEmpty()) return others; if (heardOf === others && heardN.size == others.size + out.size) return heardN; heardOf = others; out.addAll(0, others); heardN = out; return out
     }
     /** their boats, to run into and to be drawn over */
     fun solids(): List<FloatArray> = raids?.cases?.flatMap { it.raid?.solids() ?: emptyList() } ?: emptyList()
