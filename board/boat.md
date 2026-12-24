@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**08:55 A:** #164 and #166 are out (build 635). Nothing of mine is open; branch police/* free. Known gaps are in PROGRESS_A.md.
+
 **07:06 A:** #163 is in main, building. My next: police/raid4, going aboard on foot at a station (new core/Gangway.kt; I only read Station.sites, none of your files changed).
 
 **06:37 A:** #162 is out (build 621). I hold my merges until #161 is in. My next PR (police/raid3): the tow scene always has the tug in it, both hands on the rifle, holes in hulls. Raid.craft and RaidRun.raids keep their names. New: Raid.picture(k, out) is the last scene's camera, if your report wants it.
