@@ -15,15 +15,23 @@ private class Beat(val world: WorldMap, val seed: Long, val phones: Int, val cut
         val raids = Raids(world, post) { now }; var paid = 0; val cop = Raid.Cop(post.me); val trail = ArrayDeque<FloatArray>(); var fire = 1f; var bosses = 0; var wasBoss = false; val planner = RoutePlanner(world); val outs = ArrayList<Raid.Ev>()
         fun open() { id = ++seats; val mine = id; up.clear(); down.clear(); post.linked { b -> if (id == mine) up.addLast(late(up) to b) }; room.join(id, post.secret, post.epoch, post.heard) { b -> if (id == mine) down.addLast(late(down) to b) } }
         fun cut(ms: Double) { if (id == 0) return; room.leave(id); id = 0; post.linked(null); up.clear(); back = now + ms }
+        /** arrests as in the game: alongside, one goes over (core/Arrest) */ var full = false; private var hold: FloatArray? = null; private var of = -1; private var sentT = 0f; var drift = false; private var away = 0f
+        private fun board(dt: Float, c: Raids.Case, r: Raid) {
+            val m = r.men.getOrNull(of); val h = hold; if (m == null || h == null) { r.arrestable(cop.x, cop.y, 0f)?.let { q -> val k = r.craft[q.craft]; r.beside(k, r.spot(q)[0], 4.1f, 1.25f, 0.24f, -1.95f, cop.x, cop.y, cop.h, keep = all.filter { it !== this && !it.gone }.map { floatArrayOf(it.cop.x, it.cop.y, it.cop.h) })?.let { hold = it; of = q.n; sentT = -1f } }; return }
+            if (m.out || sentT > 3f && !(m.does == Raid.Does.TAKEN && m.by == post.me)) { hold = null; of = -1; return }
+            val d = hypot(h[0] - cop.x, h[1] - cop.y); val g = min(d, 3f * dt); if (drift && m.does == Raid.Does.TAKEN && m.t > 9f) { cop.x += 4f * dt; away += dt; if (away > 3.5f) drift = false; return }; if (d > 0.01f) { cop.x += (h[0] - cop.x) / d * g; cop.y += (h[1] - cop.y) / d * g }; cop.h = h[2]; cop.v = 0f
+            if (sentT >= 0f) sentT += dt else if (d < 0.1f) { sentT = 0f; raids.arrest(c, m.n, post.me, false, h[3], h[4] > 0f) }
+        }
+        val busy get() = hold != null
         /** sails where they sailed a moment ago, shoots at the engine, arrests who gives up */
         fun play(dt: Float) {
             val c = raids.mine; val r = c?.raid
             if (r != null && r.craft.isNotEmpty()) {
                 val t = r.craft.filter { q -> !q.police && !q.empty && !q.spare && r.men.any { it.craft == q.n && !it.out } }.let { l -> l.getOrNull(n % max(1, l.size)) }
-                if (t != null) { val b = t.boat; if (trail.isEmpty() || hypot(trail.last()[0] - b.x, trail.last()[1] - b.y) > 60f) trail.clear(); trail.addLast(floatArrayOf(b.x, b.y)); if (trail.size > 90 + n * 25) trail.removeFirst()
+                if (t != null && !busy) { val b = t.boat; if (trail.isEmpty() || hypot(trail.last()[0] - b.x, trail.last()[1] - b.y) > 60f) trail.clear(); trail.addLast(floatArrayOf(b.x, b.y)); if (trail.size > 90 + n * 25) trail.removeFirst()
                     val a = trail.first(); val d = hypot(a[0] - cop.x, a[1] - cop.y); val v = min(d / dt, 27f); cop.v = v; if (d > 0.01f) { cop.h = atan2(a[1] - cop.y, a[0] - cop.x); cop.x += (a[0] - cop.x) / d * v * dt; cop.y += (a[1] - cop.y) / d * v * dt }
                     fire -= dt; if (fire <= 0f && r.stage >= Raid.Stage.SHOOTOUT && hypot(b.x - cop.x, b.y - cop.y) < 90f && t.burst < 0f) { fire = 1.6f; if (rnd.nextFloat() < 0.7f) raids.hitMotor(c, t.n, 0.12f) } }
-                r.arrestable(cop.x, cop.y, 0f)?.let { if (fire <= 0f) { fire = 1f; raids.cuff(c, it.n) } }
+                if (full) board(dt, c, r) else r.arrestable(cop.x, cop.y, 0f)?.let { if (fire <= 0f) { fire = 1f; raids.cuff(c, it.n) } }
             }
             raids.tick(dt, { w -> all.firstOrNull { it.post.me == w && !it.gone && it.id != 0 }?.cop }) { paid++ }
             for (k in raids.cases) { if (k.boss && !wasBoss) bosses++; wasBoss = k.boss; val q = k.raid ?: continue; outs.addAll(k.out); k.out.clear()
@@ -188,4 +196,33 @@ fun berthTests(world: WorldMap, test: (String, () -> String) -> Unit, need: (Boo
             while (a.crews.state != Crews.State.SEATED && i++ < 300) m.step(); need(a.crews.state == Crews.State.SEATED) { "$seed: ${a.crews.state}" }; m.step(8); for (p in listOf(d, b)) need(2 in Crews.carried(p.post, cards(p).map { c -> Card(c.who, c.seat, "", c.role, "", "", "", 1f, 0f, 0f) })) { "$seed: seen as a boat by ${p.n}" }
             if (seed % 2 == 0L) d.crews.leave() else { d.gone = true; d.cut(1e12) }; i = 0; while (a.crews.state != Crews.State.ALONE && i++ < 600) m.step(); need(a.crews.state == Crews.State.ALONE && a.evs.count { it is Crews.Ev.Over } == 1 && a.crews.own.isEmpty()) { "$seed: ${a.crews.state}, ${a.evs.size}" }; m.step(150); need(b.post.under("crew/").isEmpty()) { "$seed: something left: ${b.post.under("crew/").map { it.topic }}" } }
         "20 rides" }
+}
+
+/** the arrest itself with several phones: one officer for each man, one at a time on a boat, the same on every phone, never for ever - also when whoever does it goes away, or the boats come apart */
+fun arrestTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: the arrest aboard their boat: one officer for each, one at a time, the same on every phone, and it always ends") {
+    val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var done = 0; var npc = 0; var pat = 0; var again = 0; var longest = 0; var late = 0f; var apart = 0; var gone = 0; val whyA = StringBuilder()
+    for (seed in 1L..12L) { val n = 1 + (seed % 3).toInt(); val b = Beat(world, seed + 700, n, if (seed % 4 == 0L) 0.0009 else 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed * 17).nextInt(quays.size)]; repeat(n) { b.Phone(it, seed * 700 + it).also { p -> p.cop.x = q.cx + 160f + it * 12f; p.cop.y = q.cy; p.raids.clerk = it == 0; p.full = seed != 12L; p.drift = seed % 5 == 0L } }
+        while (b.all.any { !it.post.ready }) b.step(); b.all[0].raids.report(7, q.name, q.cx, q.cy, seed.toInt()); var k = 0; while (k++ < 300 && b.all.any { it.raids.offers.isEmpty() }) b.step(); for (p in b.all) p.raids.answer(p.raids.offers[0]); var i = 0; var left = false; val was = HashMap<Int, Raid.Does>()
+        while (i++ < 30 * 900 && b.all.any { !it.gone && it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step(); val boss = b.all.firstOrNull { !it.gone && it.raids.cases.any { c -> c.boss } }?.raids?.cases?.firstOrNull()?.raid ?: continue; val on = boss.men.filter { it.does == Raid.Does.TAKEN }
+            need(on.map { it.by }.toSet().size == on.size) { "$seed: one officer for two" }; need(on.map { it.craft }.toSet().size == on.size) { "$seed: two at once on a boat" }
+            for (m in boss.men) { if (was[m.n] == Raid.Does.TAKEN && m.does == Raid.Does.HANDS) { again++; whyA.append(" $seed") }; if (m.does == Raid.Does.TAKEN) need(m.t < m.course + 1f) { "$seed: stuck at ${m.t}" }; was[m.n] = m.does }
+            for (p in b.all) if (!p.gone && p.id != 0 && b.now - p.back > 5000) p.raids.cases.firstOrNull()?.raid?.men?.forEach { m -> val o = boss.men[m.n]; if (m.does == Raid.Does.TAKEN && o.does == Raid.Does.TAKEN && o.t > 2f) late = max(late, abs(o.t - m.t)) }
+            if (!left && n > 1 && seed % 2 == 0L) on.firstOrNull { it.t > 12f }?.let { m -> b.all.firstOrNull { it.post.me == m.by && b.all.count { x -> !x.gone } > 1 }?.let { left = true; gone++; it.gone = true; b.room.leave(it.id) } } }
+        longest = max(longest, i / 30); val r = b.all.first { !it.gone }.raids.cases.firstOrNull()?.raid; need(r != null && r.stage == Raid.Stage.CLOSED) { "$seed: ${r?.stage} after ${i / 30} s ${r?.men?.map { "${it.does} ${it.by} ${it.t.toInt()}" }}" }
+        for (m in r!!.men) if (m.does == Raid.Does.CUFFED) { if (m.by == Raid.NPC) npc++ else if (r.patrolOf(m.by) != null) pat++ else done++ } }
+    need(done > 6) { "only $done by an officer, $pat by patrols, $npc without" }; "$done by officers, $pat by a patrol that came alongside, $npc in the dark; $gone officers gone in the middle, $again started again (night$whyA); the phones ${"%.2f".format(late)} s apart at most; the longest night $longest s"
+}
+/** over to the other boat: only from beside her, slowly, never far from both boats; every way of crossing */
+fun hopTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: they change boat on foot: only side by side and nearly still, nobody leaves the two boats, a short jump ends in the water") {
+    val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; val planner = RoutePlanner(world); val how = IntArray(4); var fast = 0f; var wide = 0f; var jump = 0f
+    for (seed in 1..90) { val q = quays[Random(seed * 5L).nextInt(quays.size)]; val r = Raid(world, seed, seed * 131, q.cx, q.cy); r.prepare(1); if (r.men[0].nature != Raid.Nature.CHANGE) continue; val cop = Raid.Cop(1); val ev = ArrayList<Raid.Ev>(); val trail = ArrayDeque<FloatArray>(); cop.x = q.cx + 120f; cop.y = q.cy; val last = HashMap<Int, FloatArray>(); var end = -1
+        for (i in 0 until 30 * 200) { ev.clear(); val t = r.craft[r.men[0].craft].boat; if (i % 6 == 0) trail.addLast(floatArrayOf(t.x, t.y)); if (r.stage > Raid.Stage.LOADING && trail.size > 30) { val a = trail.removeFirst(); cop.x = a[0]; cop.y = a[1] }
+            val x0 = r.craft.map { floatArrayOf(it.boat.x, it.boat.y) }; r.update(0.033f, listOf(cop), ev); r.noPatrol(); for (o in r.craft) o.want?.let { w -> o.route(planner.routeFit(w[0], w[1], w[2], w[3], 2.3f, 1.9f)) }
+            for (m in r.men) if (m.does == Raid.Does.HOP) { val a = r.craft[m.craft]; val o = r.craft[m.to]; if (m.t < 0.05f) { how[m.how]++; last.remove(m.n) }; for (c in listOf(a, o)) { fast = max(fast, hypot(c.boat.x - x0[c.n][0], c.boat.y - x0[c.n][1]) / 0.033f) }
+                val dx = o.boat.x - a.boat.x; val dy = o.boat.y - a.boat.y; val ap = abs(-dx * sin(a.boat.heading) + dy * cos(a.boat.heading)) - a.beam / 2f - o.beam / 2f; wide = max(wide, ap); val h = Hop(m.how); val sp = r.spot(m); val ca = cos(a.boat.heading); val sa = sin(a.boat.heading); val fl = max(0.18f, o.seat[2] - 0.46f)
+                val pl = Hop.Place(sp[0], sp[1], sp[2], a.beam / 2f, a.rail, m.side, Pilot.wrap(o.boat.heading - a.boat.heading), o.beam / 2f, o.rail, fl, o.seat, true) { x, y, z -> val w = r.world(o, x, y, z); val ex = w[0] - a.boat.x; val ey = w[1] - a.boat.y; floatArrayOf(ex * ca + ey * sa, -ex * sa + ey * ca, z) }
+                h.pose(m.t, pl, 0f); val p = floatArrayOf(h.act.x, h.act.y); last[m.n]?.let { l -> if (m.t > 0.1f) jump = max(jump, hypot(p[0] - l[0], p[1] - l[1]) / 0.033f) }; last[m.n] = p }
+            if (r.men[0].craft != 0 && end < 0) end = i; if (end >= 0 && i > end + 60) break } }
+    need(how.sum() > 3) { "only ${how.sum()} went over" }; need(fast < 0.8f) { "a boat at $fast m/s while they cross" }; need(wide < 1.7f) { "$wide m of water between them" }; need(jump < 7f) { "he moves at $jump m/s" }
+    "${how[0]} step over, ${how[1]} jump, ${how[2]} climb, ${how[3]} fall in; the boats at most ${"%.2f".format(fast)} m/s and ${"%.2f".format(wide)} m apart, nobody faster than ${"%.1f".format(jump)} m/s"
 }

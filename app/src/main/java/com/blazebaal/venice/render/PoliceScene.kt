@@ -619,7 +619,7 @@ class PoliceScene(private val ctx: Context) {
             crewLook = (JobRules.uniforms["polizia"]?.on(c) ?: c).encode()
         }
         // after an arrest it is the colleague who takes the other boat to the quay
-        val away = p != null && p.taken && p.over && !p.custody || com.blazebaal.venice.jobs.CrewRun.let { it.riding || it.aboard.isNotEmpty() }      // real colleagues are aboard: he stays ashore
+        val away = p != null && p.taken && p.over && !p.custody || com.blazebaal.venice.jobs.CrewRun.let { it.riding || it.aboard.isNotEmpty() } || com.blazebaal.venice.jobs.RaidRun.mateAway      // real colleagues are aboard: he stays ashore
         if (away) { crew?.release(); crew = null; gunUp = false }
         else {
             val k = crew ?: Actor(ctx).also { crew = it }; k.want(crewLook); val a = crewAct
@@ -697,7 +697,7 @@ class PoliceScene(private val ctx: Context) {
                 p.mat4("uModel", loc); m.draw() }
         }
         if (o != null && feet && (talk <= 0.45f || outer > 0.35f)) kits[1].draw(p) { o.jointMatrix(it, kitM) }
-        if (d != null && !feet && !inside) kits[2].draw(p) { d.jointMatrix(it, kitM) }
+        if (d != null && !feet && !inside && !com.blazebaal.venice.jobs.RaidRun.taking) kits[2].draw(p) { d.jointMatrix(it, kitM) }
         p.mat4("uModel", me)
     }
     private var helmFor: HullModel? = null; private var helmIs: Helms.Helm? = null

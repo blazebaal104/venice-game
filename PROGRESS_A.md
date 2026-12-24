@@ -34,3 +34,10 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - Nobody is killed: a suspect who is hit goes down alive.
 - The rifle's parts come by themselves with 2, 5, 9 and 14 arrests, nothing to buy.
 - A robbery every 4 to 6 minutes alone, 2 to 4 with others; never more than 3 at once. PAUSE, SETTINGS, "PROVE POLIZIA", "Rapina (tutti)" starts one at once.
+
+## 24 Dec: arrests aboard, changing boat (police/arrests)
+- `core/Arrest.kt`: the whole arrest as a function of the time since it began and the man's seed (same on every phone). Three courses: he goes along, he jumps in the water, he shoves. `core/Hop.kt`: the same for changing boat (step, jump, climb, short jump).
+- `core/Raid.kt`: Does.TAKEN / HOP, `take`, `beside`, patrols that come alongside and do it, one officer a man and one arrest at a time on a boat; hands over or starts again if the officer is gone or the boats part. Raids.act 5. Snapshot version 2.
+- `jobs/RaidRun.kt`: ARRESTA / MANDA IL COLLEGA, the launch led alongside and held, a rider's request to his driver ("board/<driver>"), the view. `render/RaidScene.kt` draws both, the cuffs on the wrists, the prisoners on the bench.
+- Tests: "raid: the arrest aboard", "raid: they change boat on foot", tools/play/raid (three real clients).
+- Not done: seen on a phone; the old solo chases (Pursuit/Custody) keep their own arrest; hands jump up to 14 m/s for a frame at a few changes of clip.
