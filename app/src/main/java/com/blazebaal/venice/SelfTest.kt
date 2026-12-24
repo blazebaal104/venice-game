@@ -303,7 +303,7 @@ object SelfTest {
             }
         }
         val all = listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci"); val menu = only.isEmpty() || only == "menu"
-        val arm = only == "armati"; val sta = only == "stazioni"; val fb = only == "barche"; val ids = if (only.isEmpty()) all else if (arm || sta || fb) listOf("polizia") else all.filter { it == only }
+        val arm = only == "armati"; val sta = only == "stazioni"; val fb = only == "barche"; val rap = only == "rapina"; val ids = if (only.isEmpty()) all else if (arm || sta || fb || rap) listOf("polizia") else all.filter { it == only }
         if (only == "confronto") return compare()
         val lagoon = at(45.42650, 12.35200)                                // the open water south of San Marco, room to run
         l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = true; Settings.showFps = true; Controls.screen = Screen.NONE; GameState.hourOverride = 15f }) { frames > 25 && !GameState.loading }
@@ -342,7 +342,29 @@ object SelfTest {
             if (id == "polizia") {
                 // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
                 val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
-                if (fb) {
+                if (rap) {
+                    // a robbery from the alert to the last picture, by day and by night (jobs/RaidRun)
+                    val RR = com.blazebaal.venice.jobs.RaidRun; val RD = com.blazebaal.venice.core.Raid.Does.HANDS; val trail = ArrayDeque<FloatArray>(); var logT = 0f; var shootT = 0f; var phase = 0; var pics = 0; var openT = 0f
+                    for ((name, hour) in listOf("giorno" to 11f, "notte" to 23.2f)) l += Step("rapina-$name", 420f, { n = 0; at0 = 0f; phase = 0; pics = 0; logT = 0f; openT = 0f; trail.clear(); PR.test = "ferma"; GameState.hourOverride = hour; Controls.lightsOn = hour > 20f; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) {
+                        fun pic(q: String, every: Float, most: Int): Boolean { if (t - at0 < every || n >= most) return false; at0 = t; n++; pics++; shot("rapina-$name-$q-$n"); return true }
+                        val rd = RR.raid; val b = rd?.craft?.firstOrNull { !it.police && !it.empty }?.boat
+                        if (t - logT > 4f) { logT = t; Log.i(TAG, "RAID $name $phase: ${rd?.stage} ${rd?.men?.map { "${it.nature} ${it.does} ${"%.2f".format(it.nerve)}" }} motor ${rd?.craft?.map { "%.2f v%.0f".format(it.motor, it.boat.surge) }} boss ${RR.case?.boss} hp ${RR.hp} marks ${RR.marks.size}") }
+                        if (b != null) { if (trail.isEmpty() || hypot(trail.last()[0] - b.x, trail.last()[1] - b.y) > 3f) trail.addLast(floatArrayOf(b.x, b.y)); while (trail.size > 9) trail.removeFirst() }
+                        when (phase) {
+                            0 -> { if (t > 6f && openT == 0f) { openT = t; PR.test = "rapina" }; if (RR.offer != null && pic("allarme", 1.2f, 2) && n == 2) { RR.tapAnswer = 1; phase = 1; n = 0 }; if (openT > 0f && t - openT > 40f) { problem("no robbery offered"); return@Step true } }
+                            1 -> if (b != null) { val w = water(b.x - cos(b.heading) * 30f, b.y - sin(b.heading) * 30f); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])); phase = 2; at0 = t + 4f }
+                            2 -> { pic("arrivo", 1.5f, 3); if (n >= 3 && rd!!.stage >= com.blazebaal.venice.core.Raid.Stage.CHASE) { phase = 3; n = 0; at0 = t + 5f; shootT = t } }
+                            3 -> if (rd != null && b != null) { val d = hypot(b.x - boat.x, b.y - boat.y); if (d > 38f && t > shootT + 2f && trail.size > 6) { shootT = t; val q = trail.first(); go(q[0], q[1], atan2(b.y - q[1], b.x - q[0])) }
+                                if (RR.gun?.wanted != true && RR.may && n >= 2) com.blazebaal.venice.jobs.ArmedRun.tapDraw = true
+                                if (pic("caccia", 2.2f, 10)) { com.blazebaal.venice.jobs.ArmedRun.tapFire = 1; if (n > 4) RR.raids?.hitMotor(RR.case!!, 0, 0.2f) }
+                                if (rd.stage >= com.blazebaal.venice.core.Raid.Stage.STOPPED || n >= 10) { phase = 4; n = 0; at0 = t } }
+                            4 -> if (rd != null && b != null) { val given = rd.men.any { it.does == RD }; if (t > shootT + 6f && hypot(b.x - boat.x, b.y - boat.y) > (if (given) 11f else 24f)) { shootT = t; val dd = if (given) 7.5f else 16f; val w = water(b.x - sin(b.heading) * dd, b.y + cos(b.heading) * dd); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])); at0 = t + 0.5f }
+                                pic(if (given) "resa" else "fermi", 1.6f, 16); if (RR.canCuff && n > 9) RR.tapCuff = true; if (RR.scene >= 0f) { phase = 5; n = 0; at0 = t } }
+                            5 -> { pic("scena", 1.1f, 9); if (RR.scene < 0f) { phase = 6; n = 0; at0 = t } }
+                            6 -> { pic("fine", 1.5f, 2); if (n >= 2) { Log.i(TAG, "RAID $name done, result ${PR.result?.eur} ${PR.result?.line}"); if (PR.result == null) problem("no pay for the robbery"); return@Step true } } }
+                        if (t > 400f) problem("the robbery did not end: phase $phase ${rd?.stage}"); false }
+                    l += Step("rapina-fine", 10f, { PR.test = "ferma" }) { frames > 4 }
+                } else if (fb) {
                     // the boats at the fuel stations: each from the bow, the stern and above, near and as one sees them passing
                     for ((i, f) in com.blazebaal.venice.core.FuelBoats.ALL.withIndex()) for ((k, v) in listOf(floatArrayOf(4.4f, 3.6f, 2.3f), floatArrayOf(-4.8f, 3.2f, 2.4f), floatArrayOf(-0.6f, 2.3f, 3.1f), floatArrayOf(-9f, 16f, 3.5f), floatArrayOf(14f, 44f, 5f)).withIndex()) l += Step("barche-$i-$k", 60f, { n = 0; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Controls.lightsOn = false; Controls.cameraMode = 0
                         val st = com.blazebaal.venice.core.Fuel.stations.first { it.id == f.station }; val b = com.blazebaal.venice.core.FuelBoats.place(listOf(st)).first { it.g === f }; val sd = if (f.model == 0) -1f else 1f; val c = cos(b.yaw); val s = sin(b.yaw)

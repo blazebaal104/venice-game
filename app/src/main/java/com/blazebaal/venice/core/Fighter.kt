@@ -20,9 +20,9 @@ class Fighter(seed: Int) {
         when (does) {
             Raid.Does.WHEEL -> { a.body = Act.Body.SIT; a.seat = 0.46f; clip("f_drive", t, 0f, 0.75f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.35f, 1.35f) * (if (sin(t * 0.55f) > 0.35f) 1f else 0f); a.bend = 0.06f; armed = false
                 if (wheel != null) { val q = turn; for (i in 0..1) { val g = if (i == 0) l else r; val an = (if (i == 0) 2.75f else 0.4f) - q; val w = wheel[3]; g.p[0] = wheel[0] - 0.42f * sin(an) * w; g.p[1] = wheel[1] - cos(an) * w; g.p[2] = wheel[2] + 0.9f * sin(an) * w; g.axis[0] = 0f; g.axis[1] = sin(an); g.axis[2] = cos(an); val n = max(1e-3f, hypot(g.axis[1], g.axis[2])); g.axis[1] /= n; g.axis[2] /= n; g.back[0] = -0.5f; g.back[1] = 0f; g.back[2] = 0.866f }; a.left = l; a.right = r } }
-            Raid.Does.WAIT, Raid.Does.COVER -> { armed = true; clip("f_pkneel", t); a.clipLow = 0.10f; a.clipLean = 0.22f; a.clipHead = 0.5f }
+            Raid.Does.WAIT, Raid.Does.COVER -> { armed = true; clip("f_cover", t); a.clipHead = 0.4f; a.lookPitch = -0.05f }
             Raid.Does.AIM -> { armed = true; clip("f_pkneel", t) }
-            Raid.Does.RELOAD -> { armed = true; clip("f_rkload", min(6.8f, since * 1.55f)); a.clipLow = 0.04f }
+            Raid.Does.RELOAD -> { armed = true; clip("f_rkload", min(6.8f, since * 1.55f)) }
             Raid.Does.HURT -> { armed = false; clip(if (alt == 0) "f_hit2" else "f_hit", since) }
             Raid.Does.THROW -> { armed = false; clip("f_throw", since) }
             Raid.Does.HANDS -> { up.give(a, dt, since, yaw, other); armed = up.dropped <= 0f; if (up.dropped > 0f && !let) { let = true; drops = true } }
