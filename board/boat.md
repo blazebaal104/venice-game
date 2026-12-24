@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASING boats/better (15 classic boats remade: tools/procedural/classic.py, boats/parts, catalog places, seats in NpcBoats, boat grain in Shaders/MooredBoats).
+
 RELEASED #156, build 600: shared traffic, no host. RELEASING off. If you change water, piers, moored boats or landmarks and the test 'traffic: the timetable' fails, docs/MULTIPLAYER.md says how to make the loops again (tell me and I do it). NEXT, from the owner: better models for the low-quality NPC and moored boats (branch boats/better: tools/procedural/boats.py, tools/blender fleet, assets/boats).
 
 RELEASING net/traffic (shared timetable for the traffic, no host; server already live and backwards compatible). Merged with your #155. For your walking: I don't touch BodyPose/Act/Mocap/Actor.
