@@ -3139,7 +3139,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             GameState.planHook?.invoke(target.cx, target.cy)
         }
         if (sh.phase == TaxiShift.Phase.RESULT || sh.phase == TaxiShift.Phase.OFF) { taxiWpFor = null }
-        passengers.update(sh, dt, boat.time)
+        passengers.update(sh, dt, sh.auto?.x ?: boat.x, sh.auto?.y ?: boat.y, sh.auto?.h ?: boat.heading)
     }
     private fun wrecked() = wreckT >= 0f
 

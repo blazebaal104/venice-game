@@ -144,6 +144,16 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         // a slice without a point, or a narrow one between two wide ones (a coarse skin): as its neighbours
         if (trunk) for (q in 0 until slices) if (wide[q] == 0f || fore0[q] > 8f) { val k = (0 until slices).filter { wide[it] > 0f && fore0[it] < 8f }.minByOrNull { abs(it - q) } ?: return; wide[q] = wide[k]; fore0[q] = fore0[k]; aft[q] = aft[k] }
     }
+    // ---- how thick the limbs are, skin and clothes: at the upper and the lower end of the upper arm, the forearm, the thigh, the calf (left), of the head half its width, depth and height
+    private val limbs = Array(4) { Array(2) { ArrayList<Float>() } }
+    /** [limb * 2 + end], m of height 1 */ val thick = floatArrayOf(0.050f, 0.040f, 0.042f, 0.028f, 0.080f, 0.056f, 0.056f, 0.040f)
+    fun measureLimbs(verts: ByteBuffer, count: Int) {
+        if (!ok) return; val ends = arrayOf(upper to fore, fore to hand, thigh to calf, calf to foot); val which = IntArray(n) { -1 }; for (l in 0..3) for (s in 0..1) which[ends[l].first[s]] = l * 2 + s
+        for (v in 0 until count step 2) { val o = v * 32; var best = 0; for (k in 1..3) if ((verts.get(o + 28 + k).toInt() and 255) > (verts.get(o + 28 + best).toInt() and 255)) best = k; val jt = verts.get(o + 24 + best).toInt() and 255; if (jt >= n || which[jt] < 0) continue
+            val l = which[jt] shr 1; val s = which[jt] and 1; val a = ends[l].first[s]; val b = ends[l].second[s]; val ln = len(a, b); var t = 0f; val p = FloatArray(3) { verts.getFloat(o + it * 4) - rest[a * 3 + it] }; for (q in 0..2) t += p[q] * d(a, b, q) / ln; val f = t / ln
+            val e = if (f in 0.12f..0.42f) 0 else if (f in 0.62f..0.95f) 1 else continue; var r = 0f; for (q in 0..2) { val c = p[q] - d(a, b, q) / ln * t; r += c * c }; limbs[l][e].add(sqrt(r)) }
+        for (l in 0..3) for (e in 0..1) { val x = limbs[l][e]; if (x.size >= 8) { x.sort(); thick[l * 2 + e] = x[(x.size * 0.55f).toInt()].coerceIn(0.022f, 0.12f) } }
+    }
     /** the face's skin: where the ears and the lips are */
     fun measureHead(verts: ByteBuffer, count: Int) {
         if (!ok) return
@@ -420,6 +430,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 skins?.add(Skin(kind, tex, nv, v, ix))
                 if (kind == 2 || kind == 11) rig.measure(v, nv)
                 if (kind == 2 || kind == 7 || kind == 11) rig.measureFront(v, nv)
+                if (kind == 2 || kind == 7 || kind == 8 || kind == 10 || kind == 11) rig.measureLimbs(v, nv)
                 if (kind == 2 || kind == 7 || kind == 8 || kind == 10 || kind == 11) rig.measureTrunk(v, nv) else if (kind == 1 || kind == 12) rig.measureHead(v, nv)
             }
             return rig

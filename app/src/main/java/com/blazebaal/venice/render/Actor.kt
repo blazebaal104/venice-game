@@ -35,6 +35,7 @@ class Actor(private val ctx: Context) {
     /** how far from the camera it was last drawn; the frames and the time since the last pose */
     private var dist = 0f; private var skipped = 0; private var owed = 0f
 
+    /** a child: how tall, of what their look says */ var scale = 1f
     /** loaded and posed at least once */
     /** how far their belly and clothes stand out (m, BodyRig.belly); 0: not known yet */ val belly get() = body?.belly ?: 0f
     val ready get() = posed && model != null
@@ -100,12 +101,12 @@ class Actor(private val ctx: Context) {
         val every = if (dist > 45f) 4 else if (dist > 18f) 2 else 1
         if (!posed || ++skipped >= every) {
             // the world's up as the frame sees it: a person keeps their balance on a heeling boat
-            val c = cos(act.yaw); val s = sin(act.yaw); val h = look.height
+            val c = cos(act.yaw); val s = sin(act.yaw); val h = look.height * scale
             b.update(act, owed, h, frame[2] * c + frame[6] * s, frame[6] * c - frame[2] * s)
             owed = 0f; skipped = 0
             b.hands[0].copyInto(handL); b.hands[1].copyInto(handR)
         }
-        val h = look.height; val cs = cos(b.yaw) * h; val sn = sin(b.yaw) * h
+        val h = look.height * scale; val cs = cos(b.yaw) * h; val sn = sin(b.yaw) * h
         for (i in 0..2) {
             val fx = frame[i]; val fy = frame[4 + i]; val fz = frame[8 + i]
             model4[i] = fy * cs - fx * sn; model4[4 + i] = -(fx * cs + fy * sn); model4[8 + i] = fz * h
@@ -175,7 +176,7 @@ class Actor(private val ctx: Context) {
             val rig = BodyRig(Array(d.joints.size) { d.joints[it].name }, IntArray(d.joints.size) { d.joints[it].parent }, FloatArray(d.joints.size * 3) { d.joints[it / 3].rest[12 + it % 3] })
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY) rig.measure(p.verts, p.nVerts)
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == 7) rig.measureFront(p.verts, p.nVerts)
-            for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> rig.measureTrunk(p.verts, p.nVerts); ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
+            for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> { rig.measureTrunk(p.verts, p.nVerts); rig.measureLimbs(p.verts, p.nVerts) }; ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
             rig.pad = if (l.build >= 0f) l.build * 0.028f else l.build * 0.014f
             return BodyPose(rig).also { it.phase = (l.preset.hashCode() and 1023) * 0.01f }
         }

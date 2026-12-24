@@ -63,6 +63,7 @@ object Mocap {
     @Volatile private var clips: Map<String, Clip> = emptyMap()
     /** null as long as the file isn't loaded: everybody then moves the hand-made way */
     fun clip(name: String): Clip? = clips[name]
+    /** for the checker: every recording there is */ fun names(): Set<String> = clips.keys
     fun load(s: InputStream) {
         val b = ByteBuffer.wrap(s.readBytes()).order(ByteOrder.LITTLE_ENDIAN); val m = ByteArray(4); b.get(m); require(String(m) == "MOC1") { "not a mocap file" }
         val out = HashMap<String, Clip>(clips)

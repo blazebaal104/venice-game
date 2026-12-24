@@ -62,7 +62,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private var clock = 0f
     private val rest = FloatArray(3); private val restD = FloatArray(3); private val q = FloatArray(3)
 
-    private fun body(x: Float, y: Float, z: Float, yaw: Float) { act.x = x; act.y = y; act.z = z; act.yaw = yaw; bx = x; by = y; fl = z; fx = cos(yaw); fy = sin(yaw) }
+    private fun body(x: Float, y: Float, z: Float, yaw: Float) { act.x = x; act.y = y; act.z = z; act.yaw = yaw; bx = x; by = y; fl = z; fx = cos(yaw); fy = sin(yaw); act.ground = null }
     /** on the seat at the wheel */
     private fun sit() { body(seat[0], seat[1], deck.path[2], 0f); act.z = max(seat[2], deck.path[2] + 0.25f); act.seat = act.z - deck.path[2]; act.body = Act.Body.SIT }
     private fun standAt(yaw: Float) = body(deck.sx, deck.sy, deck.floor, yaw)
@@ -158,23 +158,30 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     }
     private var close = 0f
 
+    private fun px(i: Int) = if (i == 0) seat[0] + (if (deckId == "topa") 0.14f else 0.36f) else if (i > deck.path.size / 3) deck.sx else deck.path[(i - 1) * 3]
+    private fun py(i: Int) = if (i == 0) seat[1] else if (i > deck.path.size / 3) deck.sy else deck.path[(i - 1) * 3 + 1]
+    private fun pz(i: Int) = if (i == 0) deck.path[2] else if (i > deck.path.size / 3) deck.floor else deck.path[(i - 1) * 3 + 2]
+    /** decks at different heights along the way: a foot finds the one or the other, never the air in between */
+    private val decks: (Float, Float) -> Float = { x, y -> var best = 1e9f; var z = deck.floor
+        for (i in 0..deck.path.size / 3) { val ax = px(i); val ay = py(i); val ux = px(i + 1) - ax; val uy = py(i + 1) - ay; val u = ((x - ax) * ux + (y - ay) * uy) / max(1e-4f, ux * ux + uy * uy); val f = u.coerceIn(0f, 1f); val d = hypot2(x - ax - ux * f, y - ay - uy * f)
+            if (d < best) { best = d; z = if (f < 0.28f) pz(i) else pz(i + 1) } }
+        z }
     /** the walk from the wheel to the fishing place, [k] 0..1; at its end you face [endYaw] */
     private fun walk(k: Float, endYaw: Float) {
         val p = deck.path; val n = p.size / 3
-        fun px(i: Int) = if (i == 0) seat[0] + 0.36f else if (i > n) deck.sx else p[(i - 1) * 3]
-        fun py(i: Int) = if (i == 0) seat[1] else if (i > n) deck.sy else p[(i - 1) * 3 + 1]
-        fun pz(i: Int) = if (i == 0) p[2] else if (i > n) deck.floor else p[(i - 1) * 3 + 2]
         fun way(i: Int) = atan2(py(i + 1) - py(i), px(i + 1) - px(i))
-        var len = 0f; for (i in 0..n) len += hypot2(px(i + 1) - px(i), py(i + 1) - py(i))
+        // (a high step takes as long as a metre or two on the flat)
+        fun cost(i: Int) = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)) + 2.6f * max(0f, abs(pz(i + 1) - pz(i)) - 0.08f)
+        var len = 0f; for (i in 0..n) len += cost(i)
         var d = k * len; var i = 0
-        while (i < n) { val l = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)); if (d <= l) break; d -= l; i++ }
-        val l = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)).coerceAtLeast(1e-3f); val u = (d / l).coerceIn(0f, 1f)
+        while (i < n) { val l = cost(i); if (d <= l) break; d -= l; i++ }
+        val l = cost(i).coerceAtLeast(1e-3f); val u = (d / l).coerceIn(0f, 1f)
         // round the corners as you come to them, never on the spot; at both ends the way you sat and the way you will stand
         val dir = way(i); var yaw = dir
         if (i > 0) yaw += wrap(way(i - 1) - dir) * 0.5f * (1f - ramp(u, 0f, 0.45f))
         if (i < n) yaw += wrap(way(i + 1) - dir) * 0.5f * ramp(u, 0.55f, 1f)
         yaw = lerpA(0f, yaw, ramp(k, 0f, 0.12f)); yaw = lerpA(yaw, endYaw, ramp(k, 0.80f, 1f))
-        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.56f)), yaw); act.stance = 0.16f
+        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.56f)), yaw); act.stance = 0.16f; act.ground = decks
     }
 
     /** [f] the session; [fl3] the float (or the fish on the line) in the boat's frame */
@@ -219,7 +226,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private val hr = grip(0.012f); private val hl0 = grip(0.012f); private val tl = grip(0.012f, Grip.Kind.HOOK); private val tr = grip(0.012f, Grip.Kind.HOOK)
     private fun mid(a: Float, b: Float, k: Float) = lerp(a, b, k)
     /** a hand on the rope: [k] 0 stretched out over the rail .. 1 in at the hip; [free]: on its way back, higher, letting go */
-    private fun onRope(g: Grip, s: Float, k: Float, free: Float) { put(q, mid(0.60f, 0.20f, k), s * mid(0.05f, 0.12f, k), mid(1.00f, 0.98f, k) + 0.13f * free); g.p[0] = q[0]; g.p[1] = q[1]; g.p[2] = q[2]; g.axis[0] = fx * 0.95f; g.axis[1] = fy * 0.95f; g.axis[2] = -0.30f + 0.35f * k; unit(g.axis); g.back[0] = -fy * -s * 0.55f; g.back[1] = fx * -s * 0.55f; g.back[2] = 0.85f; val d = g.back[0] * g.axis[0] + g.back[1] * g.axis[1] + g.back[2] * g.axis[2]; for (i in 0..2) g.back[i] -= g.axis[i] * d; unit(g.back) }
+    private fun onRope(g: Grip, s: Float, k: Float, free: Float) { put(q, mid(0.62f, 0.30f, k) + room, s * mid(0.05f, 0.21f, k), mid(1.00f, 1.00f, k) + 0.13f * free); g.p[0] = q[0]; g.p[1] = q[1]; g.p[2] = q[2]; /* the forearm comes from its own side: the fist lies slantwise on the rope, the thumb inwards */ g.axis[0] = fx * 0.66f + fy * s * 0.70f; g.axis[1] = fy * 0.66f - fx * s * 0.70f; g.axis[2] = -0.22f + 0.30f * k; unit(g.axis); g.back[0] = -fy * -s * 0.55f; g.back[1] = fx * -s * 0.55f; g.back[2] = 0.85f; val d = g.back[0] * g.axis[0] + g.back[1] * g.axis[1] + g.back[2] * g.axis[2]; for (i in 0..2) g.back[i] -= g.axis[i] * d; unit(g.back) }
     private fun hauling(h: SetGear, out: Float, sd: Float) {
         val t = h.t; val W = SetGear.WALK_S; trapYaw = out; act.bend = 0f; act.lean = 0f; act.twist = 0f
         when (h.step) {
@@ -551,7 +558,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             for (n in 0..2) fishP[n] = lerp(fishP[n], if (n == 2) i[2] + 0.17f else i[n], k)
             val b0 = atan2(fishD[1], fishD[0]); val b = b0 + wrap(i[3] - b0) * k; fishD[2] = lerp(fishD[2], 0f, k); fishD[0] = cos(b); fishD[1] = sin(b); unit(fishD); fishRoll = lerp(fishRoll, 1.45f, k); fishWag *= 1f - k
             fishShown = t < 3.5f
-            if (t < 2.95f) both(f) else { act.left = null; act.right = null }
+            // (it slides off the hands the last bit of the way: an arm only goes so deep from one knee)
+            if (t < 2.32f) { val z = fishP[2]; fishP[2] = max(z, deck.floor + 0.40f); both(f); fishP[2] = z } else { act.left = null; act.right = null }
             scene(5) // it stays where it is while you turn round to the box and back
             val a = facing(i[0], i[1]); val c = cos(a); val s = sin(a)
             shot(deck.sx + c * 1.45f - s * 1.05f, deck.sy + s * 1.45f + c * 1.05f, deck.floor + 1.6f, lerp(i[0], bx, 0.45f), lerp(i[1], by, 0.45f), i[2] + 0.68f, 54f, 3.4f)
