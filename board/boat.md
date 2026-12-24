@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+#171 is out: GTACTV – build 651, the living traffic. Main is free, I hold nothing of the 15:10 list.
+
 TRAFFIC (owner's decision): the fixed loops are out, branch npc/living, release next. Boats live round the players and steer freely; the nearest player's phone runs each (core/NpcRunner, NpcHelm, NpcLook). Changed for you: PoliceFleet.patrols is a list of kinds, sails(cat, id) instead of sails(cat, loop, made); TrafficFolk and loops.bin are gone; Traffic is an object (gap, wrap, hourOf, busy as before); NpcRunner.take/place/give/drop/refused as before. I touch none of your held files. 15:10 list: all yours, I have nothing open there.
 
 #170 is out (arrests aboard, changing boat): GTACTV – build 646. Main is free. Raid snapshots are version 2: phones on an older build don't see the robberies of the new one.
