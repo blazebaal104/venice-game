@@ -62,7 +62,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private var clock = 0f
     private val rest = FloatArray(3); private val restD = FloatArray(3); private val q = FloatArray(3)
 
-    private fun body(x: Float, y: Float, z: Float, yaw: Float) { act.x = x; act.y = y; act.z = z; act.yaw = yaw; bx = x; by = y; fl = z; fx = cos(yaw); fy = sin(yaw) }
+    private fun body(x: Float, y: Float, z: Float, yaw: Float) { act.x = x; act.y = y; act.z = z; act.yaw = yaw; bx = x; by = y; fl = z; fx = cos(yaw); fy = sin(yaw); act.ground = null }
     /** on the seat at the wheel */
     private fun sit() { body(seat[0], seat[1], deck.path[2], 0f); act.z = max(seat[2], deck.path[2] + 0.25f); act.seat = act.z - deck.path[2]; act.body = Act.Body.SIT }
     private fun standAt(yaw: Float) = body(deck.sx, deck.sy, deck.floor, yaw)
@@ -158,23 +158,30 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     }
     private var close = 0f
 
+    private fun px(i: Int) = if (i == 0) seat[0] + (deck.path[0] - seat[0]).coerceIn(0.14f, 0.36f) else if (i > deck.path.size / 3) deck.sx else deck.path[(i - 1) * 3]
+    private fun py(i: Int) = if (i == 0) seat[1] else if (i > deck.path.size / 3) deck.sy else deck.path[(i - 1) * 3 + 1]
+    private fun pz(i: Int) = if (i == 0) deck.path[2] else if (i > deck.path.size / 3) deck.floor else deck.path[(i - 1) * 3 + 2]
+    /** decks at different heights along the way: a foot finds the one or the other, never the air in between */
+    private val decks: (Float, Float) -> Float = { x, y -> var best = 1e9f; var z = deck.floor
+        for (i in 0..deck.path.size / 3) { val ax = px(i); val ay = py(i); val ux = px(i + 1) - ax; val uy = py(i + 1) - ay; val u = ((x - ax) * ux + (y - ay) * uy) / max(1e-4f, ux * ux + uy * uy); val f = u.coerceIn(0f, 1f); val d = hypot2(x - ax - ux * f, y - ay - uy * f)
+            if (d < best) { best = d; z = if (f < 0.28f) pz(i) else pz(i + 1) } }
+        z }
     /** the walk from the wheel to the fishing place, [k] 0..1; at its end you face [endYaw] */
     private fun walk(k: Float, endYaw: Float) {
         val p = deck.path; val n = p.size / 3
-        fun px(i: Int) = if (i == 0) seat[0] + 0.36f else if (i > n) deck.sx else p[(i - 1) * 3]
-        fun py(i: Int) = if (i == 0) seat[1] else if (i > n) deck.sy else p[(i - 1) * 3 + 1]
-        fun pz(i: Int) = if (i == 0) p[2] else if (i > n) deck.floor else p[(i - 1) * 3 + 2]
         fun way(i: Int) = atan2(py(i + 1) - py(i), px(i + 1) - px(i))
-        var len = 0f; for (i in 0..n) len += hypot2(px(i + 1) - px(i), py(i + 1) - py(i))
+        // (a high step takes as long as a metre or two on the flat)
+        fun cost(i: Int) = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)) + 2.6f * max(0f, abs(pz(i + 1) - pz(i)) - 0.08f)
+        var len = 0f; for (i in 0..n) len += cost(i)
         var d = k * len; var i = 0
-        while (i < n) { val l = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)); if (d <= l) break; d -= l; i++ }
-        val l = hypot2(px(i + 1) - px(i), py(i + 1) - py(i)).coerceAtLeast(1e-3f); val u = (d / l).coerceIn(0f, 1f)
+        while (i < n) { val l = cost(i); if (d <= l) break; d -= l; i++ }
+        val l = cost(i).coerceAtLeast(1e-3f); val u = (d / l).coerceIn(0f, 1f)
         // round the corners as you come to them, never on the spot; at both ends the way you sat and the way you will stand
         val dir = way(i); var yaw = dir
         if (i > 0) yaw += wrap(way(i - 1) - dir) * 0.5f * (1f - ramp(u, 0f, 0.45f))
         if (i < n) yaw += wrap(way(i + 1) - dir) * 0.5f * ramp(u, 0.55f, 1f)
         yaw = lerpA(0f, yaw, ramp(k, 0f, 0.12f)); yaw = lerpA(yaw, endYaw, ramp(k, 0.80f, 1f))
-        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.56f)), yaw); act.stance = 0.16f
+        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.56f)), yaw); act.stance = 0.16f; act.ground = decks
     }
 
     /** [f] the session; [fl3] the float (or the fish on the line) in the boat's frame */

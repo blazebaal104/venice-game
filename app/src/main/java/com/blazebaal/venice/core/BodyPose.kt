@@ -131,6 +131,12 @@ class BodyPose(val rig: BodyRig) {
             evx += gox; evy += goy
             val vm = hypot(evx, evy); if (vm > 1.35f) { evx *= 1.35f / vm; evy *= 1.35f / vm }
             ex += evx * dt; ey += evy * dt
+            // up or down a high step nobody goes at a street's pace: the feet take their time, the root waits for them and catches up after it
+            if (act.ground != null && being == Act.Body.STAND && act.hold < 0 && (act.left == null || act.right == null)) {
+                val mx = act.x + ex - x; val my = act.y + ey - y; val go = hypot(mx, my)
+                if (go > 0.2f * dt) { val ux = mx / go; val uy = my / go; val g = act.ground!!; val a0 = g(x - ux * 0.12f, y - uy * 0.12f); val rise = max(abs(g(x + ux * 0.18f, y + uy * 0.18f) - a0), abs(g(x + ux * 0.40f, y + uy * 0.40f) - a0))
+                    if (rise > 0.22f) { val late0 = hypot(ex, ey); val top = max(1.5f / (1f + 3.4f * (rise - 0.1f)), (late0 - 0.55f) * 3f) * dt; if (go > top) { ex -= ux * (go - top); ey -= uy * (go - top) } } }
+            }
             evyaw = ((evyaw - 36f * eyaw * dt) / (1f + 12f * dt + 36f * dt * dt)).coerceIn(-TURN_V, TURN_V); eyaw += evyaw * dt
             // on steps the hips go by the two feet, not by the edge the middle happens to be over
             val on = if (act.ground != null && being == Act.Body.STAND) 0.5f * ((if (swing[0] >= 0f) gz[0] else fz[0]) + (if (swing[1] >= 0f) gz[1] else fz[1])) else floor
