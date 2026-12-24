@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 
 BLUE = F.BLUE_LAMP; DGLASS = col(0.03, 0.045, 0.055, 0.97)
-GEL = col(0.90, 0.91, 0.91, 0.75); NAVY = col(0.022, 0.035, 0.075, 0.75); ROYAL = col(0.02, 0.085, 0.42, 0.75); SKY = col(0.07, 0.24, 0.52, 0.72); GDF = col(0.60, 0.62, 0.63, 0.5)
+GEL = col(0.90, 0.91, 0.91, 0.75); NAVY = col(0.010, 0.016, 0.042, 0.75); ROYAL = col(0.010, 0.038, 0.26, 0.75); SKY = col(0.022, 0.095, 0.33, 0.72); GDF = col(0.38, 0.40, 0.41, 0.5)          # (as light: the game's paints are linear, so they look darker in Blender's preview)
 REDP = col(0.62, 0.035, 0.03, 0.7); ORANGE = col(0.92, 0.22, 0.03, 0.35); TUBE = col(0.045, 0.047, 0.052, 0.22); LETTER = col(0.93, 0.93, 0.92, 0.45); ANTIF = col(0.05, 0.06, 0.09, 0.2)
 
 # ------------------------------------------------------------------ words, cut out of the paint: triangles, so they are sharp from any distance
@@ -334,7 +334,7 @@ def carabinieri(lod=False):
 def guardia_finanza(lod=False):
     """the Guardia di Finanza's lagoon launch, as those moored at the Giudecca: light grey, a glazed saloon fore and aft and the wheelhouse standing between them"""
     h = Fair(12.0, 2.9, 1.05, 0.55, 'v', ('point', 'transom'), (0.30, 0.02), sw=0.88, fine=2.9, pe=0.66, fore=(0.55, 2.0)); st = (-0.14, -0.10); D = h.D
-    al = GDF; wl = col(0.74, 0.76, 0.77, 0.5); fw = Cabin(0.2, 3.65, D, 1.68, hw_of(1.14, 0.70, 0.2, 3.65, 2.2), x1t=2.85, zs=1.20, bulge=0.24, crown=0.05, roof=wl, wall=wl); wh = Cabin(-1.75, 0.75, D, 2.42, hw_of(1.10, 1.02, -1.75, 0.75), x0t=-1.65, x1t=0.05, zs=1.62, bulge=0.22, crown=0.06, roof=wl, wall=wl); af = Cabin(-4.55, -1.7, D, 1.66, hw_of(1.12, 1.16, -4.55, -1.7), x0t=-4.35, x1t=-1.7, bulge=0.0, crown=0.05, roof=wl, wall=wl)
+    al = GDF; wl = col(0.60, 0.62, 0.63, 0.5); fw = Cabin(0.2, 3.65, D, 1.68, hw_of(1.14, 0.70, 0.2, 3.65, 2.2), x1t=2.85, zs=1.20, bulge=0.24, crown=0.05, roof=wl, wall=wl); wh = Cabin(-1.75, 0.75, D, 2.42, hw_of(1.10, 1.02, -1.75, 0.75), x0t=-1.65, x1t=0.05, zs=1.62, bulge=0.22, crown=0.06, roof=wl, wall=wl); af = Cabin(-4.55, -1.7, D, 1.66, hw_of(1.12, 1.16, -4.55, -1.7), x0t=-4.35, x1t=-1.7, bulge=0.0, crown=0.05, roof=wl, wall=wl)
     W = lambda a, b, z0, z1, n, g=0.05: [[(lerp(a, b, k / n) + g / 2, z0), (lerp(a, b, (k + 1) / n) - g / 2, z0), (lerp(a, b, (k + 1) / n) - g / 2, z1), (lerp(a, b, k / n) + g / 2, z1)] for k in range(n)]
     pf = W(0.85, 2.75, 1.24, 1.56, 3); pw = [[(-1.45, 1.70), (-0.55, 1.70), (-0.55, 2.26), (-1.42, 2.26)], [(-0.45, 1.70), (0.48, 1.70), (0.10, 2.26), (-0.45, 2.26)]]; pa = W(-4.25, -1.85, 1.22, 1.54, 4)
     if lod:
@@ -379,7 +379,7 @@ def squalo(lod=False):
 
 def pattugliatore(lod=False):
     """the patrol vessel: twenty-two metres of grey steel, a bridge glazed all round, a lattice mast with two radars, a tender on its cradle"""
-    h = Fair(22.0, 5.4, 2.05, 1.1, 'v', ('point', 'transom'), (0.75, 0.0), sw=0.90, fine=2.6, pe=0.62, fore=(0.52, 2.0)); st = (-0.12, -0.08); D = h.D; al = col(0.50, 0.53, 0.55, 0.4); wl = col(0.60, 0.63, 0.65, 0.4); dk = col(0.24, 0.26, 0.28, 0.15)
+    h = Fair(22.0, 5.4, 2.05, 1.1, 'v', ('point', 'transom'), (0.75, 0.0), sw=0.90, fine=2.6, pe=0.62, fore=(0.52, 2.0)); st = (-0.12, -0.08); D = h.D; al = col(0.27, 0.30, 0.32, 0.4); wl = col(0.36, 0.39, 0.41, 0.4); dk = col(0.10, 0.11, 0.12, 0.15)
     lo = Cabin(-4.6, 4.2, D, 4.15, hw_of(2.05, 1.35, -4.6, 4.2, 2.4), x0t=-4.5, x1t=2.9, bulge=0.5, crown=0.05, tumble=0.08, roof=wl, wall=wl); br = Cabin(-1.6, 3.1, 4.15, 6.25, hw_of(1.85, 1.45, -1.6, 3.1), x0t=-1.5, x1t=2.45, zs=5.05, bulge=0.45, crown=0.10, tumble=0.10, roof=wl, wall=wl)
     pl = [[(x, 3.05), (x + 0.62, 3.05), (x + 0.62, 3.6), (x, 3.6)] for x in (-3.6, -2.3, -1.0, 0.3, 1.6)]; pb = [[(-1.25 + k * 0.98, 5.10), (-0.38 + k * 0.98, 5.10), (-0.38 + k * 0.98 - (0.2 if k == 3 else 0), 5.95), (-1.25 + k * 0.98, 5.95)] for k in range(4)]
     if lod:
