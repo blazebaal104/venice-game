@@ -168,8 +168,12 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             for (i in people.indices) if (people[i].plan.isEmpty() && people[i].carry == null) give(people[i], arms)
             if (done == total && crane.folded && !meAway && people.take(3).all { it.plan.isEmpty() && it.carry == null && it.aboard < 0.01f }) working = false
         } else { crane.foldUp(); crane.step(dt, craneSpeed); if (signT >= 0f) signT += dt }
-        for (p in people) { walk(p, dt); pose(p, dt) }
+        for (p in people) walk(p, dt); room(dt); for (p in people) pose(p, dt)
     }
+    /** nobody stands in somebody else: whoever isn't busy with a piece gives way */
+    private fun room(dt: Float) { for (i in 0..3) for (k in i + 1..3) { val a = people[i]; val b = people[k]; val dx = b.x - a.x; val dq = b.q - a.q; val d = hypot(dx, dq); if (d >= 0.72f || abs(ground(a.x, a.q) - ground(b.x, b.q)) > 0.5f) continue
+        val sa = if (still(a)) 0f else 1f; val sb = if (still(b)) 0f else 1f; if (sa + sb == 0f) continue; val m = min(0.72f - d, 0.9f * dt) / (sa + sb); val ux = if (d > 0.02f) dx / d else 1f; val uq = if (d > 0.02f) dq / d else 0f; a.x -= ux * m * sa; a.q -= uq * m * sa; b.x += ux * m * sb; b.q += uq * m * sb } }
+    private fun still(p: Person) = p.levers || p.plan.firstOrNull()?.kind.let { it == K.TAKE || it == K.PUT } || lock === p
     fun sign() { if (signT < 0f) signT = 0f }
     private val operator get() = me
     private val needCrane get() = craneJobs.isNotEmpty() || cs != 0 || !crane.folded
@@ -233,6 +237,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                     val top = if (p.carry != null) 1.15f else 1.45f; v = top * (if (off > 1.2f) 0.15f else if (off > 0.5f) 0.5f else 1f) * (if (on) 1f else (0.25f + d / 0.5f).coerceAtMost(1f))
                     // the two carriers don't walk through each other: the second lets the first go by
                     if (p.role == 1 && lock !== p) { val o = people[0]; val ox = o.x - p.x; val oq = o.q - p.q; if (o.plan.isNotEmpty() && hypot(ox, oq) < 0.85f && ox * dx + oq * dq > 0f) v *= 0.05f }
+                    // up and down steps nobody walks at a street's pace
+                    val ux = dx / max(d, 1e-3f); val uq = dq / max(d, 1e-3f); v /= 1f + 2.6f * abs(footing(p.x + ux * 0.35f, p.q + uq * 0.35f) - footing(p.x - ux * 0.15f, p.q - uq * 0.15f))
                     p.speed += (v - p.speed) * min(1f, dt * 6f); val m = min(d, p.speed * dt); p.x += dx / d * m; p.q += dq / d * m
                 }
             }
@@ -240,8 +246,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             K.LOCK -> if ((lock == null || lock === p) && (s.x == 0f || people.none { it !== p && it.role < 2 && it.aboard > 0.3f && it.x < CargoHold.FORE })) { lock = p; p.plan.removeFirst() }
             K.FREE -> { if (lock === p) lock = null; p.plan.removeFirst() }
             K.LEVERS -> { turn(p, if (side > 0f) PI_ / 2 else -PI_ / 2, dt); p.levers = true; p.plan.removeFirst() }
-            K.TAKE -> take(p, s.piece!!, dt)
-            K.PUT -> put(p, s.piece!!, dt)
+            // (the place is taken: he waits until the other is done there)
+            K.TAKE, K.PUT -> if (p.t > 0f || people.none { it !== p && it.t > 0f && hypot(it.x - p.x, it.q - p.q) < 0.75f }) { if (s.kind == K.TAKE) take(p, s.piece!!, dt) else put(p, s.piece!!, dt) }
         }
         if (v == 0f) p.speed *= max(0f, 1f - 8f * dt)
         if (s == null) { val face = when { p.levers -> if (side > 0f) PI_ / 2 else -PI_ / 2; p.steady != null || p === me -> 0f; else -> -PI_ / 2 + 0.25f * (p.role - 1) }; turn(p, face, dt) }
