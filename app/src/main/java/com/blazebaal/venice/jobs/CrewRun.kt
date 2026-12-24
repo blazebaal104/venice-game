@@ -25,7 +25,7 @@ object CrewRun {
     /** the picture goes black until the city there is loaded: taken by the renderer */ @Volatile var jump = false
     /** on foot from the pontoon to his launch, null: aboard */ @Volatile var walk: Gangway? = null; private set
     /** the pontoon didn't come in time: simply aboard */ fun skipWalk() { walk = null }
-    private var seen: List<Pair<Int, FloatArray>> = emptyList(); private var filmed = false; private var home: FloatArray? = null; private var last: FloatArray? = null; private var me: Boat? = null; private var listT = 0f; private var driverWho = 0; private var lost = 0f
+    private var seen: List<Pair<Int, FloatArray>> = emptyList(); private var filmed = false; private var home: FloatArray? = null; private var last: FloatArray? = null; private var me: Boat? = null; private var listT = 0f; var driverWho = 0; private set; private var lost = 0f
     /** the self-test's: a launch with nobody of the room at its wheel (x, y, z, heading, pitch, roll, speed...) */ @Volatile var film: FloatArray? = null
     val driverSeat get() = if (film != null) 999 else if (riding) Wire.of(driverWho)?.seat ?: -1 else -1
 

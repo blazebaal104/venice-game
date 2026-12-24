@@ -40,7 +40,7 @@ class CrewScene(private val ctx: Context) {
     }
     private fun place(o: One, s: Crew.Seat, to: Float, hot: Boolean, dt: Float, down: Boolean) { if (abs(sin(to)) > 0.4f) o.side += (sign(sin(to)) - o.side) * min(1f, dt * 1.5f); if (s == Crew.Seat.GUNNER) o.way.deck(dt, SX, SY * o.side, SOLE, to, hot, down) else o.way.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, 0f) }
     fun draw(vp: FloatArray, inside: Boolean, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
-        for (o in all.values) if (o.body.ready && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && CrewRun.walk == null && !(inside && RaidRun.sight > 0.5f && RaidRun.gun?.arm == Arm.RIFLE && RaidRun.fitted(RaidRun.Part.SCOPE))) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
+        for (o in all.values) if (o.body.ready && !RaidRun.away(o.who) && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && CrewRun.walk == null && !RaidRun.taking && !(inside && RaidRun.sight > 0.5f && RaidRun.gun?.arm == Arm.RIFLE && RaidRun.fitted(RaidRun.Part.SCOPE))) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
     }
     companion object { const val SX = -1.95f; const val SY = 0.58f; const val SOLE = 0.36f }
 }

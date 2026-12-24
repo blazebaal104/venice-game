@@ -28,7 +28,7 @@ class Fighter(seed: Int) {
             Raid.Does.HANDS -> { up.give(a, dt, since, yaw, other); armed = up.dropped <= 0f; if (up.dropped > 0f && !let) { let = true; drops = true } }
             Raid.Does.CUFFED -> { armed = false; val k = Mocap.clip("f_kneel"); clip("f_kneel", if (k == null) 0f else k.seconds); behind(l, 1f, z + 0.42f); behind(r, -1f, z + 0.42f); a.left = l; a.right = r; a.lookPitch = 0.3f; a.clipHead = 0.6f }
             Raid.Does.DOWN -> { armed = false; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(since, k.seconds)) }
-            Raid.Does.GONE -> { armed = false }
+            Raid.Does.GONE, /* these two follow core/Arrest and core/Hop */ Raid.Does.TAKEN, Raid.Does.HOP -> { armed = false }
         }
     }
     /** sitting at the stern of the launch, the hands behind the back, on the way to the station */
