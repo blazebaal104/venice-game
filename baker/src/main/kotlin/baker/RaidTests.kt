@@ -64,3 +64,28 @@ fun raidTests(world: WorldMap, points: List<CallPoint>, test: (String, () -> Str
         "men $men, handed over $hand times, $shots shots heard, seen on average ${"%.1f".format(sum / max(1, cnt))} m, at most ${far.toInt()} m from where the boss had them"
     }
 }
+
+private class Mates(seed: Long, n: Int, val cuts: Double) {
+    var now = 0.0; val room = PostRoom({ now }, 78); val rnd = Random(seed); var seats = 0; val all = ArrayList<P>()
+    inner class P(val n: Int, secret: Long) { val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val crews = Crews(post) { now }; val evs = ArrayList<Crews.Ev>(); val me get() = post.me
+        fun open() { id = ++seats; val k = id; post.linked { b -> if (id == k) up.addLast(max(up.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) }; room.join(id, post.secret, post.epoch, post.heard) { b -> if (id == k) down.addLast(max(down.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) } }
+        fun cut(ms: Double) { if (id == 0) return; room.leave(id); id = 0; post.linked(null); up.clear(); down.clear(); back = now + ms } }
+    init { repeat(n) { all.add(P(it, seed * 50 + it)) } }
+    fun step(k: Int = 1) { repeat(k) { now += 33.0; for (p in all) { if (p.gone) continue; if (p.id == 0 && now >= p.back) p.open(); if (rnd.nextDouble() < cuts) p.cut(200 + rnd.nextDouble() * 1500); if (p.id != 0) { while (p.up.isNotEmpty() && p.up.first().first <= now) room.message(p.id, p.up.removeFirst().second); while (p.down.isNotEmpty() && p.down.first().first <= now) p.post.receive(p.down.removeFirst().second) }
+        p.post.pump(); p.evs.addAll(p.crews.tick(0.033f) { w -> all.any { it.me == w && !it.gone } }) }; room.tick() } }
+}
+fun crewTests(test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) {
+    test("crew: ask, yes, no; two at once never get one seat, a third is told it is full, and the wheel goes on when the driver is gone") {
+        var wheels = 0
+        for (seed in 1L..20L) { val m = Mates(seed, 4, 0.0008); while (m.all.any { !it.post.ready }) m.step(); val d = m.all[0]; val a = m.all[1]; val b = m.all[2]; val c = m.all[3]; a.crews.ask(d.me); b.crews.ask(d.me); var i = 0; while (d.crews.asks.size < 2 && i++ < 300) m.step(); need(d.crews.asks.size == 2) { "$seed: ${d.crews.asks.size} asked" }
+            for (q in d.crews.asks.toList()) d.crews.reply(q, true, "uno", "polizia"); i = 0; while ((a.crews.state != Crews.State.SEATED || b.crews.state != Crews.State.SEATED) && i++ < 300) m.step(); need(a.crews.state == Crews.State.SEATED && b.crews.state == Crews.State.SEATED && a.crews.seat != b.crews.seat && a.crews.id == b.crews.id) { "$seed: ${a.crews.state} ${a.crews.seat}, ${b.crews.state} ${b.crews.seat}" }
+            c.crews.ask(d.me); i = 0; while (d.crews.asks.isEmpty() && i++ < 300) m.step(); d.crews.reply(d.crews.asks[0], true, "", ""); m.step(120); need(c.crews.state == Crews.State.ALONE && c.evs.any { it is Crews.Ev.Refused }) { "$seed: the third is ${c.crews.state}" }
+            d.gone = true; d.cut(1e12); i = 0; while (listOf(a, b).none { it.crews.own.isNotEmpty() } && i++ < 900) m.step(); m.step(60); val w = listOf(a, b).filter { it.crews.own.isNotEmpty() }; need(w.size == 1) { "$seed: ${w.size} at the wheel" }; val o = if (w[0] === a) b else a; wheels++; m.step(200); need(o.crews.state == Crews.State.SEATED && o.crews.crew()?.driver == w[0].me) { "$seed: the other is ${o.crews.state}, driven by ${o.crews.crew()?.driver}" }
+            o.crews.leave(); m.step(60); need(w[0].crews.free(w[0].crews.own.ifEmpty { "x" }) == 2) { "$seed: a seat still taken" } }
+        "20 boats, the wheel handed on $wheels times"
+    }
+    test("crew: a refusal, silence, a change of mind and the end of the shift leave nobody waiting") {
+        val m = Mates(5, 3, 0.0); while (m.all.any { !it.post.ready }) m.step(); val (d, a, b) = m.all; a.crews.ask(d.me); m.step(20); d.crews.reply(d.crews.asks[0], false, "", ""); m.step(20); need(a.crews.state == Crews.State.ALONE) { "refused, yet ${a.crews.state}" }
+        a.crews.ask(d.me); m.step(20); a.crews.back(); m.step(20); need(d.crews.asks.isEmpty()) { "still asked" }; b.crews.ask(d.me); m.step(1000); need(b.crews.state == Crews.State.ALONE && d.crews.asks.isEmpty()) { "silence: ${b.crews.state}" }
+        a.crews.ask(d.me); m.step(20); d.crews.reply(d.crews.asks[0], true, "", ""); m.step(40); need(a.crews.state == Crews.State.SEATED) { "${a.crews.state}" }; d.crews.leave(); m.step(200); need(a.crews.own.isNotEmpty()) { "the wheel stayed empty: ${a.crews.state}" }; "all of them end" }
+}

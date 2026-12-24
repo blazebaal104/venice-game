@@ -39,7 +39,7 @@ class ArmedHud(private val ink: Ink) {
     fun down(x: Float, y: Float): Boolean {
         if (!takes) return false; val g = ArmedRun.gun ?: return false; val d = hypot(x - fx, y - fy)
         if (!g.wanted) { if (d < fr * 1.2f) { ArmedRun.tapDraw = true; return true }; return false }
-        if (d < fr * 1.25f) { ArmedRun.tapFire++; return false }
+        if (d < fr * 1.25f) { ArmedRun.tapFire++; com.blazebaal.venice.jobs.RaidRun.held = true; return false }
         if (top(0).contains(x, y)) { ArmedRun.tapReload = true; return true }; if (top(1).contains(x, y)) { ArmedRun.tapDraw = true; return true }
         return false
     }

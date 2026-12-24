@@ -354,7 +354,7 @@ class HudView(ctx: Context) : View(ctx) {
                     padId -> setPad(x)
                     wheelId -> turnWheel(x, y)
                     camId -> {
-                        val fine = if (com.blazebaal.venice.jobs.ArmedRun.gunOut) 0.45f else 1f          // a pistol wants a finer thumb
+                        val fine = if (com.blazebaal.venice.jobs.ArmedRun.gunOut) 0.45f - 0.33f * com.blazebaal.venice.jobs.RaidRun.sight else 1f          // a pistol wants a finer thumb
                         Controls.camYawDelta += -(x - camLx) * 0.006f * fine
                         Controls.camPitchDelta += (y - camLy) * 0.004f * fine
                         camLx = x; camLy = y
@@ -420,6 +420,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun release(id: Int) {
+        com.blazebaal.venice.jobs.RaidRun.held = false
         fishHud.up(id); traghettoHud.up(id); ambHud.up(id); policeHud.patrol.up(id); cargoHud.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }

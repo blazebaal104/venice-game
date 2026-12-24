@@ -39,5 +39,15 @@ class Fighter(seed: Int) {
         if (helm) { a.z = z; pose(0f, Raid.Does.WHEEL, 1f, x, y, z, to, WHEEL, turn, 0f); return }
         a.z = floor; a.body = Act.Body.STAND; yaw = Pilot.wrap(yaw + Pilot.wrap(to - yaw).coerceIn(-2.4f * dt, 2.4f * dt)); a.yaw = yaw; armed = true; clip(if (aims) "f_pkneel" else "f_pstand", t); was = Raid.Does.COVER
     }
+    private var low = false; private var lowT = 9f
+    /** an officer who is carried, astern: on his feet, down on a knee to shoot or under a bridge, lying when he is hit. [to]: where he looks */
+    fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean) {
+        t += dt; lowT += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; if (yaw.isNaN()) yaw = to; if (kneels != low) { low = kneels; lowT = 0f }
+        val off = Pilot.wrap(to - yaw); if (abs(off) > 0.12f) yaw = Pilot.wrap(yaw + off.coerceIn(-4.5f * dt, 4.5f * dt)); a.yaw = yaw; armed = !down
+        if (down) { if (was != Raid.Does.DOWN) { was = Raid.Does.DOWN; lowT = 0f }; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(lowT, k.seconds)); return }; was = Raid.Does.COVER
+        val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else clip("f_pstand", t)
+    }
+    /** seated beside the wheel */
+    fun sits(dt: Float, x: Float, y: Float, seat: Float, floor: Float, to: Float) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; clip("f_sit", t, 0f, 0.8f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.4f, 1.4f); a.twist = a.lookYaw * 0.3f; armed = false }
     companion object { private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
 }

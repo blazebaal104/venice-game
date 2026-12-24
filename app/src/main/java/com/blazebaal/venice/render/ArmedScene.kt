@@ -13,7 +13,7 @@ class ArmedScene(private val ctx: Context) {
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "armed-models").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val made = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>(); private val parts = HashMap<String, Mesh>(); private var asked = false; @Volatile private var gen = 0; @Volatile private var myHull: FloatArray? = null
     private val r = java.util.Random(4); private var time = 0f
-    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { for (n in listOf("pistol", "pistol_slide", "pistol_mag", "pistol_case")) { val d = readMeshFloats(ctx, "jobs/gun/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }; myHull = readMeshFloats(ctx, "boats/police/launch_2.mesh") } }
+    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { for (n in listOf("pistol", "pistol_slide", "pistol_mag", "pistol_case")) { val d = readMeshFloats(ctx, "jobs/gun/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }; for (k in 0..15) if (k and 8 == 0) { val d = Guns.rifle(k and 1 != 0, k and 2 != 0, k and 4 != 0); MeshIndex.prepare(d); made.add { if (g == gen) parts["rifle$k"] = Mesh(d) } }; for (k in 0..1) { val d = Guns.magazine(k == 1); MeshIndex.prepare(d); made.add { if (g == gen) parts["rifle_mag$k"] = Mesh(d) } }; myHull = readMeshFloats(ctx, "boats/police/launch_2.mesh") } }
     fun lost() { gen++; made.clear(); parts.clear(); asked = false; fxP = null; fxM = null; holeP = null; holeM = null }
     fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); asked = false; bits.clear(); cases.clear(); guns.clear(); theirs.clear() }
 
@@ -74,7 +74,7 @@ class ArmedScene(private val ctx: Context) {
             else -> { }
         }
         ArmedRun.out.clear()
-        for (e in ArmedRun.gunOut2) { if (e == Sidearm.Ev.SHOT && gunShown) { val d = floatArrayOf(gunAt[0], gunAt[1], gunAt[2]); muzzle(gunAt[12] + gunAt[0] * 0.14f + gunAt[8] * 0.0545f, gunAt[13] + gunAt[1] * 0.14f + gunAt[9] * 0.0545f, gunAt[14] + gunAt[2] * 0.14f + gunAt[10] * 0.0545f, d, 1f)
+        for (e in ArmedRun.gunOut2) { if (e == Sidearm.Ev.SHOT && gunShown) { val d = floatArrayOf(gunAt[0], gunAt[1], gunAt[2]); val mx = if (ArmedRun.gun?.arm == Arm.RIFLE) Guns.MUZZLE_X else 0.14f; val mz = if (ArmedRun.gun?.arm == Arm.RIFLE) Guns.BORE_Z else 0.0545f; muzzle(gunAt[12] + gunAt[0] * mx + gunAt[8] * mz, gunAt[13] + gunAt[1] * mx + gunAt[9] * mz, gunAt[14] + gunAt[2] * mx + gunAt[10] * mz, d, 1f)
                 val b = ArmedRun.a?.let { GameSpeed.v } ?: GameSpeed.v; cases.add(Loose(FloatArray(3) { gunAt[12 + it] + gunAt[it] * 0.036f - gunAt[4 + it] * 0.014f + gunAt[8 + it] * 0.06f }, FloatArray(3) { -gunAt[4 + it] * rr(1.4f, 2.1f) + gunAt[8 + it] * rr(1.2f, 1.9f) - gunAt[it] * rr(0.2f, 0.6f) + b[it] }, "pistol_case", 0f, rr(14f, 26f))); while (cases.size > 14) cases.removeAt(0) }
             if (e == Sidearm.Ev.MAG_OUT && gunShown) cases.add(Loose(FloatArray(3) { gunAt[12 + it] }, FloatArray(3) { -gunAt[8 + it] * 0.7f + GameSpeed.v[it] }, "pistol_mag", 0f, 3f)) }
         ArmedRun.gunOut2.clear()
@@ -91,15 +91,25 @@ class ArmedScene(private val ctx: Context) {
     private fun sm(x: Float): Float { val q = x.coerceIn(0f, 1f); return q * q * (3f - 2f * q) }
     private val W = FloatArray(3); private val K = FloatArray(3); private val L = FloatArray(3)
     /** puts the arm where the gun is: [eye] and [head] (your boat's heading) in the world; the gun follows core/Sidearm */
-    fun hand(d: Driver?, me: FloatArray, eye: FloatArray, head: Float) {
-        val g = ArmedRun.gun; if (g == null || g.up <= 0.01f || d == null || !d.ready || eye[0].isNaN()) { gunShown = false; magShown = false; d?.reach = null; return }
+    fun hand(d: Driver?, me: FloatArray, eye: FloatArray, head: Float, crew: CrewScene? = null) {
+        crew?.holds = false
+        val g = ArmedRun.gun; if (g == null || g.up <= 0.01f || crew == null && (d == null || !d.ready) || eye[0].isNaN()) { gunShown = false; magShown = false; d?.reach = null; return }
         val b = ArmedRun.barrel; val up = g.up * g.up * (3f - 2f * g.up); val rl = if (g.reload < 0f) 0f else { val t = g.reload; sm(t / 0.38f) * (1f - sm((t - 1.32f) / 0.33f)) }
         val pit = asin(b[2].coerceIn(-1f, 1f)) + g.kick * 0.75f - 1.15f * (1f - up) + 0.34f * rl; val yaw = atan2(b[1], b[0]) + 0.42f * rl; val f = floatArrayOf(cos(yaw) * cos(pit), sin(yaw) * cos(pit), sin(pit)); val rt = floatArrayOf(sin(yaw), -cos(yaw), 0f); var u = floatArrayOf(rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]); if (u[2] < 0f) u = floatArrayOf(-u[0], -u[1], -u[2])
         // rolled inward while it is reloaded, a hair of cant otherwise
         val cant = -0.05f - 0.75f * rl; val cc = cos(cant); val sc = sin(cant); val u2 = FloatArray(3) { u[it] * cc + rt[it] * sc }; val l2 = FloatArray(3) { -rt[it] * cc + u[it] * sc }
         val by = floatArrayOf(b[0], b[1], b[2]); val br = floatArrayOf(rt[0], rt[1], 0f); val out = 0.50f - 0.035f * min(1f, g.kick * 6f) - 0.12f * rl; val side = 0.004f + 0.24f * (1f - up) + 0.03f * rl; val drop = 0.079f + 0.50f * (1f - up) + 0.10f * rl - 0.02f * min(1f, g.kick * 5f)
+        val long = g.arm == Arm.RIFLE; val sg = com.blazebaal.venice.jobs.RaidRun.sight
         for (i in 0..2) { gunAt[i] = f[i]; gunAt[4 + i] = l2[i]; gunAt[8 + i] = u2[i]; gunAt[12 + i] = eye[i] + by[i] * out * (0.45f + 0.55f * up) + br[i] * side - (if (i == 2) drop else 0f) }; gunAt[3] = 0f; gunAt[7] = 0f; gunAt[11] = 0f; gunAt[15] = 1f; gunShown = true
+        if (long) for (i in 0..2) { val hip = eye[i] + by[i] * 0.30f + br[i] * (0.115f + 0.20f * (1f - up)) - (if (i == 2) 0.225f + 0.45f * (1f - up) + 0.05f * rl else 0f); val ads = eye[i] + by[i] * 0.185f - u2[i] * Guns.SIGHT_Z; gunAt[12 + i] = hip + (ads - hip) * sg - by[i] * min(0.05f, g.kick * 0.35f) }
         fun boat(p: FloatArray, o: FloatArray, at: Boolean) { val x = p[0] - (if (at) me[12] else 0f); val y = p[1] - (if (at) me[13] else 0f); val z = p[2] - (if (at) me[14] else 0f); o[0] = x * me[0] + y * me[1] + z * me[2]; o[1] = x * me[4] + y * me[5] + z * me[6]; o[2] = x * me[8] + y * me[9] + z * me[10] }
+        if (crew != null) { val rg = crew.right; val lg = crew.left; val t = g.reload; val lk = g.load / 1.65f; val inn = if (t < 0f) 0f else sm((t / lk - 0.22f) / 0.40f) * (1f - sm((t / lk - 1.35f) / 0.30f)); magShown = t < 0f || t > 0.62f * lk; val away = if (t < 0f || t > 0.95f * lk) 0f else (0.95f * lk - t) / (0.33f * lk)
+            for (i in 0..15) magAt[i] = gunAt[i]; for (i in 0..2) magAt[12 + i] = gunAt[12 + i] - u2[i] * 0.16f * away.coerceIn(0f, 1f)
+            boat(FloatArray(3) { gunAt[12 + it] - u2[it] * 0.016f - f[it] * 0.010f }, rg.p, true); boat(FloatArray(3) { u2[it] * 0.96f - f[it] * 0.28f }, rg.axis, false); boat(FloatArray(3) { -l2[it] }, rg.back, false)
+            if (long) { boat(FloatArray(3) { val fore = gunAt[12 + it] + f[it] * Guns.FORE_X + u2[it] * (Guns.FORE_Z - 0.012f); val mg = magAt[12 + it] + f[it] * 0.105f - u2[it] * 0.045f; fore + (mg - fore) * inn }, lg.p, true); boat(FloatArray(3) { f[it] * (1f - 0.8f * inn) + u2[it] * 0.9f * inn }, lg.axis, false); boat(FloatArray(3) { l2[it] * 0.75f - u2[it] * 0.66f * (1f - inn) }, lg.back, false) }
+            else { boat(FloatArray(3) { val s0 = gunAt[12 + it] - u2[it] * 0.034f + f[it] * 0.018f + l2[it] * 0.012f; val mg = magAt[12 + it] - u2[it] * 0.09f; s0 + (mg - s0) * inn }, lg.p, true); boat(FloatArray(3) { u2[it] * 0.92f + f[it] * 0.38f }, lg.axis, false); boat(FloatArray(3) { l2[it] }, lg.back, false) }
+            fun one(v: FloatArray) { val n = max(1e-4f, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); for (i in 0..2) v[i] /= n }; one(rg.axis); one(rg.back); one(lg.axis); one(lg.back); crew.holds = true; d?.reach = null; return }
+        if (d == null) return
         // the wrist behind and under the grip, the knuckles round its front, the palm on its right side
         val q = d.reach ?: Driver.Reach().also { d.reach = it }; boat(FloatArray(3) { gunAt[12 + it] - f[it] * 0.075f - u2[it] * 0.030f - l2[it] * 0.008f }, W, true); boat(FloatArray(3) { gunAt[12 + it] + f[it] * 0.020f - u2[it] * 0.018f - l2[it] * 0.012f }, K, true); boat(l2, L, false)
         W.copyInto(q.wrist); K.copyInto(q.knuckles); L.copyInto(q.palm); q.w = min(1f, g.up * 3f)
@@ -118,7 +128,8 @@ class ArmedScene(private val ctx: Context) {
     /** the solid things, with the generic program */
     fun draw(p: Program, inside: Boolean) {
         if (parts.isEmpty()) { other.clear(); return }; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
-        if (gunShown && inside) gun(p, gunAt, ArmedRun.gun?.slide ?: 0f, if (magShown) magAt else null)
+        if (gunShown && inside && ArmedRun.gun?.arm == Arm.RIFLE) { if (com.blazebaal.venice.jobs.RaidRun.sight < 0.72f || !com.blazebaal.venice.jobs.RaidRun.fitted(com.blazebaal.venice.jobs.RaidRun.Part.SCOPE)) { val R = com.blazebaal.venice.jobs.RaidRun; p.mat4("uModel", gunAt); parts["rifle" + ((if (R.fitted(com.blazebaal.venice.jobs.RaidRun.Part.SCOPE)) 1 else 0) + (if (R.fitted(com.blazebaal.venice.jobs.RaidRun.Part.LIGHT)) 2 else 0) + (if (R.fitted(com.blazebaal.venice.jobs.RaidRun.Part.GRIP)) 4 else 0))]?.draw(); if (magShown) { p.mat4("uModel", magAt); parts["rifle_mag" + (if (R.fitted(com.blazebaal.venice.jobs.RaidRun.Part.MAGAZINE)) 1 else 0)]?.draw() } } }
+        else if (gunShown && inside) gun(p, gunAt, ArmedRun.gun?.slide ?: 0f, if (magShown) magAt else null)
         for (m in other) gun(p, m, 0f, m); other.clear()
         for (l in listOf(cases, guns)) for (c in l) { val s = sin(c.a); val q = cos(c.a); val m = floatArrayOf(q, s * 0.8f, s * 0.6f, 0f, -s * 0.8f, q, 0f, 0f, -s * 0.6f, 0f, q, 0f, c.p[0], c.p[1], c.p[2], 1f); if (c.what == "pistol") gun(p, m, 0f, m) else { p.mat4("uModel", m); parts[c.what]?.draw() } }
     }

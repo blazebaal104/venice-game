@@ -615,7 +615,7 @@ class PoliceScene(private val ctx: Context) {
             crewLook = (JobRules.uniforms["polizia"]?.on(c) ?: c).encode()
         }
         // after an arrest it is the colleague who takes the other boat to the quay
-        val away = p != null && p.taken && p.over && !p.custody
+        val away = p != null && p.taken && p.over && !p.custody || com.blazebaal.venice.jobs.CrewRun.let { it.riding || it.aboard.isNotEmpty() }      // real colleagues are aboard: he stays ashore
         if (away) { crew?.release(); crew = null; gunUp = false }
         else {
             val k = crew ?: Actor(ctx).also { crew = it }; k.want(crewLook); val a = crewAct
@@ -634,7 +634,7 @@ class PoliceScene(private val ctx: Context) {
             k.update(me, a, dt)
         }
         // ---- on the bench across the stern until the next call
-        if (away && prisonerOf !== p) { prisonerOf = p; cuffed = p!!.ended == PatrolCheck.Verdict.ARREST || p.verdict == Papers.Verdict.ARREST; prisonerLook = if (p.call.citizen != null && castOf === p && castLooks.isNotEmpty()) castLooks[0] else if (lookFor === p) suspectLook else "" }
+        if (away && p != null && p.taken && prisonerOf !== p) { prisonerOf = p; cuffed = p!!.ended == PatrolCheck.Verdict.ARREST || p.verdict == Papers.Verdict.ARREST; prisonerLook = if (p.call.citizen != null && castOf === p && castLooks.isNotEmpty()) castLooks[0] else if (lookFor === p) suspectLook else "" }
         com.blazebaal.venice.jobs.StationRun.let { if (it.aboard != null && prisonerLook.isNotEmpty()) it.hisLook = prisonerLook }
         if (prisonerLook.isNotEmpty() && (com.blazebaal.venice.jobs.StationRun.swapped || com.blazebaal.venice.jobs.StationRun.aboard == null && PoliceRun.run != null && PoliceRun.run !== prisonerOf)) { prisonerLook = ""; prisoner?.release(); prisoner = null }
         if (prisonerLook.isNotEmpty()) {
