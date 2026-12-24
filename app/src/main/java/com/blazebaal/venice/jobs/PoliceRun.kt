@@ -377,6 +377,8 @@ object PoliceRun {
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }
+    /** the boat you were after belongs to another patrol already (online): that one keeps it */
+    fun lost() { val r = run ?: return; if (r.call.npc < 0) return; run = null; gone = null; result = null; mine = null; taking = -1; giving = null; hint = ""; canBoard = false; Events.post("GIÀ FERMATA", Events.INFO, "se ne occupa un'altra pattuglia", key = "lost") }
     // ---- the test menu (Impostazioni, under "Mostra FPS", on duty): each thing by itself, now
     @Volatile var test = ""; private var voiceN = 0
     val TESTS = listOf("elicottero" to "Elicottero", "sirena" to "Sirena", "voci" to "Prossima voce", "fuga" to "Inseguimento armato", "spari" to "Sparatoria", "motore" to "Motore che esplode", "resa" to "Resa", "ferma" to "Ferma tutto")
