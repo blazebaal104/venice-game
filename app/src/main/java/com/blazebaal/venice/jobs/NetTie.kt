@@ -22,11 +22,13 @@ object NetTie {
         override fun cast(topic: String, data: ByteArray) { Wire.post.cast("b!$topic", data) }
         override fun keep(topic: String, data: ByteArray?) { val t = "b/$topic/${Post.hex(Wire.me)}"; if (data == null || data.isEmpty()) Wire.post.drop(t) else Wire.post.set(t, data, ttl = 3) }
     }
-    private var anew = false
+    private var anew = false; private var nextNs = 0L
     private fun shelf(topic: String, d: ByteArray) { val p = topic.split('/'); if (p.size != 3) return; val w = try { Integer.parseUnsignedInt(p[2], 16) } catch (_: NumberFormatException) { 0 }; if (w != 0 && w != Wire.me) Others.hear(w, p[1], d, true) }
     /** GL thread, every frame, after the post has been read */
     fun refresh(n: NetSession?) {
         if (n == null || !Wire.shared) { if (in_) { in_ = false; names = emptyMap(); seats = emptyMap(); here = emptySet(); Others.join(Others.Alone) }; return }
+        // (a few times a second is enough: it reads every card)
+        val now = System.nanoTime(); if (in_ && now < nextNs) return; nextNs = now + 250_000_000L
         looks = n.looks; val l = Wire.others(); seats = l.associate { it.seat to it.who }; val m = HashMap<Int, String>(); for (c in l) m[c.who] = n.names[c.seat] ?: c.name; for ((id, nm) in n.names) if (id != n.myId && id !in seats) m[who(id)] = nm; names = m; here = m.keys + Wire.me
         if (!in_) { in_ = true; anew = true; Others.join(Link) }
         if (!wired) { wired = true

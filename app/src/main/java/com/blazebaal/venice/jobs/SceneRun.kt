@@ -42,7 +42,8 @@ object SceneRun {
             Others.left { id -> val low = duty().minOrNull(); for (q in book.values) { q.on.remove(id); if (q.owner == id) q.owner = low ?: 0 } } }
     }
     /** the players on a police shift, by number, you too */
-    private fun duty(): List<Int> { val l = Others.all("who").filter { Doing.of(it.value).what == Doing.What.POLICE }.keys.toMutableList(); if (PoliceRun.on && Others.me != 0) l.add(Others.me); return l }
+    private var dutyNs = 0L; private var dutyL: List<Int> = emptyList()
+    private fun duty(): List<Int> { val now = System.nanoTime(); if (now < dutyNs) return dutyL; dutyNs = now + 400_000_000L; val l = Others.all("who").filter { Doing.of(it.value).what == Doing.What.POLICE }.keys.toMutableList(); if (PoliceRun.on && Others.me != 0) l.add(Others.me); dutyL = l; return l }
     fun officers() = max(1, duty().size)
     private fun owns(q: Entry) = q.owner == Others.me || q.owner !in Others.link.here
     private fun add(e: SceneEvent, owner: Int): Entry { val q = Entry(e, owner); book[e.id] = q; return q }
@@ -84,7 +85,7 @@ object SceneRun {
 
     /** once a frame, on the water and in a station. [free]: no chase, no stop, no big call; [afloat]: you are in your boat */
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context, afloat: Boolean, free: Boolean) {
-        val on = PoliceRun.on || Duty.on; if (on || Others.all("evs").isNotEmpty()) setup(w, c); val rd = Duty.air()
+        val on = PoliceRun.on || Duty.on; if (director == null && (on || Others.all("evs").isNotEmpty())) setup(w, c); val rd = Duty.air()
         if (!PoliceRun.on && mine != null) leave(mine!!); if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; share(dt); return }
         rd?.pace = 1f + 0.55f * (officers() - 1)
         val dead = ArrayList<String>()
