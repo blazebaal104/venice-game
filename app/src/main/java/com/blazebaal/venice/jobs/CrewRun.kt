@@ -24,6 +24,7 @@ object CrewRun {
     @Volatile var riding = false; private set; @Volatile var driver = ""; private set; @Volatile var seat = Crew.Seat.GUNNER; private set; @Volatile var aboard: List<Pair<Int, Crew.Seat>> = emptyList(); private set
     /** the picture goes black until the city there is loaded: taken by the renderer */ @Volatile var jump = false
     /** on foot from the pontoon to his launch, null: aboard */ @Volatile var walk: Gangway? = null; private set
+    /** the pontoon didn't come in time: simply aboard */ fun skipWalk() { walk = null }
     private var seen: List<Pair<Int, FloatArray>> = emptyList(); private var filmed = false; private var home: FloatArray? = null; private var waiting = 0f; private var last: FloatArray? = null; private var me: Boat? = null; private var listT = 0f; private var driverWho = 0; private var lost = 0f
     /** the self-test's: a launch with nobody of the room at its wheel (x, y, z, heading, pitch, roll, speed...) */ @Volatile var film: FloatArray? = null
     val driverSeat get() = if (film != null) 999 else if (riding) Wire.of(driverWho)?.seat ?: -1 else -1
@@ -46,7 +47,7 @@ object CrewRun {
         if (waiting > 0f) { waiting -= dt; if (PoliceRun.on && !GameState.wrecked && GameState.jobBlack <= 0f) { waiting = 0f; board(boat) } else if (waiting <= 0f) { q.leave() } }
         if (tapOff) { tapOff = false; if (riding) off(q, boat, true) }; if (tapSeat) { tapSeat = false; if (riding) RaidRun.arm = if (RaidRun.arm == Arm.RIFLE) Arm.PISTOL else Arm.RIFLE }
         Wire.crew = if (riding) q.id else ""
-        if (!riding) walk = null; walk?.let { w -> if (GameState.black < 0.6f) w.step(dt); if (w.left(boat.x, boat.y) || w.over && seat == Crew.Seat.RADAR) { walk = null; jump = true } else if (w.done) walk = null }
+        if (!riding) walk = null; walk?.let { w -> if (GameState.black < 0.6f) w.step(dt, StationRun.life?.officers?.filter { it.shown }?.map { floatArrayOf(w.site.wx(it.walk.x, it.walk.y), w.site.wy(it.walk.x, it.walk.y)) } ?: emptyList()); if (w.left(boat.x, boat.y) || w.over && seat == Crew.Seat.RADAR) { walk = null; jump = true } else if (w.done) walk = null }
         if (riding) { val c = q.crew(); if (c != null && c.driver != driverWho) { driverWho = c.driver; driver = Wire.of(driverWho)?.name ?: driver }; follow(all, boat, dt) }
         // who is carried has no boat of his own in the picture, and nobody runs into him
         val cards = Wire.others(); if (remotes.isNotEmpty()) { val s = driverSeat; remotes.removeAll { (id, _) -> id == s || cards.any { it.seat == id && it.crew.isNotEmpty() } } }
