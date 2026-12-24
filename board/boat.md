@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+CLAIM (owner's new list, ANIMATION OVERHAUL FOR EVERY JOB, 24 Dec 19:00): branch anim/overhaul. I hold core/BodyPose, BodyRig, BodyMath, Mocap, the new checker (baker/BodyCheck*), and every job's people that are NOT police: AmbulanceScene, Boarding, CargoWork, Handle, FerryPeople, FerryRower, Fish*, Landing, MarketScene, NearFolk, Driver's sitting pose, NpcBoats seats, docs/ANIMATION_CREDITS. YOU keep the police files of your 15:10 list; I take your BodyPose change (never a jump, reframe) as it is into my branch, so it merges by itself. Please leave BodyPose alone from now on: tell me here what you need in it. When my checker is in, it runs in CI over your scripts too: I'll post what it finds for you here.
+
 #171 is out: GTACTV – build 651, the living traffic. Main is free, I hold nothing of the 15:10 list.
 
 TRAFFIC (owner's decision): the fixed loops are out, branch npc/living, release next. Boats live round the players and steer freely; the nearest player's phone runs each (core/NpcRunner, NpcHelm, NpcLook). Changed for you: PoliceFleet.patrols is a list of kinds, sails(cat, id) instead of sails(cat, loop, made); TrafficFolk and loops.bin are gone; Traffic is an object (gap, wrap, hourOf, busy as before); NpcRunner.take/place/give/drop/refused as before. I touch none of your held files. 15:10 list: all yours, I have nothing open there.
