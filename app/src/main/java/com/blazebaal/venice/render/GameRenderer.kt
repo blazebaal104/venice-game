@@ -3165,10 +3165,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val c = w.of(who) ?: return null; val dr = if (c.crew.isEmpty()) who else q?.crew(c.crew)?.driver ?: who; if (dr == w.me || com.blazebaal.venice.jobs.CrewRun.riding && q?.crew(q.id)?.driver == dr) return own
         val s = everybody.firstOrNull { it.first == (w.of(dr)?.seat ?: -1) }?.second ?: return null; return launchXf.set(s[0], s[1], s[2], s[3], -s[4], s[5], 1f, 0f, launches.getOrPut(dr) { FloatArray(16) }) }
     private fun dressOf(who: Int): String? = if (who == com.blazebaal.venice.core.net.Wire.me) mineOnDuty() else com.blazebaal.venice.core.net.Wire.of(who)?.let { uniformed(net?.looks?.get(it.seat) ?: "") }
-    private fun mineOnDuty() = uniformed(Settings.character)
+    private fun mineOnDuty() = uniformed(meNow())
+    /** your character; an officer who never chose one is somebody all the same: there must be hands for the wheel and the gun */
+    private fun meNow() = Settings.character.ifEmpty { if (com.blazebaal.venice.jobs.JobBook.active == "polizia") NOBODY else "" }
+    private val NOBODY by lazy { com.blazebaal.venice.core.Presets.all.first { it.canClothes }.let { Look(it.id).encode() } }
     private fun jobLook(): String {
         com.blazebaal.venice.jobs.CrewRun.let { c -> if (c.riding) net?.looks?.get(c.driverSeat)?.takeIf { it.isNotEmpty() }?.let { return uniformed(it) } }      // whoever carries you is at the wheel
-        val base = Settings.character; val job = com.blazebaal.venice.jobs.JobBook.active ?: ""
+        val base = meNow(); val job = com.blazebaal.venice.jobs.JobBook.active ?: ""
         if (base.isEmpty() || job.isEmpty()) return base
         if (base != lookBase || job != lookJob) {
             lookBase = base; lookJob = job
@@ -3858,7 +3861,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         raidSafe("riders") { crewFrame(if (paused) 0f else dt) }          // (after the launch has its place for this frame: they stand on it)
         if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
         fishSafe("update") { fishing.update(if (paused) 0f else dt, boatFrame(), BoatGarage.active, if (fishing.on) driverHelm()?.seat else null, if (fishing.on) jobLook() else "", boat.time, boat.waveAmp, fx) }
-        val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
+        val drv = if (driverBroken || meNow().isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(jobLook())
             val lookDown = if (Controls.cameraMode == 2) helmPitch else 0.12f
@@ -3866,7 +3869,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             moored?.playerVehicle = svc?.model ?: "taxi"
             if (bigBoat) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
             try { val pm = moored?.playerModel; drv.taxi = bigBoat && pm != null && pm[15] != 0f; drv.helm = svc?.let { Helms.service(it.model) } ?: if (drv.taxi) null else driverHelm(); drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
-        } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
+        } else if (driver?.ready == true && (meNow().isEmpty() || exploded)) driver?.release()
         ambArt?.let { a -> ambSafe("people") { moored?.let { mb -> if (drv == null && svc != null) { mb.playerVehicle = svc!!.model; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp) }; a.wheel = wheelAng; a.pose(mb.playerModel, if (paused) 0f else dt, camX, camY) } } }
         Bench.sec(0)
         cargoArt?.let { a -> cargoSafe("people") { moored?.let { mb -> mb.playerVehicle = "trasporti"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); a.wheel = wheelAng; a.pose(mb.playerModel, if (paused) 0f else dt, camX, camY) } } }
