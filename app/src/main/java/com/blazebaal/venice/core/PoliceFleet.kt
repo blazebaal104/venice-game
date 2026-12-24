@@ -1,5 +1,5 @@
-// The boats of the forces of order that aren't the player's: which kinds there are (tools/procedural/police.py), where they lie tied up, which boats
-// of the city's timetable are theirs, and who stands where aboard. The boat you drive yourself is another matter (render/PoliceScene).
+// The boats of the forces of order that aren't the player's: which kinds there are (tools/procedural/police.py), where they lie tied up, which kinds
+// go about in the traffic, and who stands where aboard. The boat you drive yourself is another matter (render/PoliceScene).
 package com.blazebaal.venice.core
 
 import kotlin.math.*
@@ -29,12 +29,10 @@ object PoliceFleet {
         Berth("guardia_costiera", -1325.78f, -387.73f, -0.3610f, "Zattere"),
         Berth("carabinieri", 1889.91f, -1024.62f, -0.2206f, "Lido"))
 
-    /** the timetable's boats that are theirs: loop -> model. Each is no longer and no wider than the hull the loop was sailed with, so it passes
-     *  wherever that one did and nothing has to be made again */
-    val patrols: Map<Int, String> = mapOf(93 to "polizia_locale", 68 to "polizia_locale", 196 to "polizia_locale", 145 to "polizia", 32 to "polizia", 41 to "carabinieri", 201 to "carabinieri",
-        136 to "guardia_finanza", 189 to "polizia_rib", 22 to "polizia_moto", 110 to "polizia_moto", 71 to "polizia_tender")
-    /** the police boat that sails loop [id] instead of [made], or null */
-    fun sails(cat: BoatCatalog, id: Int, made: BoatCatalog.Variant): BoatCatalog.Variant? { val m = patrols[id] ?: return null; val v = cat.byModel(m) ?: return null; return if (v.len <= made.len + 0.01f && v.beam <= made.beam + 0.01f) v else null }
+    /** the kinds that go about in the traffic, the common ones more often */
+    val patrols: List<String> = listOf("polizia_locale", "polizia_locale", "polizia_locale", "polizia", "polizia", "carabinieri", "carabinieri", "guardia_finanza", "polizia_rib", "polizia_moto", "polizia_moto", "polizia_tender")
+    /** the police boat that is number [id] of the traffic, or null: one in thirty is theirs */
+    fun sails(cat: BoatCatalog, id: Int): BoatCatalog.Variant? = if ((id * 31 + id / 24) % 30 != 7) null else cat.byModel(patrols[(id / 24) % patrols.size])
 
     /** where they stand or sit: stand (1) or sit (0), x, y, the deck's or the seat's height, heading */
     private val CREW = mapOf(

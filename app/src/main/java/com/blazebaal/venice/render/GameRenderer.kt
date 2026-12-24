@@ -298,12 +298,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ROUTES to {},
         "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) }; SelfTest.boats = it } },
         "Le barche in giro" to {
-            // people going about their day by boat (core/Traffic: the same boats for everybody), on the moored boats' hulls
+            // people going about their day by boat (core/NpcRunner), on the moored boats' hulls
             val mb = moored
             if (mb != null && mb.catalog.variants.isNotEmpty()) {
-                val t = try { java.io.DataInputStream(ctx.assets.open(Traffic.ASSET).buffered(1 shl 16)).use { Traffic.read(it) } } catch (e: Exception) { android.util.Log.e("Venice", "traffic", e); null }
-                if (t != null) com.blazebaal.venice.online.Lobby.traffic = t.version
-                if (t != null) npcBoats = NpcRunner(t, mb.catalog).also { it.clock = trafficClock; it.start(); SelfTest.traffic = it }
+                val actv = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().use { it.readLines() } } catch (e: Exception) { emptyList() }
+                com.blazebaal.venice.online.Lobby.traffic = Traffic.VERSION
+                npcBoats = NpcRunner(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv)).also { it.clock = trafficClock; it.start(); SelfTest.traffic = it }
             }
         },
         "Metto in acqua" to {
@@ -3774,6 +3774,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val hot = if (sirenOn) null else com.blazebaal.venice.jobs.RaidRun.hot()
             nb.sirenX = if (sirenOn) boat.x else hot?.x ?: Float.NaN; nb.sirenY = if (sirenOn) boat.y else hot?.y ?: Float.NaN
             nb.eyes = if (cams != null) CityCams.eyes else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
+            nb.want = if (Settings.simple) 9 else if (Settings.quality <= Settings.PERFORMANCE) 12 else 15; nb.look = boat.heading + camYawOff; nb.hour = GameState.hourOverride.let { h -> if (h >= 0f) h else -1f }
             val on = net?.online == true; nb.myId = if (on) net!!.myId else -1
             nb.input(boat.x, boat.y, boat.heading, boat.surge, if (on) remotes.filter { it.second[9] <= 0.5f }.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
@@ -5236,7 +5237,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
         if (net != null && want != netRoom) { net?.stop(); net = null; npcBoats?.tell = null; remotes.clear(); Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
-        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName(), npcBoats?.traffic?.version ?: 0, com.blazebaal.venice.core.net.Wire.post).also { q -> npcBoats?.let { nb -> q.onTraffic = nb::hear; q.onLink = nb::relink; nb.tell = q::tellTraffic }; q.start() }; netRoom = want; oddSaid = 0 }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName(), (if (npcBoats != null) Traffic.VERSION else 0), com.blazebaal.venice.core.net.Wire.post).also { q -> npcBoats?.let { nb -> q.onTraffic = nb::hear; q.onLink = nb::relink; nb.tell = q::tellTraffic }; q.start() }; netRoom = want; oddSaid = 0 }
         val n = net ?: return
         if (n.name != wireName()) n.name = wireName()   // renamed, or a new character: the room hears it
         Online.players = if (n.online) n.names.size else 0

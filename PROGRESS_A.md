@@ -41,3 +41,9 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - `jobs/RaidRun.kt`: ARRESTA / MANDA IL COLLEGA, the launch led alongside and held, a rider's request to his driver ("board/<driver>"), the view. `render/RaidScene.kt` draws both, the cuffs on the wrists, the prisoners on the bench.
 - Tests: "raid: the arrest aboard", "raid: they change boat on foot", tools/play/raid (three real clients).
 - Not done: seen on a phone; the old solo chases (Pursuit/Custody) keep their own arrest; hands jump up to 14 m/s for a frame at a few changes of clip.
+
+## 24 Dec: the traffic lives round the players again (npc/living)
+- Out: the fixed rounds (core/Traffic loops, assets/traffic/loops.bin, baker/TrafficBake). They left the lagoon empty (nobody within 520 m 72 % of the time), turned round in the middle of the water and slid sideways.
+- In: core/NpcRunner (who is there, who runs whom), core/NpcHelm (steering: tries lanes and paces ahead), core/NpcLook (who it is, from its number). Police boats: PoliceFleet.sails, one in thirty.
+- Tests: baker/TrafficTests, tools/play/traffic (real clients). The room needs no new deploy; tools/play/room.js only forgets boats sooner.
+- Not done: seen on a phone; people fishing at anchor, boats that moor and stay.

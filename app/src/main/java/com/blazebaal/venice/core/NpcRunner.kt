@@ -1,38 +1,19 @@
-// The traffic round the player, on its own thread, 30 times a second. Where the boats are comes from core/Traffic and the
-// server's clock, the same on every phone. This is what happens when one of them has to mind somebody: a player in its way, a
-// vaporetto, a siren, the police, a boat that is itself late. The phone of the player concerned takes the boat (the room
-// lets only one have it: tools/play/room.js), decides how much it slows down and how far it moves over, and tells the others;
-// when the way is free again it lets go, and from there on every phone works out by itself how the boat makes up for the time it lost.
-// Alone (offline) it is the same, with nobody to ask or to tell.
+// The traffic: boats that live round the players, as many as the hour has, also far out in the lagoon. They come from out of sight, go
+// from one place to the next (core/NpcHelm steers them) and are gone only when they are out of everybody's sight again.
+//
+// Online every boat is run by one phone, the nearest player's: it tells the room ten times a second where the boat is, the others draw it from that.
+// When another player is nearer the boat is handed to him; when its player leaves or falls silent the room says so and the nearest one goes on with it, from
+// where everybody saw it. So nobody has the traffic for all, and it doesn't end with anybody. The room (tools/play/room.js) lets only
+// one phone have a boat; the police may take one that another phone runs. Who a boat is follows from its number (core/NpcLook).
+// Its own thread, 30 times a second; the render thread says where the player is and reads the two latest steps.
 package com.blazebaal.venice.core
 
+import java.util.Random
+import java.util.concurrent.Executors
 import kotlin.math.*
 
-/** A boat off its timetable, as it was at [stamp]; where it is at any moment after that follows. */
-class Astray(val id: Int, val mine: Boolean, val held: Boolean, val free: Boolean, val stamp: Double, val a: Float, val b: Float, val c: Float, val d: Float,
-             /** what is still seen of an older guess (seconds, metres, or x y h of a free one), fading */ val e0: Float = 0f, val e1: Float = 0f, val e2: Float = 0f) {
-    companion object {
-        const val SETTLE = 4f; const val FADE = 0.3f
-        /** seconds a boat [tau] late, going at [r] of its pace, needs to be back in its timetable */
-        fun spell(tau: Float, r: Float) = SETTLE + max(6f, 5f * abs(tau + (1f - r) * SETTLE / 2f))
-        private fun ease(x: Float) = x * x * (3f - 2f * x)
-    }
-    private fun age(now: Double) = ((now - stamp) / 1000.0).coerceAtLeast(0.0)
-    fun late(now: Double): Double { val t = age(now); val old = e0 * exp(-t / FADE)
-        if (held) return a + (1.0 - b) * (if (mine) t else min(t, 4.0)) + old
-        val r = b.toDouble(); if (t < SETTLE) return a + (1.0 - r) * (t - t * t / (2 * SETTLE)) + old
-        val t1 = a + (1.0 - r) * SETTLE / 2; val x = ((t - SETTLE) / (spell(a, b) - SETTLE)).coerceIn(0.0, 1.0); return t1 * (1.0 - x * x * (3.0 - 2.0 * x)) + old }
-    fun pace(now: Double): Float { val t = age(now).toFloat(); if (held) return b; if (t < SETTLE) return b + (1f - b) * t / SETTLE; val T = spell(a, b) - SETTLE; val x = ((t - SETTLE) / T).coerceIn(0f, 1f); return 1f + (a + (1f - b) * SETTLE / 2f) * 6f * x * (1f - x) / T }
-    fun side(now: Double): Float { val t = age(now).toFloat(); val old = e1 * exp(-t / FADE); return if (held) c + d * min(t, 0.4f) + old else c * (1f - ease((t / 7f).coerceIn(0f, 1f))) + old }
-    fun drift(now: Double): Float { val t = age(now).toFloat(); return if (held) d else if (t < 7f) -c * 6f * (t / 7f) * (1f - t / 7f) / 7f else 0f }
-    fun over(now: Double) = !held && age(now) > spell(a, b)
-    fun fx(now: Double): Float { val t = min(age(now), 1.0).toFloat(); return a + cos(c) * d * t + e0 * exp(-t / FADE) }
-    fun fy(now: Double): Float { val t = min(age(now), 1.0).toFloat(); return b + sin(c) * d * t + e1 * exp(-t / FADE) }
-    fun fh(now: Double): Float = Traffic.wrap(c + e2 * exp(-age(now).toFloat() / FADE))
-}
-
-class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
-    companion object { const val HZ = 30; const val STEP_NS = 1_000_000_000L / HZ; const val SEE = 520f; const val MIND = 170f; const val LOOK = 9f; const val HALF = 3.24f; const val BEAM = 1.32f; private const val DT = 0.6f }
+class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, private val places: List<Destinations.Place> = emptyList(), seed: Long = System.nanoTime()) {
+    companion object { const val HZ = 30; const val STEP_NS = 1_000_000_000L / HZ; const val SEE = 520f; const val HALF = 3.24f; const val BEAM = 1.32f; /** boats one phone runs at most */ const val MOST = 26; private const val GONE = -90000f }
 
     // ---- in
     /** the room's clock (ms), or offline the phone's own put right by the game's servers */ @Volatile var clock: () -> Double = { System.currentTimeMillis().toDouble() }
@@ -40,10 +21,13 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
     /** to the room (null offline) */ @Volatile var tell: ((List<TrafficNote>) -> Unit)? = null
     /** false: no boat of ours on the water (inside a building): nobody minds it */ @Volatile var here = true
     /** how far the traffic is shown, m */ @Volatile var see = SEE
+    /** boats to be seen round the player at the busiest hour */ @Volatile var want = 14
+    /** the hour of the day the traffic goes by; below 0: Venice's */ @Volatile var hour = -1f
     @Volatile var paused = false
     /** places that are looked at though nobody is there (the city's cameras): x, y, which way */ @Volatile var eyes: List<FloatArray> = emptyList()
     @Volatile var sirenX = Float.NaN; @Volatile var sirenY = Float.NaN
-    /** the police are on patrol: who goes too fast eases off when he sees them, but for one in four */ @Volatile var law = false
+    /** the police are on patrol: most keep to the limits, a good quarter doesn't */ @Volatile var law = false
+    /** which way the camera looks (rad), NaN: as the boat */ @Volatile var look = Float.NaN
     @Volatile private var px = 0f; @Volatile private var py = 0f; @Volatile private var ph = 0f; @Volatile private var pv = 0f
     /** the other players on the water: x, y, heading, vx, vy */ @Volatile private var others: List<FloatArray> = emptyList()
     @Volatile private var lastInput = 0L
@@ -51,33 +35,31 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
 
     /** the render thread, every frame: where the player is */
     fun input(x: Float, y: Float, heading: Float, speed: Float, others: List<FloatArray> = emptyList()) { px = x; py = y; ph = heading; pv = speed; this.others = others; lastInput = System.nanoTime() }
-    /** the player hit the boat nearest to (x, y), at [speed] m/s */
-    fun rammed(x: Float, y: Float, speed: Float = 3f) { asks.add { ram(x, y, speed) } }
+    /** the player hit the boat nearest to (x, y), at [speed] m/s */ fun rammed(x: Float, y: Float, speed: Float = 3f) { asks.add { ram(x, y, speed) } }
     /** what the room says */ fun hear(n: List<TrafficNote>) { heard.addAll(n) }
-    /** a new link: whatever others had is told again by the room */ fun relink() { asks.add { astray.values.removeAll { !it.mine }; for (m in held.values) m.told = 0.0 } }
+    /** a new link: what others have is told again by the room, what we have we tell */ fun relink() { asks.add { far.clear(); for (n in mine.values) n.told = 0.0 } }
     /** the police stop boat [id]: it is theirs from now on, and goes where they say (place), until give */
-    fun take(id: Int) { asks.add { val now = clock(); val l = traffic.loops.getOrNull(id); if (l != null) { val p = Traffic.Pose(); poseOf(l, now, p); hold(id, now).also { it.free = floatArrayOf(p.x, p.y, p.h, p.v) }; note(id, now) } } }
-    fun place(id: Int, x: Float, y: Float, h: Float, v: Float) { asks.add { held[id]?.free?.let { it[0] = x; it[1] = y; it[2] = h; it[3] = v } } }
-    /** they let it go, here */
-    fun give(id: Int, x: Float, y: Float, h: Float, v: Float) { asks.add { giveBack(id, x, y, h, v) } }
-    /** it is seized, or gone some other way: nobody sees it until it can turn up on its way again with no player about */
-    fun drop(id: Int) { asks.add { held[id]?.let { it.gone = true; it.left = false; it.free = floatArrayOf(-90000f, -90000f, 0f, 0f); note(id, clock()) } } }
+    fun take(id: Int) { asks.add { val now = clock(); mine[id] ?: far.remove(id)?.let { f -> f.at(now, pose); val n = NpcBoat(looks(id), pose[0], pose[1], pose[2], pose[3]); mine[id] = n }; mine[id]?.let { it.taken = true; it.told = 0.0 } } }
+    fun place(id: Int, x: Float, y: Float, h: Float, v: Float) { asks.add { mine[id]?.takeIf { it.taken }?.let { it.x = x; it.y = y; it.h = h; it.v = v } } }
+    /** they let it go, here: it sails on */
+    fun give(id: Int, x: Float, y: Float, h: Float, v: Float) { asks.add { mine[id]?.let { it.taken = false; it.x = x; it.y = y; it.h = h; it.v = v; it.yaw = 0f; it.route = null; it.next = null; it.told = 0.0; it.fails = 0 } } }
+    /** it is seized, or gone some other way */ fun drop(id: Int) { asks.add { mine[id]?.let { vanish(it) } } }
     /** a boat we wanted for the police that another patrol already has: its number, -1 none (read and put back by the caller) */ @Volatile var refused = -1
 
     // ---- out
-    private class Seen(val l: Traffic.Loop, val crew: TrafficFolk.Crew, val off: Astray?, val bare: FloatArray)
-    @Volatile private var shown: Array<Seen> = emptyArray(); @Volatile private var walls: List<FloatArray> = emptyList()
-    /** how many boats this phone has now; what a step of the worker takes (ms), for the tests */ @Volatile var minding = 0; private set
-    @Volatile var costMs = 0f; private set
+    /** one published step */
+    private class Frame(val ns: Long, val ids: IntArray, val looks: Array<NpcLook>, val at: FloatArray)
+    @Volatile private var prev: Frame? = null; @Volatile private var cur: Frame? = null; @Volatile private var walls: List<FloatArray> = emptyList()
+    /** how many boats this phone runs; how many it knows of; what a step of the worker takes (ms) */ @Volatile var minding = 0; private set; @Volatile var known = 0; private set; @Volatile var costMs = 0f; private set
 
     @Volatile private var running = false; private var thread: Thread? = null
     fun start() { if (running) return; running = true; thread = Thread({ loop() }, "npc-runner").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() } }
-    fun stop() { running = false; thread?.interrupt(); thread = null }
+    fun stop() { running = false; thread?.interrupt(); thread = null; exec.shutdownNow() }
     private fun loop() {
         while (running) {
             val now = System.nanoTime()
-            // nobody looks (a page over the game, the app in the background, a hall): what we had is let go, or the others would see it stand still
-            if (now - lastInput > 500_000_000L) { try { if (held.isNotEmpty()) { rest() } } catch (e: Throwable) { }; try { Thread.sleep(200) } catch (_: InterruptedException) { if (!running) return }; continue }
+            // nobody looks (a page over the game, the app in the background): whoever is near goes on with ours
+            if (now - lastInput > 500_000_000L) { try { if (tell != null && now - lastInput > 2_000_000_000L && mine.isNotEmpty()) { val t = clock(); for (n in mine.values.toList()) if (!n.taken) handOver(n, t); flush() } } catch (e: Throwable) { }; try { Thread.sleep(200) } catch (_: InterruptedException) { if (!running) return }; continue }
             try { if (!paused) { step(clock()); costMs += ((System.nanoTime() - now) / 1e6f - costMs) * .05f } } catch (e: Throwable) { /* never take the game down: skip this step */ }
             val sleep = STEP_NS - (System.nanoTime() - now)
             if (sleep > 0) try { Thread.sleep(sleep / 1_000_000L, (sleep % 1_000_000L).toInt()) } catch (_: InterruptedException) { if (!running) return }
@@ -85,163 +67,172 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
     }
 
     // ---------------------------------------------------------------- the worker's own
-    /** a boat this phone has */
-    private class Mine(val id: Int) { var tau = 0.0; var r = 1f; var c = 0f; var dv = 0f; var push = 0f; var at = 0.0; var wantR = 1f; var wantC = 0f; var angry = 0.0; var calm = 0f; var told = 0.0; var saidR = 9f; var saidC = 99f; var free: FloatArray? = null; var stuck = 0f; var blind = 0.0; var left = false; var gone = false; var waited = 0f; var back = 0.0 }
-    private val held = HashMap<Int, Mine>(); private val astray = HashMap<Int, Astray>(); private val folk = TrafficFolk(catalog)
-    private val near = ArrayList<Traffic.Loop>(); private var sieveT = 0.0; private var last = 0.0; private val scratch = Traffic.Pose(); private val q = Traffic.Pose(); private val out = ArrayList<TrafficNote>(); private var beat = 0
-    private val around = ArrayList<Traffic.Loop>()
+    /** a boat another phone runs, as it was last told, and where it is by now: on along its curve, what was off before fading */
+    private class Far(val look: NpcLook) {
+        var x = 0f; var y = 0f; var h = 0f; var v = 0f; var w = 0f; var stamp = 0.0; var owner = 0; var free = false; /** nobody's since */ var lost = 0.0; var ex = 0f; var ey = 0f; var eh = 0f; var since = 0.0; var kept = 0.0; /** how quickly what was off goes: slowly when it was much, so that it looks like sailing */ var soft = .3
+        fun at(now: Double, o: FloatArray) { val t = ((now - stamp) / 1000.0).coerceIn(0.0, 6.0).toFloat(); val k = min(t, 1.2f); val v1 = if (t > 1.5f) v * exp(-(t - 1.5f) * .5f) else v; val go = if (t > 1.5f) v * 1.5f + v * 2f * (1f - exp(-(t - 1.5f) * .5f)) else v * t; val mid = h + w * k * .5f
+            val f = exp(-((now - since) / 1000.0).coerceAtLeast(0.0) / soft).toFloat(); o[0] = x + cos(mid) * go + ex * f; o[1] = y + sin(mid) * go + ey * f; o[2] = Traffic.wrap(h + w * k + eh * f); o[3] = v1 }
+    }
+    private val mine = LinkedHashMap<Int, NpcBoat>(); private val far = HashMap<Int, Far>(); private val helm = NpcHelm(world); private val pose = FloatArray(4); private val rnd = Random(seed)
+    private val lookOf = object : LinkedHashMap<Int, NpcLook>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, NpcLook>?) = size > 220 }
+    private fun looks(id: Int) = lookOf.getOrPut(id) { NpcLook.make(catalog, id) }
+    private val out = ArrayList<TrafficNote>(); private var last = 0.0; private var popT = 0f; private var solidT = 0f; private var warm = 0f; private var wx = Float.NaN; private var wy = 0f; private var born = 0
+    private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "npc-ways").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }; private val planner = RoutePlanner(world); private val pending = java.util.concurrent.atomic.AtomicInteger()
+    /** the ways are looked for at once, not on their own thread (the tests, which have a clock of their own) */ var atOnce = false
 
-    private fun poseOf(l: Traffic.Loop, now: Double, p: Traffic.Pose) { val o = astray[l.id]; if (o != null && o.free) { traffic.pose(l, now, 0.0, 0f, p); p.x = o.fx(now); p.y = o.fy(now); p.h = o.fh(now); p.v = o.d; p.active = true; p.tied = false } else traffic.pose(l, now, o?.late(now) ?: 0.0, o?.side(now) ?: 0f, p) }
-    private fun hull(l: Traffic.Loop) = catalog.variants[l.variant]
-    private fun hold(id: Int, now: Double) = held.getOrPut(id) { Mine(id).also { m -> astray[id]?.let { m.tau = it.late(now); m.r = it.pace(now); m.c = it.side(now); m.dv = it.drift(now) }; m.at = now; m.wantR = m.r } }
-    private fun snap(m: Mine): Astray { val f = m.free; return if (f != null) Astray(m.id, true, true, true, m.at, f[0], f[1], f[2], f[3]) else Astray(m.id, true, true, false, m.at, m.tau.toFloat(), m.r, m.c, m.dv + m.push) }
-    private fun note(id: Int, now: Double) { val m = held[id] ?: return; val s = snap(m); astray[id] = s; m.told = now; m.saidR = m.r; m.saidC = m.c; out.add(TrafficNote(id, if (s.free) TrafficNote.FREE else TrafficNote.HOLD, m.at, s.a, s.b, s.c, s.d)) }
-    private fun letGo(m: Mine, now: Double) { val s = if (m.free != null) Astray(m.id, false, false, false, now, 0f, 1f, 0f, 0f) else Astray(m.id, false, false, false, m.at, m.tau.toFloat(), m.r, m.c, 0f); held.remove(m.id); astray[m.id] = s; out.add(TrafficNote(m.id, TrafficNote.BACK, s.stamp, s.a, s.b, s.c, 0f)) }
-    private fun rest() { val now = clock(); for (m in held.values.toList()) letGo(m, now); flush() }
-    private fun flush() { if (out.isEmpty()) return; val l = ArrayList(out); out.clear(); if (myId >= 0) tell?.invoke(l) }
+    private fun flush() { if (out.isEmpty()) return; val l = ArrayList(out); out.clear(); tell?.invoke(l) }
+    private fun note(n: NpcBoat, now: Double) { n.told = now; out.add(TrafficNote(n.id, if (n.taken) TrafficNote.FREE else TrafficNote.HOLD, now, n.x, n.y, n.h, n.v)) }
+    private fun bye(id: Int, now: Double) { out.add(TrafficNote(id, TrafficNote.BACK, now, 0f, 1f, 0f, 0f)) }
+    /** it goes on with whoever is nearest */
+    private fun handOver(n: NpcBoat, now: Double) { if (tell != null) { note(n, now); bye(n.id, now) }; mine.remove(n.id); far[n.id] = Far(n.look).also { it.x = n.x; it.y = n.y; it.h = n.h; it.v = n.v; it.w = n.yaw; it.stamp = now; it.since = now; it.lost = now; it.kept = now + 45_000 } }
+    /** it isn't there any more, for nobody */
+    private fun vanish(n: NpcBoat) { val now = clock(); if (tell != null) { out.add(TrafficNote(n.id, TrafficNote.HOLD, now, GONE, GONE, 0f, 0f)); bye(n.id, now) }; mine.remove(n.id) }
 
     private fun ram(x: Float, y: Float, speed: Float) {
-        val now = clock(); var best: Traffic.Loop? = null; var bd = 1e9f; for (l in near) { poseOf(l, now, scratch); val d = hypot(scratch.x - x, scratch.y - y) - hull(l).len / 2; if (d < bd) { bd = d; best = l } }
-        val l = best ?: return; if (bd > 6f) return; poseOf(l, now, scratch)
-        // away from the one who hit it: to its right if he came from its left
-        val s = sin(scratch.h) * (scratch.x - x) - cos(scratch.h) * (scratch.y - y); val k = (if (s >= 0f) 1f else -1f) * min(1.8f, .25f + speed * .16f)
-        val o = astray[l.id]; if (o != null && o.held && !o.mine) { out.add(TrafficNote(l.id, TrafficNote.HIT, now, 0f, 0f, k, 0f)); return }
-        struck(hold(l.id, now), k, now)
+        val now = clock(); var best = -1; var bd = 6f; for (n in mine.values) { val d = hypot(n.x - x, n.y - y) - n.look.halfLen; if (!n.taken && d < bd) { bd = d; best = n.id } }; for ((id, f) in far) { f.at(now, pose); val d = hypot(pose[0] - x, pose[1] - y) - f.look.halfLen; if (d < bd) { bd = d; best = id } }
+        if (best < 0) return; val n = mine[best]; if (n != null) struck(n) else out.add(TrafficNote(best, TrafficNote.HIT, now, 0f, 0f, speed, 0f))
     }
-    private fun struck(m: Mine, k: Float, now: Double) { if (m.free != null) return; if (now > m.angry - 5000) m.push = k; m.angry = now + 6000; m.r = min(m.r, .3f); m.calm = 0f; note(m.id, now) }
+    private fun struck(n: NpcBoat) { if (n.taken) return; n.angry = 5f; n.v *= .3f }
 
-    private fun giveBack(id: Int, x: Float, y: Float, h: Float, v: Float) {
-        val m = held[id] ?: return; val now = clock(); val l = traffic.loops[id]
-        // where on its way is that? if it is near, and not hours ahead or behind, it simply goes on from there
-        val p = Traffic.Pose(); val s = now / 1000.0 - l.phase; val c = s - floor(s / l.period) * l.period; val g = traffic.plan(l, floor(s / l.period).toLong()).lastOrNull { l.go[it][1] <= c }; val k = l.trips[if (g == null) 0 else l.go[g][0].toInt()]; val left = c - (if (g == null) 0f else l.go[g][1])
-        var bt = 0f; var bd = 1e9f; for (i in k.t.indices) { val d = hypot(k.x[i] - x, k.y[i] - y); if (d < bd) { bd = d; bt = k.t[i] } }
-        var u = bt; for (e in -40..40) { val w = (bt + e * .25f).coerceIn(.05f, k.t.last() - .05f); traffic.along(k, w, 0f, p); val d = hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; u = w } }; traffic.along(k, u, 0f, p); val side = sin(p.h) * (x - p.x) - cos(p.h) * (y - p.y); val b = hull(l).beam / 2
-        val tau = if (g == null) 1e6 else left - u
-        m.at = now
-        if (bd < 14f && abs(tau) < 150 && abs(Traffic.wrap(h - p.h)) < 1.2f && side > -p.left + b && side < p.right - b) { m.free = null; m.tau = tau; m.c = side; m.dv = 0f; m.r = (v / max(p.v, 1f)).coerceIn(0f, 1f); m.wantR = 1f; m.wantC = 0f; m.calm = 0f }
-        else { m.free = floatArrayOf(x, y, h, 0f); m.left = true }                   // too far off: it stays where it is till nobody sees it
-        note(id, now)
-    }
-
-    /** one step of the worker (public for the tests, which have a clock of their own) */
+    /** one step of the worker (public for the tests) */
     fun step(now: Double) {
         while (true) (asks.poll() ?: break)()
-        while (true) { val n = heard.poll() ?: break; take(n, now) }
-        val dt = ((now - last) / 1000.0).coerceIn(0.0, 0.1).toFloat(); if (abs(now - last) > 3000 && last != 0.0) { held.clear(); astray.values.removeAll { it.mine } }; last = now; beat++
-        if (now - sieveT > 250 || now < sieveT) { sieveT = now; around.clear(); traffic.around(px, py, see + 60f, around); for (e in eyes) traffic.around(e[0], e[1], 260f, around)
-            val was = near.toHashSet(); near.clear(); val done = HashSet<Int>()
-            for (l in around) { if (!done.add(l.id)) continue; poseOf(l, now, scratch); val d = hypot(scratch.x - px, scratch.y - py); if (d < see + (if (l in was) 40f else 0f) || eyes.any { hypot(scratch.x - it[0], scratch.y - it[1]) < 240f } || l.id in held) near.add(l) }
-            for (o in astray.values) if (o.free && !done.contains(o.id) && hypot(o.a - px, o.b - py) < see) near.add(traffic.loops[o.id])
-            astray.values.removeAll { it.over(now) } }
-        for ((i, l) in near.withIndex()) { val m = held[l.id]; if (m != null || (beat + i) % 4 == 0) mind(l, m, now) }
-        for (m in held.values.toList()) advance(m, dt, now)
-        flush(); minding = held.size
-        val w = ArrayList<FloatArray>(); shown = Array(near.size) { i -> val l = near[i]; val o = astray[l.id]; if (o == null) { traffic.pose(l, now, 0.0, 0f, scratch) } else poseOf(l, now, scratch); val v = hull(l)
-            if (abs(scratch.x - px) < 150f && abs(scratch.y - py) < 150f && !(o != null && o.free && o.mine && held[l.id]?.left != true)) w.add(floatArrayOf(scratch.x, scratch.y, scratch.h, v.len / 2 * .94f, v.beam / 2, v.hitKind.toFloat()))
-            val c = folk.of(traffic, l, scratch.round); Seen(l, c, if (o != null && o.free && o.mine && held[l.id]?.left != true) HIDDEN else o, floatArrayOf(0f, 0f, 0f, c.variant.id.toFloat(), 0f, 0f)) }
-        walls = w
+        while (true) hearOne(heard.poll() ?: break, now)
+        val gap = now - last; val dt = (gap / 1000.0).coerceIn(0.0, .1).toFloat(); last = now
+        val x = px; val y = py; val all = others
+        // somewhere else all of a sudden (a new start, a trip in the dark): the water there fills up at once
+        if (wx.isNaN() || hypot(x - wx, y - wy) > 250f) warm = 7f; wx = x; wy = y; warm = max(0f, warm - dt)
+        solidT -= dt; if (solidT <= 0f || warm > 6.9f) { solidT = .6f; solids(x, y) }
+        // everything that moves, for whoever has to mind it
+        val things = ArrayList<NpcOther>(mine.size + far.size + 16); if (here) things.add(NpcOther(x, y, ph, pv, HALF, BEAM, -1)); for (o in all) things.add(NpcOther(o[0], o[1], o[2], o[3] * cos(o[2]) + o[4] * sin(o[2]), HALF, BEAM, -2))
+        for (b in Obstacles.boats) if (abs(b[0] - x) < 900f && abs(b[1] - y) < 900f) things.add(NpcOther(b[0], b[1], b[2], if (b.size > 5) b[5] else 0f, b[3], b[4], -3))
+        for ((id, f) in far) { f.at(now, pose); things.add(NpcOther(pose[0], pose[1], pose[2], pose[3], f.look.halfLen, f.look.halfBeam, id)) }
+        for (n in mine.values) things.add(NpcOther(n.x, n.y, n.h, n.v, n.look.halfLen, n.look.halfBeam, n.id))
+        helm.law = law; helm.sirenX = sirenX; helm.sirenY = sirenY; val near = ArrayList<NpcOther>()
+        for (n in mine.values) { if (n.taken) continue; near.clear(); for (o in things) if (abs(o.x - n.x) < 130f && abs(o.y - n.y) < 130f) near.add(o); helm.step(n, dt, near); for (o in near) if (o.who == n.id) { o.x = n.x; o.y = n.y; o.h = n.h; o.v = n.v } }
+        popT -= dt; if (popT <= 0f) { popT = if (warm > 0f) .1f else .25f; people(now, x, y, all) }
+        if (tell != null) for (n in mine.values) { val every = if (n.taken) 110.0 else { val d = all.minOfOrNull { hypot(it[0] - n.x, it[1] - n.y) } ?: 1e9f; if (d < 330f) 95.0 else if (d < 900f) 190.0 else 700.0 }; if (now - n.told >= every) note(n, now) }
+        flush(); publish(now, x, y); minding = mine.size; known = mine.size + far.size
     }
-    private val HIDDEN = Astray(-1, true, true, true, 0.0, 0f, 0f, 0f, 0f)
 
-    private fun take(n: TrafficNote, now: Double) {
-        if (n.id !in traffic.loops.indices) return; val m = held[n.id]
-        if (n.op == TrafficNote.HIT) { m?.let { struck(it, n.c, now) }; return }
+    private fun hearOne(n: TrafficNote, now: Double) {
+        val m = mine[n.id]
+        if (n.op == TrafficNote.HIT) { m?.let { struck(it) }; return }
         if (n.owner == myId && myId >= 0) return
-        if (n.owner == 0 && m != null && m.at > n.stamp) return                        // an old farewell, and we have it again
-        if (m != null) { if (m.free != null && n.op == TrafficNote.FREE) refused = n.id; held.remove(n.id) }
-        val old = astray[n.id]; var s = Astray(n.id, false, n.op != TrafficNote.BACK, n.op == TrafficNote.FREE, n.stamp, n.a, n.b, n.c, n.d)
-        // from where it is seen now into where it is, without a jump: what it is off by fades
-        val g = (exp(((now - n.stamp) / 1000.0).coerceIn(0.0, 1.0) / Astray.FADE)).toFloat()
-        if (s.free) { if (old != null && old.free) { val ex = old.fx(now) - s.fx(now); val ey = old.fy(now) - s.fy(now); if (hypot(ex, ey) < 20f) s = Astray(n.id, false, true, true, n.stamp, n.a, n.b, n.c, n.d, ex * g, ey * g, Traffic.wrap(old.fh(now) - s.fh(now)) * g) } }
-        else if (old == null || !old.free) { val et = (old?.late(now) ?: 0.0) - s.late(now); val es = (old?.side(now) ?: 0f) - s.side(now); if (abs(et) < 4) s = Astray(n.id, false, s.held, false, n.stamp, n.a, n.b, n.c, n.d, et.toFloat() * g, es * g) }
-        astray[n.id] = s
+        if (n.owner == 0) { far[n.id]?.let { if (it.lost == 0.0) { it.lost = now; it.owner = 0; it.free = false } }; return }          // nobody's now: people() sees to it
+        if (n.a < GONE + 1000f) { far.remove(n.id); mine.remove(n.id); return }
+        // somebody else has it (the room says who)
+        if (m != null) { if (m.taken) { if (n.op == TrafficNote.FREE) refused = n.id else return }; mine.remove(n.id) }
+        var f = far[n.id]; if (f != null && n.stamp <= f.stamp && f.owner == n.owner) return
+        // from where it is seen now into where it is, without a jump: what it is off by goes little by little, quickly when it is little
+        val seen = m != null || f != null; if (m != null) { pose[0] = m.x; pose[1] = m.y; pose[2] = m.h } else f?.at(now, pose); val sx = pose[0]; val sy = pose[1]; val sh = pose[2]; val h0 = f?.h ?: m?.h ?: n.c; val t0 = f?.stamp ?: now
+        if (f == null) { f = Far(looks(n.id)); far[n.id] = f }; val dt = ((n.stamp - t0) / 1000.0).toFloat(); f.w = if (dt in .04f..1.2f) (Traffic.wrap(n.c - h0) / dt).coerceIn(-.6f, .6f) else 0f
+        f.x = n.a; f.y = n.b; f.h = n.c; f.v = n.d; f.stamp = n.stamp; f.owner = n.owner; f.free = n.op == TrafficNote.FREE; f.lost = 0.0; f.ex = 0f; f.ey = 0f; f.eh = 0f; f.since = now
+        if (seen) { f.at(now, pose); val ex = sx - pose[0]; val ey = sy - pose[1]; val e = hypot(ex, ey); if (e < 45f) { f.ex = ex; f.ey = ey; f.eh = Traffic.wrap(sh - pose[2]); f.soft = (.3 + e * .2).coerceAtMost(4.0) } }
     }
 
-    // ---------------------------------------------------------------- minding the others
-    /** something in the way: x, y, heading, half length, half beam, vx, vy; a player's index (-1 this one, 0.. the others) or a boat (100: a vaporetto, 200: one of the traffic) */
-    private class Thing(val x: Float, val y: Float, val h: Float, val l: Float, val b: Float, val vx: Float, val vy: Float, val who: Int)
-    private val things = ArrayList<Thing>(); private val N = (LOOK / DT).toInt() + 1
-    private val paths = Array(3) { FloatArray(N * 6) }; private val RATES = floatArrayOf(1f, .5f, .2f); private val SIDES = floatArrayOf(0f, 1.2f, -1.2f, 2.4f, -2.4f, 3.6f, -3.6f, 5f, -5f, 7f, -7f, 9f, -9f)
-
-    private fun mind(l: Traffic.Loop, m: Mine?, now: Double) {
-        val o = astray[l.id]; if (o != null && (o.free || o.held && !o.mine)) return
-        poseOf(l, now, scratch); val x = scratch.x; val y = scratch.y; val me = hypot(x - px, y - py); if (m == null && me > MIND && eyes.isEmpty()) return
-        if (scratch.tied && m == null) return
-        val v = hull(l); val hl = v.len / 2; val hb = v.beam / 2; val reach = 40f + scratch.v * LOOK; things.clear()
-        if (here) things.add(Thing(px, py, ph, HALF, BEAM, cos(ph) * pv, sin(ph) * pv, -1)); var nearest = true
-        for ((i, s) in others.withIndex()) { val d = hypot(s[0] - x, s[1] - y); if (d < me) nearest = false; if (d < reach + 60f) things.add(Thing(s[0], s[1], s[2], HALF, BEAM, s[3], s[4], i)) }
-        if (nearest || m != null) {
-            for (b in Obstacles.boats) if (abs(b[0] - x) < reach + 30f && abs(b[1] - y) < reach + 30f) { val s = if (b.size > 5) b[5] else 0f; things.add(Thing(b[0], b[1], b[2], b[3], b[4], cos(b[2]) * s, sin(b[2]) * s, 100)) }
-            // (one that is late meets boats it never would have: whoever still keeps to its timetable makes way, and the late one minds the rest)
-            for (a in astray.values) if (a.id != l.id) { val k = traffic.loops[a.id]; if (x < k.minX - 90f || x > k.maxX + 90f || y < k.minY - 90f || y > k.maxY + 90f) if (!a.free) continue; if (!a.held && abs(a.late(now)) < .6 && abs(a.side(now)) < .4f) continue; poseOf(k, now, q); if (abs(q.x - x) > reach + 20f || abs(q.y - y) > reach + 20f) continue; if (m != null && now < m.blind) continue; val w = hull(k); val s = if (a.free) a.d else q.v * a.pace(now); things.add(Thing(q.x, q.y, q.h, w.len / 2, w.beam / 2, cos(q.h) * s, sin(q.h) * s, 200)) }
-        }
-        val siren = !sirenX.isNaN() && hypot(sirenX - x, sirenY - y) < 80f; val seen = law && l.speeder && me < 55f && l.id % 4 != 0
-        if (things.isEmpty() && !siren && !seen && m == null) return
-        val tau = m?.tau ?: o?.late(now) ?: 0.0; val c0 = m?.c ?: o?.side(now) ?: 0f; val r0 = m?.wantR ?: 1f; val w0 = m?.wantC ?: 0f
-        // where it will be, at three paces, and how far it could move over there
-        var lf = 25f; var rt = 25f
-        for ((k, r) in RATES.withIndex()) { val p = paths[k]; for (i in 0 until N) { val f = i * DT; traffic.pose(l, now + f * 1000.0, tau + (1f - r) * f, 0f, q); val b = i * 6; p[b] = q.x; p[b + 1] = q.y; p[b + 2] = q.h; p[b + 3] = q.v * r; if (k == 0 && i < 8) { lf = min(lf, q.left); rt = min(rt, q.right) } } }
-        val most = max(0f, rt - hb - .5f); val least = -max(0f, lf - hb - .5f)
-        /** the first moment (s) it comes too close to something at pace [k], moving over to [side]; LOOK+1: never */
-        fun clash(k: Int, side: Float): Float { val p = paths[k]; val go = if (side > c0) 1f else -1f
-            for (i in 0 until N) { val f = i * DT; val s = if (abs(side - c0) < 1.2f * f) side else c0 + go * 1.2f * f; val b = i * 6; val h = p[b + 2]; val x1 = p[b] + sin(h) * s; val y1 = p[b + 1] - cos(h) * s
-                for (t in things) { val ox = t.x + t.vx * f; val oy = t.y + t.vy * f; val close = t.l + hl + 4f; val dx = ox - x1; val dy = oy - y1; if (dx * dx + dy * dy > close * close) continue; val want = (if (t.who < 100) 1.3f else .7f) + .05f * min(p[b + 3] + hypot(t.vx, t.vy), 14f); if (Traffic.gap(x1, y1, h, hl, hb, ox, oy, t.h, t.l, t.b) < want) return f } }
-            return LOOK + 1f }
-        var bestR = 1f; var bestC = 0f; var best = 1e9f; var first = LOOK + 1f; val turn = if (m != null && now < m.angry) 0f else 1f
-        for ((k, r) in RATES.withIndex()) for (s in 0..SIDES.size) { val side = if (s < SIDES.size) SIDES[s] else c0; if (side > most + .01f || side < least - .01f) { if (s < SIDES.size) continue }; var cost = (1f - r) * 7f + abs(side) * .55f + (if (side < -.1f) .7f else 0f) + abs(side - w0) * .3f + abs(r - r0) * .8f; if (siren) cost += (if (r > .3f) 9f else 0f) + abs(side - min(2.4f, most)) * .4f; if (seen && r > .7f) cost += 6f
-            if (cost >= best) continue; val t = clash(k, side); if (k == 0 && s == 0) first = t; if (t <= LOOK) cost += 5f + (LOOK - t) * 2.2f; if (cost < best) { best = cost; bestR = r; bestC = side } }
-        // or it waits for whoever is there to pass
-        val wait = 8.5f + abs(r0) * .8f; if (wait < best || turn == 0f) { bestR = 0f; bestC = c0 }
-        if (m == null) {
-            if (first > 6.5f && !siren && !seen) return; if (bestR == 1f && abs(bestC) < .1f) return
-            // whose is it? of the player it has to mind; anything else, of the one who is nearest
-            if (!siren && !seen && !nearest) { val all = ArrayList(things); things.clear(); if (here) all.firstOrNull { it.who == -1 }?.let { things.add(it) }; if (clash(0, 0f) > 6.5f) return }
-            val n = hold(l.id, now); n.wantR = bestR; n.wantC = bestC; note(l.id, now); return
-        }
-        // nose to nose with somebody who doesn't move: a few metres astern, over to where there is more room, and round him
-        if (now < m.back) { m.wantR = -.55f; m.wantC = (if (most >= -least) min(most, 7f) else max(least, -7f)); return }
-        m.waited = if (bestR == 0f && now > m.angry && m.r < .05f && max(most, -least) > 2.5f) m.waited + 1f / HZ else 0f; if (m.waited > 2.2f) { m.waited = 0f; m.back = now + 5500; return }
-        m.wantR = bestR; m.wantC = bestC
+    /** who is there, who comes, who goes, who runs whom */
+    private fun people(now: Double, x: Float, y: Float, all: List<FloatArray>) {
+        val s = see
+        // ---- ours that somebody else is much nearer to go to him; far from everybody they go for good
+        for (n in mine.values.toList()) { if (n.taken) continue; val d = hypot(n.x - x, n.y - y); val o = all.minOfOrNull { hypot(it[0] - n.x, it[1] - n.y) } ?: 1e9f; val e = eyes.minOfOrNull { hypot(it[0] - n.x, it[1] - n.y) } ?: 1e9f
+            if (tell != null && now > n.mine && o < d * .6f && d > 130f && e > 300f) { handOver(n, now); continue }
+            val unseen = d > s + 60f && o > SEE + 60f && e > 320f
+            if (unseen && (d > s + 330f && o > SEE + 330f || n.jams > 1 || n.fails > 3 || d > s + 170f && o > SEE + 170f && away(n, x, y) || n.route == null && !n.planning && n.age > 4f)) { vanish(n); continue }
+            if (!n.planning && (n.route == null || n.ends && n.next == null || n.jams > 2) && now > n.askT) onward(n, now, x, y) }
+        // ---- nobody's: the nearest player goes on with it, or after a moment whoever sees it
+        for ((id, f) in far.entries.toList()) { f.at(now, pose); val d = hypot(pose[0] - x, pose[1] - y)
+            if (f.lost > 0.0) { val first = all.none { hypot(it[0] - pose[0], it[1] - pose[1]) < d }; val since = now - f.lost
+                if ((if (first) since > 60 && now > f.kept - 44_000 else since > 1600 + 400 * (id % 4)) && d < s + 330f && mine.size < MOST + 8) { far.remove(id); val n = NpcBoat(f.look, pose[0], pose[1], pose[2], pose[3]); n.yaw = f.w; n.mine = now + (if (f.kept > now) 30_000 else 4000); mine[id] = n; if (tell != null) note(n, now) }
+                else if (since > 9000) far.remove(id) }
+            else if (now - f.stamp > 9000) far.remove(id) }
+        // ---- new ones
+        if (mine.size >= MOST || pending.get() >= (if (warm > 0f) 3 else 2)) return
+        val hr = if (hour >= 0f) hour else Traffic.hourOf(now.toLong()); val goal = want * Traffic.busy(hr)
+        var have = 0f; fun count(bx: Float, by: Float, bh: Float) { val dx = x - bx; val dy = y - by; val d = hypot(dx, dy); if (d > s + 260f) return; val to = cos(atan2(dy, dx) - bh) > .35f; have += if (d < 300f) 1f else if (to) (if (d < s) 1f else .7f) else if (d < s) .45f else 0f }
+        for (n in mine.values) count(n.x, n.y, n.h); for (f in far.values) { f.at(now, pose); count(pose[0], pose[1], pose[2]) }
+        // (several players together: not all of them at once)
+        val share = 1 + all.count { hypot(it[0] - x, it[1] - y) < 350f }
+        if (have < goal && (share == 1 || rnd.nextInt(share) == 0)) { spawn(now, x, y, all, hr, null); return }
+        if (eyes.isNotEmpty()) { val e = eyes.minByOrNull { q -> mine.values.count { hypot(it.x - q[0], it.y - q[1]) < 300f } + far.values.count { hypot(it.x - q[0], it.y - q[1]) < 300f } }!!; if (mine.values.count { hypot(it.x - e[0], it.y - e[1]) < 300f } + far.values.count { hypot(it.x - e[0], it.y - e[1]) < 300f } < 3) spawn(now, x, y, all, hr, e) }
     }
+    private fun away(n: NpcBoat, x: Float, y: Float) = cos(atan2(y - n.y, x - n.x) - n.h) < .2f
 
-    private fun advance(m: Mine, dt: Float, now: Double) {
-        val l = traffic.loops[m.id]; val f = m.free
-        if (f != null) { m.at = now; if (now - m.told > (if (m.gone || m.left) 900 else 120)) note(m.id, now) else astray[m.id] = snap(m)
-            if (m.gone) { traffic.pose(l, now, 0.0, 0f, q); if (hypot(q.x - px, q.y - py) > 420f && others.none { hypot(q.x - it[0], q.y - it[1]) < 420f }) letGo(m, now); return }
-            if (m.left && hypot(f[0] - px, f[1] - py) > 380f && others.none { hypot(f[0] - it[0], f[1] - it[1]) < 380f }) letGo(m, now); return }
-        val v = hull(l); val hl = v.len / 2; val hb = v.beam / 2; traffic.pose(l, now, m.tau, m.c, scratch); val sp = max(scratch.v, .1f); val x = scratch.x; val y = scratch.y; val h = scratch.h
-        val r = m.r + (m.wantR - m.r).coerceIn(-2.4f * dt / max(sp, 1.2f), .8f * dt / max(sp, 1.2f)); val most = max(0f, scratch.right - hb - .35f + max(0f, m.c)); val least = -max(0f, scratch.left - hb - .35f + max(0f, -m.c))
-        val go = ((m.wantC - m.c) * 1.3f).coerceIn(-1.2f, 1.2f) * min(1f, sp * abs(r) / 1.4f); m.dv += (go - m.dv).coerceIn(-1.6f * dt, 1.6f * dt); m.push *= exp(-dt * 2.2f); if (abs(m.push) < .02f) m.push = 0f
-        val c = (m.c + (m.dv + m.push) * dt).coerceIn(min(least, m.c), max(most, m.c)); val tau = m.tau + (1.0 - r) * dt
-        // never a step that brings its hull onto a player's, a vaporetto's or another late boat's
-        traffic.pose(l, now + dt * 1000.0, tau, c, q); var stop = false
-        fun near(ox: Float, oy: Float, oh: Float, ol: Float, ob: Float, keep: Float) { if (abs(ox - x) > 40f || abs(oy - y) > 40f) return; val b = Traffic.gap(q.x, q.y, q.h, hl, hb, ox, oy, oh, ol, ob); if (b < keep && b < Traffic.gap(x, y, h, hl, hb, ox, oy, oh, ol, ob) - 1e-4f) stop = true }
-        if (here) near(px, py, ph, HALF, BEAM, 1.1f); for (o in others) near(o[0], o[1], o[2], HALF, BEAM, 1.1f); for (o in Obstacles.boats) near(o[0], o[1], o[2], o[3], o[4], .7f)
-        if (now > m.blind) for (a in astray.values) if (a.id != m.id && (a.held || abs(a.late(now)) > .6)) { val k = traffic.loops[a.id]; if (!a.free && (x < k.minX - 30f || x > k.maxX + 30f || y < k.minY - 30f || y > k.maxY + 30f)) continue; val b = hull(k); val s = Traffic.Pose(); poseOf(k, now, s); near(s.x, s.y, s.h, b.len / 2, b.beam / 2, .35f) }
-        // (two late ones nose to nose in a rio would stand there for ever: after a while they squeeze by)
-        if ((stop || m.wantR == 0f) && now > m.angry && things.none { it.who < 100 && hypot(it.x - x, it.y - y) < hl + 12f }) { m.stuck += dt; if (m.stuck > 9f) { m.stuck = 0f; m.blind = now + 12_000 } } else m.stuck = max(0f, m.stuck - dt)
-        if (stop) { m.r = 0f; m.dv = 0f; m.tau += dt } else { m.r = r; m.tau = tau; m.c = c }
-        m.at = now + (if (stop) 0.0 else 0.0); astray[m.id] = snap(m)
-        m.calm = if (m.wantR == 1f && m.r > .97f && abs(m.wantC) < .05f && abs(m.c) < 2.5f && m.push == 0f && now > m.angry) m.calm + dt else 0f
-        val far = hypot(x - px, y - py)
-        if (m.calm > .8f || far > 260f && eyes.isEmpty()) { letGo(m, now); return }
-        val since = now - m.told; if (since > 900 || since > 110 && (abs(m.r - m.saidR) > .03f || abs(m.c - m.saidC) > .08f)) note(m.id, now)
+    /** is (bx, by) out of sight of somebody at (x, y): too far, or with a good piece of the city between */
+    private fun hidden(bx: Float, by: Float, x: Float, y: Float, s: Float): Boolean {
+        val d = hypot(bx - x, by - y); if (d > s + 45f) return true; if (d < 130f) return false
+        var land = 0f; val n = (d / 5f).toInt(); for (i in 1 until n) { val k = i.toFloat() / n; if (world.solid(x + (bx - x) * k, y + (by - y) * k) > .6f) land += 5f }; return land > 32f
+    }
+    private fun spawn(now: Double, x: Float, y: Float, all: List<FloatArray>, hr: Float, eye: FloatArray?) {
+        val s = see; val cx = eye?.get(0) ?: x; val cy = eye?.get(1) ?: y; val soon = warm > 0f && eye == null; val eyeH = if (look.isNaN()) ph else look
+        for (go in 0 until 40) {
+            // faster ahead of whoever goes fast, or he would outrun them all
+            val a = if (eye == null && abs(pv) > 4f && rnd.nextInt(4) != 0) ph + (rnd.nextFloat() - .5f) * 2.4f else rnd.nextFloat() * 6.2832f
+            val d = if (eye != null) 40f + rnd.nextFloat() * 260f else if (soon) 70f + rnd.nextFloat() * (s * .8f) else 140f + rnd.nextFloat() * (s + 20f); val bx = cx + cos(a) * d; val by = cy + sin(a) * d
+            if (soon) { val q = abs(Traffic.wrap(atan2(by - y, bx - x) - eyeH)); if (hypot(bx - x, by - y) < (if (q < 1f && warm < 5f) 200f else 60f)) continue } else if (!hidden(bx, by, x, y, s)) continue
+            if (all.any { !hidden(bx, by, it[0], it[1], SEE) }) continue; if (eye != null && d < 210f && cos(atan2(by - cy, bx - cx) - eye[2]) > .5f) continue
+            if (!helm.roomy(bx, by, 6f) || helm.near(bx, by, 6f)) continue
+            if (mine.values.any { hypot(it.x - bx, it.y - by) < 28f } || far.values.any { hypot(it.x - bx, it.y - by) < 28f }) continue
+            // to somewhere beyond the player: it comes by, now nearer now further
+            val by0 = atan2(cy - by, cx - bx); var q: FloatArray? = null; for (k in 0 until 14) { val o = (rnd.nextFloat() - .5f) * 2f * min(1f, 190f / max(d, 60f)); val l = d * .6f + 160f + rnd.nextFloat() * 520f; val tx = bx + cos(by0 + o) * l; val ty = by + sin(by0 + o) * l; if (helm.roomy(tx, ty, 5f)) { q = floatArrayOf(tx, ty); break } }
+            val to = q ?: continue; val wide = helm.roomy(bx, by, 45f); val lk = pickLook(hr.toInt(), wide, helm.roomy(bx, by, 11f), d) ?: continue
+            val n = NpcBoat(lk, bx, by, 0f, 0f); pending.incrementAndGet(); val still = { warm > 0f && eye == null || hidden(bx, by, px, py, see) && others.none { !hidden(bx, by, it[0], it[1], SEE) } }
+            val job = Runnable { try { val r = way(lk, bx, by, to[0], to[1]); if (r != null && still()) asks.add { val h = atan2(r[3] - r[1], r[2] - r[0]); if (mine.size < MOST && mine.values.none { hypot(it.x - bx, it.y - by) < 16f }) { n.route = r; n.h = h; n.v = lk.speed(if (wide) 120f else 40f) * .7f; n.px = bx; n.py = by; mine[n.id] = n; born++ } } } catch (e: Throwable) { } finally { pending.decrementAndGet() } }
+            if (atOnce) job.run() else exec.execute(job); return
+        }
+    }
+    /** somebody of this hour, on a boat for this water, rather not one more of what is there already */
+    private fun pickLook(hr: Int, wide: Boolean, middling: Boolean, d: Float): NpcLook? {
+        val kinds = HashMap<String, Int>(); for (n in mine.values) kinds.merge(n.look.variant.base, 1, Int::plus); for (f in far.values) kinds.merge(f.look.variant.base, 1, Int::plus)
+        val l = ArrayList<Pair<NpcLook, Float>>(); for (k in 0 until 10) { val id = 24 * (1 + rnd.nextInt(NpcLook.MOST / 24 - 1)) + Math.floorMod(hr, 24); if (id in mine || id in far) continue; val q = looks(id); val len = q.variant.len; if (!wide && !middling && len > 8f) continue; if (wide && (q.variant.base == "gondola" || q.rowing)) continue
+            l.add(q to .45f.pow(kinds[q.variant.base] ?: 0) * (if (wide && warm <= 0f) .3f + q.speed(200f) / 9f else 1f) * (if (PoliceFleet.isPolice(q.variant.model) && mine.values.any { PoliceFleet.isPolice(it.look.variant.model) }) 0f else 1f)) }
+        var r = rnd.nextFloat() * l.sumOf { it.second.toDouble() }.toFloat(); for ((q, w) in l) { r -= w; if (r <= 0f && w > 0f) return q }; return l.firstOrNull { it.second > 0f }?.first
+    }
+    private fun way(k: NpcLook, sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? = planner.routeFit(sx, sy, tx, ty, k.variant.beam + .7f, 2.1f)?.takeIf { it.size >= 4 && RoutePlanner.length(it) < 3.2f * hypot(tx - sx, ty - sy) + 400f }?.let { NpcHelm.smooth(it) }
+
+    /** the next place, from where its way ends (or from here): on ahead, not back where it came from */
+    private fun onward(n: NpcBoat, now: Double, x: Float, y: Float) {
+        n.askT = now + 700; val r = n.route; val from = if (r != null && n.ends) floatArrayOf(r[r.size - 2], r[r.size - 1], atan2(r[r.size - 1] - r[r.size - 3], r[r.size - 2] - r[r.size - 4])) else floatArrayOf(n.x, n.y, n.h); val again = r == null || n.jams > 2; if (n.jams > 2) n.jams = 0
+        if (again) { from[0] = n.x; from[1] = n.y; from[2] = n.h }
+        val cone = if (n.fails < 2) 1.1f else if (n.fails < 4) 1.9f else 3.1f; var to: FloatArray? = null
+        // a real place now and then: a stop, a landmark, an island
+        if (n.fails == 0 && rnd.nextInt(3) == 0) places.filter { val d = hypot(it.x - from[0], it.y - from[1]); d in 250f..1300f && abs(Traffic.wrap(atan2(it.y - from[1], it.x - from[0]) - from[2])) < 1f }.let { if (it.isNotEmpty()) { val q = it[rnd.nextInt(it.size)]; to = floatArrayOf(q.x, q.y) } }
+        if (to == null) for (k in 0 until 24) { val a = from[2] + (rnd.nextFloat() - .5f) * 2f * cone; val l = 220f + rnd.nextFloat() * 620f; val tx = from[0] + cos(a) * l; val ty = from[1] + sin(a) * l; if (helm.roomy(tx, ty, 5f)) { to = floatArrayOf(tx, ty); break } }
+        val t = to; if (t == null) { n.fails++; return }; n.planning = true; val lk = n.look; pending.incrementAndGet()
+        val job = Runnable { var w: FloatArray? = null; try { w = way(lk, from[0], from[1], t[0], t[1]) } catch (e: Throwable) { } finally { pending.decrementAndGet() }
+            val q = w; asks.add { n.planning = false; val turn = if (q == null) 9f else { val b = FloatArray(2); NpcHelm.point(q, 0, q[0], q[1], 22f, b); abs(Traffic.wrap(atan2(b[1] - q[1], b[0] - q[0]) - from[2])) }
+                if (q == null || turn > 1.5f && n.fails < 4) n.fails++ else { n.fails = 0; if (again) { n.route = q; n.seg = 0; n.next = null; n.px = n.x; n.py = n.y; n.stuck = 0f } else n.next = q } } }
+        if (atOnce) job.run() else exec.execute(job)
+    }
+    private fun solids(x: Float, y: Float) {
+        val l = ArrayList<FloatArray>(); val p = ArrayList<FloatArray>(); val r = see + 380f; fun add(q: List<FloatArray>) { for (o in q) if (abs(o[0] - x) < r && abs(o[1] - y) < r || eyes.any { e -> abs(o[0] - e[0]) < 350f && abs(o[1] - e[1]) < 350f }) l.add(o) }
+        val spots = listOf(floatArrayOf(x, y)) + eyes; val done = HashSet<Long>(); for (e in spots) { val (tx, ty) = world.tileCoords(e[0], e[1]); for (j in ty - 2..ty + 2) for (i in tx - 2..tx + 2) if (done.add(i.toLong() * 100000 + j)) world.tilePiers(i, j)?.let { (b, q) -> l.addAll(b); p.addAll(q) } }
+        add(Obstacles.stops); add(Obstacles.moored); add(Obstacles.reserved); add(Obstacles.bridges); add(Obstacles.landmarkBridges); helm.solids = l; helm.piers = p
     }
 
     // ---------------------------------------------------------------- for the picture
-    private val posePool = ArrayList<FloatArray>(); private val sizePool = ArrayList<FloatArray>(); private val pp = Traffic.Pose()
-    /** The boats as they are now. out: poses to draw (NpcBoats' layout), ids and half length / beam in the same order. The arrays are used again next frame */
-    fun sample(out: ArrayList<FloatArray>, ids: ArrayList<Int>, sizes: ArrayList<FloatArray>): Int {
-        out.clear(); ids.clear(); sizes.clear(); val now = clock()
-        for (s in shown) { val o = s.off; if (o === HIDDEN) continue; traffic.pose(s.l, now, o?.late(now) ?: 0.0, o?.side(now) ?: 0f, pp); var v = pp.v * (o?.pace(now) ?: 1f)
-            if (o != null) { if (o.free) { pp.x = o.fx(now); pp.y = o.fy(now); pp.h = o.fh(now); v = o.d; pp.active = true } else { val sl = o.drift(now); if (abs(sl) > .01f) pp.h -= atan2(sl, max(v, 1.5f)) * .8f } }
-            val src = if (pp.active) s.crew.pose else s.bare; val i = out.size; while (posePool.size <= i) { posePool.add(FloatArray(0)); sizePool.add(FloatArray(2)) }
-            var p = posePool[i]; if (p.size != src.size) { p = FloatArray(src.size); posePool[i] = p }; src.copyInto(p); p[0] = pp.x; p[1] = pp.y; p[2] = pp.h; p[4] = v; val z = sizePool[i]; z[0] = s.crew.variant.len / 2; z[1] = s.crew.variant.beam; out.add(p); ids.add(s.l.id); sizes.add(z) }
+    private fun publish(now: Double, x: Float, y: Float) {
+        val ids = ArrayList<Int>(); val lk = ArrayList<NpcLook>(); val at = ArrayList<Float>(); val w = ArrayList<FloatArray>(); val was = cur; val s = see
+        fun put(id: Int, l: NpcLook, bx: Float, by: Float, h: Float, v: Float) { val d = hypot(bx - x, by - y); if (d > s && !(d < s + 40f && was != null && id in was.ids) && eyes.none { hypot(it[0] - bx, it[1] - by) < 300f }) return
+            ids.add(id); lk.add(l); at.add(bx); at.add(by); at.add(h); at.add(v); if (d < 150f) w.add(floatArrayOf(bx, by, h, l.halfLen * .94f, l.halfBeam, l.variant.hitKind.toFloat())) }
+        for (n in mine.values) if (!n.taken) put(n.id, n.look, n.x, n.y, n.h, n.v); for ((id, f) in far) { f.at(now, pose); put(id, f.look, pose[0], pose[1], pose[2], pose[3]) }
+        prev = was; cur = Frame(System.nanoTime(), ids.toIntArray(), lk.toTypedArray(), at.toFloatArray()); walls = w
+    }
+    private val posePool = ArrayList<FloatArray>(); private val sizePool = ArrayList<FloatArray>()
+    /** The boats as they are now, between the two latest steps. out: poses to draw (NpcBoats' layout), ids and half length / beam in the same order. The arrays are used again next frame */
+    fun sample(out: ArrayList<FloatArray>, ids: ArrayList<Int>, sizes: ArrayList<FloatArray>, ns: Long = System.nanoTime()): Int {
+        out.clear(); ids.clear(); sizes.clear(); val b = cur ?: return 0; val a = prev; val t = if (a == null || b.ns <= a.ns) 1f else ((ns - b.ns).toFloat() / (b.ns - a.ns)).coerceIn(0f, 1f)
+        for (i in b.ids.indices) { val k = b.looks[i]; val id = b.ids[i]; while (posePool.size <= i) { posePool.add(FloatArray(0)); sizePool.add(FloatArray(2)) }; var p = posePool[i]; if (p.size != k.pose.size) { p = FloatArray(k.pose.size); posePool[i] = p }; k.pose.copyInto(p); val o = i * 4
+            p[0] = b.at[o]; p[1] = b.at[o + 1]; p[2] = b.at[o + 2]; p[4] = b.at[o + 3]
+            val j = if (a == null) -1 else if (i < a.ids.size && a.ids[i] == id) i else a.ids.indexOf(id)
+            if (j >= 0) { val q = a!!.at; val e = j * 4; p[0] = q[e] + (p[0] - q[e]) * t; p[1] = q[e + 1] + (p[1] - q[e + 1]) * t; p[2] = q[e + 2] + Traffic.wrap(p[2] - q[e + 2]) * t; p[4] = q[e + 3] + (p[4] - q[e + 3]) * t }
+            val z = sizePool[i]; z[0] = k.halfLen; z[1] = k.variant.beam; out.add(p); ids.add(id); sizes.add(z) }
         return out.size
     }
-    /** where a boat near (x, y) that is under way will be in [s] seconds: x, y, heading (for the self-test) */
-    fun ahead(x: Float, y: Float, s: Float): FloatArray? { val now = clock(); val p = Traffic.Pose(); var b: FloatArray? = null; var bd = 400f; for (q in shown) { traffic.pose(q.l, now + s * 1000, 0.0, 0f, p); val d = hypot(p.x - x, p.y - y); if (p.active && p.v > 1.2f && q.off == null && d < bd) { bd = d; b = floatArrayOf(p.x, p.y, p.h) } }; return b }
-    /** where loop [id] is just now, or null when it lies at its berth */
-    fun now(id: Int): FloatArray? { val l = traffic.loops.getOrNull(id) ?: return null; val p = Traffic.Pose(); traffic.pose(l, clock(), 0.0, 0f, p); return if (p.active && !p.tied && p.v > 1f) floatArrayOf(p.x, p.y, p.h, p.v) else null }
+    /** where a boat near (x, y) that is under way will be in [s] seconds, if it goes straight on: x, y, heading (for the self-test) */
+    fun ahead(x: Float, y: Float, s: Float): FloatArray? { val f = cur ?: return null; var b: FloatArray? = null; var bd = 400f; for (i in f.ids.indices) { val q = f.at; val o = i * 4; val d = hypot(q[o] - x, q[o + 1] - y); if (q[o + 3] > 1.2f && d < bd) { bd = d; b = floatArrayOf(q[o] + cos(q[o + 2]) * q[o + 3] * s, q[o + 1] + sin(q[o + 2]) * q[o + 3] * s, q[o + 2]) } }; return b }
+    /** the nearest police boat of the traffic: x, y, heading, speed (for the self-test) */
+    fun patrol(): FloatArray? { val f = cur ?: return null; for (i in f.ids.indices) if (PoliceFleet.isPolice(f.looks[i].variant.model) && f.at[i * 4 + 3] > 1f) return f.at.copyOfRange(i * 4, i * 4 + 4); return null }
     /** the player's collision boxes from the latest step */ fun boxes(): List<FloatArray> = walls
+    /** what this phone runs, for the tests: id, x, y, heading, speed */ fun ours(): List<NpcBoat> = mine.values.toList()
 }
