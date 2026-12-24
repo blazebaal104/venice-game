@@ -5145,7 +5145,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val w = com.blazebaal.venice.jobs.StationWatch; val n = net?.takeIf { it.online }
         if (!w.test) { w.names = n?.names ?: emptyMap(); w.sailing = if (n == null) emptyList() else remotes.filter { it.second[9] <= 0.5f }.map { (id, s) -> floatArrayOf(id.toFloat(), s[0], s[1], s[3], s[6]) }
         w.indoor = n?.indoors?.map { (id, q) -> com.blazebaal.venice.jobs.StationWatch.Indoor(id, q.x, q.y, q.name) } ?: emptyList() }
-        com.blazebaal.venice.core.Wire.pump(); com.blazebaal.venice.jobs.Duty.presence()
+        com.blazebaal.venice.core.Others.pump(); com.blazebaal.venice.jobs.Duty.presence()
         sceneSafe("run") { com.blazebaal.venice.jobs.SceneRun.tick(frameDt, boat, world, ctx, !StationVisit.on, Controls.screen == Screen.NONE && !exploded && !police.feet && com.blazebaal.venice.jobs.PoliceRun.run == null && com.blazebaal.venice.jobs.PoliceRun.mission == null && com.blazebaal.venice.jobs.StationRun.dock == com.blazebaal.venice.jobs.StationRun.Dock.OFF) }
     }
 

@@ -6,7 +6,7 @@ package com.blazebaal.venice.core
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 
-object Wire {
+object Others {
     interface Link {
         /** this player's number in the room, -1: not in one */ val me: Int
         /** everybody in the room now, me too */ val here: Set<Int>

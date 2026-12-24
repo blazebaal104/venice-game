@@ -35,16 +35,16 @@ object SceneRun {
     private fun setup(w: WorldMap, c: Context) {
         if (director != null) return; val l = JobPoints.points ?: return; world = w; ctx = c; pts = l.filter { it.name.isNotBlank() }
         val d = SceneDirector(pts, ::spots, java.util.Random(System.nanoTime())); c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("police_stories", "")!!.split(' ').forEach { val q = it.split(':'); if (q.size == 2) d.told[q[0]] = q[1].toIntOrNull() ?: 0 }
-        director = d; PatrolRadio.scenes = { x, y, night -> try { d.next(x, y, night, officers(), skill())?.also { add(it, Wire.me) } } catch (e: Throwable) { android.util.Log.e("Venice", "scene", e); null } }
+        director = d; PatrolRadio.scenes = { x, y, night -> try { d.next(x, y, night, officers(), skill())?.also { add(it, Others.me) } } catch (e: Throwable) { android.util.Log.e("Venice", "scene", e); null } }
         if (!wired) { wired = true
-            Wire.on("ev") { from, b -> val p = String(b).split('\u001f'); if (p.size == 2) book[p[0]]?.let { q -> if (p[1].startsWith("take:")) q.on.add(from); did(q, p[1], false) } }
-            Wire.on("evs") { from, b -> heard(from, b) }
-            Wire.left { id -> val low = duty().minOrNull(); for (q in book.values) { q.on.remove(id); if (q.owner == id) q.owner = low ?: -1 } } }
+            Others.on("ev") { from, b -> val p = String(b).split('\u001f'); if (p.size == 2) book[p[0]]?.let { q -> if (p[1].startsWith("take:")) q.on.add(from); did(q, p[1], false) } }
+            Others.on("evs") { from, b -> heard(from, b) }
+            Others.left { id -> val low = duty().minOrNull(); for (q in book.values) { q.on.remove(id); if (q.owner == id) q.owner = low ?: -1 } } }
     }
     /** the players on a police shift, by number, you too */
-    private fun duty(): List<Int> { val l = Wire.all("who").filter { Doing.of(it.value).what == Doing.What.POLICE }.keys.toMutableList(); if (PoliceRun.on && Wire.me >= 0) l.add(Wire.me); return l }
+    private fun duty(): List<Int> { val l = Others.all("who").filter { Doing.of(it.value).what == Doing.What.POLICE }.keys.toMutableList(); if (PoliceRun.on && Others.me >= 0) l.add(Others.me); return l }
     fun officers() = max(1, duty().size)
-    private fun owns(q: Entry) = q.owner == Wire.me || q.owner !in Wire.link.here
+    private fun owns(q: Entry) = q.owner == Others.me || q.owner !in Others.link.here
     private fun add(e: SceneEvent, owner: Int): Entry { val q = Entry(e, owner); book[e.id] = q; return q }
     private fun heard(from: Int, b: ByteArray) {
         if (!PoliceRun.on && world == null) return
@@ -53,7 +53,7 @@ object SceneRun {
             else { q.owner = from; for (a in one.substringAfterLast('\u001f').split(',')) if (a.isNotEmpty()) did(q, a, false) } }
     }
     /** something is done: here, and told to the others when it was here that it was done */
-    private fun did(q: Entry, a: String, tell: Boolean = true): Boolean { if (a.startsWith("take:")) a.substring(5).toIntOrNull()?.let { q.on.add(it) }; if (!q.e.apply(a)) return false; if (tell) Wire.send("ev", "${q.e.id}\u001f$a".toByteArray()); if (q.near) show(q, a); return true }
+    private fun did(q: Entry, a: String, tell: Boolean = true): Boolean { if (a.startsWith("take:")) a.substring(5).toIntOrNull()?.let { q.on.add(it) }; if (!q.e.apply(a)) return false; if (tell) Others.send("ev", "${q.e.id}\u001f$a".toByteArray()); if (q.near) show(q, a); return true }
 
     /** what one sees and hears of it from the boat */
     private fun show(q: Entry, a: String) {
@@ -71,13 +71,13 @@ object SceneRun {
     private fun note(t: String) { line = Line("Tu", t, System.currentTimeMillis() + 1800L + t.length * 62L, -1) }
 
     /** a call is yours: from the radio, or because the control room sends you */
-    fun take(q: Entry) { if (mine != null && mine !== q) leave(mine!!); mine = q; did(q, "take:${max(0, Wire.me)}"); q.incident?.state = PatrolRadio.State.YOURS; GameState.jobWaypoint(q.e.at.cx, q.e.at.cy, "${q.e.title} · ${q.e.place}") }
+    fun take(q: Entry) { if (mine != null && mine !== q) leave(mine!!); mine = q; did(q, "take:${max(0, Others.me)}"); q.incident?.state = PatrolRadio.State.YOURS; GameState.jobWaypoint(q.e.at.cx, q.e.at.cy, "${q.e.title} · ${q.e.place}") }
     private fun leave(q: Entry) { if (mine === q) { mine = null; open = false; offer = false; busy = null; pick = -1; if (GameState.wpJob && PoliceRun.run == null) GameState.clearWaypoint() } }
     fun entry(i: PatrolRadio.Incident) = i.scene?.let { book[it.id] }
 
     /** once a frame, on the water and in a station. [free]: no chase, no stop, no big call; [afloat]: you are in your boat */
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context, afloat: Boolean, free: Boolean) {
-        val on = PoliceRun.on; if (on || Wire.all("evs").isNotEmpty()) setup(w, c); val rd = if (on) PoliceRun.radio else null
+        val on = PoliceRun.on; if (on || Others.all("evs").isNotEmpty()) setup(w, c); val rd = if (on) PoliceRun.radio else null
         if (!on && mine != null) leave(mine!!); if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; share(dt); return }
         rd?.pace = 1f + 0.55f * (officers() - 1)
         val dead = ArrayList<String>()
@@ -85,7 +85,7 @@ object SceneRun {
             // it stands on your radio's list, wherever it was made
             if (rd != null && !e.ended) { if (i == null || i !in rd.incidents) q.incident = rd.incidents.firstOrNull { it.scene === e } ?: rd.join(e) }
             q.incident?.let { x -> if (x.state == PatrolRadio.State.YOURS && mine !== q && !e.ended) take(q); if (x.state == PatrolRadio.State.TAKEN && !x.far && x.by != null && !e.did("npc:${x.by!!.n}")) did(q, "npc:${x.by!!.n}"); if (x.state == PatrolRadio.State.CLOSED && !e.ended && owns(q) && !x.far) did(q, "end:npc")
-                if (x.far && x.state != PatrolRadio.State.YOURS) { val o = q.on.firstOrNull { it != Wire.me }; x.who = o?.let { StationWatch.names[it] } ?: ""; x.state = if (e.arrived) PatrolRadio.State.THERE else if (o != null || e.log.any { it.startsWith("npc:") }) PatrolRadio.State.TAKEN else PatrolRadio.State.OPEN } }
+                if (x.far && x.state != PatrolRadio.State.YOURS) { val o = q.on.firstOrNull { it != Others.me }; x.who = o?.let { StationWatch.names[it] } ?: ""; x.state = if (e.arrived) PatrolRadio.State.THERE else if (o != null || e.log.any { it.startsWith("npc:") }) PatrolRadio.State.TAKEN else PatrolRadio.State.OPEN } }
             for (p in e.people) if (e.did("fled:${p.n}")) q.ran[p.n] = (q.ran[p.n] ?: 0f) + dt
             if (owns(q) && !e.ended) { val there = near(q, boat, afloat && on); for (a in e.tick(dt, there > 0 || e.log.any { it.startsWith("npc:") }, max(0, there - 1))) did(q, a) }
             if (e.ended) { q.overT += dt; if (!q.paid) { q.paid = true; close(q, rd, boat) }; if (q.overT > (if (q.near) 14f else 4f)) dead.add(e.id) } }
@@ -95,7 +95,7 @@ object SceneRun {
     }
     /** how many of the police are there */
     private fun near(q: Entry, boat: Boat, me: Boolean): Int { val a = q.e.at; var n = if (me && hypot(a.cx - boat.x, a.cy - boat.y) < SceneEvent.NEAR * 1.6f) 1 else 0; val l = duty(); for (s in StationWatch.sailing) if (s[0].toInt() in l && hypot(s[1] - a.cx, s[2] - a.cy) < SceneEvent.NEAR * 1.6f) n++; return n }
-    private fun share(dt: Float) { saidT -= dt; if (saidT > 0f) return; saidT = 0.8f; val t = book.values.filter { owns(it) && !it.e.ended }.take(8).joinToString("\u001e") { String(it.e.pack()) }; if (t == sent) return; sent = t; Wire.keep("evs", t.toByteArray()) }
+    private fun share(dt: Float) { saidT -= dt; if (saidT > 0f) return; saidT = 0.8f; val t = book.values.filter { owns(it) && !it.e.ended }.take(8).joinToString("\u001e") { String(it.e.pack()) }; if (t == sent) return; sent = t; Others.keep("evs", t.toByteArray()) }
 
     private fun play(dt: Float, boat: Boat, free: Boolean) {
         val q = mine; val now = System.currentTimeMillis(); line?.let { if (now > it.until) line = null }; if (q == null) { offer = false; open = false; return }
@@ -107,7 +107,7 @@ object SceneRun {
         busy?.let { b -> if (now >= b.until) { busy = null; finish(q, b.then) } }
         val a = tap ?: return; tap = null
         if (a == "open") { if (offer) { open = true; offer = false; Controls.lever = 0f; pick = e.people.firstOrNull { it.role == SceneEvent.Role.VICTIM }?.n ?: 0; if (!e.did("hello")) { did(q, "hello"); note(if (e.kind.armed) "Polizia! Mettiamoci calmi e parliamo." else "Buongiorno, Polizia locale. Cosa è successo?") } }; return }
-        if (a == "shut") { open = false; busy = null; return }; if (a == "drop") { if (Wire.together && q.on.size > 1 || !e.arrived) { leave(q); q.incident?.let { if (!it.far && it.state == PatrolRadio.State.YOURS) { it.state = PatrolRadio.State.OPEN; it.t = 0f } } } else did(q, "end:left"); return }
+        if (a == "shut") { open = false; busy = null; return }; if (a == "drop") { if (Others.together && q.on.size > 1 || !e.arrived) { leave(q); q.incident?.let { if (!it.far && it.state == PatrolRadio.State.YOURS) { it.state = PatrolRadio.State.OPEN; it.t = 0f } } } else did(q, "end:left"); return }
         if (!open || busy != null) return; val v = a.substringBefore(':'); val p = e.people.getOrNull(a.substringAfter(':', "-1").toIntOrNull() ?: -1)
         fun work(what: String, s: Float) { busy = Busy(what, now, now + (s * 1000f * deskHelp(v)).toLong(), a) }
         when (v) { "search" -> work("Perquisizione", 2.6f); "scan" -> { work("Controllo dei documenti", 2.0f); Audio.event(Audio.EV_BEEP, 0.7f, e.at.x, e.at.y) }; "look" -> work("Ti guardi intorno", 3.4f); "help" -> work("Chiami i soccorsi", 1.4f)
@@ -115,7 +115,7 @@ object SceneRun {
             else -> if (p != null) finish(q, a) }
     }
     /** a colleague at the desk who has already looked them up makes it quicker */
-    private fun deskHelp(v: String) = if (v == "scan" && Wire.all("who").any { Doing.of(it.value).role == "indagini" }) 0.4f else 1f
+    private fun deskHelp(v: String) = if (v == "scan" && Others.all("who").any { Doing.of(it.value).role == "indagini" }) 0.4f else 1f
     private fun finish(q: Entry, a: String) {
         val e = q.e; val v = a.substringBefore(':'); val p = e.people.getOrNull(a.substringAfter(':', "-1").toIntOrNull() ?: -1); if (p != null && v != "help" && v !in e.may(p)) return; did(q, a)
         when (v) {
@@ -128,7 +128,7 @@ object SceneRun {
     private val CONFESS = listOf("...Va bene. Tanto lo avete trovato. È stata un'idea mia.", "Basta, non ce la faccio più a mentire. L'ho fatto io.", "Avevo bisogno di soldi. Mi dispiace.")
 
     private fun close(q: Entry, rd: PatrolRadio?, boat: Boat) {
-        val e = q.e; q.incident?.let { rd?.shut(it) }; if (e.how == "npc") return; val in_ = mine === q || Wire.me >= 0 && Wire.me in q.on; if (!in_ || !PoliceRun.on) return
+        val e = q.e; q.incident?.let { rd?.shut(it) }; if (e.how == "npc") return; val in_ = mine === q || Others.me >= 0 && Others.me in q.on; if (!in_ || !PoliceRun.on) return
         val r = e.result(); val far = hypot(e.at.cx - Station.nearest(e.at.cx, e.at.cy).x, e.at.cy - Station.nearest(e.at.cx, e.at.cy).y); val eur = if (e.how == "late") 0f else JobRules.pay("polizia", far * 0.6f, 70f + 30f * e.kind.urgency, 0.25f + 0.2f * r.stars)
         if (eur > 0f) { Jobs.credit(eur); JobStats.task("polizia", eur, r.stars.toFloat()) }; done = Done(e, r, eur, System.currentTimeMillis()); synchronized(logs) { logs.add(Log(e.title, e.place, r.stars, eur, r.truth, q.on.toList())) }
         val s = when (r.stars) { 5 -> 0.18f; 4 -> 0.1f; 3 -> 0.02f; 2 -> -0.15f; else -> -0.35f }; rd?.rate(s, if (s < 0f) r.bad.firstOrNull() ?: "Intervento lasciato a metà" else "")
@@ -145,5 +145,5 @@ object SceneRun {
     }
     /** the shift ends: what you had goes back to the others */ fun stop() { mine?.let { leave(it) }; line = null; done = null }
     /** the self-test: this kind, at the nearest place, taken */
-    fun test(k: SceneKind, boat: Boat): Entry? { val e = director?.next(boat.x, boat.y, false, 1, 1f, k) ?: return null; val q = add(e, Wire.me); take(q); return q }
+    fun test(k: SceneKind, boat: Boat): Entry? { val e = director?.next(boat.x, boat.y, false, 1, 1f, k) ?: return null; val q = add(e, Others.me); take(q); return q }
 }

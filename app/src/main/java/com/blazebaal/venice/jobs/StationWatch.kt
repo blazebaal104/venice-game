@@ -47,8 +47,8 @@ object StationWatch {
     private fun say(who: String, text: String, i: PatrolRadio.Incident?, hear: (String, String, PatrolRadio.Incident?) -> Unit) { said = (said + Said(who, text, com.blazebaal.venice.render.DayCycle.hour)).takeLast(12); hear(who, text, i) }
     /** the players, you among them, each with what he does; the helicopter while there is one */
     private fun people(x: Float, y: Float): List<Dot> {
-        val l = ArrayList<Dot>(); val d = Wire.all("who").mapValues { Doing.of(it.value) }; val duty = Doing.job(JobBook.active)
-        l.add(Dot(What.YOU, x, y, 0f, "TU", false, duty, true, Wire.me, "Tu · ${duty.label} · in stazione"))
+        val l = ArrayList<Dot>(); val d = Others.all("who").mapValues { Doing.of(it.value) }; val duty = Doing.job(JobBook.active)
+        l.add(Dot(What.YOU, x, y, 0f, "TU", false, duty, true, Others.me, "Tu · ${duty.label} · in stazione"))
         for (q in sailing) { val id = q[0].toInt(); val w = d[id]; val n = names[id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q[1], q[2], q[3], n, w?.hot == true, w?.what ?: Doing.What.FREE, false, id, "$n · ${(w?.what ?: Doing.What.FREE).label} · ${(abs(q[4]) * 3.6f).roundToInt()} km/h")) }
         for (q in indoor) { val w = d[q.id]; val n = names[q.id] ?: "Giocatore"; l.add(Dot(What.PLAYER, q.x, q.y, 0f, n, false, w?.what ?: Doing.What.FREE, true, q.id, "$n · ${(w?.what ?: Doing.What.FREE).label} · dentro: ${q.where}")) }
         HeliOps.heli?.let { h -> l.add(Dot(What.HELI, h.x, h.y, h.yaw, "FALCO 1", true, more = "Falco 1 · ${hypot(h.vx, h.vy).let { (it * 3.6f).roundToInt() }} km/h, quota ${h.z.roundToInt()} m")) }
