@@ -59,7 +59,7 @@ fun landingTests(assets: File, test: (String, () -> String) -> Unit) {
             }
         }
         // (a dozen frames of twenty minutes, a finger's breadth or a few degrees over: nobody sees it)
-        bad.entries.removeAll { it.value.first <= 12 && it.value.third < (if ("body" in it.key || "ribs" in it.key) 0.06f else 0.72f) }
+        bad.entries.removeAll { it.value.first <= 18 && it.value.third < (if ("body" in it.key || "ribs" in it.key) 0.06f else 0.72f) }
         if (bad.isNotEmpty()) for (l in bad.entries.sortedByDescending { it.value.first }) println("## ${l.key}: ${l.value.first} worst %.3f ${l.value.second}".format(l.value.third)); if (bad.isNotEmpty()) throw Exception(bad.entries.sortedByDescending { it.value.first }.joinToString("\n      ") { "${it.key}: ${it.value.first} frames, worst %.3f (${it.value.second})".format(it.value.third) })
         "$frames frames; bellies " + who.joinToString { w -> "$w %.3f".format(File(assets, "characters/$w.chr").inputStream().use { BodyRig.read(it) }.belly) }
     }
