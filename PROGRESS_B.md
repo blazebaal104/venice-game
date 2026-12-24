@@ -28,7 +28,15 @@ Branch `jobs/police-polish`. La lista del proprietario ha 9 punti; qui cosa si v
 | 8 Scene | non si potevano saltare | - | SALTA | in parte filmato |
 | 9 Deboli | - | - | vedi sotto | |
 
+## Punto 9
+- **Briefing insieme** (core/Muster, jobs/Briefing): lo chiede uno, lo sentono tutti gli agenti in quella stazione nello stesso momento; a ciascuno la sua zona, dove gli interventi valgono il 10% in piu'. L'armadietto aperto da un collega e' aperto anche per te. Test; filmato con una persona vera e due finte.
+- **Camminare a bordo** (core/DeckWalk): chi e' ospite di un collega si alza e cammina sulla pilotina in movimento. Tutto e' nel sistema della barca, quindi non trema. Test su 36 passeggiate; si torna al posto da soli se comincia una rapina.
+- **Controlli**: chi e' dentro una cabina chiusa esce sul ponte, prima si parlava con una parete (test su tutti gli scafi del traffico).
+- **Scarpe**: quelle disegnate erano girate al contrario e non si vedevano: tutti scalzi in modalita' semplice.
+- **Storie**: il capitolo dopo ricorda le stelle di quello prima (chi e' colpevole sta in guardia, oppure la gente si fida). Test su due telefoni.
+
 ## Non fatto o non provato
-- Nessun telefono vero: tutto e' visto nell'emulatore (3-5 fotogrammi al secondo) e fuori linea.
-- Camminare su una barca in movimento: non fatto.
-- Briefing e spogliatoio insieme, secondo giro di turni interi: non fatti.
+- Nessun telefono vero: tutto e' visto nell'emulatore (3-5 fotogrammi al secondo) e fuori linea. Barra di Android e calore: il codice c'e', non provato su un telefono.
+- Due giocatori veri insieme: provati con client finti sul server vero, non con due telefoni.
+- L'anello di ferro sulla riva, dove non c'e' una bricola, non e' disegnato: si vede solo la cima.
+- Una scena aperta da un altro giocatore di versione vecchia non mostra le novita'.
