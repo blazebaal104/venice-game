@@ -1030,7 +1030,7 @@ class BodyPose(val rig: BodyRig) {
     private fun cdir(k: Int, o: FloatArray) { val c = cclip!!; val j = if (cmir) k xor 1 else k; for (q in 0..2) o[q] = c.dir[j * 3 + q]; if (cmir) o[0] = -o[0] }
     private fun mocap(act: Act, dt: Float) {
         val b = if (act.hold >= 0 && being == Act.Body.STAND) act.balance else 0f; bal += (b - bal) * (1f - exp(-dt * 6f)); balF += ((if (b > 0f && act.holdT < 1f) (if (act.holdFoot == 0) -1f else 1f) else 0f) - balF) * (1f - exp(-dt * 4f))
-        val c = act.clip; val far = if (started) dt / CLIP_IN else 1f
+        val c = act.clip; val far = if (started) dt / CLIP_IN else 1f; tight += (act.narrow - tight) * (1f - exp(-dt * 6f))
         if (c == null) { cl = max(0f, cl - far); cb = max(0f, cb - far); gait(act, dt); if (cclip == null || cl <= 0f && cb <= 0f) { cl = 0f; cb = 0f; cclip = null; return }; clipLegs(); return }
         // out of a walk into a recording: the arms leave the walk while the recording takes them, not in one frame
         if (gaitW > 0f) { gaitW *= exp(-dt * 7f); if (gaitW < 0.004f) gaitW = 0f }
@@ -1067,9 +1067,10 @@ class BodyPose(val rig: BodyRig) {
         gclip = c; c.at(gp * c.seconds, false, gpose)
     }
     private val gpose = FloatArray(Mocap.SIZE); private var gclip: Mocap.Clip? = null
+    private var tight = 0f
     private fun gaitArm(s: Int) {
         val c = gclip ?: return; val p = cp; val k = cclip; val m = cmir; cp = gpose; cclip = c; cmir = false
-        mocapArm(s, gaitW); cp = p; cclip = k; cmir = m
+        mocapArm(s, gaitW * (1f - 0.85f * tight)); cp = p; cclip = k; cmir = m
     }
     private fun over(j: Int, b: Int, w: Float) { Mocap.matrix(cp, 9 + 4 * b, m1, 0); mix(turn, j * 9, m1, 0, w, turn, j * 9) }
     /** the back: the recording's bend from the hips to the chest, spread over the joints */

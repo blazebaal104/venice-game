@@ -35,6 +35,8 @@ class Act {
     var ground: ((Float, Float) -> Float)? = null
     /** the height of what is over the head at (x, y): a cabin's ceiling, the top of a doorway; they stoop as far as they must. Large: the sky */
     var roof: ((Float, Float) -> Float)? = null
+    /** 0..1: little room to the sides (an aisle, people on both hands): the arms stay by the body instead of swinging */
+    var narrow = 0f
     /** over rails and uneven decks: the hips give way softly when a leg comes to its full length */
     var soft = false
     /** 0..1: the free arms go out to the sides to keep the balance, the one across from the foot in the air forward */ var balance = 0f
