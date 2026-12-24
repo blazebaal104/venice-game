@@ -146,3 +146,13 @@ fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: 
             if (i > 60) for ((h, g) in listOf(0 to l, 1 to r)) { val p = b.hands[h]; val d = hypot(hypot(p[0] - g.p[0], p[1] - g.p[1]), p[2] - g.p[2]); if (out > 0f) lean = max(lean, d) else worst = max(worst, d) } } }
     need(worst < 0.01f && lean < 0.02f) { "off by ${worst * 100} cm, leaning ${lean * 100} cm" }; "$cases ways to stand, at most ${"%.1f".format(worst * 100)} cm off, leaning ${"%.1f".format(lean * 100)} cm"
 }
+
+/** a friend's launch tied at either station: along the planks, over the rail, into your place */
+fun gangwayTest(test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: a friend tied at a station is boarded on foot: on the planks to the rail, nothing jumps, no faster than a walk") {
+    var top = 0f; var long = 0f
+    for (s in Station.sites) for (back in listOf(false, true)) { val q = s.world(s.launch); val h = q[2] + (if (back) PI.toFloat() else 0f); val w = Gangway.at(q[0], q[1], h, 0f); need(w != null) { "${s.id}: no way aboard" }; need(Gangway.at(q[0], q[1], h, 3f) == null && Gangway.at(q[0] + 30f, q[1], h, 0f) == null) { "${s.id}: a way onto a boat that isn't there" }
+        val to = floatArrayOf(q[0] - cos(h) * 1.95f, q[1] - sin(h) * 1.95f, 0.36f + 1.62f); val o = FloatArray(3); var p: FloatArray? = null; var n = 0
+        while (!w!!.done && n++ < 1000) { w.step(1 / 60f); w.eye(to, o); if (!w.over) need(w.ashore(o)) { "${s.id}: off the planks at ${w.t}" }; p?.let { val v = hypot(hypot(o[0] - it[0], o[1] - it[1]), o[2] - it[2]) * 60f; top = max(top, v) }; p = o.copyOf() }
+        need(hypot(o[0] - to[0], o[1] - to[1]) < 0.05f && abs(o[2] - to[2]) < 0.02f) { "${s.id}: not in place" }; long = max(long, w.t) }
+    need(top < 4f) { "$top m/s" }; "both stations, ${"%.1f".format(long)} s, at most ${"%.1f".format(top)} m/s"
+}

@@ -41,7 +41,7 @@ class CrewScene(private val ctx: Context) {
     private val at = FloatArray(3); private val dir = FloatArray(3)
     private fun hold(o: One, aims: Boolean, guns: ArmedScene?) { val g = guns ?: return; val h = o.body.handR; val f = o.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; val y = o.way.act.yaw; val t = if (aims) 0f else -0.5f; val c = cos(y) * cos(t); val n = sin(y) * cos(t); val z = sin(t); for (i in 0..2) dir[i] = f[i] * c + f[4 + i] * n + f[8 + i] * z; g.held(at, dir) }
     fun draw(vp: FloatArray, inside: Boolean, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
-        for (o in all.values) if (o.body.ready && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && !(inside && RaidRun.sight > 0.5f && RaidRun.gun?.arm == Arm.RIFLE && RaidRun.fitted(RaidRun.Part.SCOPE))) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
+        for (o in all.values) if (o.body.ready && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && CrewRun.walk == null && !(inside && RaidRun.sight > 0.5f && RaidRun.gun?.arm == Arm.RIFLE && RaidRun.fitted(RaidRun.Part.SCOPE))) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
     }
     companion object { const val SX = -1.95f; const val SY = 0.58f; const val SOLE = 0.36f }
 }
