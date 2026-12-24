@@ -57,9 +57,9 @@ object StationRun {
     fun ready(x: Float, y: Float): Boolean { berths.tick(); if (want0 == Want.NO) { want0 = Want.ASKED; val s = Station.nearest(x, y); atStart = s; berths.want(Station.sites.indexOf(s), order(s, x, y, false), { taken(s, it, x, y) }) { b -> nth = b?.n ?: 0; at = pose(s, nth); want0 = Want.HERE } }; return want0 == Want.HERE }
     /** your shift begins at the nearer station, the launch in the berth that was given to it */
     fun start(x: Float, y: Float): JobRules.Start { val s = atStart ?: Station.nearest(x, y); if (want0 != Want.HERE) { nth = 0; at = pose(s, 0) }; want0 = Want.NO; atStart = s; return JobRules.Start(at[0], at[1], at[2], s.name) }
-    fun begin(ctx: Context) { val keepAt = at.copyOf(); val s = atStart; SceneRun.newDay(); Duty.newDay(); reset(); at = keepAt; s?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
+    fun begin(ctx: Context) { val keepAt = at.copyOf(); val s = atStart; SceneRun.newDay(); Duty.newDay(); Briefing.newDay(); reset(); at = keepAt; s?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
     /** a shift that begins aboard a colleague's launch */
-    fun afloat(ctx: Context) { SceneRun.newDay(); Duty.newDay(); reset(); atStart = null; Station.keep = load(ctx) }
+    fun afloat(ctx: Context) { SceneRun.newDay(); Duty.newDay(); Briefing.newDay(); reset(); atStart = null; Station.keep = load(ctx) }
     fun stop() { reset(); life?.drop(); if (atStart == null) berths.drop() }
     private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false; waiting.clear(); toldOf = null }
     private fun tie(s: Station.Site, back: Boolean) { val q = at; turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }

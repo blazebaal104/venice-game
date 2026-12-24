@@ -386,7 +386,7 @@ class PoliceScene(private val ctx: Context) {
         if (castOf !== p) { dropCast(); castOf = p; castLooks = List(n) { i -> Casting.look(c, i, year, month, light).encode() }; val had = folkNear?.take(p.call.npc); for (i in 0 until n) { players.add(had?.getOrNull(i) ?: Actor(ctx)); acts.add(Act()); ways.add(Demeanour(c, i)) } }
         val dr = if (p.taken && p.over && relief == null) crewLook else castLooks[0]
         for (i in 0 until players.size) {
-            val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val u = if (i == 0 && p.phase == Pursuit.Phase.CHECK) out else null; val stand = q[o] > 0.5f || u != null; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; u?.let { a.x = it[0]; a.y = it[1]; a.z = it[2] }; a.seat = 0.46f; a.bend = 0.04f + 0.4f * p.duck; a.stance = 0.32f
+            val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val u = if (i == 0 && (p.phase == Pursuit.Phase.CHECK || p.phase == Pursuit.Phase.LEAVE && p.ended == PatrolCheck.Verdict.ARREST && custodyOf !== p)) out else null; val stand = q[o] > 0.5f || u != null; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; u?.let { a.x = it[0]; a.y = it[1]; a.z = it[2] }; a.seat = 0.46f; a.bend = 0.04f + 0.4f * p.duck; a.stance = 0.32f
             // what they do with themselves (core/Demeanour); at the wheel under way they only look back
             val under = p.phase < Pursuit.Phase.YIELD || p.phase > Pursuit.Phase.CHECK; val m = ways[i]; val asked = p.phase == Pursuit.Phase.CHECK
             val pl = players[i]; if (stand && pl.ready && !pl.eye[0].isNaN()) { val z = pl.eye[2] - (his[2] * a.x + his[6] * a.y + his[10] * a.z + his[14]); if (z in 1.35f..1.85f) m.eyes += (z - m.eyes) * min(1f, dt) }
@@ -520,11 +520,12 @@ class PoliceScene(private val ctx: Context) {
             for (e in held.events) if (e == Custody.Ev.CLICK) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_CUFFS, 0.8f, me[12], me[13]); val end = Custody.Ev.DONE in held.events; held.events.clear()
             if (end) { skipAt = -1f; custody = null; p.custody = false }; p.waiting = walk.over || p.custody || relief != null; return true
         }
-        if (p.phase == Pursuit.Phase.LEAVE && p.ended == PatrolCheck.Verdict.ARREST && custodyOf !== p && walk.over && k != null && d != null && castOf === p && players.isNotEmpty()) {
+        if (p.phase == Pursuit.Phase.LEAVE && p.ended == PatrolCheck.Verdict.ARREST && custodyOf !== p && (walk.over || out != null) && k != null && d != null && castOf === p && players.isNotEmpty()) {
             p.custody = true; p.waiting = true; custodyWait += dt; p.custodyText = "Si giri. Mani dietro la schiena."
             if (custodyWait > 14f) { custodyOf = p; p.custody = false }
             else if (!walk.walking && !walk.hopping) {
-                val fz = decks?.height(q[o + 1], q[o + 2]) ?: Float.NaN; val s = toMine(q[o + 1], q[o + 2], if (q[o] > 0.5f || fz.isNaN()) q[o + 3] - (if (q[o] > 0.5f) 0f else 0.46f) else fz)
+                // (who came out of a closed cabin is standing on their deck: over to them there)
+                val fz = decks?.height(q[o + 1], q[o + 2]) ?: Float.NaN; val s = if (u != null) toMine(u[0], u[1], u[2]) else toMine(q[o + 1], q[o + 2], if (q[o] > 0.5f || fz.isNaN()) q[o + 3] - (if (q[o] > 0.5f) 0f else 0.46f) else fz)
                 if (walk.place != Boarding.Place.DRIVER) { plan(p, d, q, n, Boarding.Place.DRIVER); if (walk.place != Boarding.Place.DRIVER) custodyWait = 99f }
                 else if (hypot(walk.x - s[0], walk.y - s[1]) > 1.7f || abs(walk.z - s[2]) > 0.6f) custodyWait = 99f
                 else { custodyOf = p; prisonerOf = p; prisonerLook = castLooks[0]; cuffed = true; val a = acts[0]; val hx = his[0] * cos(a.yaw) + his[4] * sin(a.yaw); val hy = his[1] * cos(a.yaw) + his[5] * sin(a.yaw); players[0].let { b -> b.reframe(his, me); prisoner?.release(); prisoner = b; players[0] = Actor(ctx) }; custody = Custody(walk, side, s[0], s[1], s[2], atan2(me[4] * hx + me[5] * hy, me[0] * hx + me[1] * hy)) }
@@ -630,11 +631,11 @@ class PoliceScene(private val ctx: Context) {
         if (relief == null) PoliceRun.relief = false
     }
     private fun plan(p: Pursuit, d: Decks, q: FloatArray, n: Int, to: Boarding.Place, walk: Boarding = this.walk) {
-        val folk = List(n) { floatArrayOf(q[6 + it * NpcBoats.RIDER_F + 1], q[6 + it * NpcBoats.RIDER_F + 2]) }; val a = toHis(-2.55f, side * 0.7f); val b = toHis(-1.45f, side * 0.7f); val hisSide = if ((a[1] + b[1]) > 0f) 1f else -1f
+        val folk = List(n) { val u = if (it == 0) out else null; if (u != null) floatArrayOf(u[0], u[1]) else floatArrayOf(q[6 + it * NpcBoats.RIDER_F + 1], q[6 + it * NpcBoats.RIDER_F + 2]) }; val a = toHis(-2.55f, side * 0.7f); val b = toHis(-1.45f, side * 0.7f); val hisSide = if ((a[1] + b[1]) > 0f) 1f else -1f
         val tr = hull?.transomX; val eng = to == Boarding.Place.STERN && p.check?.doing == PatrolCheck.Act.ENGINE && tr != null
         val t = when (to) { Boarding.Place.STERN -> if (eng) floatArrayOf(tr!! - 0.24f, 0f) else floatArrayOf(-9f, 0f); Boarding.Place.MIDDLE -> floatArrayOf(folk[0][0] + 1.6f, 0f); else -> folk[0] }
         // (a long hull may have nothing under the rail there: then a step further along it)
-        var w: List<FloatArray>? = null; for (more in floatArrayOf(0f, 0.6f, 1.3f)) { w = d.way(hisSide, min(a[0], b[0]) - more, max(a[0], b[0]) + more, t[0], t[1], if (to == Boarding.Place.DRIVER) 0.85f else if (eng) 0.62f else 0.3f, folk); if (w != null) break }
+        var w: List<FloatArray>? = null; for (more in floatArrayOf(0f, 0.6f, 1.3f)) { w = d.way(hisSide, min(a[0], b[0]) - more, max(a[0], b[0]) + more, t[0], t[1], if (to == Boarding.Place.DRIVER) 0.85f else if (eng) 0.62f else 0.3f, folk, if (to == Boarding.Place.DRIVER) (out?.let { it[2] + 1.58f } ?: (q[9] + (if (q[6] > 0.5f) 1.58f else 0.72f))) else Float.NaN); if (w != null) break }
         if (w == null) return
         walk.visit(to, w.map { toMine(it[0], it[1], it[2]) }, side, ownDecks)
     }

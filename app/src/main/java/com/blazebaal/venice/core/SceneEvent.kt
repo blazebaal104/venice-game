@@ -135,13 +135,13 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
         if (ended) return "Torna in barca"; if (!arrived) return "Raggiungi $place"; val r = people.filter { !gone(it) }; fun n(p: Person) = p.looks
         r.firstOrNull { ill(it) }?.let { return Said.join("Chiama i soccorsi per ${n(it)}") }; r.firstOrNull { waits(it) }?.let { return "Porta in barca chi hai arrestato, o chiama il trasporto" }
         people.firstOrNull { fled(it) }?.let { if (r.none { q -> hand(q) == null && q.role != Role.OTHER }) return "Falco 1 lo sta cercando: aspetta sulla radio" }
-        r.firstOrNull { it.role == Role.VICTIM && !did("talk:${it.n}") }?.let { return Said.join("Ascolta ${n(it)}: ha chiamato ${if (it.woman) "lei" else "lui"}") }
+        r.firstOrNull { it.role == Role.VICTIM && !did("talk:${it.n}") }?.let { return if (kind == SceneKind.ILL) Said.join("Chiedi come sta a ${n(it)}") else Said.join("Ascolta ${n(it)}: ha chiamato ${if (it.woman) "lei" else "lui"}") }
         r.firstOrNull { it.role == Role.WITNESS && !did("talk:${it.n}") }?.let { return "Senti il testimone: ${n(it)}" }
         if (!did("look")) return "Cerca indizi: guardati intorno"; r.firstOrNull { it.role == Role.CULPRIT && !did("talk:${it.n}") }?.let { return "Senti chi è accusato: ${n(it)}" }
         if (settled) return "Hai finito: torna in barca"; r.firstOrNull { it.role == Role.CULPRIT && hand(it) == null && !did("search:${it.n}") }?.let { return "Controlla ${n(it)}: documenti e perquisizione" }
         return if (help) "Controlla che stiano tutti bene" else "Decidi: multa, arresta o lascia andare"
     }
-    /** who they are to you, over their head */ fun roleOf(p: Person) = when (p.role) { Role.VICTIM -> "HA CHIAMATO"; Role.WITNESS -> "TESTIMONE"; Role.CULPRIT -> if (kind.victim) (if (p.woman) "ACCUSATA" else "ACCUSATO") else "DA CONTROLLARE"; Role.HURT -> "FERITO"; Role.OTHER -> if (ill(p)) "STA MALE" else "PASSANTE" }
+    /** who they are to you, over their head */ fun roleOf(p: Person) = when (p.role) { Role.VICTIM -> if (kind == SceneKind.ILL) (if (ill(p)) "STA MALE" else "STA MEGLIO") else "HA CHIAMATO"; Role.WITNESS -> "TESTIMONE"; Role.CULPRIT -> if (kind.victim) (if (p.woman) "ACCUSATA" else "ACCUSATO") else "DA CONTROLLARE"; Role.HURT -> "FERITO"; Role.OTHER -> if (ill(p)) "STA MALE" else "PASSANTE" }
 
     /** enough to make the same event on another phone */
     fun pack() = listOf(id, kind.name, seed.toString(), at.x.toString(), at.y.toString(), twist.name, saga?.id ?: "", chapter.toString(), log.joinToString(",")).joinToString("\u001f").toByteArray()

@@ -63,7 +63,7 @@ object SceneRun {
         when (a.substringBefore(':')) {
             "ill" -> if (p != null) { Events.post("QUALCUNO STA MALE", Events.WARN, "${p.looks.replaceFirstChar { it.uppercase() }} è crollat${if (p.woman) "a" else "o"} a terra: chiama i soccorsi", cooldownMs = 0); say("Aiuto! Un medico!", e.people.firstOrNull { it !== p && !e.gone(it) } ?: p) }
             "fled" -> if (p != null) { Events.post("SCAPPA!", Events.WARN, "${p.looks.replaceFirstChar { it.uppercase() }} si è mess${if (p.woman) "a" else "o"} a correre", cooldownMs = 0); if (q === mine && PoliceRun.run == null) PoliceRun.radio?.flee(e.at, p.looks.replaceFirstChar { it.uppercase() }) }
-            "help" -> { Audio.event(Audio.EV_RADIO, 1f, at[0], at[1]); if (p != null) say(if (e.mood(p) == SceneEvent.Mood.DOWN) "Respira... Grazie." else "Grazie, mi serviva proprio un medico.", p) }
+            "help" -> { Audio.event(Audio.EV_RADIO, 1f, at[0], at[1]); if (p != null && mine === q && pick == p.n) go(q, p); if (p != null) say(if (e.kind == SceneKind.ILL) "Va meglio... adesso mi alzo. Grazie." else "Grazie, mi serviva proprio un medico.", p) }
             "caught" -> if (q === mine || PoliceRun.on) Events.post("PRESO!", Events.GOOD, "Falco 1 l'ha trovato, una pattuglia l'ha fermato", cooldownMs = 0)
             "arrest" -> { Audio.event(Audio.EV_CUFFS, 1f, at[0], at[1]); if (p != null) say(if (p.guilty) CAUGHT[n % CAUGHT.size] else "State sbagliando persona! Non ho fatto niente!", p) }
             "go" -> if (p != null) say(if (p.guilty) "Ah. Bene. Allora... buona serata." else "Grazie. Buon lavoro.", p)
@@ -157,7 +157,7 @@ object SceneRun {
 
     private fun close(q: Entry, rd: PatrolRadio?, boat: Boat) {
         val e = q.e; q.incident?.let { rd?.shut(it) }; if (e.how == "npc") return; val in_ = mine === q || Others.me != 0 && Others.me in q.on; if (!in_ || !PoliceRun.on) return
-        val r = e.result(); val far = hypot(e.at.cx - Station.nearest(e.at.cx, e.at.cy).x, e.at.cy - Station.nearest(e.at.cx, e.at.cy).y); val eur = if (e.how == "late") 0f else JobRules.pay("polizia", far * 0.6f, 70f + 30f * e.kind.urgency, 0.25f + 0.2f * r.stars)
+        val r = e.result(); val far = hypot(e.at.cx - Station.nearest(e.at.cx, e.at.cy).x, e.at.cy - Station.nearest(e.at.cx, e.at.cy).y); val eur = if (e.how == "late") 0f else JobRules.pay("polizia", far * 0.6f, 70f + 30f * e.kind.urgency, 0.25f + 0.2f * r.stars) * Briefing.worth(e.at.cx, e.at.cy)
         if (eur > 0f) { Jobs.credit(eur); JobStats.task("polizia", eur, r.stars.toFloat()) }; done = Done(e, r, eur, System.currentTimeMillis()); synchronized(logs) { logs.add(Log(e.title, e.place, r.stars, eur, r.truth, q.on.toList())) }
         val s = when (r.stars) { 5 -> 0.18f; 4 -> 0.1f; 3 -> 0.02f; 2 -> -0.15f; else -> -0.35f }; rd?.rate(s, if (s < 0f) r.bad.firstOrNull() ?: "Intervento lasciato a metà" else "")
         rd?.tell(PatrolRadio.YOU, "Centrale, ${e.place}: ${if (r.stars >= 3) "intervento concluso" else "abbiamo finito, ma non è andata bene"}.")

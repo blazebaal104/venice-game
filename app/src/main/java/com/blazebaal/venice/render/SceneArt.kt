@@ -66,6 +66,8 @@ class SceneArt(private val ctx: Context) {
         val down = mood == SceneEvent.Mood.DOWN; val aim = if (SceneRun.open && SceneRun.mine === q && (SceneRun.pick == p.n || talk)) SceneRun.land?.you()?.let { atan2(it[1] - w.y, it[0] - w.x) } ?: p.yaw else p.yaw; if (mood != SceneEvent.Mood.HELD) w.yaw = turn(w.yaw, aim, dt * 2.2f)
         a.x = w.x; a.y = w.y; a.z = p.z; a.yaw = w.yaw; a.lookYaw = 0f; a.lookPitch = 0f; a.bend = 0f; a.left = null; a.right = null
         val clip = when { down -> "s_down"; talk && mood != SceneEvent.Mood.HELD -> if (mood == SceneEvent.Mood.ANGRY) "argue" else "ask"; else -> when (mood) { SceneEvent.Mood.ANGRY -> TURN[(p.n + (clock / 7f).toInt()) % 3]; SceneEvent.Mood.AFRAID -> "s_fear"; SceneEvent.Mood.SAD, SceneEvent.Mood.HELD -> "s_sad"; SceneEvent.Mood.NERVOUS -> if ((clock / 6f).toInt() % 2 == 0) "bored" else "s_over"; SceneEvent.Mood.HURT -> "s_hurt"; SceneEvent.Mood.DRUNK -> "s_drunk"; SceneEvent.Mood.PHONE -> "s_phone"; SceneEvent.Mood.THANKFUL -> if ((clock / 8f).toInt() % 2 == 0) "thanks" else "idle"; SceneEvent.Mood.LOOKING -> if ((p.n + (clock / 9f).toInt()) % 2 == 0) "s_look" else "nod"; else -> "idle" } }
+        // helped up: from where he lay to his feet, once, in one recording
+        if (!down && (w.clip == "s_down" && w.k > 0.5f || w.clip == "s_up" && w.t < 4.1f)) { play(w, "s_up", dt, true, true); w.k = 1f; return }
         play(w, clip, dt, down || clip == "s_sad" || clip == "s_drunk", false); if (mood == SceneEvent.Mood.HELD) { Custody.behind(a, w.l, w.r, true, null); a.reach = 0.7f }
     }
     private val TURN = listOf("angry", "argue2", "argue")
@@ -74,7 +76,7 @@ class SceneArt(private val ctx: Context) {
     private fun play(w: Who, n: String, dt: Float, legs: Boolean, now: Boolean) {
         val a = w.act; val c = Mocap.clip(n) ?: Mocap.clip("idle"); if (c == null) { a.clip = null; return }
         if (w.clip != n) { if (now || w.k <= 0.02f) { w.clip = n; w.t = 0f } else { w.k = max(0f, w.k - dt / 0.35f); w.t += dt } } else { w.t += dt; w.k = min(1f, w.k + dt / 0.5f); if (!c.loop && w.t > c.seconds) { w.t = 0f; w.k = 0.02f } }
-        val g = Mocap.clip(w.clip) ?: c; val k = w.k * w.k * (3f - 2f * w.k); a.clip = g; a.clipT = w.t; a.clipBack = if (now) 1f else k; a.clipLegs = if (now) 1f else if (legs || w.clip == "s_down" || w.clip == "s_sad" || w.clip == "s_drunk") k else 0f; a.clipHead = 0.6f; a.stand = if (w.clip == "s_down" || w.clip == "s_run") null else Mocap.clip("idle"); a.standT = clock + w.x
+        val g = Mocap.clip(w.clip) ?: c; val k = w.k * w.k * (3f - 2f * w.k); a.clip = g; a.clipT = w.t; a.clipBack = if (now) 1f else k; a.clipLegs = if (now) 1f else if (legs || w.clip == "s_down" || w.clip == "s_up" || w.clip == "s_sad" || w.clip == "s_drunk") k else 0f; a.clipHead = 0.6f; a.stand = if (w.clip == "s_down" || w.clip == "s_up" || w.clip == "s_run") null else Mocap.clip("idle"); a.standT = clock + w.x
     }
 
     private val dir = FloatArray(3); private val sun = FloatArray(3); private val sky = FloatArray(3)

@@ -28,7 +28,7 @@ while [ -z "$result" ]; do
     seen=$total
   fi
   if [ -z "$(adb shell pidof $PKG | tr -d '\r')" ]; then gone=$((gone + 1)); else gone=0; fi
-  [ $gone -ge 6 ] && { bad "the game died after $now s"; break; }
+  [ $gone -ge 6 ] && { if adb get-state > /dev/null 2>&1; then bad "the game died after $now s"; else bad "the emulator itself went away after $now s (not the game)"; fi; break; }
   [ $bootshot = 0 ] && [ $now -gt 30 ] && { bootshot=1; adb exec-out screencap -p > "$OUT/start.png"; }
   [ $now -gt $LIMIT ] && { bad "not finished after $((LIMIT / 60)) minutes"; adb exec-out screencap -p > "$OUT/stuck.png"; adb shell dumpsys activity top > "$OUT/stuck.txt"; break; }
 done
