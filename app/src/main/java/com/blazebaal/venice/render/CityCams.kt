@@ -24,6 +24,11 @@ class CityCams(private val world: WorldMap, cache: TileCache?, private val small
         /** the camera you look at alone, -1: the whole wall */ @Volatile var pick = -1
         /** the self-test's players (id, state) */ @Volatile var fake: List<Pair<Int, FloatArray>>? = null
         /** how far each one sees the city, m */ const val RANGE = 330f; /** the same six: x y, which way */ val AT = ALL.map { floatArrayOf(it.x, it.y, it.yaw) }
+        /** where you have turned each one: sideways, up (radians), how near (1..5); whom it follows, -1 nobody */ val aim = Array(6) { floatArrayOf(0f, 0f, 1f) }; @Volatile var follow = -1
+        /** the players each camera has in view now, for a tap on them: id, name, x0 y0 x1 y1 (0..1 from the lower left) */ @Volatile var inView: List<Triple<Int, String, FloatArray>> = emptyList()
+        /** has it sent a picture yet */ val live = BooleanArray(6)
+        fun turn(i: Int, dx: Float, dy: Float) { val a = aim[i]; follow = -1; a[0] = (a[0] + dx / a[2]).coerceIn(-1.15f, 1.15f); a[1] = (a[1] + dy / a[2]).coerceIn(-0.35f, 0.30f) }
+        fun zoom(i: Int, k: Float) { aim[i][2] = (aim[i][2] * k).coerceIn(1f, 5f) }
         /** where camera [i] lies on the wall while [big] is the large one: x0 y0 x1 y1, 0..1024 x 0..576 from the top */
         fun cell(i: Int, big: Int): FloatArray { if (i == big) return floatArrayOf(2f, 2f, 680f, 382f); val k = if (i < big) i else i - 1; return if (k < 3) floatArrayOf(684f, 2f + k * 192f, 1022f, 190f + k * 192f) else floatArrayOf(2f + (k - 3) * 341f, 386f, 339f + (k - 3) * 341f, 574f) }
         /** the large one of the wall: they take turns */ @Volatile var big = 0
@@ -47,7 +52,10 @@ class CityCams(private val world: WorldMap, cache: TileCache?, private val small
         var i = if (turn % 2 == 0) laid else { val o = (0..5).filter { it != laid }; o[(turn / 2) % 5] }; if (!city.keptReady(i)) i = (0..5).firstOrNull { age[it] > 1f && city.keptReady(it) } ?: return -1; return i
     }
     /** its pose now: it turns slowly from side to side: x y z, yaw, pitch, lens */
-    fun pose(i: Int): FloatArray { val c = ALL[i]; return floatArrayOf(c.x, c.y, c.z, c.yaw + 0.13f * sin(t * 0.16f + i * 1.7f), c.pitch, c.fov) }
+    fun pose(i: Int, boats: List<Pair<Int, FloatArray>> = emptyList()): FloatArray { val c = ALL[i]; val a = aim[i]; val z = a[2]
+        // whoever is followed stays in the middle for as long as the camera can turn to them
+        if (follow >= 0 && i == pick) boats.firstOrNull { it.first == follow }?.second?.let { s -> val dx = s[0] - c.x; val dy = s[1] - c.y; val d = hypot(dx, dy); if (d < 300f) { var y = atan2(dy, dx) - c.yaw; while (y > PI) y -= 2f * PI.toFloat(); while (y < -PI) y += 2f * PI.toFloat(); val k = 0.30f; a[0] += (y.coerceIn(-1.15f, 1.15f) - a[0]) * k; a[1] += ((atan2(s[2] + 1f - c.z, d) - c.pitch).coerceIn(-0.6f, 0.3f) - a[1]) * k } }
+        val own = abs(a[0]) < 0.01f && z < 1.05f && follow < 0; return floatArrayOf(c.x, c.y, c.z, c.yaw + a[0] + (if (own) 0.13f * sin(t * 0.16f + i * 1.7f) else 0f), c.pitch + a[1], c.fov / z) }
 
     // ---------------------------------------------------------------- who is in the picture
     private var box: Program? = null
@@ -71,11 +79,13 @@ class CityCams(private val world: WorldMap, cache: TileCache?, private val small
         }
         for (o in old) if (o.query != 0) glDeleteQueries(1, intArrayOf(o.query), 0)
     }
-    private fun answers() { val r = IntArray(1); for (l in seen) for (q in l) if (q.query != 0) { glGetQueryObjectuiv(q.query, GL_QUERY_RESULT_AVAILABLE, r, 0); if (r[0] == 0) continue; glGetQueryObjectuiv(q.query, GL_QUERY_RESULT, r, 0); q.shown = r[0] != 0; glDeleteQueries(1, intArrayOf(q.query), 0); q.query = 0 } }
+    private fun answers() { val r = IntArray(1); for (l in seen) for (q in l) if (q.query != 0) { glGetQueryObjectuiv(q.query, GL_QUERY_RESULT_AVAILABLE, r, 0); if (r[0] == 0) continue; glGetQueryObjectuiv(q.query, GL_QUERY_RESULT, r, 0); q.shown = r[0] != 0; glDeleteQueries(1, intArrayOf(q.query), 0); q.query = 0 } ; inView = if (pick in 0..5) seen[pick].filter { it.shown }.map { Triple(it.id, it.name, it.r) } else emptyList() }
 
     // ---------------------------------------------------------------- the pictures
     private val VS = "#version 300 es\nout vec2 u; uniform vec4 uRect; void main() { vec2 p = vec2(gl_VertexID == 1 || gl_VertexID == 3 ? 1.0 : 0.0, gl_VertexID > 1 ? 1.0 : 0.0); u = p; gl_Position = vec4(mix(uRect.xy, uRect.zw, p) * 2.0 - 1.0, 0.0, 1.0); }"
-    private val TAKE = "#version 300 es\nprecision highp float; in vec2 u; uniform sampler2D uTex; uniform float uK; out vec4 o; vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); } void main() { o = vec4(pow(aces(texture(uTex, u).rgb * uK), vec3(1.0 / 2.2)), 1.0); }"
+    /** the camera sets its own exposure: the middle brightness of what it sees (64 places, by their logarithm) is brought to what the hour should look like */
+    private val EXPO = "#version 300 es\nprecision highp float; out vec2 u; flat out float k; uniform sampler2D uTex; uniform float uK; uniform float uWant; void main() { vec2 p = vec2(gl_VertexID == 1 || gl_VertexID == 3 ? 1.0 : 0.0, gl_VertexID > 1 ? 1.0 : 0.0); u = p; float s = 0.0; for (int i = 0; i < 64; i++) { vec2 q = (vec2(float(i % 8), float(i / 8)) + 0.5) / 8.0; s += log(0.002 + dot(textureLod(uTex, q, 0.0).rgb, vec3(0.30, 0.59, 0.11)) * uK); } k = uK * clamp(uWant / exp(s / 64.0), 0.18, 3.0); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }"
+    private val TAKE = "#version 300 es\nprecision highp float; in vec2 u; flat in float k; uniform sampler2D uTex; out vec4 o; vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); } void main() { o = vec4(pow(aces(texture(uTex, u).rgb * k), vec3(1.0 / 2.2)), 1.0); }"
     /** the monitor: a glass that bulges a little, a breath of noise (more in the dark), and the players' frames. No colour of its own: by night one sees the city's lamps */
     private val GLASS = """#version 300 es
 precision highp float; in vec2 u; uniform sampler2D uTex; uniform float uT; uniform float uNight; uniform float uHave; uniform vec2 uPx; uniform vec4 uBox[8]; uniform int uN; out vec4 o;
@@ -83,7 +93,7 @@ float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33)
 void main() {
     vec2 c = u * 2.0 - 1.0; c *= 1.0 + 0.012 * c.yx * c.yx; vec2 q = c * 0.5 + 0.5; vec2 ed = smoothstep(vec2(0.0), vec2(0.006, 0.010), q) * smoothstep(vec2(0.0), vec2(0.006, 0.010), 1.0 - q); float in_ = ed.x * ed.y;
     vec2 cell = floor(q * vec2(426.0, 240.0)); float n = h(cell + floor(uT * 12.0) * 7.31); vec3 s;
-    if (uHave < 0.5) { s = vec3(0.10 + 0.30 * n); } else {
+    if (uHave < 0.5) { s = vec3(0.020, 0.030, 0.046) + 0.025 * n; } else {
         float sh = (h(vec2(cell.y, floor(uT * 9.0))) - 0.5) * 0.0016; q.x += sh; vec2 e = vec2(0.0004, 0.0); s = vec3(texture(uTex, q + e).r, texture(uTex, q).g, texture(uTex, q - e).b);
         float y = dot(s, vec3(0.30, 0.59, 0.11)); s = mix(vec3(y), s, mix(0.95, 0.88, uNight)); s = mix(vec3(0.012), vec3(0.985), s); s += (n - 0.5) * mix(0.016, 0.034, uNight) * (1.0 - 0.6 * y);
     }
@@ -96,9 +106,9 @@ void main() {
     private var take: Program? = null; private var glass: Program? = null; private var over: Program? = null
     private fun rect(p: Program, x0: Float, y0: Float, x1: Float, y1: Float) { glUniform4f(p.loc("uRect"), x0, y0, x1, y1); glBindVertexArray(none); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4) }
     /** what the city's pass has drawn for camera [i] is its new picture; [k] the exposure */
-    fun took(i: Int, from: Target, k: Float) {
+    fun took(i: Int, from: Target, k: Float, night: Float) {
         val s = shots[i]?.takeIf { it.w == from.w } ?: run { shots[i]?.release(); Target(from.w, from.h, false, false).also { shots[i] = it } }
-        if (none == 0) none = IntArray(1).also { glGenVertexArrays(1, it, 0) }[0]; s.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val p = take ?: Program(VS, TAKE, "camTake").also { take = it }; p.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, from.tex); p.i("uTex", 0); p.f("uK", k); rect(p, 0f, 0f, 1f, 1f); glBindVertexArray(0); age[i] = 0f; stamp[i]++; taken++
+        if (none == 0) none = IntArray(1).also { glGenVertexArrays(1, it, 0) }[0]; s.bind(); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val p = take ?: Program(EXPO, TAKE, "camTake").also { take = it }; p.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, from.tex); p.i("uTex", 0); p.f("uK", k); p.f("uWant", 0.20f + (0.052f - 0.20f) * night); glBindVertexArray(none); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); live[i] = true; glBindVertexArray(0); age[i] = 0f; stamp[i]++; taken++
     }
     private val tags = HashMap<String, FloatArray>()
     /** a name in green, drawn once: texture, width, height */

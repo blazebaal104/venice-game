@@ -117,6 +117,7 @@ class StationScreens(private val ctx: Context, private val feed: Feed, /** San L
     /** which camera was the large one when that was written */ private var laid = 0; private var laidUp = 0
     private fun stamp(c: Canvas, i: Int, r: RectF, f: Float, at: String, dot: Boolean) {
         p.style = Paint.Style.FILL; p.color = Color.argb(110, 0, 0, 0); c.drawRect(r.left + 5f, r.top + 5f, r.right - 5f, r.top + f * 1.75f, p); text(c, "CAM ${i + 1}  ${CityCams.ALL[i].name}", r.left + 11f, r.top + f * 1.38f, f, Color.rgb(236, 244, 238)); text(c, at, r.right - 11f, r.top + f * 1.38f, f, Color.rgb(236, 244, 238), Paint.Align.RIGHT)
+        if (!CityCams.live[i]) text(c, "collegamento in corso…", r.centerX(), r.centerY() + f * 0.4f, f, Color.rgb(150, 170, 192), Paint.Align.CENTER)
         if (dot) { p.color = Color.rgb(240, 50, 44); c.drawCircle(r.left + f * 1.2f, r.bottom - f * 1.0f, f * 0.36f, p) }; text(c, "REC", r.left + f * 1.8f, r.bottom - f * 0.65f, f * 0.9f, Color.rgb(236, 244, 238))
     }
     /** GL thread: the writing when it is new: the picture, and which camera it takes for the large one */

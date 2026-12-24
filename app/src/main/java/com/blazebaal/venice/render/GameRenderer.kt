@@ -2650,7 +2650,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         c.city.uploadBudgetNs = 2_500_000L; c.city.keepFirst = if (CityCams.pick >= 0) CityCams.pick else c.laid; c.city.updateKept(2); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
         // the windows and the cameras take turns: on a slow phone every frame could be a window's
         if (camPage()) { outLook = null; outPane = null; skyVP = null }
-        if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
+        if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot, remotes).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
         if (want && !camPage()) rooms?.live(3, c.wallTex(DayCycle.night)); resetState()
     }
     private fun camBegin() {
@@ -2659,7 +2659,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun camTook(vp: FloatArray, sc: Target) {
         val c = cams!!; val n = net?.names; c.look(camShot, vp, if (net?.online == true || CityCams.fake != null) remotes else emptyList()) { id -> n?.get(id) ?: "Giocatore" }
-        c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure * (1f + 1.1f * DayCycle.night)); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
+        c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure, DayCycle.night); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
     }
     private fun camEnd() {
         val k = keptCity ?: return; camLow = reflLow; scene = keptScene; refl = keptRefl; reflLow = keptLow; streamer = k; drawDist = keptDist; keptCity = null; keptScene = null; keptRefl = null; keptLow = null; reflValid = false; previousCullYaw = Float.NaN; camShot = -1; resetState()

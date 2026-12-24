@@ -21,7 +21,7 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
     fun back() { if (StationVisit.card == StationVisit.Card.SCREEN && CityCams.pick >= 0) { CityCams.pick = -1; Audio.ui(true) } else if (StationVisit.card != StationVisit.Card.NONE) { StationVisit.card = StationVisit.Card.NONE; Audio.ui(true) } else StationVisit.tapExit = true }
 
     fun touch(e: MotionEvent): Boolean {
-        if (StationVisit.card != StationVisit.Card.NONE) { if (walkId >= 0 || lookId >= 0) drop(); gui.touch(e); return true }
+        if (StationVisit.card != StationVisit.Card.NONE) { if (walkId >= 0 || lookId >= 0) drop(); if (camTouch(e)) return true; gui.touch(e); return true }
         val i = e.actionIndex; val r = 62 * dp
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val x = e.getX(i); val y = e.getY(i); val id = e.getPointerId(i)
@@ -37,6 +37,19 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
             MotionEvent.ACTION_CANCEL -> drop()
         }
         return true
+    }
+    // ---- a camera alone on the screen: a finger turns it, two bring it nearer
+    private var camX = 0f; private var camY = 0f; private var camGap = 0f; private var camMoved = false
+    private fun camTouch(e: MotionEvent): Boolean {
+        val k = CityCams.pick; if (StationVisit.card != StationVisit.Card.SCREEN || StationVisit.wall != 1 || k !in 0..5) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { camX = e.x; camY = e.y; camMoved = false; camGap = 0f }
+            MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount >= 2) { camGap = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)); camMoved = true }
+            MotionEvent.ACTION_MOVE -> if (e.pointerCount >= 2 && camGap > 0f) { val g = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)); if (g > 10f) { CityCams.zoom(k, g / camGap); camGap = g } }
+                else if (camGap == 0f) { if (!camMoved && hypot(e.x - camX, e.y - camY) > 12 * dp) { camMoved = true; camX = e.x; camY = e.y }; if (camMoved) { CityCams.turn(k, (e.x - camX) / h * 0.9f, (e.y - camY) / h * 0.9f); camX = e.x; camY = e.y } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (camMoved) { camMoved = false; camGap = 0f; val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; gui.touch(c); c.recycle(); return true }
+        }
+        return camMoved
     }
     private fun hit(q: RectF, x: Float, y: Float) = x > q.left - 8 * dp && x < q.right + 8 * dp && y > q.top - 8 * dp && y < q.bottom + 8 * dp
 
@@ -118,7 +131,7 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
     /** the cameras: the pictures are the renderer's (render/CityCams.full), here is what is written over them and where you tap */
     private fun cams(c: Canvas, W: Float, H: Float) {
         val a = 1024f / 576f; val w = min(W, H * a); val h = w / a; val r = RectF((W - w) / 2f, (H - h) / 2f, (W + w) / 2f, (H + h) / 2f); val k = CityCams.pick
-        fun out() { Audio.ui(true); CityCams.pick = -1; StationVisit.card = StationVisit.Card.NONE }
+        fun out() { Audio.ui(true); CityCams.follow = -1; CityCams.pick = -1; StationVisit.card = StationVisit.Card.NONE }
         val x = RectF(W - 92 * dp, H - 46 * dp, W - 10 * dp, H - 10 * dp)
         if (k < 0) {
             key(c, x, "CHIUDI"); if (gui.tapped(x)) { out(); return }
@@ -130,7 +143,13 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         if (now / 600L % 2L == 0L) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(240, 50, 44); c.drawCircle(r.left + m + 5 * dp, r.top + 45 * dp, 5 * dp, ink.fill) }; ink.label("REC", r.left + m + 15 * dp, r.top + 50 * dp, 13f, face = Theme.condensed)
         val all = RectF(x.left - 92 * dp, x.top, x.left - 10 * dp, x.bottom); val nx = RectF(all.left - 60 * dp, x.top, all.left - 10 * dp, x.bottom); val pv = RectF(nx.left - 60 * dp, x.top, nx.left - 10 * dp, x.bottom)
         key(c, x, "CHIUDI"); key(c, all, "TUTTE"); key(c, nx, ">"); key(c, pv, "<")
-        if (gui.tapped(x)) out() else if (gui.tapped(all)) { Audio.ui(true); CityCams.pick = -1 } else if (gui.tapped(nx)) { Audio.ui(); CityCams.pick = (k + 1) % 6 } else if (gui.tapped(pv)) { Audio.ui(); CityCams.pick = (k + 5) % 6 }
+        // nearer and further, as it hung; whoever is in the picture can be followed with a tap
+        val zp = RectF(r.right - m - 44 * dp, r.top + 54 * dp, r.right - m, r.top + 94 * dp); val zm = RectF(zp.left, zp.bottom + 8 * dp, zp.right, zp.bottom + 48 * dp); val zr = RectF(zp.left, zm.bottom + 8 * dp, zp.right, zm.bottom + 48 * dp); key(c, zp, "+"); key(c, zm, "−"); key(c, zr, "RESET")
+        ink.label("%.1f×".format(CityCams.aim[k][2]), zp.left - 10 * dp, zp.centerY() + 5 * dp, 13f, Theme.TEXT, Paint.Align.RIGHT, face = Theme.condensed)
+        val fol = CityCams.follow; val tg = CityCams.inView; ink.label(if (fol >= 0) "Segue ${com.blazebaal.venice.jobs.StationWatch.names[fol] ?: "il bersaglio"}: le pattuglie lo vedono sulla mappa" else if (tg.isEmpty()) "Trascina per girare, due dita per avvicinare" else "Tocca un riquadro per seguirlo e segnalarlo", r.left + m, r.bottom - 16 * dp, 12f, Theme.TEXT, face = Theme.condensed)
+        if (gui.tapped(zp)) { Audio.ui(); CityCams.zoom(k, 1.4f); return }; if (gui.tapped(zm)) { Audio.ui(); CityCams.zoom(k, 1f / 1.4f); return }; if (gui.tapped(zr)) { Audio.ui(); CityCams.follow = -1; CityCams.aim[k].let { it[0] = 0f; it[1] = 0f; it[2] = 1f }; return }
+        for ((id, _, b) in tg) { val q = RectF(r.left + b[0] * w - 14 * dp, r.bottom - b[3] * h - 26 * dp, r.left + b[2] * w + 14 * dp, r.bottom - b[1] * h + 14 * dp); if (gui.tapped(q)) { Audio.ui(); CityCams.follow = if (fol == id) -1 else id; return } }
+        if (gui.tapped(x)) out() else if (gui.tapped(all)) { Audio.ui(true); CityCams.pick = -1 } else if (gui.tapped(nx)) { Audio.ui(); CityCams.follow = -1; CityCams.pick = (k + 1) % 6 } else if (gui.tapped(pv)) { Audio.ui(); CityCams.follow = -1; CityCams.pick = (k + 5) % 6 }
     }
     // ---- the notice board, sheet by sheet
     private var at = 0
