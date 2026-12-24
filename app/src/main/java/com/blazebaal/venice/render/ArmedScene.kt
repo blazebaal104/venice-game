@@ -112,6 +112,7 @@ class ArmedScene(private val ctx: Context) {
         if (d == null) return
         // the wrist behind and under the grip, the knuckles round its front, the palm on its right side
         val q = d.reach ?: Driver.Reach().also { d.reach = it }; boat(FloatArray(3) { gunAt[12 + it] - f[it] * 0.075f - u2[it] * 0.030f - l2[it] * 0.008f }, W, true); boat(FloatArray(3) { gunAt[12 + it] + f[it] * 0.020f - u2[it] * 0.018f - l2[it] * 0.012f }, K, true); boat(l2, L, false)
+        boat(FloatArray(3) { gunAt[12 + it] + u2[it] * 0.018f + f[it] * 0.006f }, q.g0, true); boat(FloatArray(3) { gunAt[12 + it] - u2[it] * 0.078f - f[it] * 0.020f }, q.g1, true); q.grip = true
         W.copyInto(q.wrist); K.copyInto(q.knuckles); L.copyInto(q.palm); q.w = min(1f, g.up * 3f)
         // the other hand brings the magazine
         val t = g.reload; q.left = if (t < 0f) 0f else { sm((t - 0.22f) / 0.40f) * (1f - sm((t - 1.35f) / 0.30f)) }

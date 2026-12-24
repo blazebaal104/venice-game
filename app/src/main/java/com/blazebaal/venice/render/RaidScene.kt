@@ -44,7 +44,7 @@ class RaidScene(private val ctx: Context) {
     private fun people(dt: Float, guns: ArmedScene?) {
         for (o in folk.values) o.used = false; var room = if (com.blazebaal.venice.ui.Settings.simple) 5 else 9
         for (s in boats.sortedBy { it.d }) { if (!s.on || s.d > 95f) continue; val c = s.c; val rd = s.rd
-            if (c.police) { val tow = rd.stage == Raid.Stage.TOW && c === rd.tug
+            if (c.police) { val tow = rd.stage == Raid.Stage.TOW && c === rd.tug; if (RaidRun.filming && !tow && rd === RaidRun.raid) continue
                 for (i in 0..1) { if (room <= 0) break; if (s.d > 60f && i == 1 && !tow) break; room--; val o = one(rd.id * 1000L + c.n * 10 + i, null, s, rd.seed + c.n * 17 + i, true); val aims = rd.stage <= Raid.Stage.STOPPED && c.shot < 5f; o.way.officer(dt, i == 0, if (i == 0) 0.55f else if (tow) -1.75f else -2.55f, if (i == 0) -0.42f else if (tow) 0.55f else 0.15f, 0.86f, 0.36f, if (i == 0) Pilot.wrap(c.aim - c.boat.heading) else if (tow) PI.toFloat() else Pilot.wrap(c.aim - c.boat.heading), aims, s.turn); o.body.update(s.m, o.way.act, dt); if (i == 1 && o.body.ready && !tow) hold(o, s, guns, aims) }
                 if (tow) { var k = 0; for (m in rd.men) if (m.does == Raid.Does.CUFFED && k < 2 && room > 0) { room--; val o = one(rd.id * 1000L + 500 + m.n, m, s, m.seed, false); o.frame = s.m; o.way.taken(dt, -2.95f, if (k == 0) 0.45f else -0.45f, 0.86f, 0.38f); o.body.update(s.m, o.way.act, dt); k++ } }
                 continue }
@@ -64,7 +64,7 @@ class RaidScene(private val ctx: Context) {
     fun draw(p: Program, reflection: Boolean, camX: Float, camY: Float, t: Float, amp: Float, visible: (Float, Float, Float) -> Boolean, patrol: (FloatArray, Float, Boolean) -> Boolean) {
         if (boats.isEmpty()) return; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         for (s in boats) { val b = s.c.boat; if (!s.on || s.d > (if (reflection) 70f else 430f) || !visible(b.x, b.y, 7f)) continue
-            if (s.c.police) { patrol(s.m, s.d, reflection); continue }
+            if (s.c.police) { if (!RaidRun.filming || s.c === s.rd.tug || s.rd !== RaidRun.raid) patrol(s.m, s.d, reflection); continue }
             val h = s.model ?: continue; p.mat4("uModel", s.hull); h.mesh?.draw(); h.glassMesh?.draw(); val ob = outboard ?: continue; val sp = s.c.spec; val e = h.engines(sp.engines); val k = h.engineScale(sp.maxHp / max(1, sp.engines)); val a = if (s.c.burst >= 0f) 0.5f else -s.rd.steer(s.c) * 0.35f; var i = 0; while (i < e.size) { engine(s.hull, e[i], e[i + 1], e[i + 2], a, k); p.mat4("uModel", pt); ob.draw(); i += 3 } }
         val cr = crate; if (cr != null && !reflection) { var last: Raid? = null; for (s in boats) { if (s.rd === last) continue; last = s.rd; for (c in s.rd.cases) { if (c.got || hypot(c.x - camX, c.y - camY) > 200f) continue; val z = Waves.height(c.x, c.y, t, amp) + (if (c.t < 0.45f) 0.9f - 4.5f * c.t * c.t else -0.10f); val a = c.n * 1.3f + c.t * 0.05f; val ro = 0.10f * sin(t * 1.4f + c.n); val cy = cos(a); val sy = sin(a); val q = cos(ro); val w = sin(ro)
             pt[0] = cy; pt[1] = sy; pt[2] = 0f; pt[3] = 0f; pt[4] = -sy * q; pt[5] = cy * q; pt[6] = w; pt[7] = 0f; pt[8] = sy * w; pt[9] = -cy * w; pt[10] = q; pt[11] = 0f; pt[12] = c.x; pt[13] = c.y; pt[14] = z; pt[15] = 1f; p.mat4("uModel", pt); cr.draw() } } }
@@ -81,6 +81,9 @@ class RaidScene(private val ctx: Context) {
             if (c.police) { val t = (time * 1.9f + c.n * 0.37f) % 1f; val w = 0.75f + 0.55f * k; if (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f) glow(PoliceScene.BAR_X, 0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f) glow(PoliceScene.BAR_X, -0.40f, PoliceScene.BAR_Z, 0.12f * w, 0.34f * w, 1.5f * w, 0.32f); if (k > 0f) { glow(3.08f, 0.83f, 1.06f, k, 0.08f * k, 0.05f * k, 0.09f); glow(3.08f, -0.83f, 1.06f, 0.06f * k, 0.9f * k, 0.35f * k, 0.09f) } }
             else if (k > 0f && !c.dark && c.burst < 0f) { val x = c.len * 0.40f; glow(x, 0.45f, 0.85f, k, 0.08f * k, 0.05f * k, 0.08f); glow(x, -0.45f, 0.85f, 0.06f * k, 0.9f * k, 0.35f * k, 0.08f); glow(-c.len * 0.40f, 0f, 1.15f, 0.9f * k, 0.85f * k, 0.7f * k, 0.08f) } }
     }
+    /** the line from the patrol to the boat it tows: the patrol's frame, the bow it is made fast to */
+    inline fun rope(f: (FloatArray, Float, Float, Float) -> Unit) { for (s in tows()) f(s.first, s.second[0], s.second[1], s.second[2]) }
+    fun tows(): List<Pair<FloatArray, FloatArray>> { var o: ArrayList<Pair<FloatArray, FloatArray>>? = null; for (s in boats) if (s.rd.stage == Raid.Stage.TOW && s.c === s.rd.tug && s.on) { val p = s.rd.prize ?: continue; val q = boats.firstOrNull { it.c === p } ?: continue; if (o == null) o = ArrayList(1); val x = p.len * 0.45f; o.add(s.m to FloatArray(3) { q.m[it] * x + q.m[8 + it] * 0.72f + q.m[12 + it] }) }; return o ?: emptyList() }
     /** engines that smoke: x, y, z, their speed */
     inline fun smokes(f: (Float, Float, Float, Float, Float) -> Unit) { for (rd in RaidRun.near(0f, 0f, 1e9f)) for (c in rd.craft) if (!c.police && !c.empty && c.motor < 0.6f && rd.stage < Raid.Stage.TOW) { val q = rd.motorAt(c); f(q[0], q[1], q[2] + 0.4f, cos(c.boat.heading) * c.boat.surge, sin(c.boat.heading) * c.boat.surge) } }
     /** poses for the wakes and the spray: x, y, heading, -, speed, 0 people */

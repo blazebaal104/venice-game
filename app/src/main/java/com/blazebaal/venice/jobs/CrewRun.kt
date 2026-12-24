@@ -23,11 +23,13 @@ object CrewRun {
     /** you are carried: whose boat, which seat; whom you carry */
     @Volatile var riding = false; private set; @Volatile var driver = ""; private set; @Volatile var seat = Crew.Seat.GUNNER; private set; @Volatile var aboard: List<Pair<Int, Crew.Seat>> = emptyList(); private set
     /** the picture goes black until the city there is loaded: taken by the renderer */ @Volatile var jump = false
-    private var home: FloatArray? = null; private var waiting = 0f; private var last: FloatArray? = null; private var me: Boat? = null; private var listT = 0f; private var driverWho = 0; private var lost = 0f
-    val driverSeat get() = if (riding) Wire.of(driverWho)?.seat ?: -1 else -1
+    private var filmed = false; private var home: FloatArray? = null; private var waiting = 0f; private var last: FloatArray? = null; private var me: Boat? = null; private var listT = 0f; private var driverWho = 0; private var lost = 0f
+    /** the self-test's: a launch with nobody of the room at its wheel (x, y, z, heading, pitch, roll, speed...) */ @Volatile var film: FloatArray? = null
+    val driverSeat get() = if (film != null) 999 else if (riding) Wire.of(driverWho)?.seat ?: -1 else -1
 
     /** once a frame, after the others' boats are in; [all]: everybody's, [remotes]: those to be drawn as boats - whoever is carried has none */
-    fun tick(dt: Float, boat: Boat, all: List<Pair<Int, FloatArray>>, remotes: MutableList<Pair<Int, FloatArray>>) {
+    fun tick(dt: Float, boat: Boat, all0: List<Pair<Int, FloatArray>>, remotes: MutableList<Pair<Int, FloatArray>>) {
+        val f = film; val all = if (f != null) all0 + (999 to f) else all0; if (f != null && !riding) { seat = Crew.Seat.GUNNER; driver = "Marco"; board(boat) } else if (f == null && filmed) { riding = false; back(boat, "") }; filmed = f != null
         me = boat; val q = crews ?: Crews(Wire.post) { Wire.now() }.also { crews = it }; val on = PoliceRun.on
         if (tapAsk != 0) { val w = tapAsk; tapAsk = 0; val c = Wire.of(w); if (c != null) { q.ask(w); Events.post("RICHIESTA INVIATA", Events.INFO, "aspetta che ${c.name} risponda", cooldownMs = 0) } }
         if (tapBack) { tapBack = false; q.back() }

@@ -291,7 +291,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     fun takeOver() { for (c in craft) { c.age = -1f; c.planT = 0f; c.want = null; c.slot = null; c.pilot.follow(null) } }
 
     companion object {
-        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; const val TOW_S = 11f
+        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; const val TOW_S = 12.5f
         /** which way there is most water from (x, y): the same on every phone, from the map alone */
         fun bow(world: WorldMap, x: Float, y: Float): Float { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 3f; while (l < 140f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.15f && world.solid(x + cos(a) * l - sin(a) * 2.5f, y + sin(a) * l + cos(a) * 2.5f) < 0.2f && world.solid(x + cos(a) * l + sin(a) * 2.5f, y + sin(a) * l - cos(a) * 2.5f) < 0.2f) l += 3f; if (l > top) { top = l; best = a } }; return best }
         private val RADII = floatArrayOf(11f, 14f, 9f, 18f); private val ALL = Nature.values(); private val SOLO = arrayOf(Nature.FLEE, Nature.PANIC, Nature.HIDE, Nature.BLUFF, Nature.FIGHT, Nature.SURRENDER)

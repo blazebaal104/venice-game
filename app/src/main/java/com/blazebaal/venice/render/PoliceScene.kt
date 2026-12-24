@@ -118,7 +118,7 @@ class PoliceScene(private val ctx: Context) {
     }
     private val ray = FloatArray(6)
     /** for the world's light (GameRenderer.boatLights): where from, which way, how wide */
-    fun lightAt(p: FloatArray, d: FloatArray) { p[0] = ray[0] + ray[3] * 0.3f; p[1] = ray[1] + ray[4] * 0.3f; p[2] = ray[2]; d[0] = ray[3]; d[1] = ray[4]; d[2] = ray[5]; d[3] = 0.972f }
+    fun lightAt(p: FloatArray, d: FloatArray) { p[0] = ray[0] + ray[3] * 0.3f; p[1] = ray[1] + ray[4] * 0.3f; p[2] = ray[2]; d[0] = ray[3]; d[1] = ray[4]; d[2] = ray[5]; d[3] = 0.945f }
 
     private fun at(m: FloatArray, x: Float, y: Float, z: Float): FloatArray { loc.fill(0f); loc[0] = 1f; loc[5] = 1f; loc[10] = 1f; loc[15] = 1f; loc[12] = x; loc[13] = y; loc[14] = z; Mat4.mul(m, loc, tmp); return tmp }
     /** columns X, Y, Z of a turn, at (x, y, z) in the frame [m] */
@@ -136,7 +136,7 @@ class PoliceScene(private val ctx: Context) {
     }
     /** the launch, with program [p] ([p] === the generic one, or the shadow's: [shadow]) */
     fun launch(p: Program, reflection: Boolean, simple: Boolean, shadow: Boolean = false) {
-        if (!have || Scope.outside) return           // (seen through the scanner your own boat isn't there)
+        if (!have || Scope.outside || !shadow && com.blazebaal.venice.jobs.RaidRun.hides) return           // (seen through the scanner your own boat isn't there)
         val body = (if (reflection || shadow) parts["launch_2"] else if (simple) parts["launch_1"] else parts["launch_0"]) ?: parts["launch_1"] ?: parts["launch_2"] ?: return
         if (!shadow) { bindAtlas(p); glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f) }
         p.mat4("uModel", me); body.draw()
@@ -745,9 +745,9 @@ class PoliceScene(private val ctx: Context) {
         val q = beamP ?: return
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false); glDisable(GL_CULL_FACE)
         // the air shows it: a little on a clear night, a solid shaft in the mist
-        q.use(); q.mat4("uVP", vp); q.vec3("uCam", camX, camY, camZ); val air = (0.16f + 0.34f * mist.coerceIn(0f, 1f)) * k
+        q.use(); q.mat4("uVP", vp); q.vec3("uCam", camX, camY, camZ); val air = (0.012f + 0.085f * mist.coerceIn(0f, 1f)) * k           // a breath in clear air, a soft veil in the fog: the light is what it falls on, not a cone
         if (own) { q.vec3("uA", ray[0], ray[1], ray[2]); q.vec3("uB", spot[0], spot[1], spot[2]); q.f("uK", air); q.vec3("uW", 0.09f, 0.085f, 1f); beamM?.draw() }
-        if (heli != null) { q.vec3("uA", heli[0], heli[1], heli[2]); q.vec3("uB", heli[3], heli[4], heli[5]); q.f("uK", air * 0.95f); q.vec3("uW", 0.22f, 0.112f, 0f); beamM?.draw() }
+        if (heli != null) { q.vec3("uA", heli[0], heli[1], heli[2]); q.vec3("uB", heli[3], heli[4], heli[5]); q.f("uK", air * 0.8f); q.vec3("uW", 0.30f, 0.20f, 0f); beamM?.draw() }
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
 

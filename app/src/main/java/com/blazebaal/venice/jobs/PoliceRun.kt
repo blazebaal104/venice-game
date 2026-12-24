@@ -43,7 +43,9 @@ object PoliceRun {
     /** crates already paid of the last call's, and how long you may still look for the others */
     private var paid = 0; const val CRATES_S = 80f
     /** the nearest crate still floating after the arrest */
-    val crate: Pursuit.Crate? get() { val g = gone ?: return null; if (!on || run != null || g.phase != Pursuit.Phase.DONE || g.phaseT > CRATES_S) return null; return g.crates.filter { !it.got }.minByOrNull { hypot(it.x - GameState.x, it.y - GameState.y) } }
+    val crate: Pursuit.Crate? get() { return null; }
+    /** (as it was: you went back for them. Now the patrol that comes picks them up, below) */
+    private fun crateAfloat(): Pursuit.Crate? { val g = gone ?: return null; if (!on || run != null || g.phase != Pursuit.Phase.DONE || g.phaseT > CRATES_S) return null; return g.crates.filter { !it.got }.minByOrNull { hypot(it.x - GameState.x, it.y - GameState.y) } }
     private val def get() = JobBook.POLICE
 
     val on get() = JobBook.active == "polizia"
@@ -144,6 +146,7 @@ object PoliceRun {
                 mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; if (r.taken && r.phase == Pursuit.Phase.DONE) StationRun.take(r.call.citizen?.fullName ?: r.call.papers.name, r.verdict == Papers.Verdict.ARREST || r.ended == PatrolCheck.Verdict.ARREST, cat?.let { Station.variant(it, r.call.pose, r.call.boat, r.call.seed) } ?: -1, boat.x, boat.y).also { Cases.taken(r.call.kind.name, r.call.kind.title, r.call.citizen?.woman == true) }; gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
         }
         gone?.let { g ->
+            if (run == null && g.phase == Pursuit.Phase.DONE && g.phaseT > 6f && crateAfloat() != null) { for (k in g.crates) k.got = true; onAir("Pattuglia due", "Le casse in acqua le abbiamo prese noi. Voi andate pure.") }
             if (g.got > paid && run == null) { val e = (g.got - paid) * g.crateWorth(); paid = g.got; earned += e; Jobs.credit(e); save(ctx); Events.post("CASSA RECUPERATA  € ${JobStats.euro(e)}", Events.GOOD, cooldownMs = 0); Audio.event(Audio.EV_DOCK, 0.6f, boat.x, boat.y) }
             val c = crate
             if (c != null) { nextT = max(nextT, 3f); direct = true; GameState.jobWaypoint(c.x, c.y, "Cassa in acqua") } else if (run == null && GameState.wpName == "Cassa in acqua") unpin()
@@ -157,7 +160,10 @@ object PoliceRun {
     /** where the player's boat is held while it is alongside */
     val auto get() = (run ?: gone)?.auto ?: StationRun.auto
     /** the pay of something done with the others (jobs/RaidRun) */
-    fun bonus(e: Float, stars: Int, text: String, ctx: Context) { earned += e; count++; Jobs.credit(e); standing = min(5f, standing + 0.12f); save(ctx); result = Result(e, stars, text); Audio.event(Audio.EV_DOCK, 0.6f) }
+    fun bonus(e: Float, stars: Int, text: String, ctx: Context) { shown0 = Result(e, stars, text); earned += e; count++; Jobs.credit(e); standing = min(5f, standing + 0.12f); save(ctx) }
+    private var shown0: Result? = null
+    /** its card, once the last picture is over */
+    fun card() { shown0?.let { result = Result(it.eur, it.stars, it.line); Audio.event(Audio.EV_DOCK, 0.6f) }; shown0 = null }
     fun siren(on: Boolean) { freeSiren = on }
     /** whatever you were at is somebody else's now */
     fun clear() { HeliOps.stop(); ArmedRun.stop(); run = null; gone = null; mission = null; missionOffer = null; mine = null; going = null; unpin() }
@@ -410,8 +416,8 @@ object PoliceRun {
     private fun matePlan(w: FloatArray, world: WorldMap, done: (FloatArray?) -> Unit) { if (mateWay != null || way != null) return; mateWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } to done }
     /** a spot for a patrol that comes to help: where the [i]th nearest one is, if that is far enough not to be seen appearing; else by water, out of sight */
     fun placeNear(x: Float, y: Float, i: Int, done: (FloatArray?) -> Unit) {
-        val near = radio?.patrols?.sortedBy { hypot(it.x - x, it.y - y) }?.getOrNull(i)?.takeIf { hypot(it.x - x, it.y - y) in 260f..1100f }?.let { floatArrayOf(it.x, it.y, it.h) }; val w = run?.world ?: return done(null); val seed = shift + i * 7L
-        placed = (placed ?: emptyList()) + ((exec.submit<FloatArray?> { near ?: Pursuit.place(w, x, y, java.util.Random(seed)) { a, b, c, d -> fit(a, b, c, d, w) } }) to done)
+        val near = radio?.patrols?.sortedBy { hypot(it.x - x, it.y - y) }?.getOrNull(i)?.takeIf { hypot(it.x - x, it.y - y) in 110f..330f && !Pilot.sees(run?.world ?: return@takeIf false, x, y, it.x, it.y) }?.let { floatArrayOf(it.x, it.y, it.h) }; val w = run?.world ?: return done(null); val seed = shift + i * 7L
+        placed = (placed ?: emptyList()) + ((exec.submit<FloatArray?> { near ?: RaidRun.place(w, x, y, listOf(floatArrayOf(x, y)), java.util.Random(seed)) ?: Pursuit.place(w, x, y, java.util.Random(seed)) { a, b, c, d -> fit(a, b, c, d, w) } }) to done)
     }
     fun onAir(who: String, t: String) { if (radioOn) { speak(who, t, null); line = null; Events.post(t, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) deskName else who, cooldownMs = 0, life = 2400L + t.length * 40L, speech = true) } }
     /** the boat put somewhere else (x, y, heading, speed) under a black screen, taken by the renderer; a buzz of the phone (1 your shot, 2 a hit on you) */

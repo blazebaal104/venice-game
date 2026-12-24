@@ -1729,7 +1729,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val k = dark * (if (Settings.simple) 0.8f else 1f)
         if (beam) {
             val fx = len * 0.42f; val hz = if (bigBoat) 1.6f else 0.95f + 0.04f * len
-            headP[0] = boat.x + ch * fx; headP[1] = boat.y + sh * fx; headP[2] = boat.z + hz; headP[3] = (if (taxiMode) 3.4f else 2.8f + 0.06f * len) * k
+            headP[0] = boat.x + ch * fx; headP[1] = boat.y + sh * fx; headP[2] = boat.z + hz; headP[3] = (if (taxiMode) 6.4f else 5.6f + 0.10f * len) * k
             // aimed ahead and a little down (it lights the water from ~15 m out), lifted as the bow rises
             val down = -0.07f + boat.pitch * 0.8f
             val cp = cos(down)
@@ -1745,7 +1745,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             ownLook.ledSub?.let { c -> subP[0] = boat.x; subP[1] = boat.y; subP[2] = boat.heading; subP[3] = 1.15f * k; subC[0] = c[0]; subC[1] = c[1]; subC[2] = c[2]; subC[3] = len / 2f }
         }
         // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
-        if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 95f * k; beamCut = 0.88f }
+        if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 150f * k; beamCut = 0.88f }
         if (police.on && com.blazebaal.venice.jobs.RaidRun.torch && Controls.cameraMode == 2) { val b = com.blazebaal.venice.jobs.ArmedRun.barrel; headP[0] = camX + b[0] * 0.5f; headP[1] = camY + b[1] * 0.5f; headP[2] = camZ - 0.15f; headP[3] = 60f * k; headD[0] = b[0]; headD[1] = b[1]; headD[2] = b[2]; headD[3] = 0.975f; beamCut = 0.90f }
         if (police.on) { heli.lightAt(head2P, head2D, k); if (head2P[3] > 0f) beamCut = 0.88f }
         if (gunfight.flash[3] > 0f) { val f = gunfight.flash; blGlowP[0] = f[0]; blGlowP[1] = f[1]; blGlowP[2] = f[2]; blGlowP[3] = 1f; val fk = f[3] * Settings.flashes; blGlowC[0] = 5.2f * fk; blGlowC[1] = 3.3f * fk; blGlowC[2] = 1.4f * fk; return }
@@ -4201,7 +4201,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
         Bench.sec(13)
-        if (!exploded && !driverBroken && !police.feet && !fishing.feet && !inScope && ambArt?.meAway != true && cargoArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
+        if (!exploded && !driverBroken && !com.blazebaal.venice.jobs.RaidRun.hides && !police.feet && !fishing.feet && !inScope && ambArt?.meAway != true && cargoArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2 && !cutShot && !com.blazebaal.venice.jobs.CrewRun.riding, sunDir, litSun(k), litSky(k), litCam(), 1f)
@@ -4667,6 +4667,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             heli.draw(generic, reflection, Settings.simple)
             if (!reflection) gunfight.draw(generic, Controls.cameraMode == 2 && !cutShot)
             if (!reflection) police.kit(generic, if (exploded || driverBroken) null else driver, Controls.cameraMode == 2, seenFn)
+            if (!reflection) raidSafe("rope") { raid.rope { m, x, y, z -> drawLine(m, -3.95f, 0f, x, y, z, 1f) } }
             if (!reflection) moored?.playerModel?.let { pm -> police.rope { lx, sd, x, y, z, t -> drawLine(pm, lx, sd, x, y, z, t) } }
         }
     }

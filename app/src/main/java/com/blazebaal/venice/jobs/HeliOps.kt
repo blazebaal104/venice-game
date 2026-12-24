@@ -12,7 +12,7 @@ object HeliOps {
     private var sky: Skyline? = null; private var skyOf: WorldMap? = null
     private var asked: Pursuit? = null; private var due = -1f; private var calm = 0f; private var fleeT = 0f; private val says = ArrayList<Heli.Say>(); private val r = java.util.Random(); private var rest = 0f; private val w = FloatArray(2)
     /** asked for from the test menu: now, whatever the weather */
-    @Volatile var force = false
+    @Volatile var force = false; /** it has the boat in its light, or under it by day */ @Volatile var overIt = false; private set
     const val NAME = "Falco uno"
     private val lines = mapOf(
         Heli.Say.COMING to listOf("Falco uno in volo, arrivo sopra di voi.", "Falco uno, vi raggiungo. Tenetelo d'occhio."),
@@ -41,7 +41,7 @@ object HeliOps {
     /** [p]: the boat it would be after; [x], [y]: the player's */
     fun update(dt: Float, p: Pursuit?, x: Float, y: Float, world: WorldMap, radio: (String, String) -> Unit) {
         if (skyOf !== world) { skyOf = world; sky = Skyline(world) }
-        val dark = DayCycle.night > 0.35f; val live = p != null && !p.over; rest -= dt
+        val dark = DayCycle.night > 0.35f; val rb = if (p == null) RaidRun.prey else null; val live = p != null && !p.over || rb != null; val tb = p?.boat ?: rb; val halted = if (p != null) p.phase >= Pursuit.Phase.STOPPED else RaidRun.preyStill; rest -= dt
         val h = heli
         bait?.let { b -> b[0] += cos(b[2]) * b[3] * dt; b[1] += sin(b[2]) * b[3] * dt
             val q = h ?: Heli(sky!!, 4L, b[0] - 90f, b[1] - 60f, b[0], b[1]).also { it.z = 55f; it.vx = 12f; it.vy = 8f; heli = it }
@@ -49,25 +49,25 @@ object HeliOps {
         if (h == null) {
             if (p !== asked) { asked = p; due = -1f; fleeT = 0f }
             if (!live) { force = false; return }
-            if (p!!.phase == Pursuit.Phase.FLEE) fleeT += dt
+            if (p?.phase == Pursuit.Phase.FLEE) fleeT += dt
             if (force) { force = false; due = 0.5f }
             // a chase that drags on; by night more readily; not twice in a short while, and never in weather it can't fly in
-            else if (due < 0f && fleeT > (if (dark) 16f else 26f) && rest <= 0f) {
+            else if (p != null && due < 0f && fleeT > (if (dark) 16f else 26f) && rest <= 0f) {
                 fleeT = -1e9f; com.blazebaal.venice.live.Weather.windVecInto(w)
                 val often = (if (dark) 0.62f else 0.3f) + (if (p.call.skill == PoliceCall.Skill.EXPERT) 0.25f else 0f)
                 if (r.nextFloat() < often) { if (Heli.canFly(hypot(w[0], w[1]), DayFog.of(), 0f)) { due = 9f + 6f * r.nextFloat(); radio(PatrolRadio.ROOM, "Centrale a pattuglia uno: vi mando l'elicottero.") } else radio(PatrolRadio.ROOM, "Centrale a pattuglia uno: con questo tempo l'elicottero resta a terra.") }
             }
             if (due > 0f) { due -= dt; if (due <= 0f) {
                 // from the airport, across the lagoon: far enough to be heard before it is seen
-                val a = 0.75f + 0.5f * (r.nextFloat() - 0.5f); val d = 1250f; due = -1f; calm = 0f; heli = Heli(sky!!, r.nextLong(), p.boat.x + cos(a) * d, p.boat.y + sin(a) * d, p.boat.x, p.boat.y)
+                val a = 0.75f + 0.5f * (r.nextFloat() - 0.5f); val d = 1250f; due = -1f; calm = 0f; heli = Heli(sky!!, r.nextLong(), tb!!.x + cos(a) * d, tb.y + sin(a) * d, tb.x, tb.y)
             } }
             return
         }
         com.blazebaal.venice.live.Weather.windVecInto(w); h.windX = w[0].coerceIn(-14f, 14f); h.windY = w[1].coerceIn(-14f, 14f)
-        val still = !live || p!!.phase >= Pursuit.Phase.STOPPED; if (still) { calm += dt; if (calm > (if (live) 38f else 6f)) { if (h.phase == Heli.Phase.ON) radio(NAME, lines.getValue(Heli.Say.LEAVING).random()); h.leave() } }
-        val t = p?.boat; if (t != null) { tx = t.x; ty = t.y; tvx = cos(t.heading) * t.surge; tvy = sin(t.heading) * t.surge } else { tvx = 0f; tvy = 0f }
-        says.clear(); h.update(dt, tx, ty, tvx, tvy, live && p!!.phase >= Pursuit.Phase.STOPPED, dark, says)
-        p?.skyLit = h.phase == Heli.Phase.ON && (if (dark) h.locked else hypot(h.x - tx, h.y - ty) < 90f)
+        val still = !live || halted; if (still) { calm += dt; if (calm > (if (live) 38f else 6f)) { if (h.phase == Heli.Phase.ON) radio(NAME, lines.getValue(Heli.Say.LEAVING).random()); h.leave() } }
+        val t = tb; if (t != null) { tx = t.x; ty = t.y; tvx = cos(t.heading) * t.surge; tvy = sin(t.heading) * t.surge } else { tvx = 0f; tvy = 0f }
+        says.clear(); h.update(dt, tx, ty, tvx, tvy, live && halted, dark, says)
+        overIt = h.phase == Heli.Phase.ON && (if (dark) h.locked else hypot(h.x - tx, h.y - ty) < 90f); p?.skyLit = h.phase == Heli.Phase.ON && (if (dark) h.locked else hypot(h.x - tx, h.y - ty) < 90f)
         for (s in says) { val l = (if (dark) null else day[s]) ?: lines[s] ?: continue; var q = l.random(); if (q == lastSaid) q = l.random(); lastSaid = q; radio(NAME, q) }
         if (h.phase == Heli.Phase.GONE) { heli = null; rest = 240f; p?.skyLit = false }
     }

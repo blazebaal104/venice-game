@@ -76,7 +76,7 @@ class HeliScene(private val ctx: Context) {
     /** for the world's light: where from, which way, how wide and how strong (0: off) */
     fun lightAt(p: FloatArray, d: FloatArray, k: Float) {
         val h = h; if (h == null || !on || !h.lit) { p[3] = 0f; return }
-        for (i in 0..2) { p[i] = h.lampAt[i]; d[i] = h.lampDir[i] }; d[3] = 0.9905f; p[3] = 250f * k
+        for (i in 0..2) { p[i] = h.lampAt[i]; d[i] = h.lampDir[i] }; d[3] = 0.978f; p[3] = 330f * k
     }
     /** where its shaft runs: from, to (the water) */
     fun shaft(a: FloatArray, b: FloatArray): Boolean { val h = h ?: return false; if (!on || !h.lit) return false; val t = if (h.lampDir[2] < -0.06f) min(320f, (h.lampAt[2] - 0.2f) / -h.lampDir[2]) else 320f; for (i in 0..2) { a[i] = h.lampAt[i] + h.lampDir[i] * 0.25f; b[i] = h.lampAt[i] + h.lampDir[i] * t }; return true }

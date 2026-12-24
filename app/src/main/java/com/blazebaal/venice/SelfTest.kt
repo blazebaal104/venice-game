@@ -344,8 +344,9 @@ object SelfTest {
                 val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
                 if (rap) {
                     // a robbery from the alert to the last picture, by day and by night (jobs/RaidRun)
-                    val RR = com.blazebaal.venice.jobs.RaidRun; val RD = com.blazebaal.venice.core.Raid.Does.HANDS; val trail = ArrayDeque<FloatArray>(); var logT = 0f; var shootT = 0f; var phase = 0; var pics = 0; var openT = 0f
-                    for ((name, hour) in listOf("giorno" to 11f, "notte" to 23.2f)) l += Step("rapina-$name", 420f, { n = 0; at0 = 0f; phase = 0; pics = 0; logT = 0f; openT = 0f; trail.clear(); PR.test = "ferma"; GameState.hourOverride = hour; Controls.lightsOn = hour > 20f; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) {
+                    val RR = com.blazebaal.venice.jobs.RaidRun; val RD = com.blazebaal.venice.core.Raid.Does.HANDS; val trail = ArrayDeque<FloatArray>(); var logT = 0f; var shootT = 0f; var phase = 0; var pics = 0; var openT = 0f; var turned = false
+                    for ((name, hour) in listOf("giorno" to 11f, "notte" to 23.2f, "bordo" to 15f)) l += Step("rapina-$name", 420f, { n = 0; at0 = 0f; phase = 0; pics = 0; logT = 0f; openT = 0f; turned = false; trail.clear(); PR.test = "ferma"; GameState.hourOverride = hour; RR.film(if (name == "bordo") 20 else 0); com.blazebaal.venice.jobs.CrewRun.film = null; Controls.lightsOn = hour > 20f; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) {
+                        val ride = name == "bordo"; fun go(x: Float, y: Float, h: Float) { if (!ride) this.go(x, y, h) else { com.blazebaal.venice.jobs.CrewRun.film = floatArrayOf(x, y, 0f, h + 1.25f, 0f, 0f, 0f, 0f, 0f, 0f); if (!turned) { turned = true; Controls.camYawDelta = -1.25f / Settings.cameraSensitivity } } }
                         fun pic(q: String, every: Float, most: Int): Boolean { if (t - at0 < every || n >= most) return false; at0 = t; n++; pics++; shot("rapina-$name-$q-$n"); return true }
                         val rd = RR.raid; val b = rd?.craft?.firstOrNull { !it.police && !it.empty }?.boat
                         if (t - logT > 4f) { logT = t; Log.i(TAG, "RAID $name $phase: ${rd?.stage} ${rd?.men?.map { "${it.nature} ${it.does} ${"%.2f".format(it.nerve)}" }} motor ${rd?.craft?.map { "%.2f v%.0f".format(it.motor, it.boat.surge) }} boss ${RR.case?.boss} hp ${RR.hp} marks ${RR.marks.size}") }
@@ -356,14 +357,14 @@ object SelfTest {
                             2 -> { pic("arrivo", 1.5f, 3); if (n >= 3 && rd!!.stage >= com.blazebaal.venice.core.Raid.Stage.CHASE) { phase = 3; n = 0; at0 = t + 5f; shootT = t } }
                             3 -> if (rd != null && b != null) { val d = hypot(b.x - boat.x, b.y - boat.y); if (d > 38f && t > shootT + 2f && trail.size > 6) { shootT = t; val q = trail.first(); go(q[0], q[1], atan2(b.y - q[1], b.x - q[0])) }
                                 if (RR.gun?.wanted != true && RR.may && n >= 2) com.blazebaal.venice.jobs.ArmedRun.tapDraw = true
-                                if (pic("caccia", 2.2f, 10)) { com.blazebaal.venice.jobs.ArmedRun.tapFire = 1; if (n > 4) RR.raids?.hitMotor(RR.case!!, 0, 0.2f) }
+                                if (ride && n == 5) RR.aimed = true; if (ride && n == 7) { RR.aimed = false; com.blazebaal.venice.jobs.ArmedRun.tapReload = true }; if (pic("caccia", if (ride && n in 7..8) 0.7f else 2.2f, 10)) { com.blazebaal.venice.jobs.ArmedRun.tapFire = 1; if (n > 4) RR.raids?.hitMotor(RR.case!!, 0, 0.2f) }
                                 if (rd.stage >= com.blazebaal.venice.core.Raid.Stage.STOPPED || n >= 10) { phase = 4; n = 0; at0 = t } }
                             4 -> if (rd != null && b != null) { val given = rd.men.any { it.does == RD }; if (t > shootT + 6f && hypot(b.x - boat.x, b.y - boat.y) > (if (given) 11f else 24f)) { shootT = t; val dd = if (given) 7.5f else 16f; val w = water(b.x - sin(b.heading) * dd, b.y + cos(b.heading) * dd); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])); at0 = t + 0.5f }
                                 pic(if (given) "resa" else "fermi", 1.6f, 16); if (RR.canCuff && n > 9) RR.tapCuff = true; if (RR.scene >= 0f) { phase = 5; n = 0; at0 = t } }
                             5 -> { pic("scena", 1.1f, 9); if (RR.scene < 0f) { phase = 6; n = 0; at0 = t } }
                             6 -> { pic("fine", 1.5f, 2); if (n >= 2) { Log.i(TAG, "RAID $name done, result ${PR.result?.eur} ${PR.result?.line}"); if (PR.result == null) problem("no pay for the robbery"); return@Step true } } }
                         if (t > 400f) problem("the robbery did not end: phase $phase ${rd?.stage}"); false }
-                    l += Step("rapina-fine", 10f, { PR.test = "ferma" }) { frames > 4 }
+                    l += Step("rapina-fine", 10f, { PR.test = "ferma"; com.blazebaal.venice.jobs.CrewRun.film = null }) { frames > 4 }
                 } else if (fb) {
                     // the boats at the fuel stations: each from the bow, the stern and above, near and as one sees them passing
                     for ((i, f) in com.blazebaal.venice.core.FuelBoats.ALL.withIndex()) for ((k, v) in listOf(floatArrayOf(4.4f, 3.6f, 2.3f), floatArrayOf(-4.8f, 3.2f, 2.4f), floatArrayOf(-0.6f, 2.3f, 3.1f), floatArrayOf(-9f, 16f, 3.5f), floatArrayOf(14f, 44f, 5f)).withIndex()) l += Step("barche-$i-$k", 60f, { n = 0; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Controls.lightsOn = false; Controls.cameraMode = 0

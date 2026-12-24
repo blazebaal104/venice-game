@@ -49,7 +49,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
             Step.FIGHT -> fight(dt, mx, my, mh, mv, d, ev)
             Step.BURST -> { p.maim(0f); if (stepT > 1.4f) say(ChaseLines.Step.ENGINE, "mate", ev, true); if (stepT > 4.2f) say(ChaseLines.Step.ENGINE, if (r.nextBoolean()) "falco" else "them", ev, true); if (abs(b.surge) < 1.0f && stepT > 4f || stepT > 16f) { p.freeze(); go(Step.STOPPED); say(ChaseLines.Step.STOPPED, "air", ev) } }
             Step.STOPPED -> { if (stepT > 3f) say(ChaseLines.Step.STOPPED, "loud", ev, true); if (stepT > 7f) say(ChaseLines.Step.STOPPED, "sky", ev, true); val ring = mates.isNotEmpty() && mates.all { it.set }; if (ring) say(ChaseLines.Step.STOPPED, "patrol", ev, true)
-                if (stepT > 9f && ring && d < 55f || stepT > 40f && d < 70f) { go(Step.SURRENDER); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } }
+                if (stepT > 5f && ring && d < 55f || stepT > 18f && d < 70f) { go(Step.SURRENDER); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } }
             Step.SURRENDER -> { if (stepT > 4.5f) say(ChaseLines.Step.SURRENDER, "mate", ev, true); if (stepT > 9.5f) { go(Step.OVER); say(ChaseLines.Step.OVER, "air", ev); ev.add(Ev.Fade) } }
             Step.OVER -> { if (stepT > 4f) say(ChaseLines.Step.OVER, "patrol", ev, true); if (stepT > 8f) say(ChaseLines.Step.OVER, "room", ev, true); if (stepT > 14f) say(ChaseLines.Step.OVER, "mate", ev, true) }
             Step.FAILED -> { }
@@ -124,7 +124,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
 
     // ---------------------------------------------------------------- the others
     /** two boats asked for; the caller puts them on the water (from real patrols, or out of sight) with [join] */
-    val wantsHelp get() = asked == 0 && (step == Step.FIGHT && stepT > 6f || step == Step.BURST || step == Step.STOPPED)
+    val wantsHelp get() = asked == 0 && (step == Step.FIGHT && stepT > 4f || step == Step.BURST || step == Step.STOPPED)
     fun asked() { asked = 1 }
     fun join(m: Mate) { mates.add(m) }
     private fun help(dt: Float, mx: Float, my: Float) {
