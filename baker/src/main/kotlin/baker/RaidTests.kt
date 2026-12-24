@@ -72,7 +72,12 @@ fun towTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> Strin
     val quays = points.filter { p -> (0 until 12).all { world.solid(p.cx + cos(it * 0.52f) * 7f, p.cy + sin(it * 0.52f) * 7f) < 0.15f } }; var seen = 0; var bad = 0; var high = 0; val o = FloatArray(6); val why = LinkedHashMap<String, Int>(); var scenes = 0
     for (seed in 1L..24L) { val n = if (seed % 3 == 0L) 2 else 1; val b = Beat(world, seed + 300, n, 0.0); for (p in quays) b.points.add(floatArrayOf(p.cx, p.cy)); val q = quays[Random(seed * 11).nextInt(quays.size)]; repeat(n) { b.Phone(it, seed * 900 + it).also { p -> p.cop.x = q.cx + 160f; p.cop.y = q.cy; p.raids.clerk = it == 0 } }
         while (b.all.any { !it.post.ready }) b.step(); b.all[0].raids.report(7, q.name, q.cx, q.cy, seed.toInt()); var k = 0; while (k++ < 200 && b.all.any { it.raids.offers.isEmpty() }) b.step(); for (p in b.all) p.raids.answer(p.raids.offers[0]); var i = 0; var one = false
-        while (i++ < 30 * 600 && b.all.any { it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step(); for (p in b.all) { val r = p.raids.cases.firstOrNull()?.raid ?: continue; if (r.stage != Raid.Stage.TOW || r.stageT < 1.0f || r.stageT > 11.5f || r.men.none { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }) continue; one = true; seen++; val w = filmed(world, r, o); if (w == "") high++ else if (w != null) { bad++; why.merge("$seed: $w", 1, Int::plus) } } }; if (one) scenes++ }
+        var placed = false
+        while (i++ < 30 * 600 && b.all.any { it.raids.cases.firstOrNull()?.raid?.stage != Raid.Stage.CLOSED }) { b.step()
+            // a boat moored right by where it ended: they don't end up in it
+            val r0 = b.all[0].raids.cases.firstOrNull()?.raid; if (seed % 4 == 1L && !placed && r0 != null && r0.stage == Raid.Stage.CUSTODY) { placed = true; r0.prize?.boat?.let { z -> val a0 = z.heading; Obstacles.moored = listOf(floatArrayOf(z.x + cos(a0) * 9f, z.y + sin(a0) * 9f, a0, 3f, 1.2f, 0f)) } }
+            if (placed && r0 != null && r0.stage == Raid.Stage.TOW && r0.stageT in 0.8f..1.0f) for (z in listOf(r0.prize!!.boat, r0.tug!!.boat)) for (m in Obstacles.moored) need(hypot(z.x - m[0], z.y - m[1]) > 3.2f) { "$seed: the tow laid in a moored boat" }
+            for (p in b.all) { val r = p.raids.cases.firstOrNull()?.raid ?: continue; if (r.stage != Raid.Stage.TOW || r.stageT < 1.0f || r.stageT > 11.5f || r.men.none { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }) continue; one = true; seen++; val w = filmed(world, r, o); if (w == "") high++ else if (w != null) { bad++; why.merge("$seed: $w", 1, Int::plus) } } }; Obstacles.moored = emptyList(); if (one) scenes++ }
     need(scenes >= 18) { "only $scenes scenes" }; need(bad * 200 <= seen) { "$bad of $seen pictures wrong: $why" }; "$scenes scenes, $bad of $seen pictures wrong $why, $high from above"
 }
 
@@ -145,4 +150,16 @@ fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: 
             b.update(f.act, 1 / 60f, 1f)
             if (i > 60) for ((h, g) in listOf(0 to l, 1 to r)) { val p = b.hands[h]; val d = hypot(hypot(p[0] - g.p[0], p[1] - g.p[1]), p[2] - g.p[2]); if (out > 0f) lean = max(lean, d) else worst = max(worst, d) } } }
     need(worst < 0.01f && lean < 0.02f) { "off by ${worst * 100} cm, leaning ${lean * 100} cm" }; "$cases ways to stand, at most ${"%.1f".format(worst * 100)} cm off, leaning ${"%.1f".format(lean * 100)} cm"
+}
+
+/** a friend's launch tied at either station: along the planks, round whoever stands there, over the rail, into your place */
+fun gangwayTest(test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: a friend tied at a station is boarded on foot: on the planks to the rail, round whoever is there, no faster than a walk") {
+    var top = 0f; var long = 0f; var near = 9f; var n0 = 0
+    for (s in Station.sites) for (back in listOf(false, true)) for (who in -1..8) { val q = s.world(s.launch); val h = q[2] + (if (back) PI.toFloat() else 0f); val w = Gangway.at(q[0], q[1], h, 0f); need(w != null) { "${s.id}: no way aboard" }; need(Gangway.at(q[0], q[1], h, 3f) == null && Gangway.at(q[0] + 30f, q[1], h, 0f) == null) { "${s.id}: a way onto a boat that isn't there" }
+        val to = floatArrayOf(q[0] - cos(h) * 1.95f, q[1] - sin(h) * 1.95f, 0.36f + 1.62f); val o = FloatArray(3); w!!.eye(to, o); val x0 = o[0]; val y0 = o[1]; val ex = s.wx(s.step[0] - 1.95f * cos(h - q[2]), s.step[1]); val ey = s.wy(s.step[0] - 1.95f * cos(h - q[2]), s.step[1])
+        // somebody on the straight way, or beside it
+        val f = 0.25f + 0.2f * (who % 3); val sd = (who / 3 - 1) * 0.35f; val l = hypot(ex - x0, ey - y0); val men = if (who < 0) emptyList() else listOf(floatArrayOf(x0 + (ex - x0) * f - (ey - y0) / l * sd, y0 + (ey - y0) * f + (ex - x0) / l * sd)); var p: FloatArray? = null; var n = 0; n0++
+        while (!w.done && n++ < 1500) { w.step(1 / 60f, men); w.eye(to, o); if (!w.over) need(w.ashore(o)) { "${s.id}: off the planks at ${w.t}" }; for (m in men) near = min(near, hypot(o[0] - m[0], o[1] - m[1])); p?.let { val v = hypot(hypot(o[0] - it[0], o[1] - it[1]), o[2] - it[2]) * 60f; top = max(top, v) }; p = o.copyOf() }
+        need(w.done && hypot(o[0] - to[0], o[1] - to[1]) < 0.05f && abs(o[2] - to[2]) < 0.02f) { "${s.id}: not in place" }; long = max(long, n / 60f) }
+    need(top < 4f) { "$top m/s" }; need(near > 0.55f) { "through somebody: $near m" }; "$n0 ways, at most ${"%.1f".format(long)} s and ${"%.1f".format(top)} m/s, never nearer than ${"%.2f".format(near)} m to anybody"
 }

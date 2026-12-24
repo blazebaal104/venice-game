@@ -18,12 +18,16 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - [x] Words, marks on the map, roadblocks with a real boat
 - [x] Played by three real clients over the real server code, the one who ran it leaving (tools/play/raid)
 
-## Now (branch police/raid, pull request #160)
-- [ ] Film of the rider again (branch jobs/raid-shots), tests, merge, release
+- [x] Released: #160 (build 614) robberies together and a friend's launch; #162 (build 621) robbers who change boat, a phone call no longer holds up a robbery; #163 the tow always in the last scene, both hands on the rifle, holes in the hulls
+- [x] Played on the real server (its own test room) by three clients, the one who ran it leaving: the same boats, the same arrests, paid once each
 
-## Then
-- [ ] Walking aboard at a station dock (now: a short fade everywhere)
-- [ ] Full shifts again, bug hunt, live test, morning report
+## Now (branch police/raid4, pull request #164)
+- [ ] Aboard on foot at a station (core/Gangway), the tow clear of moored boats, no guests while your boat is wrecked: film, tests, merge, release
+
+## Not done
+- New models for the police and NPC boats: the game's own launch and the 15 boats of #157 are used.
+- Walking about on a moving launch: a rider has his place (astern or in the cabin).
+- Not tried on real phones: heat, frame rate, two phones on mobile data.
 
 ## Decided while you slept
 - Robbers scale 1 / 3 / 4 / 6 with 1 / 2 / 3 / 4+ officers, boats 1 / 2 / 2 / 3.
