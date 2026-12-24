@@ -856,8 +856,8 @@ class BodyPose(val rig: BodyRig) {
         } else { a.late = false; wrist[s].copyInto(a.lastW) }
         around(s, a); solve(s, a, a.swivel, true)
         // (pushed off the body the forearm comes from elsewhere: the hand gives way before the wrist does)
-        if (abs(a.shove[0]) + abs(a.shove[1]) + abs(a.shove[2]) > 0.004f) run { val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.1f).pow(2) + (w[1] / 0.55f).pow(2))); val rl = w[2].coerceIn(-1.8f, 1.8f)
-            if (out > 1.002f || abs(rl - w[2]) > 1e-3f) { val f = w[0] / out; val d = w[1] / out; val cu = rig.curl[s]; val hf = rig.handFrame[s]; M.turn(cu[0] * f + hf[3] * d, cu[1] * f + hf[4] * d, cu[2] * f + hf[5] * d, m2, 0); M.axis(rig.d(F, H, 0) * bl, rig.d(F, H, 1) * bl, rig.d(F, H, 2) * bl, rl, m3, 0); M.mul(m2, 0, m3, 0, m2, 0); M.mul(foD, 0, m2, 0, a.r, 0); solve(s, a, a.swivel, true) } }
+        val shoved = abs(a.shove[0]) + abs(a.shove[1]) + abs(a.shove[2]) > 0.004f; if (shoved || abs(wrist[s][2]) > 1.92f) run { val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.1f).pow(2) + (w[1] / 0.55f).pow(2))); val rl = w[2].coerceIn(if (shoved) -1.8f else -1.92f, if (shoved) 1.8f else 1.92f)
+            if (out > 1.002f || abs(rl - w[2]) > 1e-3f) { val f = w[0] / out; val d = w[1] / out; val cu = rig.curl[s]; val hf = rig.handFrame[s]; M.turn(cu[0] * f + hf[3] * d, cu[1] * f + hf[4] * d, cu[2] * f + hf[5] * d, m2, 0); M.axis(rig.d(F, H, 0) * bl, rig.d(F, H, 1) * bl, rig.d(F, H, 2) * bl, rl, m3, 0); M.mul(m2, 0, m3, 0, m2, 0); M.copy(m2, 0, c0, 0); M.mul(foD, 0, m2, 0, a.r, 0); solve(s, a, a.swivel, true); M.mul(foD, 0, c0, 0, a.r, 0); wrist[s][0] = f; wrist[s][1] = d; wrist[s][2] = rl } }
         a.roll = wrist[s][2]
         a.sideNow.copyInto(a.side)
         M.copy(upD, 0, turn, U * 9)
