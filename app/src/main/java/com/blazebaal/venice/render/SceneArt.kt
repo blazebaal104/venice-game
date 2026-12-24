@@ -74,7 +74,7 @@ class SceneArt(private val ctx: Context) {
     private fun play(w: Who, n: String, dt: Float, legs: Boolean, now: Boolean) {
         val a = w.act; val c = Mocap.clip(n) ?: Mocap.clip("idle"); if (c == null) { a.clip = null; return }
         if (w.clip != n) { if (now || w.k <= 0.02f) { w.clip = n; w.t = 0f } else { w.k = max(0f, w.k - dt / 0.35f); w.t += dt } } else { w.t += dt; w.k = min(1f, w.k + dt / 0.5f); if (!c.loop && w.t > c.seconds) { w.t = 0f; w.k = 0.02f } }
-        val g = Mocap.clip(w.clip) ?: c; val k = w.k * w.k * (3f - 2f * w.k); a.clip = g; a.clipT = w.t; a.clipBack = if (now) 1f else k; a.clipLegs = if (now) 1f else if (legs || w.clip == "s_down" || w.clip == "s_sad" || w.clip == "s_drunk") k else 0f; a.clipHead = 0.6f; a.stand = Mocap.clip("idle"); a.standT = clock + w.x
+        val g = Mocap.clip(w.clip) ?: c; val k = w.k * w.k * (3f - 2f * w.k); a.clip = g; a.clipT = w.t; a.clipBack = if (now) 1f else k; a.clipLegs = if (now) 1f else if (legs || w.clip == "s_down" || w.clip == "s_sad" || w.clip == "s_drunk") k else 0f; a.clipHead = 0.6f; a.stand = if (w.clip == "s_down" || w.clip == "s_run") null else Mocap.clip("idle"); a.standT = clock + w.x
     }
 
     private val dir = FloatArray(3); private val sun = FloatArray(3); private val sky = FloatArray(3)

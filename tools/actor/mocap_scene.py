@@ -14,7 +14,9 @@ for name, file, a0, a1, loop, step in CLIPS:
     arm = [x for x in bpy.data.objects if x.type == 'ARMATURE'][0]; W = arm.matrix_world; R = W.to_quaternion(); rest = arm.data.bones; pb = arm.pose.bones; sc = bpy.context.scene
     if not a1: a1 = int(round(arm.animation_data.action.frame_range[1]))
     n = (a1 - a0) // step + 1; r0 = {b: R @ rest[P + b].matrix_local.to_quaternion() for b in B}; at = lambda b: W @ rest[P + b].head_local
-    leg = (at('LeftUpLeg') - at('LeftLeg')).length + (at('LeftLeg') - at('LeftFoot')).length; footz = at('LeftFoot').z; org = None; log = []
+    leg = (at('LeftUpLeg') - at('LeftLeg')).length + (at('LeftLeg') - at('LeftFoot')).length; footz = at('LeftFoot').z; org = None
+    if name == 's_down': sc.frame_set(a0); footz = min((W @ pb[P + b].head).z for b in ('LeftUpLeg', 'RightUpLeg')) - 0.13 * leg      # (this file's skeleton lies a leg's length over its own floor)
+    log0 = None; log = []
     o += struct.pack('<12s4i', name.encode(), 30 // step, n, loop, len(B))
     for a, b in DIR:
         for s in ('Left', 'Right'): d = (at(s + b) - at(s + a)).normalized(); o += struct.pack('<3f', *d)

@@ -57,7 +57,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
     fun go(way: List<FloatArray>) { if (step != Step.HELD) return; trail.clear(); trail.add(floatArrayOf(me.x, me.y, me.z)); trail.add(floatArrayOf(him.x, him.y, him.z)); me.put(me.x, me.y, me.z, me.yaw); him.walk(Boarding.Place.MIDDLE, way); go(Step.WALK) }
     /** you, a step behind them on the way they went */
     private fun follow(dt: Float) {
-        if (hypot(him.x - trail.last()[0], him.y - trail.last()[1]) > 0.06f) trail.add(floatArrayOf(him.x, him.y, him.z)); var left = NEAR + 0.04f; var x = him.x; var y = him.y; var z = him.z; var i = trail.size - 1
+        if (hypot(him.x - trail.last()[0], him.y - trail.last()[1]) > 0.06f) trail.add(floatArrayOf(him.x, him.y, him.z)); var left = NEAR + 0.12f; var x = him.x; var y = him.y; var z = him.z; var i = trail.size - 1
         while (i >= 0) { val q = trail[i]; val d = hypot(q[0] - x, q[1] - y); if (d >= left) { val k = left / max(1e-4f, d); x += (q[0] - x) * k; y += (q[1] - y) * k; z = q[2]; left = 0f; break }; left -= d; x = q[0]; y = q[1]; z = q[2]; i-- }
         val k = 1f - exp(-dt * 7f); val nx = me.x + (x - me.x) * k; val ny = me.y + (y - me.y) * k; var a = atan2(him.y - ny, him.x - nx) - me.yaw; val p = PI.toFloat(); while (a > p) a -= 2 * p; while (a < -p) a += 2 * p
         me.put(nx, ny, z, me.yaw + a * (1f - exp(-dt * 5f)))
