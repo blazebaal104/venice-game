@@ -190,7 +190,7 @@ class BodyPose(val rig: BodyRig) {
         val go = (y[W - 1] - y[0]).coerceAtLeast(0.1f)
         for (i in 0 until W) { val f = i / (W - 1f); flyE[i] = ((y[i] - y[0]) / go).coerceIn(0f, 1f); flyH[i] = max(0f, z[i] - z[0] - (z[W - 1] - z[0]) * f) }
         for (i in 0 until W) { val t = (on + (1f + off - on) * i / (W - 1f)) * n; c.at(t, false, wp); onR[i] = pitchOf(Mocap.FOOT); onT[i] = pitchOf(Mocap.TOE); flat(onR[i]); onB[i] = max(v3[1] / walkCycle, if (i > 0) onB[i - 1] + 1e-3f else -9f) }
-        for (i in 0 until W) { c.at(i / (W - 1f) * n, false, wp); hipZ[i] = tall(wp[2]) * legLen + rig.footZ }
+        for (i in 0 until W) { c.at(i / (W - 1f) * n, false, wp); hipZ[i] = (tall(wp[2]) + 0.013f) * legLen + rig.footZ }
     }
     /** the recorded skeleton keeps its knees some 15 degrees more bent than people do: the straighter the leg, the more of that goes */
     private fun tall(z: Float) = z + 0.024f * M.smooth((z - 0.90f) / 0.07f)

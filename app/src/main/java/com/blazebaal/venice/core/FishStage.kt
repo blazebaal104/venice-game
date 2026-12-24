@@ -309,8 +309,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     /** the right hand to the jacket's pocket and back up with a bait between two fingers, from [a] on */
     private fun box(t: Float, a: Float) {
         if (t < a || t > a + 1.9f) return
-        val k = bump(t, a, a + 0.6f, a + 1.05f, a + 1.8f); val b = pocket; put(b, 0.11f, -0.235f, 0.93f)
-        put(q, 0.38f, -0.16f, 1.20f)
+        val k = bump(t, a, a + 0.6f, a + 1.05f, a + 1.8f); val b = pocket; put(b, 0.11f + 0.4f * room, -0.235f - 0.45f * room, 0.93f)
+        put(q, 0.38f + 0.4f * room, -0.16f, 1.20f)
         val dig = 0.012f * sin((t - a) * 26f) * bump(t, a + 0.6f, a + 0.7f, a + 1.0f, a + 1.1f)
         pin.p[0] = lerp(q[0], b[0] + dig, k); pin.p[1] = lerp(q[1], b[1] + dig, k); pin.p[2] = lerp(q[2], b[2], k)
         // (at the pocket the fingers point down, the back of the hand to the side; up here they point across)
