@@ -152,13 +152,13 @@ object PoliceRun {
             if (c != null) { nextT = max(nextT, 3f); direct = true; GameState.jobWaypoint(c.x, c.y, "Cassa in acqua") } else if (run == null && GameState.wpName == "Cassa in acqua") unpin()
         }
         gone?.let { if (crate == null && hypot(it.boat.x - boat.x, it.boat.y - boat.y) > 380f || it.phaseT > 160f) gone = null }
-        StationRun.tick(dt, boat, true, run == null && mission == null && crate == null && (gone == null || gone!!.auto == null && !gone!!.custody), ctx)
+        if (!CrewRun.riding) StationRun.tick(dt, boat, true, run == null && !RaidRun.busy && mission == null && crate == null && (gone == null || gone!!.auto == null && !gone!!.custody), ctx)
         GameState.policePhase = run?.phase?.ordinal ?: -1
     }
     /** nobody of yours is at the wheel: on the way to the rail, on the other boat, on the way back (render/PoliceScene, core/HelmWalk) */
     @Volatile var away = false
     /** where the player's boat is held while it is alongside */
-    val auto get() = (run ?: gone)?.auto ?: StationRun.auto
+    val auto get() = if (CrewRun.riding) null else (run ?: gone)?.auto ?: StationRun.auto
     /** the pay of something done with the others (jobs/RaidRun) */
     fun bonus(e: Float, stars: Int, text: String, ctx: Context) { shown0 = Result(e, stars, text); earned += e; count++; Jobs.credit(e); standing = min(5f, standing + 0.12f); save(ctx) }
     private var shown0: Result? = null
@@ -271,7 +271,7 @@ object PoliceRun {
     private var missionT = 80f; private var lastBig: PoliceMission.Kind? = null; private var making: Future<PoliceMission?>? = null; private var bigWay: Future<FloatArray?>? = null; private var bigLen: Future<FloatArray?>? = null; private var bigChase: Future<Pursuit?>? = null; private var chaseOn = false; private var vWas = 0f; private var stepWas: PoliceMission.Step? = null; private val big = ArrayList<PoliceMission.Ev>(); private val bigR = java.util.Random()
     private fun plan(ax: Float, ay: Float, bx: Float, by: Float, world: WorldMap) = try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(ax, ay, bx, by, 2.2f, 1.9f) } catch (t: Throwable) { android.util.Log.e("Venice", "mission way", t); null }
     private fun missions(dt: Float, boat: Boat, world: WorldMap, ctx: Context) {
-        if (RaidRun.busy || RaidRun.offer != null) { missionOffer = null; missionT = max(missionT, 60f); return }
+        if (RaidRun.busy || RaidRun.offer != null || CrewRun.riding) { missionOffer = null; missionT = max(missionT, 60f); return }
         val tap = tapMission; tapMission = 0; val m = mission; val drop = boat.surge.let { v -> val d = abs(vWas) - abs(v); vWas = v; if (d > 1.6f && dt < 0.1f) d * 2f else 0f }
         if (m == null) {
             marks = emptyList(); val o = missionOffer
@@ -459,7 +459,7 @@ object PoliceRun {
     private var lateNews: Pair<Citizen?, Float>? = null
     private fun rate(by: Float, why: String) { standing = (standing + by).coerceIn(0f, 5f); if (by < 0f) Events.post("VALUTAZIONE  ${String.format(java.util.Locale.ITALY, "%.1f", standing)}", Events.WARN, why, cooldownMs = 0) }
     private fun calls(dt: Float, boat: Boat, world: WorldMap, ctx: Context) {
-        lastX = boat.x; lastY = boat.y; if (RaidRun.busy) { if (tapSiren) { tapSiren = false; freeSiren = !freeSiren }; if (tapLamp) { tapLamp = false; search = !search }; tapRadio = false; if (line?.open == true) line = null; answer = 0; return }
+        lastX = boat.x; lastY = boat.y; if (RaidRun.busy || CrewRun.riding) { if (tapSiren) { tapSiren = false; freeSiren = !freeSiren }; if (tapLamp) { tapLamp = false; search = !search }; tapRadio = false; if (line?.open == true) line = null; answer = 0; return }
         val x = boat.x; val y = boat.y; lastX = x; lastY = y; deskTalk(dt)
         val rd = radio ?: PatrolRadio((JobPoints.points ?: return).filter { it.name.isNotBlank() }, shift).also { it.begin(x, y); radio = it }
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
