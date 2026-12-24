@@ -120,10 +120,10 @@ class TrafficFolk(private val catalog: BoatCatalog) {
         var since = round; var n = 0; while (n++ < 9 && t.plan(l, since).isNotEmpty()) since--
         val ms = ((round * l.period + l.phase) * 1000.0).toLong(); val day = (ms + 3_600_000L) / 86_400_000L; val r = Random(l.id * 7919L + day * 104729L + 17L); r.nextInt(); val made = catalog.variants[l.variant]
         // the same hull in another paint, never another size: it was measured for its way
-        val same = catalog.variants.filter { it.model == made.model && !it.covered && abs(it.len - made.len) < 0.05f && abs(it.beam - made.beam) < 0.05f }; val v = if (same.isEmpty()) made else same[r.nextInt(same.size)]; r.setSeed(l.id * 7919L + since * 15485863L + 5L); r.nextInt()
+        val same = catalog.variants.filter { it.model == made.model && !it.covered && abs(it.len - made.len) < 0.05f && abs(it.beam - made.beam) < 0.05f }; val police = PoliceFleet.sails(catalog, l.id, made); val v = police ?: if (same.isEmpty()) made else same[r.nextInt(same.size)]; r.setSeed(l.id * 7919L + since * 15485863L + 5L); r.nextInt()
         val hour = (Traffic.hourOf(ms)).toInt(); var type = NpcCatalog.pick(hour, r); var k = 0
         while (k++ < 60 && NpcCatalog.boatsFor(type.role).none { it.first == v.base }) type = NpcCatalog.pick((6 + k) % 24, r)
-        val aboard = NpcBoats.seat(v, type, r); val p = FloatArray(6 + aboard.size * NpcBoats.RIDER_F); p[3] = v.id.toFloat(); p[5] = aboard.size.toFloat()
+        val aboard = PoliceFleet.crew(v, listOf(type, NpcCatalog.pick(hour, r))) ?: NpcBoats.seat(v, type, r); val p = FloatArray(6 + aboard.size * NpcBoats.RIDER_F); p[3] = v.id.toFloat(); p[5] = aboard.size.toFloat()
         for ((i, q) in aboard.withIndex()) { val b = 6 + i * NpcBoats.RIDER_F; p[b] = if (q.stand) 1f else 0f; p[b + 1] = q.x; p[b + 2] = q.y; p[b + 3] = q.z; p[b + 4] = q.yaw; p[b + 5] = q.type.shirt.toFloat(); p[b + 6] = q.type.trousers.toFloat(); p[b + 7] = q.type.skin.toFloat(); p[b + 8] = q.type.hair.toFloat() }
         return Crew(round, v, p).also { now[l.id] = it }
     }

@@ -82,8 +82,9 @@ def build(line, name):
     h, p, parts = line.split('|')
     model = h.split()[1].split('/')[-1]
     paints = [tuple(map(float, q.split(','))) for q in p.split()]
-    verts = list(rd(os.path.join(ASSETS, 'parts', 'hull_%s.mesh' % model)))
+    verts = list(rd(os.path.join(ASSETS, 'parts', 'hull_%s%s.mesh' % (model, os.environ.get('CAT_LOD', '')))))
     for q in parts.split():
+        if '@' not in q: continue
         n, t = q.split('@')
         if n.startswith('cover_') or n.startswith('line_'): continue      # the mooring lines reach a quay that isn't here
         f = os.path.join(ASSETS, 'parts', n + '.mesh')
@@ -136,7 +137,7 @@ r = scene.render; r.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles
 scene.cycles.use_denoising = True
 try: scene.cycles.denoiser = 'OPENIMAGEDENOISE'
 except Exception: pass
-r.resolution_x, r.resolution_y = 760, 470; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 82
+r.resolution_x, r.resolution_y = [int(q) for q in os.environ.get('CAT_SIZE', '760,470').split(',')]; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 82
 scene.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in scene.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
 
 lines = [l.strip() for l in open(os.path.join(ASSETS, 'catalog.txt')) if not l.startswith('#') and '/' in l.split('|')[0]]
@@ -148,7 +149,7 @@ for name, line in first.items():
     ob, model, Ln, Bn = build(line, name)
     d = max(Ln * 1.05, 6.0)
     tgt = Vector((0.0, 0.0, 0.25 + Ln * 0.03))
-    loc = Vector((d * 0.72, -d * 0.82, d * 0.52))
+    vw = [float(q) for q in os.environ.get('CAT_VIEW', '0.72,-0.82,0.52').split(',')]; loc = Vector((d * vw[0], d * vw[1], d * vw[2]))
     cam.location = loc; cam.data.lens = 40
     cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
     r.filepath = os.path.join(OUT, 'cat_%s.jpg' % name)

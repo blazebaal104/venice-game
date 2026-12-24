@@ -1160,7 +1160,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     voiceTests(assets) { n, f -> test(n, f) }
     armedTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
-    stationTests(assets, world) { n, f -> test(n, f) }
+    stationTests(assets, world) { n, f -> test(n, f) }; policeFleetTests(assets) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
     postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }

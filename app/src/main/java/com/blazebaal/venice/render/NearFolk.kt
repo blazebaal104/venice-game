@@ -25,7 +25,7 @@ class NearFolk(private val ctx: Context) {
             while (c.bodies.size < n) { c.bodies.add(Actor(ctx)); c.acts.add(Act()) }; mb.frameOf(q, v, time, amp, c.m); val fast = abs(q[4]) > 1.5f
             for (k in 0 until n) { val o = 6 + k * NpcBoats.RIDER_F; val a = c.acts[k]; val stand = q[o] > 0.5f; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; a.seat = 0.46f; a.stance = 0.34f; a.bend = 0.04f; a.left = null; a.right = null
                 val drives = k == 0 && fast; a.clip = Mocap.clip(if (drives) "f_drive" else if (stand) "idle" else "f_sit"); a.clipT = c.t + k * 1.7f; a.clipLegs = if (stand && !drives) 1f else 0f; a.clipBack = if (drives) 0.85f else 0.8f; a.clipHead = 0.3f; a.lookYaw = 0.5f * sin(c.t * 0.35f + k * 2.1f) * (if (drives) 0.5f else 1f)
-                c.bodies[k].want(NpcPeople.look(id, who, k)); c.bodies[k].update(c.m, a, dt) }
+                c.bodies[k].want(NpcPeople.look(id, who, k, PoliceFleet.isPolice(v.model))); c.bodies[k].update(c.m, a, dt) }
             if (c.bodies.size >= n && (0 until n).all { c.bodies[it].ready }) shown.add(id) else shown.remove(id) }
         val e = crews.entries.iterator(); while (e.hasNext()) { val c = e.next().value; if (c.seen < frame) { c.bodies.forEach { it.release() }; shown.remove(c.id); e.remove() } }
     }

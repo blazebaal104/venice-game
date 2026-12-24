@@ -241,5 +241,7 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
     }
     /** where a boat near (x, y) that is under way will be in [s] seconds: x, y, heading (for the self-test) */
     fun ahead(x: Float, y: Float, s: Float): FloatArray? { val now = clock(); val p = Traffic.Pose(); var b: FloatArray? = null; var bd = 400f; for (q in shown) { traffic.pose(q.l, now + s * 1000, 0.0, 0f, p); val d = hypot(p.x - x, p.y - y); if (p.active && p.v > 1.2f && q.off == null && d < bd) { bd = d; b = floatArrayOf(p.x, p.y, p.h) } }; return b }
+    /** where loop [id] is just now, or null when it lies at its berth */
+    fun now(id: Int): FloatArray? { val l = traffic.loops.getOrNull(id) ?: return null; val p = Traffic.Pose(); traffic.pose(l, clock(), 0.0, 0f, p); return if (p.active && !p.tied && p.v > 1f) floatArrayOf(p.x, p.y, p.h, p.v) else null }
     /** the player's collision boxes from the latest step */ fun boxes(): List<FloatArray> = walls
 }
