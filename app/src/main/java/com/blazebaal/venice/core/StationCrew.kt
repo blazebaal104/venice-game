@@ -19,7 +19,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; /** the desk they started at */ var home0: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
         /** what they say now, and since when */ @Volatile var says = ""; @Volatile var saidT = 0f; var told = 0
-        val sitting get() = seat != null && !up && k > 0.5f; val moving get() = speed > 0.15f
+        val sitting get() = seat != null && !up && k > 0.5f; val moving get() = speed > 0.15f; var round = false
         val x get() = walk[0]; val y get() = walk[1]
     }
     internal class Step(val kind: Int, val spot: StationPlan.Spot?, val secs: Float, val what: Do = Do.IDLE, val say: String = "")
@@ -133,12 +133,14 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
     /** along the plan's way to a place; true: there */
     private fun walk(p: Person, x: Float, y: Float, dt: Float, ev: MutableList<Ev>): Boolean {
         val d0 = hypot(x - p.x, y - p.y); if (d0 < 0.03f || p.way == null && d0 < 0.06f) { p.way = null; p.speed = 0f; return true }
-        if (p.way == null) { p.way = if (x < 0f || p.x < 0f) street(p, x, y) else plan.way(p.x, p.y, x, y) ?: listOf(floatArrayOf(x, y)); p.wi = 0; p.blocked = 0f }
+        if (p.way == null) { p.way = if (x < 0f || p.x < 0f) street(p, x, y) else plan.way(p.x, p.y, x, y, people.filter { it !== p && it.here && it.seat != null }.map { floatArrayOf(it.x, it.y, 0.26f) }) ?: plan.way(p.x, p.y, x, y) ?: listOf(floatArrayOf(x, y)); p.wi = 0; p.blocked = 0f; p.round = false }
         val w = p.way!!; val b = w[p.wi]; val dx = b[0] - p.x; val dy = b[1] - p.y; val d = hypot(dx, dy); val last = p.wi == w.size - 1
         // round whoever stands in the way: slower, stop, and after a while past them
         var ahead = 9f; val c = cos(p.walk[2]); val n = sin(p.walk[2]); fun look(qx: Float, qy: Float) { val u = (qx - p.x) * c + (qy - p.y) * n; val v = abs(-(qx - p.x) * n + (qy - p.y) * c); if (u > 0f && v < 0.42f) ahead = min(ahead, u) }
         for (o in people) if (o !== p && o.here && !o.sitting) look(o.x, o.y); if (pin) look(px, py); for (o in others) look(o[0], o[1])
         for (q in plan.doors) if (!q.locked && q.open < 0.75f && through(p, q)) { val o = abs(q.out(p.x, p.y)); if (o < 1.6f && abs(q.along(p.x, p.y)) < 1f) ahead = min(ahead, o + 0.02f) }
+        // somebody who stays there: another way, round them, once
+        if (p.blocked > 1.1f && !p.round && x >= 0f && p.x >= 0f) { p.round = true; plan.way(p.x, p.y, x, y, people.filter { it !== p && it.here && !it.moving }.map { floatArrayOf(it.x, it.y, 0.26f) } + others.map { floatArrayOf(it[0], it[1], 0.26f) } + (if (pin) listOf(floatArrayOf(px, py, 0.26f)) else emptyList()))?.let { p.way = it; p.wi = 0; p.blocked = 0f; return false } }
         if (ahead < 0.62f) p.blocked += dt else p.blocked = max(0f, p.blocked - dt); val stop = ahead < 0.62f && p.blocked < 3.5f
         val want = if (stop) 0f else min(WALK, if (last) 0.25f + d * 1.9f else WALK) * (if (ahead < 1.1f) 0.6f else 1f); val aim = atan2(dy, dx); val off = abs(wrap(aim - p.walk[2])); turn(p, aim, dt, 3.6f)
         val go = want * (1f - sm((off - 0.35f) / 0.9f)); p.speed += (go - p.speed).coerceIn(-3.5f * dt, 2.2f * dt); val m = min(d, p.speed * dt); if (d > 1e-4f) { p.walk[0] += dx / d * m; p.walk[1] += dy / d * m }

@@ -42,7 +42,8 @@ class BodyPose(val rig: BodyRig) {
     private var time = 0f
     /** set for people standing together, so that they don't breathe as one */
     var phase = 0f
-    fun reset() { started = false }
+    fun reset() { started = false; resets++ }
+    /** how often it began anew: what comes after has nothing to do with what was before */ var resets = 0; private set
 
     // ---- what the act asks for, eased
     private val sv = FloatArray(8); private val sd = FloatArray(8)     // bend twist lean side lookYaw lookPitch tiltForward tiltLeft
