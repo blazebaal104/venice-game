@@ -17,11 +17,11 @@ object StationDeeds {
     /** the talk going on across the table */ @Volatile var talk: Interview? = null; private set; private var guest: StationCrew.Person? = null; private var home: StationPlan.Spot? = null
     private var rec = Honours.Rec(0, 0, 0f, 0f, 0, 0); private var recT = 0f; private var shelf: Map<CaseBook.Goods, CaseBook.Case> = emptyMap()
 
-    fun begin() { locker = 0f; want = false; talk = null; guest = null; home = null; recT = 0f; look() }
+    fun begin() { Briefing.left(); locker = 0f; want = false; talk = null; guest = null; home = null; recT = 0f; look() }
     private fun site() = Station.sites.indexOf(V.site)
     private fun look() { rec = Cases.record(); shelf = Cases.book.shelf(site()) }
     fun guests(): List<StationCrew.Guest> = Cases.book.held(site(), System.currentTimeMillis(), if (V.id == "hq") 2 else 1).map { StationCrew.Guest(it.n, it.name, it.woman, it.look) }
-    fun tick(dt: Float) { locker = if (want) min(1f, locker + dt / 0.7f) else max(0f, locker - dt / 0.7f); recT -= dt; if (recT <= 0f) { recT = 2f; look() } }
+    fun tick(dt: Float) { Briefing.tick { t -> val q = V.crew?.people?.firstOrNull { it.role == StationCrew.Role.CHIEF }; if (q != null) told(q, if (V.id == "hq") "Comandante Zorzi" else "Commissario Dolfin", t) }; locker = if (want || Briefing.locker) min(1f, locker + dt / 0.7f) else max(0f, locker - dt / 0.7f); recT -= dt; if (recT <= 0f) { recT = 2f; look() } }
     /** is the thing there to be seen (render/StationRooms) */
     fun have(n: String): Boolean { val k = n.removePrefix("item_"); return if (k in Cases.KIT) k !in Cases.kit else Honours.ALL.firstOrNull { it.piece == k }?.has?.invoke(rec) ?: shelf.keys.any { it.piece == k } }
     fun swing(n: String): Float = if (n == "hinge_armadietto") locker.let { it * it * (3f - 2f * it) } * 1.9f else 0f
@@ -42,7 +42,7 @@ object StationDeeds {
     /** true: it was one of mine */
     fun act(a: Aim): Boolean {
         val k = a.kind
-        when { k == "locker" -> { want = !want; V.sound("locker", a.spot!!.x, a.spot.y, 0.6f) }
+        when { k == "locker" -> { want = !want; Briefing.locker(want); V.sound("locker", a.spot!!.x, a.spot.y, 0.6f) }
             k.startsWith("item_") -> { val n = k.substring(5)
                 if (n in Cases.KIT) { Cases.kit.add(n); Cases.save(); V.sound(if (n == "divisa") "paper" else "keys", a.spot!!.x, a.spot.y, 0.6f); V.say(TAKEN.getValue(n) + if (Cases.fullKit) ". Dotazione completa: a fine turno vale il 5% in più" else "  ·  ${Cases.kit.size} di ${Cases.KIT.size}") }
                 else shelf.entries.firstOrNull { it.key.piece == n }?.let { (g, c) -> V.say("${g.label}  ·  caso ${c.n}, ${c.title}  ·  ${c.name}") } }
@@ -81,6 +81,7 @@ object StationDeeds {
     private fun chief(q: StationCrew.Person) {
         val who = if (V.id == "hq") "Comandante Zorzi" else "Commissario Dolfin"; val fresh = V.news(Honours.ALL.filter { it.has(rec) }.map { it.piece }); told(q, who, if (fresh) StationTalk.NEWS else of(StationTalk.CHIEF)); val v = PoliceRun.standing
         V.ask(who, listOf(
+            Choice("Facciamo il briefing", if (Others.together) "per tutti gli agenti in stazione" else "le priorità di oggi e la tua zona") { close(); Briefing.call() },
             Choice("Come sto andando?", "") { told(q, who, of(if (rec.shifts == 0) StationTalk.NEW else if (v >= 4.2f) StationTalk.CHIEF_GOOD else if (v >= 3f) StationTalk.CHIEF_FAIR else StationTalk.CHIEF_POOR)); close() },
             Choice("Posso vedere il mio fascicolo?", "Il tuo servizio e i casi chiusi") { V.file = 0; V.card = Card.FILE }, Choice("Mi dia un consiglio", "") { told(q, who, of(StationTalk.ADVICE)); close() }, Choice("Buona giornata", "") { close() }))
     }

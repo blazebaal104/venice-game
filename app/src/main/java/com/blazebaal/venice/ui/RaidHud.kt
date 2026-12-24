@@ -14,6 +14,7 @@ import com.blazebaal.venice.core.PoliceBoxes
 import com.blazebaal.venice.core.Raid
 import com.blazebaal.venice.jobs.PoliceRun
 import com.blazebaal.venice.jobs.RaidRun
+import com.blazebaal.venice.jobs.SceneRun
 import kotlin.math.*
 
 class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
@@ -23,18 +24,19 @@ class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
     private fun button(r: RectF, t: String, col: Int, size: Float = 13f, fill: Float = -1f) { val c = ink.c; val q = min(r.height() / 2, 16 * s); ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(min(255, Color.red(col) + 34), min(255, Color.green(col) + 34), min(255, Color.blue(col) + 34)), col, Shader.TileMode.CLAMP); c.drawRoundRect(r, q, q, ink.fill); ink.fill.shader = null
         if (fill >= 0f) { ink.fill.color = Color.argb(110, 0, 0, 0); val sv = c.save(); c.clipRect(r.left + r.width() * fill, r.top, r.right, r.bottom); c.drawRoundRect(r, q, q, ink.fill); c.restoreToCount(sv) }
         fit(t, r.centerX(), r.centerY() + size * 0.36f * s, r.width() - 12 * s, size, if (Color.red(col) * 0.3f + Color.green(col) * 0.59f + Color.blue(col) * 0.11f > 130f) Color.rgb(8, 16, 30) else Color.WHITE, true, Paint.Align.CENTER) }
-    private fun yes(r: RectF) = RectF(r.centerX() - 16 * s, r.bottom - 42 * s, r.right - 12 * s, r.bottom - 10 * s)
-    private fun no(r: RectF) = RectF(r.left + 12 * s, r.bottom - 42 * s, r.centerX() - 24 * s, r.bottom - 10 * s)
+    private val notice = Notice(ink)
 
-    /** true: a robbery has the middle of the screen, the rest of the police's things wait */
-    fun draw(lay: HudSafe.Layout, b: PoliceBoxes, top: Float): Boolean {
-        s = lay.s; card = null; act = null; mate = null; val o = RaidRun.offer; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
-        if (o != null) { val i = o.inc; if (i != null) { val q = rf(b.offer(top)); val r = RectF(q.left, q.top, q.right, q.top + 116 * s); card = r; val e = 1f - (1f - (RaidRun.offerT / 0.3f).coerceIn(0f, 1f)).pow(3); val c = ink.c; val sv = c.save(); c.translate(0f, (e - 1f) * 40 * s); ink.panel(r, 18 * s, if ((now / 260L) % 2L == 0L) blue else red)
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = red; val k = (1f - RaidRun.offerT / RaidRun.OFFER_S).coerceIn(0f, 1f); c.drawRoundRect(RectF(r.left + 18 * s, r.top + 2 * s, r.left + 18 * s + (r.width() - 36 * s) * k, r.top + 4.5f * s), 2 * s, 2 * s, ink.fill)
-            ink.badge(r.left + 27 * s, r.top + 30 * s, 14 * s, red, "target"); val x = r.left + 50 * s; val n = o.officers.size; ink.label("CENTRALE · A TUTTE LE PATTUGLIE", x, r.top + 20 * s, 8.5f, blue, spacing = 0.12f); fit("RAPINA IN CORSO", x, r.top + 38 * s, r.width() - 150 * s, 16f, Theme.TEXT, true)
-            fit(i.place.replaceFirstChar { it.uppercase() }, x, r.top + 53 * s, r.width() - 150 * s, 10.5f, Theme.TEXT_DIM); fit(RaidRun.meters(hypot(i.x - GameState.x, i.y - GameState.y)), r.right - 14 * s, r.top + 34 * s, 92 * s, 15f, amber, true, Paint.Align.RIGHT)
-            fit(if (n == 0) "nessuno ancora" else if (n == 1) "1 agente sta andando" else "$n agenti stanno andando", r.right - 14 * s, r.top + 49 * s, 100 * s, 9f, if (n > 0) green else Theme.TEXT_DIM, false, Paint.Align.RIGHT); button(yes(r), "ANDIAMO", red, 13.5f); button(no(r), "IGNORA", Color.rgb(96, 104, 118), 12f); c.restoreToCount(sv) }
+    /** somebody is robbing something: the card, over whatever else would speak to you */
+    fun offer(lay: HudSafe.Layout): Boolean {
+        s = lay.s; card = null; val o = RaidRun.offer
+        if (o != null) { val i = o.inc; if (i != null) { val n = o.officers.size; val mine = PoliceRun.run != null || PoliceRun.mission != null || PoliceRun.going != null || SceneRun.mine != null
+            card = notice.card(lay, if (mine) "Urgente · lasci il lavoro in corso" else "Urgente · a tutte le pattuglie", "RAPINA IN CORSO", i.place.replaceFirstChar { it.uppercase() } + (if (n == 0) "" else if (n == 1) " · un agente sta andando" else " · $n agenti stanno andando") + (if (mine) ". Il tuo passa ai colleghi." else ""), RaidRun.meters(hypot(i.x - GameState.x, i.y - GameState.y)).replace(" metri", " m").replace(" chilometri", " km"), "target", red, 1f - RaidRun.offerT / RaidRun.OFFER_S, RaidRun.offerT, "ANDIAMO", if (mine) "RESTO QUI" else "IGNORA", true) }
             return true }
+        return false
+    }
+    /** true: you are on one, the rest of the police's things wait */
+    fun draw(lay: HudSafe.Layout, b: PoliceBoxes, top: Float): Boolean {
+        s = lay.s; act = null; mate = null; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val rd = RaidRun.raid ?: return false; val on = RaidRun.busy; if (!on) return false; val c = ink.c
         for (m in RaidRun.marks) mark(lay, m, top)
         // hurt: the edges of the picture, and gone dark when you are down
@@ -60,7 +62,7 @@ class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
     }
     /** true: the touch was for this */
     fun down(x: Float, y: Float, b: PoliceBoxes): Boolean {
-        card?.let { r -> if (yes(r).contains(x, y)) { RaidRun.tapAnswer = 1; return true }; if (no(r).contains(x, y)) { RaidRun.tapAnswer = 2; return true }; return r.contains(x, y) }
+        card?.let { r -> if (notice.hit(notice.yes, x, y)) { RaidRun.tapAnswer = 1; return true }; if (notice.hit(notice.no, x, y)) { RaidRun.tapAnswer = 2; return true }; if (r.contains(x, y)) return true }
         if (!RaidRun.busy) return false; if (RaidRun.down || RaidRun.scene >= 0f || RaidRun.taking) return true; mate?.let { if (it.contains(x, y)) { RaidRun.tapMate = true; return true } }; act?.let { if (it.contains(x, y)) { if (RaidRun.canHelp.isNotEmpty()) RaidRun.tapHelp = true else RaidRun.tapCuff = true; return true } }
         if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true }; if (rf(b.scan).contains(x, y)) { RaidRun.tapLeave = true; return true }
         return armed.takes && armed.down(x, y)

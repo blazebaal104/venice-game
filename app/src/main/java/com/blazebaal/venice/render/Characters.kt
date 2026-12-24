@@ -2215,7 +2215,7 @@ class ChrData(val id: String) {
                     }
                 }
                 for (si in 0 until secs - 1) for (ai in 0 until arc - 1)
-                    b.quad(grid[si][ai], grid[si + 1][ai], grid[si + 1][ai + 1], grid[si][ai + 1])
+                    b.quad(grid[si][ai], grid[si][ai + 1], grid[si + 1][ai + 1], grid[si + 1][ai])   // (seen from outside: the other way round the shoe was culled and the bare foot showed)
                 // the sole underneath, and caps at heel and toe
                 val soleL = IntArray(secs); val soleR = IntArray(secs)
                 for (si in 0 until secs) {
@@ -2234,7 +2234,7 @@ class ChrData(val id: String) {
                     val u = si / (secs - 1f); val y = heelY + (toeY - heelY) * u
                     val (joints, wts) = weights(u)
                     val centre = b.vert(cx, y, sole + topH(u) * 0.4f, 0f, if (flip) -1f else 1f, 0f, u, 0.4f, joints, wts)
-                    for (ai in 0 until arc - 1) if (flip) b.tri(centre, grid[si][ai + 1], grid[si][ai]) else b.tri(centre, grid[si][ai], grid[si][ai + 1])
+                    for (ai in 0 until arc - 1) if (flip) b.tri(centre, grid[si][ai], grid[si][ai + 1]) else b.tri(centre, grid[si][ai + 1], grid[si][ai])
                 }
                 if (style == 2 && calf >= 0) {
                     // the boot shaft: rings round the ankle rising up the calf, foot->calf weights

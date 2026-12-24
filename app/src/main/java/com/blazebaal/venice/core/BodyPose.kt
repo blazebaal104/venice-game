@@ -839,7 +839,7 @@ class BodyPose(val rig: BodyRig) {
         } else for (it in 0..3) {
             val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.0f).pow(2) + (w[1] / 0.50f).pow(2)))
             // the roll carries on from last frame's (half a turn either way is the same hand, not the same arm)
-            val ro = a.roll + M.wrap(w[2] - a.roll); val rl = ro.coerceIn(-1.75f, 1.75f)
+            val ro = (a.roll + M.wrap(w[2] - a.roll)).let { if (abs(it) > 1.75f && abs(M.wrap(w[2])) < abs(it) - 0.01f) M.wrap(w[2]) else it }; val rl = ro.coerceIn(-1.75f, 1.75f)
             if (out < 1.002f && abs(rl - w[2]) < 1e-3f) break
             bent = true; val f = w[0] / out; val d = w[1] / out; val cu = rig.curl[s]; val hf = rig.handFrame[s]
             M.turn(cu[0] * f + hf[3] * d, cu[1] * f + hf[4] * d, cu[2] * f + hf[5] * d, m2, 0)

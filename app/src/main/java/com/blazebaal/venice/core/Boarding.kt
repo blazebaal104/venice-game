@@ -9,7 +9,7 @@ import kotlin.math.*
 class Decks(mesh: FloatArray, stride: Int) {
     /** the hull from above: middle x, y, half length, half beam */
     val box get() = floatArrayOf(x0 + nx * C / 2f, y0 + ny * C / 2f, nx * C / 2f, ny * C / 2f)
-    private var x0 = 9e9f; private var y0 = 9e9f; val nx: Int; val ny: Int; private val floor: FloatArray; private val free: BooleanArray
+    private var x0 = 9e9f; private var y0 = 9e9f; val nx: Int; val ny: Int; private val floor: FloatArray; private val free: BooleanArray; /** all there is above each cell, for [sight] */ private val all: Array<FloatArray?>
     init {
         var x1 = -9e9f; var y1 = -9e9f; val n = mesh.size / stride; for (i in 0 until n) { val x = mesh[i * stride]; val y = mesh[i * stride + 1]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) }
         if (n == 0) { x0 = 0f; x1 = 0f; y0 = 0f; y1 = 0f }
@@ -20,6 +20,7 @@ class Decks(mesh: FloatArray, stride: Int) {
             val k = (e / (C * 0.7f)).toInt() + 1
             for (i in 0..k) for (j in 0..k - i) { val u = i / k.toFloat(); val v = j / k.toFloat(); val w = 1f - u - v; val a = at(mesh[o] * w + mesh[b] * u + mesh[c] * v, mesh[o + 1] * w + mesh[b + 1] * u + mesh[c + 1] * v); if (a >= 0) (hs[a] ?: ArrayList<Float>().also { hs[a] = it }).add(mesh[o + 2] * w + mesh[b + 2] * u + mesh[c + 2] * v) }
         }
+        all = Array(hs.size) { hs[it]?.toFloatArray() }
         for (a in hs.indices) { val l = hs[a] ?: continue; val z = l.filter { it <= STEP_UP }.maxOrNull() ?: continue; floor[a] = z; free[a] = z > 0.05f && l.none { it > z + 0.12f && it < z + 1.72f } }
     }
     private fun hypot(a: Float, b: Float, c: Float) = sqrt(a * a + b * b + c * c)
@@ -27,6 +28,11 @@ class Decks(mesh: FloatArray, stride: Int) {
     private fun mid(a: Int) = floatArrayOf(x0 + (a % nx + 0.5f) * C, y0 + (a / nx + 0.5f) * C, floor[a])
     private fun room(a: Int): Boolean { if (!free[a]) return false; val i = a % nx; val j = a / nx; for (q in -1..1) for (w in -1..1) { val u = i + q; val v = j + w; if (u !in 0 until nx || v !in 0 until ny) continue; val b = v * nx + u; if (!floor[b].isNaN() && !free[b] && q * w == 0) return false }; return true }
 
+    /** can two people whose eyes are at a and b (x, y, height) see each other: no wall or roof between them, a rail doesn't count */
+    fun sight(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float): Boolean = clear(ax, ay, az, bx, by, bz) || clear(ax, ay, az, bx, by, bz - 0.28f)
+    private fun clear(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float): Boolean { val d = hypot(bx - ax, by - ay); val n = (d / (C * 0.5f)).toInt(); for (i in 0..n) { val k = i / max(1f, n.toFloat()); if (k * d < 0.12f || (1f - k) * d < 0.2f) continue; val a = at(ax + (bx - ax) * k, ay + (by - ay) * k); val l = (if (a < 0) null else all[a]) ?: continue; val z = az + (bz - az) * k; for (h in l) if (abs(h - z) < 0.05f) return false }; return true }
+
+    /** a foot is carried there, and there is room for a head */ fun stands(x: Float, y: Float): Boolean { val a = at(x, y); return a >= 0 && room(a) }
     /** the floor there, NaN: nothing to stand on */
     fun height(x: Float, y: Float): Float { val a = at(x, y); return if (a < 0) Float.NaN else floor[a] }
     /** 0 on a flat floor with room for both feet .. 1 on an edge, a rail, a narrow plank */
@@ -37,9 +43,9 @@ class Decks(mesh: FloatArray, stride: Int) {
         for (a in 0 until nx * ny) { if (!room(a) || edge(a) > 0.5f) continue; val p = mid(a); val s = (b[1] + side * b[3] - p[1]) * side * 1.2f + abs(p[0] - (b[0] - b[2] * 0.45f)) * 0.5f + edge(a); if (s < top) { top = s; best = a } }
         return if (best < 0) null else mid(best)
     }
-    /** the way from the rail on side [side] (+1 port), stepping over it at an x in [from]..[to], to within reach of ([tx], [ty]) but not nearer than [near]; people stand at [others] (x, y each).
+    /** the way from the rail on side [side] (+1 port), stepping over it at an x in [from]..[to], to within reach of ([tx], [ty]) but not nearer than [near], and where you see a face at height [face] there; people stand at [others] (x, y each).
      *  Points x, y, z: the rail, where you come down, and on from there; null: it can't be walked */
-    fun way(side: Float, from: Float, to: Float, tx: Float, ty: Float, near: Float, others: List<FloatArray>): List<FloatArray>? {
+    fun way(side: Float, from: Float, to: Float, tx: Float, ty: Float, near: Float, others: List<FloatArray>, face: Float = Float.NaN): List<FloatArray>? {
         val n = nx * ny; val prev = IntArray(n) { -2 }; val cost = FloatArray(n) { 9e9f }; val open = java.util.PriorityQueue<Pair<Float, Int>>(compareBy { it.first })
         fun ok(a: Int): Boolean { if (!room(a)) return false; val p = mid(a); return others.none { kotlin.math.hypot(it[0] - p[0], it[1] - p[1]) < 0.42f } }
         // over the rail: in each row the outermost cell that carries a foot, and the lowest floor a step inside it to come down on
@@ -48,7 +54,7 @@ class Decks(mesh: FloatArray, stride: Int) {
             for (j in js) { val a = j * nx + i; if (floor[a].isNaN()) continue; if (free[a]) { var l = -1; for (m in 3..5) { val v = j + inw * m; if (v !in 0 until ny) break; val b = v * nx + i; if (ok(b) && floor[b] < floor[a] + 0.10f && edge(b) < 0.7f && (l < 0 || floor[b] < floor[l] - 0.04f)) l = b }; if (l >= 0) { rail[l] = a; prev[l] = -1; cost[l] = edge(l) + abs(mid(l)[0] - tx) * 0.15f; open.add(cost[l] to l) }; break }; if (abs((if (side > 0f) ny - 1 - j else j) * C) > 0.4f) break } }
         var best = -1; var bd = 9e9f
         while (open.isNotEmpty()) { val (c, a) = open.poll()!!; if (c > cost[a] + 1e-4f) continue; val p = mid(a); val d = kotlin.math.hypot(p[0] - tx, p[1] - ty); val s = abs(d - near) + (if (d < near - 0.12f) 3f else 0f) + max(0f, p[2] - 0.75f) * 2f + 0.9f * edge(a) + 0.02f * c + (if (near > 0.5f) 0.55f * (1f - (p[0] - tx) / max(0.2f, d)) else 0f);        // (beside them or before them, not at their back)
-            if (s < bd) { bd = s; best = a }
+            if (s < bd && (face.isNaN() || sight(p[0], p[1], p[2] + 1.62f, tx, ty, face))) { bd = s; best = a }
             val i = a % nx; val j = a / nx; for ((u, v) in DIRS) { if (i + u !in 0 until nx || j + v !in 0 until ny) continue; val b = (j + v) * nx + i + u; if (prev[b] == -1 || !ok(b) || abs(floor[b] - floor[a]) >= 0.17f) continue; val k = c + C * hypot(u.toFloat(), v.toFloat(), 0f) + abs(floor[b] - floor[a]) * 7f + 0.35f * edge(b); if (k < cost[b] - 1e-4f) { cost[b] = k; prev[b] = a; open.add(k to b) } } }
         if (best < 0 || edge(best) > 0.67f) return null          // (nowhere flat enough for two people: you talk from your own rail)
         val l = ArrayList<FloatArray>(); var a = best; while (a >= 0) { l.add(mid(a)); a = prev[a] }; l.reverse(); val up = mid(rail.getValue(at(l[0][0], l[0][1])))
@@ -74,6 +80,8 @@ class Boarding {
     private val legs = ArrayList<Any>(); private var i = 0; private var started = false; private var pace = SPEED; private var speed = 0f; private var hopT = -1f; private var nHold = 0; private var segI = -1; private var fromY = 0f; private var fromZ = 0f; private var sloping = false; private var stepI = -1
     val hopping get() = hopT >= 0f
     fun reset(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; over = false; walking = false; place = Place.OWN; legs.clear(); i = 0; started = true; path = null; hop = null; hopT = -1f; speed = 0f }
+    /** on the other side already (after [visit]), nobody saw you step over */
+    fun land(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; over = true; walking = false; legs.clear(); hopT = -1f; speed = 0f }
     /** put there by whoever leads them (core/StationLife) */
     fun put(x: Float, y: Float, z: Float, yaw: Float) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; walking = false; legs.clear(); hopT = -1f; speed = 0f }
     private fun go(p: Place, l: List<Any>, from: FloatArray) { if (!started) return; segI = -1; place = p; legs.clear(); legs.addAll(l); i = 0; walking = l.isNotEmpty(); var s = 0f; var q = from; for (k in l) { val e = if (k is Hop) floatArrayOf(k.x, k.d[0]) else k as FloatArray; if (k !is Hop) s += hypot(e[0] - q[0], e[1] - q[1]); q = e }; pace = (s / 6f).coerceIn(SPEED, 1.35f); if (p != Place.OWN) over = true }

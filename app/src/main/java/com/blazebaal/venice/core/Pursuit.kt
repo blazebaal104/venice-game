@@ -53,6 +53,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     private var burstT = -1f
     fun freeze() { boat.surge = 0f; sx = boat.x; sy = boat.y; sh = boat.heading; go(Phase.STOPPED) }
     /** Armed is done with it: closed, towed away by the others */
+    /** its boat and its people go on in a robbery's (core/Raid.caught): nothing of it is to be drawn any more */ @Volatile var adopted = false
     fun close(eur: Float, stars: Int, line: String, ev: MutableList<Ev>) { ev.add(Ev.Paid(eur, stars, line)); docked = true; go(Phase.DONE) }
     /** 1 sound .. 0 the engine is finished */
     var engine = 1f; private set
