@@ -8,7 +8,7 @@ import com.blazebaal.venice.render.CityCams
 import kotlin.math.*
 
 object Replay {
-    /** x, y, heading, speed */ private class At(val t: Float, val me: FloatArray, val him: FloatArray, val others: List<FloatArray>)
+    /** x, y, heading, speed */ internal class At(val t: Float, val me: FloatArray, val him: FloatArray, val others: List<FloatArray>)
     class Take(val title: String, val place: String, val end: String) { internal val l = ArrayList<At>(); internal var hull = ""; val secs get() = l.lastOrNull()?.t ?: 0f }
     @Volatile var last: Take? = null; private set; private var now: Take? = null; private var of: Pursuit? = null; private var t = 0f; private var next = 0f
     @Volatile var on = false; private set; @Volatile var want = 0; @Volatile var at = 0f; private set; private var shot = -1; private var held = 0f
