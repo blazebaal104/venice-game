@@ -5,15 +5,15 @@ package com.blazebaal.venice.core
 import com.blazebaal.venice.core.hypot
 import kotlin.math.*
 
-class Gangway private constructor(val site: Station.Site, private val side: Float, aft: Float) {
+class Gangway private constructor(val site: Station.Site, private val side: Float, aft: Float, private val lies: FloatArray, foot: FloatArray, private val quay: Boolean) {
     var t = 0f; private set
-    private val a = floatArrayOf(site.wx(site.step[0] + aft + side * AWAY, site.step[1] - 0.55f), site.wy(site.step[0] + aft + side * AWAY, site.step[1] - 0.55f)); private val b = floatArrayOf(site.wx(site.step[0] + aft, site.step[1]), site.wy(site.step[0] + aft, site.step[1]))
+    private val a = floatArrayOf(site.wx(foot[0] + aft + side * AWAY, foot[1] - 0.55f), site.wy(foot[0] + aft + side * AWAY, foot[1] - 0.55f)); private val b = floatArrayOf(site.wx(foot[0] + aft, foot[1]), site.wy(foot[0] + aft, foot[1]))
     private val long = hypot(b[0] - a[0], b[1] - a[1]) / PACE + 0.35f
     val done get() = t >= WAIT + long + OVER; /** you have left the planks */ val over get() = t > WAIT + long
     /** where you look as it begins: at the launch */
     fun face(x: Float, y: Float) = atan2(y - a[1], x - a[0])
     /** the launch went without you */
-    fun left(x: Float, y: Float) = !over && hypot(x - site.wx(site.launch[0], site.launch[1]), y - site.wy(site.launch[0], site.launch[1])) > 6f
+    fun left(x: Float, y: Float) = !over && hypot(x - site.wx(lies[0], lies[1]), y - site.wy(lies[0], lies[1])) > 6f
     /** round whoever stands on the planks: how far to the left of the straight way (m), eased */
     private var off = Float.NaN; private var waited = 0f; private val ux = (b[0] - a[0]) / hypot(b[0] - a[0], b[1] - a[1]); private val uy = (b[1] - a[1]) / hypot(b[0] - a[0], b[1] - a[1])
     private fun k(): Float { val w = t - WAIT; if (w <= 0f) return 0f; val q = (w / long).coerceIn(0f, 1f); return q + (sin(q * 2f * PI.toFloat()) / (2f * PI.toFloat())) * -0.35f }
@@ -34,14 +34,17 @@ class Gangway private constructor(val site: Station.Site, private val side: Floa
     fun eye(to: FloatArray, o: FloatArray) {
         val w = t - WAIT; val k = k()
         val s = if (over) ((t - WAIT - long) / OVER).coerceIn(0f, 1f) else 0f; val e = s * s * (3f - 2f * s); val f = sin(k * long * 1.9f * PI.toFloat()); val going = if (w > 0f && !over) sin(PI.toFloat() * (w / long).coerceIn(0f, 1f)) else 0f
-        put(k, if (off.isNaN()) 0f else off, q1); val x = q1[0]; val y = q1[1]; val z = StationLife.D + TALL + 0.014f * f * f * going
+        put(k, if (off.isNaN()) 0f else off, q1); val x = q1[0]; val y = q1[1]; val z = (if (quay) StationLife.Q else StationLife.D) + TALL + 0.014f * f * f * going
         o[0] = x + (to[0] - x) * e; o[1] = y + (to[1] - y) * e; o[2] = z + (to[2] - z) * e + 0.10f * sin(PI.toFloat() * s)
     }
     /** on the planks all the way */
-    fun ashore(p: FloatArray) = site.blocks().any { q -> val dx = p[0] - q[0]; val dy = p[1] - q[1]; abs(dx * cos(q[2]) + dy * sin(q[2])) < q[3] - 0.25f && abs(-dx * sin(q[2]) + dy * cos(q[2])) < q[4] - 0.05f }
+    fun ashore(p: FloatArray) = if (quay) { val dx = p[0] - site.x; val dy = p[1] - site.y; (-dx * sin(site.rot) + dy * cos(site.rot)) in -1.7f..-0.2f } else site.blocks().any { q -> val dx = p[0] - q[0]; val dy = p[1] - q[1]; abs(dx * cos(q[2]) + dy * sin(q[2])) < q[3] - 0.25f && abs(-dx * sin(q[2]) + dy * cos(q[2])) < q[4] - 0.05f }
     companion object {
         const val PACE = 1.25f; const val WAIT = 1.3f; const val OVER = 1.35f; const val TALL = 1.62f; private const val AWAY = 4f; /** aft of the cabin */ const val STERN = 1.95f
         /** a launch lying still in a station's berth, or null: then you are simply aboard */
-        fun at(x: Float, y: Float, heading: Float, speed: Float): Gangway? { if (abs(speed) > 0.6f) return null; val s = Station.nearest(x, y); val q = s.world(s.launch); if (hypot(q[0] - x, q[1] - y) > 2.5f) return null; val aft = -STERN * cos(heading - q[2]); return Gangway(s, -1f, aft).takeIf { it.ashore(it.a) && it.ashore(it.b) } ?: Gangway(s, 1f, aft).takeIf { it.ashore(it.a) && it.ashore(it.b) } }
+        fun at(x: Float, y: Float, heading: Float, speed: Float, world: WorldMap? = null): Gangway? {
+            if (abs(speed) > 0.6f) return null; val s = Station.nearest(x, y); val l = Station.berths(s, world); val n = l.indices.take(5).firstOrNull { val q = s.world(l[it]); hypot(q[0] - x, q[1] - y) < 2.5f } ?: return null
+            val b = l[n]; val aft = -STERN * cos(heading - s.rot - b[2]); val foot = if (n == 0) s.step else floatArrayOf(b[0], -0.4f)
+            return listOf(-1f, 1f).map { d -> Gangway(s, d, aft, b, foot, n != 0) }.firstOrNull { it.ashore(it.a) && it.ashore(it.b) } }
     }
 }

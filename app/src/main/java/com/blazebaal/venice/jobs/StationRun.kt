@@ -7,6 +7,7 @@ import android.content.Context
 import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.core.hypot
+import com.blazebaal.venice.core.net.Berths
 import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.Events
 import com.blazebaal.venice.ui.GameState
@@ -41,12 +42,26 @@ object StationRun {
         val k = if (look) 1f - exp(-dt * 2.2f) else 1f; for (i in 0..5) cam[i] += (want[i] - cam[i]) * k; look = true
     }
 
-    /** your shift begins at the nearer station, the launch in its berth */
-    fun start(x: Float, y: Float): JobRules.Start { val s = Station.nearest(x, y); val q = s.world(s.launch); atStart = s; return JobRules.Start(q[0], q[1], q[2], s.name) }
-    fun begin(ctx: Context) { SceneRun.newDay(); Duty.newDay(); reset(); atStart?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
-    fun stop() { reset(); life?.drop() }
+    // ---- a berth each (core/net/Berths): asked for as the picture goes black, held while you lie in it, free again when you have gone
+    @Volatile var world: WorldMap? = null
+    val berths = Berths(com.blazebaal.venice.core.net.Wire.post) { com.blazebaal.venice.core.net.Wire.now() }
+    private enum class Want { NO, ASKED, HERE } ; private var want0 = Want.NO; private var at = FloatArray(3); private var nth = 0
+    private fun pose(s: Station.Site, n: Int): FloatArray = s.world(Station.berths(s, world).getOrElse(n) { s.launch })
+    /** somebody or something lies there: another player off duty, the traffic, a moored boat */
+    private fun taken(s: Station.Site, n: Int, x: Float, y: Float): Boolean { val q = pose(s, n); for (l in listOf(Obstacles.npc, Obstacles.moored)) for (b in l) { val d = hypot(b[0] - q[0], b[1] - q[1]); if (d > 14f || hypot(b[0] - x, b[1] - y) < 0.5f) continue; if (n == 0 && l === Obstacles.moored && d < 1.5f) continue; if (overlap(q, b)) return true }; return false }
+    private fun overlap(q: FloatArray, b: FloatArray): Boolean { fun hit(ax: Float, ay: Float, ah: Float, al: Float, aw: Float, bx: Float, by: Float, bh: Float, bl: Float, bw: Float): Boolean { for (i in -2..2) for (j in -1..1) { val x = bx + cos(bh) * bl * i / 2f - sin(bh) * bw * j - ax; val y = by + sin(bh) * bl * i / 2f + cos(bh) * bw * j - ay; if (abs(x * cos(ah) + y * sin(ah)) < al + 0.2f && abs(-x * sin(ah) + y * cos(ah)) < aw + 0.2f) return true }; return false }
+        return hit(q[0], q[1], q[2], 4.1f, 1.28f, b[0], b[1], b[2], b[3], b[4]) || hit(b[0], b[1], b[2], b[3], b[4], q[0], q[1], q[2], 4.1f, 1.28f) }
+    private fun order(s: Station.Site, x: Float, y: Float, near: Boolean): List<Int> { val n = Station.berths(s, world).size; val l = (0 until n).toList(); return if (!near) l else l.sortedBy { val q = pose(s, it); hypot(q[0] - x, q[1] - y) } }
+    /** ask for a berth now; false until there is an answer */
+    fun ready(x: Float, y: Float): Boolean { berths.tick(); if (want0 == Want.NO) { want0 = Want.ASKED; val s = Station.nearest(x, y); atStart = s; berths.want(Station.sites.indexOf(s), order(s, x, y, false), { taken(s, it, x, y) }) { b -> nth = b?.n ?: 0; at = pose(s, nth); want0 = Want.HERE } }; return want0 == Want.HERE }
+    /** your shift begins at the nearer station, the launch in the berth that was given to it */
+    fun start(x: Float, y: Float): JobRules.Start { val s = atStart ?: Station.nearest(x, y); if (want0 != Want.HERE) { nth = 0; at = pose(s, 0) }; want0 = Want.NO; atStart = s; return JobRules.Start(at[0], at[1], at[2], s.name) }
+    fun begin(ctx: Context) { val keepAt = at.copyOf(); val s = atStart; SceneRun.newDay(); Duty.newDay(); reset(); at = keepAt; s?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
+    /** a shift that begins aboard a colleague's launch */
+    fun afloat(ctx: Context) { SceneRun.newDay(); Duty.newDay(); reset(); atStart = null; Station.keep = load(ctx) }
+    fun stop() { reset(); life?.drop(); if (atStart == null) berths.drop() }
     private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false }
-    private fun tie(s: Station.Site, back: Boolean) { val q = s.world(s.launch); turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }
+    private fun tie(s: Station.Site, back: Boolean) { val q = at; turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }
 
     /** somebody taken off their boat; [variant] of the boat catalogue, -1 none: what was seized with them */
     fun take(name: String, cuffed: Boolean, variant: Int, x: Float, y: Float) {
@@ -57,7 +72,12 @@ object StationRun {
     /** once a frame; [free]: nothing else holds you (no chase, no stop, no big call) */
     fun tick(dt: Float, boat: Boat, duty: Boolean, free: Boolean, ctx: Context) {
         if (dt <= 0f) return
-        val s = Station.nearest(boat.x, boat.y); site = s; val q = s.world(s.launch); val d = hypot(q[0] - boat.x, q[1] - boat.y)
+        val s = Station.nearest(boat.x, boat.y); site = s; val si = Station.sites.indexOf(s); berths.tick()
+        // which berth we speak of: the one we lie in; with a prisoner the main one (they come to it); else the nearest nobody has
+        if (dock == Dock.OFF && duty && !asking) { val main = pose(s, 0); if (hypot(main[0] - boat.x, main[1] - boat.y) < 90f) { val n = if (aboard != null && !berths.held(si, 0)) 0 else order(s, boat.x, boat.y, true).firstOrNull { !berths.held(si, it) && !taken(s, it, boat.x, boat.y) } ?: 0; if (n != nth || at[0] == 0f) nth = n; at = pose(s, nth) } else { nth = 0; at = main }
+            berths.mine?.let { m -> val b = pose(Station.sites[m.site], m.n); if (hypot(b[0] - boat.x, b[1] - boat.y) > 13f) berths.drop() } }
+        val u = BooleanArray(2) { berths.holder(it, 0) != 0 }; if (!u.contentEquals(Station.used)) Station.used = u
+        val q = if (duty) at else pose(s, 0); val d = hypot(q[0] - boat.x, q[1] - boat.y)
         if (life?.site !== s && d < 170f) { if (life?.busy != true) life = StationLife(s, System.nanoTime()) } else if (life != null && hypot(life!!.site.x - boat.x, life!!.site.y - boat.y) > 240f) { life = null; swapped = false }
         val l = life; val c = cos(s.rot); val n = sin(s.rot); val dx = boat.x - s.x; val dy = boat.y - s.y; ev.clear()
         if (freshAt === s && l != null) { freshAt = null; l.fresh = true }
@@ -67,7 +87,7 @@ object StationRun {
         if (!duty) { look = false; offDuty(boat, s, q, d); return }
         t += dt; val a = auto
         // somebody else has moved the boat (an accident, a new start)
-        if (dock != Dock.OFF && a != null && dock != Dock.IN && t > 0.2f && hypot(a.x - boat.x, a.y - boat.y) > 6f) { dock = Dock.OFF; auto = null; l?.let { if (it.busy && !given) it.drop() } }
+        if (dock != Dock.OFF && a != null && dock != Dock.IN && t > 0.2f && hypot(a.x - boat.x, a.y - boat.y) > 6f) { dock = Dock.OFF; auto = null; l?.let { if (it.busy && !given) it.drop() }; berths.drop() }
         val nx = -n; val ny = c; hint = ""; button = ""; mayEnd = false
         when (dock) {
             Dock.OFF -> if (free) {
@@ -82,17 +102,19 @@ object StationRun {
                 if (k >= 1f) { tie(s, turned); Audio.event(Audio.EV_ROPE, 1f, boat.x, boat.y); if (GameState.wpName == s.name) GameState.clearWaypoint(); Controls.lever = 0f } }
             Dock.TIED -> {
                 val w = Mooring.sway(t); a!!.x = q[0] + nx * w[0]; a.y = q[1] + ny * w[0]; a.h = q[2] + (if (turned) PI.toFloat() else 0f) + w[1]
-                if (aboard != null && l != null && !l.busy && !given) { if (l.bring(turned, aboard!!.cuffed)) given = false }
+                if (aboard != null && l != null && !l.busy && !given) { if (nth == 0) { if (l.bring(turned, aboard!!.cuffed)) given = false } else if (t > 1.2f) { GameState.black = 1f; tell(StationLife.Ev.Ashore, l, ctx); given = false } }       // from another berth: a short black, they have them
                 val held = aboard != null
                 if (!held) { button = "RIPARTI"; mayEnd = true } else hint = "Il fermato scende"
                 if (!held && t > 0.8f && (tap || abs(Controls.lever) > 0.22f)) { dock = Dock.OUT; t = 0f; from = floatArrayOf(q[0], q[1], a.h, 0f); Audio.event(Audio.EV_DEPART, 1f, boat.x, boat.y) }
                 else if (tapEnd && mayEnd) { tapEnd = false; GameState.jobRequest = "-" }
             }
-            Dock.OUT -> { val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); a!!.x = from[0] + nx * o[0]; a.y = from[1] + ny * o[0]; a.h = from[2] + (if (turned) -1f else 1f) * o[1]; if (t > Mooring.PUSH_S) { dock = Dock.OFF; auto = null } }
+            Dock.OUT -> { val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); a!!.x = from[0] + nx * o[0]; a.y = from[1] + ny * o[0]; a.h = from[2] + (if (turned) -1f else 1f) * o[1]; if (t > Mooring.PUSH_S) { dock = Dock.OFF; auto = null; at = pose(s, nth) } }
         }
         shoot(dt, l); tap = false; tapEnd = false
     }
-    private fun moor(boat: Boat, s: Station.Site, q: FloatArray) { turned = cos(boat.heading - q[2]) < 0f; from = floatArrayOf(boat.x, boat.y, boat.heading, boat.surge); time = Mooring.glideTime(boat.x, boat.y, q[0], q[1], boat.surge); dock = Dock.IN; t = 0f; auto = Pursuit.Auto(boat.x, boat.y, boat.heading); Audio.event(Audio.EV_DOCK, 0.7f, boat.x, boat.y) }
+    private var asking = false
+    private fun moor(boat: Boat, s: Station.Site, q: FloatArray) { if (asking) return; asking = true; val n = nth; berths.want(Station.sites.indexOf(s), listOf(n), { false }) { b -> asking = false; if (b == null) Events.post("ORMEGGIO OCCUPATO", Events.WARN, "un collega è arrivato prima: ti do il prossimo libero", cooldownMs = 0) else if (dock == Dock.OFF) alongside(boat, q) } }
+    private fun alongside(boat: Boat, q: FloatArray) { turned = cos(boat.heading - q[2]) < 0f; from = floatArrayOf(boat.x, boat.y, boat.heading, boat.surge); time = Mooring.glideTime(boat.x, boat.y, q[0], q[1], boat.surge); dock = Dock.IN; t = 0f; auto = Pursuit.Auto(boat.x, boat.y, boat.heading); Audio.event(Audio.EV_DOCK, 0.7f, boat.x, boat.y) }
     /** in your own boat by the pontoon: the shift can start here */
     private fun offDuty(boat: Boat, s: Station.Site, q: FloatArray, d: Float) {
         dock = Dock.OFF; auto = null; hint = ""; mayEnd = false; button = if (d < 16f && abs(boat.surge) < 2.5f && JobBook.active == null && !GameState.taxiOn) "INIZIA IL TURNO" else ""

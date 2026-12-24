@@ -273,6 +273,10 @@ class Poser(private val d: ChrData) {
     }
 
     /** the middle finger's first joint below this hand (its knuckle), or -1 */
+    /** a hand as it was last posed, through [m]: wrist, middle knuckle, out of the palm; [left] or right */
+    fun handNow(left: Boolean, m: FloatArray, w: FloatArray, k: FloatArray, n: FloatArray): Boolean {
+        val a = arms.firstOrNull { (rp[it.a * 3] > 0f) == left } ?: return false; val mid = midKnuckle(a.c); if (mid < 0) return false; val p = palmNormal(a.c, D[a.c]) ?: return false; val b = bone(a.c, mid, D[a.c])
+        for (i in 0..2) { w[i] = m[i] * P[a.c * 3] + m[4 + i] * P[a.c * 3 + 1] + m[8 + i] * P[a.c * 3 + 2] + m[12 + i]; k[i] = w[i] + m[i] * b[0] + m[4 + i] * b[1] + m[8 + i] * b[2]; n[i] = m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] }; val l = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).coerceAtLeast(1e-5f); for (i in 0..2) n[i] /= l; return true }
     private fun midKnuckle(hand: Int): Int {
         val fk = kids[hand].filter { it in fingers }
         if (fk.isEmpty()) return -1
@@ -489,7 +493,8 @@ class Driver(private val ctx: Context) {
     private fun flickFail() { flickT = -1f; flickHit?.let { flickHit = null; it() } }
     /** the right hand put somewhere (a pistol held up), and the left brought to it (a magazine): boat frame; [w], [left]: how much, 0..1 */
     class Reach { val wrist = FloatArray(3); val knuckles = FloatArray(3); val palm = FloatArray(3); var w = 0f; val wrist2 = FloatArray(3); val knuckles2 = FloatArray(3); val palm2 = FloatArray(3); var left = 0f
-        /** what the right hand closes round (the frame's own): the ends of the grip's middle line; the fingers stop at it */ val g0 = FloatArray(3); val g1 = FloatArray(3); var grip = false }
+        /** what the right hand closes round (the frame's own): the ends of the grip's middle line; the fingers stop at it */ val g0 = FloatArray(3); val g1 = FloatArray(3); var grip = false
+        /** the right hand as it came out (the world): the wrist, the knuckles, out of the palm */ val gotW = FloatArray(3); val gotK = FloatArray(3); val gotP = FloatArray(3); var got = false }
     var reach: Reach? = null
     private val goal = com.blazebaal.venice.core.Helms.Goal()
     private val metric get() = taxi || helm != null
@@ -638,6 +643,7 @@ class Driver(private val ctx: Context) {
         val s = Mat4.identity(); s[0] = h; s[5] = h; s[10] = h
         mm = Mat4.mul(mm, s)
         mm.copyInto(model4)
+        reach?.let { q -> q.got = ps.handNow(false, mm, q.gotW, q.gotK, q.gotP) }
         // the eyes: a little in front of and above the head joint, along the face
         val ex = ps.headPos[0] + ps.headFwd[0] * 0.09f; val ey = ps.headPos[1] + ps.headFwd[1] * 0.09f; val ez = ps.headPos[2] + 0.07f
         eye[0] = mm[0] * ex + mm[4] * ey + mm[8] * ez + mm[12]; eye[1] = mm[1] * ex + mm[5] * ey + mm[9] * ez + mm[13]; eye[2] = mm[2] * ex + mm[6] * ey + mm[10] * ez + mm[14]

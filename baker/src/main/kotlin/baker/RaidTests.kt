@@ -95,9 +95,9 @@ fun callTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> Stri
     need(calls >= 4) { "only $calls calls" }; need(two < 30) { "two of them ran it for $two frames" }; "$calls calls, at most ${"%.1f".format(worst)} s without anybody, two at once for $two frames"
 }
 
-private class Mates(seed: Long, n: Int, val cuts: Double) {
+private class Mates(seed: Long, n: Int, val cuts: Double, val wheel: Boolean = true) {
     var now = 0.0; val room = PostRoom({ now }, 78); val rnd = Random(seed); var seats = 0; val all = ArrayList<P>()
-    inner class P(val n: Int, secret: Long) { val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val crews = Crews(post) { now }; val evs = ArrayList<Crews.Ev>(); val me get() = post.me
+    inner class P(val n: Int, secret: Long) { val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val crews = Crews(post, wheel) { now }; val berths = Berths(post) { now }; val evs = ArrayList<Crews.Ev>(); val me get() = post.me
         fun open() { id = ++seats; val k = id; post.linked { b -> if (id == k) up.addLast(max(up.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) }; room.join(id, post.secret, post.epoch, post.heard) { b -> if (id == k) down.addLast(max(down.lastOrNull()?.first ?: 0.0, now + 40 + rnd.nextDouble() * 80) to b) } }
         fun cut(ms: Double) { if (id == 0) return; room.leave(id); id = 0; post.linked(null); up.clear(); down.clear(); back = now + ms } }
     init { repeat(n) { all.add(P(it, seed * 50 + it)) } }
@@ -137,19 +137,18 @@ fun changeTest(world: WorldMap, points: List<CallPoint>, test: (String, () -> St
     need(tried >= 3) { "only $tried of them" }; need(over * 2 >= tried) { "$over of $tried changed$why" }; "$over of $tried changed boat, $on of them away at speed ten seconds later"
 }
 
-/** both hands of somebody carried on a friend's launch really are on the rifle, whichever way he looks, leaning out too */
-fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: both hands on the rifle, standing and leaning out, whichever way he looks") {
+/** a gun is in the hand and the other hand on the gun: every body of the game, both guns, standing, on a knee, lowered, turning, firing */
+fun rifleTest(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) = test("raid: guns are held: every body, both guns, up, level and down, on a knee, lowered, turning and firing") {
     for (f in listOf("jobs/ambulance/mocap.bin", "jobs/police_mocap.bin", "jobs/walk.bin", "jobs/people.bin", "jobs/police/mocap.bin", "jobs/police/fight.bin")) java.io.File(assets, f).takeIf { it.exists() }?.inputStream()?.use { Mocap.load(it) }
-    val rig = java.io.File(assets, "characters/mhp_mateo.chr").inputStream().use { BodyRig.read(it) }; var worst = 0f; var lean = 0f; var cases = 0
-    for (yaw in listOf(0f, 0.5f, 1.2f, 2.4f, 3.1f, -0.5f, -1.2f, -2.4f)) for (sd in listOf(1f, -1f)) for (out in listOf(0f, Fighter.LEAN)) { if (out > 0f && abs(yaw) > 0.8f) continue; cases++
-        val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.WRAP, slips = false); val l = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
-        val b = BodyPose(rig); val f = Fighter(3); val eye = FloatArray(3); val c = cos(yaw); val s = sin(yaw); val gun = FloatArray(3)
-        fun set(o: FloatArray, x: Float, y: Float, z: Float, at: FloatArray?, one: Boolean) { o[0] = c * x - s * y + (at?.get(0) ?: 0f); o[1] = s * x + c * y + (at?.get(1) ?: 0f); o[2] = z + (at?.get(2) ?: 0f); if (one) { val n = hypot(hypot(o[0], o[1]), o[2]); for (k in 0..2) o[k] /= n } }
-        for (i in 0 until 120) { f.deck(1 / 60f, -1.95f, (0.58f + 0.16f * out / Fighter.LEAN) * sd, 0.36f, yaw, false, false, out * sd); f.blade(); if (i > 0) { val e = b.eye; val p = cos(b.yaw); val q = sin(b.yaw); eye[0] = b.x - e[1] * p - e[0] * q + c * 0.09f; eye[1] = b.y - e[1] * q + e[0] * p + s * 0.09f; eye[2] = b.z + e[2] }
-            if (i > 5) { set(gun, Fighter.HIP_X, -0.115f, -0.225f, eye, false); set(r.p, 0.004f, 0f, -0.016f, gun, false); set(r.axis, -0.28f, 0f, 0.96f, null, true); set(r.back, 0f, -1f, 0f, null, true); set(l.p, Guns.FORE_X, 0f, Guns.FORE_Z - 0.004f, gun, false); val a = Fighter.FORE_AXIS; set(l.axis, a[0], a[1], a[2], null, true); val k = Fighter.FORE_BACK; set(l.back, k[0], k[1], k[2], null, true); f.act.right = r; f.act.left = l; f.act.reach = 0.08f }
-            b.update(f.act, 1 / 60f, 1f)
-            if (i > 60) for ((h, g) in listOf(0 to l, 1 to r)) { val p = b.hands[h]; val d = hypot(hypot(p[0] - g.p[0], p[1] - g.p[1]), p[2] - g.p[2]); if (out > 0f) lean = max(lean, d) else worst = max(worst, d) } } }
-    need(worst < 0.01f && lean < 0.02f) { "off by ${worst * 100} cm, leaning ${lean * 100} cm" }; "$cases ways to stand, at most ${"%.1f".format(worst * 100)} cm off, leaning ${"%.1f".format(lean * 100)} cm"
+    var second = 0f; var aim = 0f; var n = 0; var gap = 0f
+    for (cf in java.io.File(assets, "characters").listFiles()!!.filter { it.name.endsWith(".chr") }.sortedBy { it.name }) { val rig = cf.inputStream().use { BodyRig.read(it) }; if (!rig.ok) continue
+        for (arm in Arm.values()) for (mode in 0..4) for (pit in listOf(-0.35f, 0f, 0.3f)) { n++; val b = BodyPose(rig); val f = Fighter(3); val h = GunHold(); val eye = FloatArray(3); val z = FloatArray(3); val y = FloatArray(3); val at = FloatArray(3)
+            for (i in 0 until 150) { val yaw = if (mode == 3) sin(i * 0.03f) else 0.6f; f.deck(1 / 60f, -1.95f, 0.58f, 0.36f, yaw, mode == 1, false); if (i > 0) { val e = b.eye; val c = cos(b.yaw); val s = sin(b.yaw); eye[0] = b.x - e[1] * c - e[0] * s; eye[1] = b.y - e[1] * s + e[0] * c; eye[2] = b.z + e[2] }
+                if (i > 3) { h.aim(eye, yaw, pit, if (mode == 2) 0f else 1f, if (mode == 4) 0.12f * max(0f, 1f - (i % 12) / 8f) else 0f, -1f, 1f, arm, true, mode == 1, 1 / 60f); h.into(f.act) }; b.update(f.act, 1 / 60f, 1f)
+                if (i > 3) { val w = floatArrayOf(h.gun[0], h.gun[1], h.gun[2]); b.handTurn(1, z, y); h.hang(b.hands[1], z, y, 1 / 60f); val p = b.hands[1]; if (i > 100) { h.fore(at); val d = hypot(hypot(b.hands[0][0] - at[0], b.hands[0][1] - at[1]), b.hands[0][2] - at[2]); second = max(second, d); aim = max(aim, acos((w[0] * h.gun[0] + w[1] * h.gun[1] + w[2] * h.gun[2]).coerceIn(-1f, 1f)))
+                    gap = max(gap, abs(hypot(hypot(h.gun[12] - p[0], h.gun[13] - p[1]), h.gun[14] - p[2]) - hypot(GunHold.PALM_Z, GunHold.PALM_X))) } } } } }
+    need(gap < 0.001f) { "the gun is ${gap * 100} cm out of the hand" }; need(second < 0.045f) { "the second hand is ${second * 100} cm off" }; need(aim < 0.16f) { "the barrel is ${aim * 57.3f} degrees off" }
+    "$n holds: the gun never out of the hand, the second hand at most ${"%.1f".format(second * 100)} cm from its place, the barrel ${"%.0f".format(aim * 57.3f)} degrees from the aim"
 }
 
 /** a friend's launch tied at either station: along the planks, round whoever stands there, over the rail, into your place */
@@ -162,4 +161,31 @@ fun gangwayTest(test: (String, () -> String) -> Unit, need: (Boolean, () -> Stri
         while (!w.done && n++ < 1500) { w.step(1 / 60f, men); w.eye(to, o); if (!w.over) need(w.ashore(o)) { "${s.id}: off the planks at ${w.t}" }; for (m in men) near = min(near, hypot(o[0] - m[0], o[1] - m[1])); p?.let { val v = hypot(hypot(o[0] - it[0], o[1] - it[1]), o[2] - it[2]) * 60f; top = max(top, v) }; p = o.copyOf() }
         need(w.done && hypot(o[0] - to[0], o[1] - to[1]) < 0.05f && abs(o[2] - to[2]) < 0.02f) { "${s.id}: not in place" }; long = max(long, n / 60f) }
     need(top < 4f) { "$top m/s" }; need(near > 0.55f) { "through somebody: $near m" }; "$n0 ways, at most ${"%.1f".format(long)} s and ${"%.1f".format(top)} m/s, never nearer than ${"%.2f".format(near)} m to anybody"
+}
+
+/** a berth for each: everybody starts in the same second, on bad lines; and the berths themselves */
+fun berthTests(world: WorldMap, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) {
+    fun box(q: FloatArray, r: FloatArray) = (-4..4).any { i -> (-1..1).any { j -> val x = r[0] + cos(r[2]) * i * 1.02f - sin(r[2]) * j * 1.28f - q[0]; val y = r[1] + sin(r[2]) * i * 1.02f + cos(r[2]) * j * 1.28f - q[1]; abs(x * cos(q[2]) + y * sin(q[2])) < 4.1f && abs(-x * sin(q[2]) + y * cos(q[2])) < 1.28f } }
+    test("berths: each station has several for the launches: in the water, off the pontoon, clear of each other, of the seized boats and of the neighbours on the way out") {
+        val said = ArrayList<String>()
+        for (s in Station.sites) { val l = Station.berths(s, world).map { s.world(it) }; need(l.size >= 12) { "${s.id}: ${l.size}" }; val held = s.seized.map { s.world(it) }
+            for ((n, q) in l.withIndex()) { for (i in -4..4) for (j in -1..1) { val x = q[0] + cos(q[2]) * i - sin(q[2]) * j * 1.2f; val y = q[1] + sin(q[2]) * i + cos(q[2]) * j * 1.2f; need(world.solid(x, y) < 0.3f) { "${s.id} $n ashore" }; if (n > 0) need(s.blocks().none { b -> val dx = x - b[0]; val dy = y - b[1]; abs(dx * cos(b[2]) + dy * sin(b[2])) < b[3] && abs(-dx * sin(b[2]) + dy * cos(b[2])) < b[4] }) { "${s.id} $n in the pontoon" } }
+                for ((m, r) in l.withIndex()) if (m != n) need(!box(q, r) && !box(r, q)) { "${s.id}: $n in $m" }; for (h in held) need(!box(q, h) && !box(h, q)) { "${s.id}: $n in a seized boat" }
+                // out sideways, as Mooring.pushOff does, with everybody else in their berths
+                if (n < 5) for (k in 0..10) { val o = Mooring.pushOff(k / 10f); val p = floatArrayOf(q[0] - sin(s.rot) * o[0], q[1] + cos(s.rot) * o[0], q[2] + o[1]); for (m in 0 until 5) if (m != n) need(!box(p, l[m]) && !box(l[m], p)) { "${s.id}: leaving $n touches $m" }; for (h in held) need(!box(p, h)) { "${s.id}: leaving $n touches a seized boat" } } }
+            said.add("${s.id} ${l.size}") }
+        said.joinToString() }
+    test("berths: up to eight officers starting in the same second each get their own, bad lines or not; one who leaves or drops out gives his back") {
+        var most = 0
+        for (seed in 1L..40L) { val n = 2 + (seed % 7).toInt(); val m = Mates(seed + 500, n, if (seed % 2 == 0L) 0.002 else 0.0); while (m.all.any { !it.post.ready }) m.step(); val got = HashMap<Int, Int>(); val s = (seed % 2).toInt()
+            for ((i, p) in m.all.withIndex()) p.berths.want(s, (0 until 12).toList(), { false }) { b -> got[i] = b?.n ?: -1 }; var k = 0; while (got.size < n && k++ < 400) { m.step(); for (p in m.all) p.berths.tick() }
+            need(got.size == n && got.values.toSet().size == n && got.values.none { it < 0 }) { "$seed: $got" }; most = max(most, k); m.step(60); val hold = m.all[0].post.under("berth/").associate { it.topic to it.owner }; need(hold.size == n) { "$seed: ${hold.size} held by $n" }
+            val g = m.all[0]; val was = g.berths.mine!!; g.berths.drop(); m.step(if (seed % 2 == 0L) 200 else 20); need(m.all[1].berths.holder(s, was.n) == 0) { "$seed: still held" }; if (n > 2) { val d = m.all[2]; val w = d.berths.mine!!; d.gone = true; d.cut(1e12); m.step(200); need(m.all[1].berths.holder(s, w.n) == 0) { "$seed: held by one who is gone" } } }
+        "40 stations full of people, the slowest had to wait ${"%.1f".format(most * 0.033f)} s" }
+    test("crew: in the game: from the yes on nobody sees a boat of whoever is carried; when the driver leaves or drops out they are told, once, and no one is left aboard") {
+        for (seed in 1L..20L) { val m = Mates(seed + 900, 3, if (seed % 3 == 0L) 0.001 else 0.0, false); while (m.all.any { !it.post.ready }) m.step(); val (d, a, b) = m.all; fun cards(of: Mates.P) = m.all.filter { it !== of }.map { Card(it.me, it.n + 1, "", Role.OFFICER, if (it.crews.state == Crews.State.SEATED) it.crews.id else "", "", "", 1f, 0f, 0f) }
+            a.crews.ask(d.me); var i = 0; while (d.crews.asks.isEmpty() && i++ < 300) m.step(); repeat(900) { d.crews.hold(); m.step() }; need(a.crews.state == Crews.State.ASKED && d.crews.asks.size == 1) { "$seed: a question that had to wait half a minute is gone: ${a.crews.state}" }; d.crews.reply(d.crews.asks[0], true, "", ""); i = 0
+            while (a.crews.state != Crews.State.SEATED && i++ < 300) m.step(); need(a.crews.state == Crews.State.SEATED) { "$seed: ${a.crews.state}" }; m.step(8); for (p in listOf(d, b)) need(2 in Crews.carried(p.post, cards(p).map { c -> Card(c.who, c.seat, "", c.role, "", "", "", 1f, 0f, 0f) })) { "$seed: seen as a boat by ${p.n}" }
+            if (seed % 2 == 0L) d.crews.leave() else { d.gone = true; d.cut(1e12) }; i = 0; while (a.crews.state != Crews.State.ALONE && i++ < 600) m.step(); need(a.crews.state == Crews.State.ALONE && a.evs.count { it is Crews.Ev.Over } == 1 && a.crews.own.isEmpty()) { "$seed: ${a.crews.state}, ${a.evs.size}" }; m.step(150); need(b.post.under("crew/").isEmpty()) { "$seed: something left: ${b.post.under("crew/").map { it.topic }}" } }
+        "20 rides" }
 }
