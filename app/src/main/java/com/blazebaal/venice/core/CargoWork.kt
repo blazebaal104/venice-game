@@ -239,6 +239,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                     val top = if (p.carry != null) 1.15f else 1.45f; v = top * (if (off > 1.2f) 0.15f else if (off > 0.5f) 0.5f else 1f) * (if (on) 1f else (0.25f + d / 0.5f).coerceAtMost(1f))
                     // the two carriers don't walk through each other: the second lets the first go by
                     if (p.role == 1 && lock !== p) { val o = people[0]; val ox = o.x - p.x; val oq = o.q - p.q; if (o.plan.isNotEmpty() && hypot(ox, oq) < 0.85f && ox * dx + oq * dq > 0f) v *= 0.05f }
+                    // (somebody is busy where he is going: he stops a step short until they are done)
+                    if (d < 1.15f && next != null && (next.kind == K.TAKE || next.kind == K.PUT) && people.any { it !== p && it.t > 0f && hypot(it.x - s.x, it.q - s.q) < 0.78f }) { v = 0f; p.speed *= max(0f, 1f - 7f * dt) }
                     // up and down steps nobody walks at a street's pace
                     val ux = dx / max(d, 1e-3f); val uq = dq / max(d, 1e-3f); v /= 1f + 2.6f * abs(footing(p.x + ux * 0.35f, p.q + uq * 0.35f) - footing(p.x - ux * 0.15f, p.q - uq * 0.15f))
                     p.speed += (v - p.speed) * min(1f, dt * 6f); val m = min(d, p.speed * dt); p.x += dx / d * m; p.q += dq / d * m

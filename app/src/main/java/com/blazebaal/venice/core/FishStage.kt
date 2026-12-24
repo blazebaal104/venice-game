@@ -158,7 +158,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     }
     private var close = 0f
 
-    private fun px(i: Int) = if (i == 0) seat[0] + (deck.path[0] - seat[0]).coerceIn(0.14f, 0.36f) else if (i > deck.path.size / 3) deck.sx else deck.path[(i - 1) * 3]
+    private fun px(i: Int) = if (i == 0) seat[0] + (if (deckId == "topa") 0.14f else 0.36f) else if (i > deck.path.size / 3) deck.sx else deck.path[(i - 1) * 3]
     private fun py(i: Int) = if (i == 0) seat[1] else if (i > deck.path.size / 3) deck.sy else deck.path[(i - 1) * 3 + 1]
     private fun pz(i: Int) = if (i == 0) deck.path[2] else if (i > deck.path.size / 3) deck.floor else deck.path[(i - 1) * 3 + 2]
     /** decks at different heights along the way: a foot finds the one or the other, never the air in between */
@@ -558,7 +558,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             for (n in 0..2) fishP[n] = lerp(fishP[n], if (n == 2) i[2] + 0.17f else i[n], k)
             val b0 = atan2(fishD[1], fishD[0]); val b = b0 + wrap(i[3] - b0) * k; fishD[2] = lerp(fishD[2], 0f, k); fishD[0] = cos(b); fishD[1] = sin(b); unit(fishD); fishRoll = lerp(fishRoll, 1.45f, k); fishWag *= 1f - k
             fishShown = t < 3.5f
-            if (t < 2.95f) both(f) else { act.left = null; act.right = null }
+            // (it slides off the hands the last bit of the way: an arm only goes so deep from one knee)
+            if (t < 2.32f) { val z = fishP[2]; fishP[2] = max(z, deck.floor + 0.40f); both(f); fishP[2] = z } else { act.left = null; act.right = null }
             scene(5) // it stays where it is while you turn round to the box and back
             val a = facing(i[0], i[1]); val c = cos(a); val s = sin(a)
             shot(deck.sx + c * 1.45f - s * 1.05f, deck.sy + s * 1.45f + c * 1.05f, deck.floor + 1.6f, lerp(i[0], bx, 0.45f), lerp(i[1], by, 0.45f), i[2] + 0.68f, 54f, 3.4f)
