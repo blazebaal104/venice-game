@@ -44,6 +44,8 @@ object Bench {
     @Volatile var perf = false
     /** the renderer's pixel-saving programs are in use (GameRenderer.fastPrograms) */
     @Volatile var fastWalls = false
+    /** why not, in the driver's own words */
+    @Volatile var fastWhy = ""
     @Volatile var autostart = false
     @Volatile var drive = false
     /** "simple" / "real" / "" (keep the saved one) */
@@ -197,7 +199,7 @@ object Bench {
         if (r != null) {
             r.put("schema", 3).put("scenes", results).put("spikes", org.json.JSONArray(spikes.sortedByDescending { it.first }.take(14).map { it.second })).put("spikeCauses", org.json.JSONObject(spikeCauses as Map<*, *>))
                 .put("textures", try { com.blazebaal.venice.render.TexAudit.json() } catch (_: Throwable) { org.json.JSONObject() }).put("vboMb", MemTrack.vbo.get() shr 20).put("vboPeakMb", MemTrack.vboPeak.get() shr 20)
-                .put("fastPrograms", fastWalls).put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
+                .put("fastPrograms", fastWalls).put("fastWhy", fastWhy.take(300)).put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
         }
         stopPhone(); if (r != null) f?.invoke(r)
     }
@@ -236,6 +238,7 @@ object Bench {
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
         SelfTest.shots = i?.getStringExtra("bench_shots") ?: ""
+        SelfTest.refuseFast = i?.getBooleanExtra("bench_no_fast", false) ?: false
         if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
         active = true
         savedDamage = Settings.damage
