@@ -1583,19 +1583,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             kmh < 18f -> 2
             kmh < 32f -> 3
             kmh < 70f -> 4
-            kmh < 110f -> 5
-            else -> 6
+            else -> 5
         }
-        val turning = kmh > 40f && abs(boat.yawRate) > 0.45f
-        val wkNow = if (turning) 7 else wk
+        val wkNow = wk
         if (wkNow == wakeKind) wakeHold = 0f else { wakeHold += dt; if (wakeHold > 0.5f) { wakeHold = 0f; wakeKind = wkNow
             when (wkNow) {
                 2 -> Events.post("SCIA CALMA", Events.WATER, "piccole onde a V dietro lo scafo", "wake", 800)
                 3 -> Events.post("ONDA DI PRUA", Events.WATER, "lo scafo spinge l'acqua: onda alta, scia larga", "wake", 800)
                 4 -> Events.post("SCIA BIANCA LUNGA", Events.WATER, "sei sul plano: la scia si allunga e si stringe", "wake", 800)
                 5 -> Events.post("SCIA STRETTA", Events.WATER, "più veloce, più sottile, più bianca", "wake", 800)
-                6 -> Events.post("SCIA A NASTRO", Events.WATER, "lo scafo sfiora l'acqua: solo il motore la tocca", "wake", 800)
-                7 -> Events.post("SCIA IN CURVA", Events.WATER, "la schiuma si sposta sul lato esterno", "wake", 800)
             } } }
         if (boat.porpoise > 0.35f) Events.post("ASSETTO TROPPO ALTO", Events.BAD, "abbassa il trim", cooldownMs = 5000)
         if (boat.impact > 0f) {
