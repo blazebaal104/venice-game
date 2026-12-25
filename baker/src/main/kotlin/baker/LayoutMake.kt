@@ -24,7 +24,7 @@ class LayoutMaker(private val assets: File, private val wheels: Map<String, Floa
                 o.add(floatArrayOf(x, y, z, f, yaw, abs((z - f) - 0.42f) * 2f + (if (back) 0f else 0.35f) + (if (q == 0) 0f else if (q == 2) 0.25f else 0.15f) + max(0f, z - 1.0f) + max(0f, x - len * 0.22f) * 0.6f)) } } }
         return o }
     fun make(v: BoatCatalog.Variant, all: List<BoatCatalog.Variant>): BoatLayout? {
-        val m = mesh("hull_${v.model}") ?: return null; val r = HullRoom(m, 0.05f); val half = v.beam / 2; val police = PoliceFleet.crew(v, List(4) { NpcCatalog.pick(12, java.util.Random(1)) }); val old = (police ?: NpcBoats.seat(v, NpcCatalog.pick(12, java.util.Random(3)), java.util.Random(3))); val h0 = old[0]
+        val m = mesh("hull_${v.model}") ?: return null; val r = HullRoom(m, 0.05f); val half = v.beam / 2; val police = PoliceFleet.crew(v, List(4) { NpcCatalog.pick(12, java.util.Random(1)) }, java.util.Random(1)); val old = (police ?: NpcBoats.seat(v, NpcCatalog.pick(12, java.util.Random(3)), java.util.Random(3))); val h0 = old[0]
         val motors = all.flatMap { it.parts }.filter { it.name.startsWith("ob_") }.map { floatArrayOf(it.x, it.y, it.z) }.distinctBy { "${it[0]} ${it[1]}" }; val anyOb = motors.isNotEmpty(); val console = all.flatMap { it.parts }.firstOrNull { it.name == "console" }
         val oar = v.propulsion == "row" && all.none { it.hp > 0f } || v.base == "gondola" || v.propulsion == "row" && !anyOb; val small = anyOb && all.filter { it.parts.any { p -> p.name.startsWith("ob_") } }.all { it.hp <= 20f }
         var wheel = wheels[v.model]; var own = false; val list = seats(r, half, v.len)

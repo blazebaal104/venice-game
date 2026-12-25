@@ -37,8 +37,14 @@ object NpcBoats {
 
     /** there is something to steer it with that a driver can hold: a boat with a big outboard and neither wheel nor console stays at its mooring */
     fun steers(v: BoatCatalog.Variant, l: BoatLayout): Boolean { val r = HelmRig(v, l); return r.rowed && l.row != null || v.hp > 0f && (r.wheel != null || r.byHand || l.tiller != null) }
+    /** the most people the traffic has on one boat */ const val MOST = 8
+    /** how many are aboard of a boat with those places: one at least, never more than it holds; families and friends in company, most others alone or two */
+    fun many(b: BoatLayout, t: NpcCatalog.Type, rnd: Random): Int { val m = min(b.max, MOST); val k = when (t.role.id) { "famiglia", "amici" -> 0.45f + 0.55f * rnd.nextFloat(); "luna_di_miele", "sposa" -> 0f; else -> rnd.nextFloat().pow(2.6f) }; val n = if (t.role.id == "luna_di_miele" || t.role.id == "sposa") 2 else 1 + ((m - 1) * k).roundToInt(); return n.coerceIn(1, m) }
+    /** [n] people at their places: the first at the helm */
+    fun places(v: BoatCatalog.Variant, b: BoatLayout, who: List<NpcCatalog.Type>, n: Int, rnd: Random): List<Rider> { val f = AboardFolk(v, b); return List(min(n, f.count)) { i -> val s = f.spot(i); Rider(s.stand, s.x, s.y, s.z, s.yaw, if (i == 0) who[0] else who[rnd.nextInt(who.size)]) } }
     /** who is aboard of [v] and where: the driver [t] at the helm of that kind of boat, and the company some people keep */
     fun seat(v: BoatCatalog.Variant, t: NpcCatalog.Type, rnd: Random): List<Rider> {
+        BoatLayout.of(v.model)?.let { b -> return places(v, b, listOf(t) + (NpcCatalog.byRole[t.role.id] ?: emptyList()), many(b, t, rnd), rnd) }
         val l = seat0(v, t, rnd); val a = NpcSeats.AT[v.model] ?: return l
         return l.take(a.size / 4).mapIndexed { i, q -> val o = i * 4; Rider(a[o] > 0.5f, a[o + 1], a[o + 2], a[o + 3], q.yaw, q.type) }
     }

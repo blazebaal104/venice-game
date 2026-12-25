@@ -52,6 +52,7 @@ object SelfTest {
     /** one step: `run` is called every frame and returns true when done; `limit` in simulated seconds */
     private class Step(val name: String, val limit: Float, val enter: () -> Unit = {}, val run: () -> Boolean)
     /** the boats tied up, for their pictures */ @Volatile var boats: com.blazebaal.venice.render.MooredBoats? = null
+    /** boats put among the traffic for their pictures: number, pose (core/NpcBoats) */ @Volatile var extra: List<Pair<Int, FloatArray>> = emptyList()
     /** the city's boats, for their own test */ @Volatile var traffic: com.blazebaal.venice.core.NpcRunner? = null
     private lateinit var boat: Boat; private lateinit var world: WorldMap
     private var steps: List<Step> = emptyList()
@@ -377,13 +378,24 @@ object SelfTest {
     /** the police boats (core/PoliceFleet): each kind close by, some at their berths, and one on its round */
     private fun volanti(): List<Step> {
         val l = ArrayList<Step>(); var n = 0; var k0 = 0f; val F = com.blazebaal.venice.core.PoliceFleet; val kinds = listOf("polizia_locale", "polizia", "carabinieri", "guardia_finanza", "polizia_rib", "polizia_tender", "polizia_moto", "polizia_squalo", "guardia_pattugliatore"); fun set() { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0; n = 0 }
-        for ((g, k) in kinds.withIndex()) l += Step("volanti-$g", 60f, { set(); val (bx, by) = at(45.42780, 12.33000); go(bx, by, 0f); boats?.let { mb -> val v = mb.catalog.byModel(k)!!; val rn = java.util.Random(3); val crew = F.crew(v, List(3) { com.blazebaal.venice.core.NpcCatalog.pick(11, rn) }) ?: emptyList()
+        for ((g, k) in kinds.withIndex()) l += Step("volanti-$g", 60f, { set(); val (bx, by) = at(45.42780, 12.33000); go(bx, by, 0f); boats?.let { mb -> val v = mb.catalog.byModel(k)!!; val rn = java.util.Random(3); val crew = F.crew(v, List(3) { com.blazebaal.venice.core.NpcCatalog.pick(11, rn) }, rn) ?: emptyList()
             mb.parade = listOf(floatArrayOf(bx + 4f + v.len * 0.45f, by + 1.6f + v.len * 0.22f, 0.45f, v.id.toFloat(), 0f, crew.size.toFloat()) + crew.flatMap { listOf(if (it.stand) 1f else 0f, it.x, it.y, it.z, it.yaw, it.type.shirt.toFloat(), it.type.trousers.toFloat(), it.type.skin.toFloat(), it.type.hair.toFloat()) }.toFloatArray()) } }) {
             if (n < 1 && t > (if (g == 0) 14f else 7f)) { shot("volanti-$k"); n++ }; if (n == 1 && t > (if (g == 0) 15f else 8f)) { boats?.parade = emptyList(); n = 2 }; n == 2 }
         for ((i, b) in F.berths.withIndex()) if (i in listOf(0, 6, 8, 11)) l += Step("volanti-molo-$i", 60f, { set(); val L = (boats?.catalog?.byModel(b.model)?.len ?: 10f); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h); val o = 6f + L * 0.35f
             val sd = if (water(b.x - s * o, b.y + c * o).let { hypot(it[0] - b.x + s * o, it[1] - b.y - c * o) } < water(b.x + s * o, b.y - c * o).let { hypot(it[0] - b.x - s * o, it[1] - b.y + c * o) }) 1f else -1f; go(b.x - s * o * sd - c * L, b.y + c * o * sd - s * L, b.h) }) { if (n < 1 && t > 12f) { shot("volanti-molo-$i"); n++ }; n == 1 && t > 13f }
         l += Step("volanti-giro", 90f, { set() }) { val q = traffic?.patrol(); if (n == 0 && t > 0.5f) { if (q == null) { if (t > 60f) n = 9 } else { go(q[0] + kotlin.math.cos(q[2]) * (q[3] * 7f + 2f) - kotlin.math.sin(q[2]) * 7f, q[1] + kotlin.math.sin(q[2]) * (q[3] * 7f + 2f) + kotlin.math.cos(q[2]) * 6.5f, q[2]); n = 1; k0 = t } }
             if (n in 1..3 && t > k0 + 6f + n * 1.6f) { shot("volanti-giro-$n"); n++ }; n >= 4 }
+        return l
+    }
+    /** everybody at their places on the boats of the traffic: under way, the helm hard over one way and the other, on small waves and on big ones */
+    private fun aboard(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; val L = com.blazebaal.venice.core.BoatLayout; val N = com.blazebaal.venice.core.NpcBoats; val C = com.blazebaal.venice.core.NpcCatalog; var bx = 0f; var by = 0f; val mine = ArrayList<FloatArray>()
+        val kinds = listOf("barchino", "mototopo", "taxi", "topa", "sandolo", "open_70", "polizia", "cofano", "gondola", "bragozzo", "carabinieri", "rib_80", "lancia", "sciopon", "vigili_fuoco", "polizia_rib")
+        for ((g, k) in kinds.withIndex()) l += Step("equipaggi-$k", 90f, { n = 0; Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0; val q = at(45.42780, 12.33000); bx = q[0]; by = q[1]; go(bx, by, 0f); mine.clear()
+            boats?.let { mb -> val v = mb.catalog.variants.firstOrNull { v -> v.model == k && !v.covered && L.of(k)?.let { N.steers(v, it) } == true }; val b = L.of(k); if (v == null || b == null) { problem("no $k to steer"); return@let }; val r = java.util.Random(g + 3L); val who = N.places(v, b, List(4) { C.pick(11, r) }, min(b.max, 6), r)
+                mine.add(floatArrayOf(bx + 3.5f + v.len * 0.45f, by + 1.2f + v.len * 0.24f, 0.45f, v.id.toFloat(), 0f, who.size.toFloat()) + who.flatMap { listOf(if (it.stand) 1f else 0f, it.x, it.y, it.z, it.yaw, it.type.shirt.toFloat(), it.type.trousers.toFloat(), it.type.skin.toFloat(), it.type.hair.toFloat()) }.toFloatArray()); extra = listOf(700000 + g * 24 to mine[0]) } }) {
+            mine.firstOrNull()?.let { p -> val a = t * 0.9f; p[2] = 0.45f + 0.35f * kotlin.math.sin(a); p[4] = 3.2f }
+            val from = if (g == 0) 16f else 9f; if (n < 2 && t > from + n * 1.8f && frames > 12) { shot("equipaggi-$k-$n"); n++ }; if (n == 2 && t > from + 4f) { extra = emptyList(); true } else false }
         return l
     }
     /** the pistol at the wheel through your own eyes and from outside: ahead, at the sights, to both sides, reloading */
@@ -425,6 +437,7 @@ object SelfTest {
         if (only == "insieme") return together()
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
+        if (only == "equipaggi") return aboard()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()

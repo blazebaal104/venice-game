@@ -3280,10 +3280,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     /** another player of the room who is on police duty: he goes about in a launch like yours */
     private fun officerSeat(id: Int): Boolean = com.blazebaal.venice.core.net.Wire.officers().any { it.seat == id && it.crew.isEmpty() }
+    // ---- a boat the police let go: it stays where it is, with whoever is aboard, until the traffic has it again, and then it goes over to where that has it little by little
+    private var goingId = -1; private var goingP = FloatArray(0); private var goingT = 0f; private var goingSeen = false; private val goingS = FloatArray(2); private var goX = 0f; private var goY = 0f; private var goH = 0f
+    private fun goingOn(dt: Float) { val i = npcIds.indexOf(goingId); val q = goingP; goingT += dt
+        if (i < 0) { if (goingSeen || goingT > 8f) { goingId = -1; return }; q[0] += cos(q[2]) * q[4] * dt; q[1] += sin(q[2]) * q[4] * dt; val v = moored?.catalog?.variants?.getOrNull(q[3].toInt()); goingS[0] = (v?.len ?: 6f) / 2f; goingS[1] = v?.beam ?: 2f; npcPoses.add(q); npcIds.add(goingId); npcSizes.add(goingS); return }
+        val p = npcPoses[i]; if (!goingSeen) { goingSeen = true; goingT = 0f; goX = q[0] - p[0]; goY = q[1] - p[1]; goH = LiveBoats.wrap(q[2] - p[2]); if (hypot(goX, goY) > 40f) { goingId = -1; return } }
+        val k = exp(-goingT * 1.4f); p[0] += goX * k; p[1] += goY * k; p[2] += goH * k; if (k < 0.01f) goingId = -1 }
     private val suspectP = FloatArray(6); private val suspectSize = FloatArray(2); private var suspectV = -1
     private fun suspectPose(p: Pursuit): FloatArray? {
         // a boat of the traffic keeps its own looks and its own people (until the real ones are up: PoliceScene.cast)
-        p.call.pose?.let { q -> q[0] = p.boat.x; q[1] = p.boat.y; q[2] = p.boat.heading; q[4] = p.boat.surge; q[5] = if (police.castReady) 0f else p.call.pose!!.let { ((it.size - 6) / NpcBoats.RIDER_F).toFloat() }; suspectSize[0] = p.call.model.lengthM / 2f; suspectSize[1] = p.call.model.beamM; return q }
+        p.call.pose?.let { q -> q[0] = p.boat.x; q[1] = p.boat.y; q[2] = p.boat.heading; q[4] = p.boat.surge; q[5] = if (police.castReady || p.call.npc in folk.shown) 0f else p.call.pose!!.let { ((it.size - 6) / NpcBoats.RIDER_F).toFloat() }; suspectSize[0] = p.call.model.lengthM / 2f; suspectSize[1] = p.call.model.beamM; return q }
         if (suspectV < 0) suspectV = moored?.catalog?.variants?.indexOfFirst { it.base == "barchino" && it.propulsion != "row" && !it.covered } ?: -1
         if (suspectV < 0) return null
         suspectP[0] = p.boat.x; suspectP[1] = p.boat.y; suspectP[2] = p.boat.heading; suspectP[3] = suspectV.toFloat(); suspectP[4] = p.boat.surge; suspectP[5] = 0f
@@ -3788,7 +3794,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val pr = com.blazebaal.venice.jobs.PoliceRun; nb.law = police.on; pr.mayTake = true
                 if (pr.taking >= 0 && pr.taking != takenId) { takenId = pr.taking; nb.take(takenId) }
                 if (takenId >= 0) pr.shown?.let { if (it.call.npc == takenId) nb.place(takenId, it.boat.x, it.boat.y, it.boat.heading, it.boat.surge) }
-                pr.giving?.let { (id, q) -> pr.giving = null; pr.taking = -1; takenId = -1; nb.give(id, q[0], q[1], q[2], q[4]) }
+                pr.giving?.let { (id, q) -> pr.giving = null; pr.taking = -1; takenId = -1; nb.give(id, q[0], q[1], q[2], q[4]); goingId = id; goingP = q; goingT = 0f; goingSeen = false; q[5] = ((q.size - 6) / NpcBoats.RIDER_F).toFloat() }
                 // seized, or its people taken in: it is not there any more
                 goneT = if (takenId >= 0 && pr.run == null && pr.shown == null) goneT + dt else 0f; if (goneT > 2f) { nb.drop(takenId); if (pr.taking == takenId) pr.taking = -1; takenId = -1 }
                 if (nb.refused >= 0) { if (nb.refused == takenId) { takenId = -1; pr.lost() }; nb.refused = -1 }
@@ -3796,6 +3802,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             nb.sample(npcPoses, npcIds, npcSizes)
             if (takenId >= 0) { val i = npcIds.indexOf(takenId); if (i >= 0) { npcIds.removeAt(i); npcPoses.removeAt(i); npcSizes.removeAt(i) } }
+            for ((id, q) in SelfTest.extra) { npcPoses.add(q); npcIds.add(id); npcSizes.add(floatArrayOf(4f, 2f)) }
+            if (goingId >= 0) goingOn(if (paused) 0f else dt)
             run {   // ambulance / police / fire boats for the map badges, 4 times a second
                 val nowNs = System.nanoTime()
                 if (nowNs - emergAt > 250_000_000L) {
@@ -3816,12 +3824,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             scenePoses(npcPoses, npcIds, npcSizes)
             raidSafe("poses") { raidPoses() }
             com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> suspectPose(p)?.let { npcPoses.add(it); npcIds.add(990001); npcSizes.add(suspectSize) } }
+            moored?.let { mb -> mb.sameId = 990001; mb.sameAs = com.blazebaal.venice.jobs.PoliceRun.shown?.call?.npc ?: -1; if (police.hullFrame == null) police.hullFrame = { q, m, now -> mb.catalog.variants.getOrNull(q[3].toInt())?.also { v -> mb.frameOf(q, v, boat.time, boat.waveAmp, m, 990001); mb.ride(990001)?.into(now, asin(m[6].coerceIn(-1f, 1f)), asin(m[2].coerceIn(-1f, 1f)), q[4]) } }; if (mb.aboard == null) mb.aboard = { folk.folkOf(it) ?: police.folkOf(it) } }
             moored?.hiddenId = if (police.hullReady) 990001 else -1
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
         }
         Bench.sec(18)
         updateNet()
+        moored?.let { mb -> mb.ride(if (paused) 0f else dt, camX, camY, boat.time, boat.waveAmp); mb.playerWheel = wheelAng }
         raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else peopleRoom(dt)); mb.bodied = folk.shown; MooredBoats.SEEN_M = if (Settings.simple) 245f else 410f; if (mb.personPaint == null) mb.personPaint = { id, k, v -> com.blazebaal.venice.jobs.NpcPeople.let { n -> n.paint(id, n.of(id, v.hp.toInt(), v.len), k, com.blazebaal.venice.core.PoliceFleet.isPolice(v.model)) } } } }
         raidSafe("crew") { com.blazebaal.venice.jobs.CrewRun.let { c -> if (c.shift == null) c.shift = { aboard(it) }; c.tick(dt, boat, everybody) }; if (com.blazebaal.venice.jobs.CrewRun.jump) { com.blazebaal.venice.jobs.CrewRun.jump = false; GameState.black = 1f; respawnHold = 6f; cameraHome(); com.blazebaal.venice.jobs.CrewRun.walk?.let { w -> respawnHold = 10f; camYawOff = LiveBoats.wrap(w.face(boat.x, boat.y) - boat.heading) } } }
         raidSafe("run") { com.blazebaal.venice.jobs.RaidRun.eyeAt.let { e -> e[0] = camX; e[1] = camY }; if (com.blazebaal.venice.jobs.StationRun.variantOf == null) moored?.catalog?.let { cat -> com.blazebaal.venice.jobs.StationRun.variantOf = { m, sd -> Station.variant(cat, null, m, sd) } }; if (!paused) com.blazebaal.venice.jobs.RaidRun.tick(sdt, boat, world, ctx, everybody); raid.update(if (paused) 0f else dt, camX, camY, if (police.on) gunfight else null); com.blazebaal.venice.jobs.RaidRun.let { q -> if (q.quiet != 0 && !q.dressed) q.raid?.let { rd -> if (rd.id == q.quiet && raid.ready(rd)) q.dressed = true } }; if (!paused) raid.smokes { x, y, z, vx, vy -> if (hypot(x - camX, y - camY) < 400f) blast.engineSmoke(sdt, x, y, z, vx, vy, 20f) } }

@@ -214,7 +214,7 @@ class Driver(private val ctx: Context) {
     private val twX get() = helm?.toward?.get(0) ?: NX
     private val twZ get() = helm?.toward?.get(1) ?: NZ
 
-    private var wheelFor: com.blazebaal.venice.core.Helms.Helm? = null; private var wheelTaxi = false; private var wheelIs: HelmHands.Wheel? = HelmPose.STARTER
+    private var wheelFor: com.blazebaal.venice.core.Helms.Helm? = null; private var wheelTaxi = false; private var wheelIs: com.blazebaal.venice.core.HelmHands.Wheel? = HelmPose.STARTER
     /** the eyes in the model's space */ private val eyeM = FloatArray(3)
     /** [pose] out of the body's own space (its root on the floor, turned its way) into the model's: the seat, facing the bow */
     private fun turnTo(b: com.blazebaal.venice.core.BodyPose, h: Float) {
