@@ -185,7 +185,7 @@ def cofano(m, lay):
     m.pad((x1 - .055, 0, zf + .30), (.07, 1.10, .20), F, .03)                      # a cushion to lean on, under the deck's edge
     if not kit.LOD:
         for sd in (1, -1): cleat(m, (h.x(.60, 1.), sd * (h.half(.60) - .07), h.zd(.60, h.half(.60) - .07)), .1 * -sd, .13)
-        hatch(m, (h.x(.72, 1.), 0, h.zd(.72, 0) + .012), (.40, .46), C, B_); m.box((x1 - .95, -.60, zf + .16), (.40, .28, .28), BLACK, .03); m.cyl((x1 - .95, -.60 + .142, zf + .16), (x1 - .95, -.60 + .150, zf + .16), .10, GREY, 14)
+        hatch(m, (h.x(.72, 1.), 0, h.zd(.72, 0) + .012), (.40, .46), C, B_); q = (h.x(.60, 1.), -.36, h.zd(.60, -.36) + .135); m.box(q, (.24, .42, .28), BLACK, .03); m.cyl((q[0] - .122, q[1], q[2]), (q[0] - .130, q[1], q[2]), .10, GREY, 14)        # the loudspeaker, on the deck
     return d
 @boat('patanella')
 def patanella(m, lay): return skiff(m, lay, 4.9, 1.70, (.44, .40, .64), stern=.80, blunt=.80, full=2.2, bow=.76, trim=OAK, seats=1, rake=.36, chine=.76)[4]
@@ -645,9 +645,9 @@ def peata(m, lay):
     for x in xs:
         for sd in (1, -1): m.tube([(x, sd * (h.half(h.s_of(x)) - .16), h.top(h.s_of(x))), (x, sd * 1.74, z)], .035, OAK, 7)
         if not kit.LOD: m.tube([(x, -1.74 + 3.48 * j / 8, z - .02 + .42 * (1 - (2 * j / 8 - 1) ** 2)) for j in range(9)], .025, OAK, 6)
-    q = h.pt(.12, 1., side=1); forcola(m, (q[0], q[1] - .08, q[2] + .15), 0., 1.3); enginebox(m, (h.x(.05, 1.), 0, h.zd(.05, 0)), (.8, .9, .35), DARKW, top=OAK); hub = inboard(m, h, -6.4, .30); lay.prop(hub); g = (h.x(.13, 1.), .08, h.top(.1) + .84); r = (h.x(.01, 1.), 0, h.top(0) + .15); 
+    q = h.pt(.12, 1., side=1); forcola(m, (q[0], q[1] - .08, q[2] + .15), 0., 1.3); enginebox(m, (h.x(.05, 1.), 0, h.zd(.05, 0)), (.8, .9, .35), DARKW, top=OAK); hub = inboard(m, h, -6.4, .30); lay.prop(hub); g = (h.x(.13, 1.) - .50, .05, h.top(.1) + .84); r = (h.x(.01, 1.), 0, h.top(0) + .15); 
     with m.into('tiller'): m.tube([r, lerp(np.array(r), np.array(g), .5) + v(0, 0, .05), g], [.045, .035, .025], OAK, 7)
-    lay.tiller(g, r); lay.helm('stand', (h.x(.13, 1.) - .06, .36, h.zd(.12, .3) + .01)); [lay.board(-.5, sd * h.half(.48), h.top(.48) + .07) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.4)
+    lay.tiller(g, r); lay.helm('stand', (h.x(.13, 1.) - .52, .36, h.zd(.12, .3) + .01)); [lay.board(-.5, sd * h.half(.48), h.top(.48) + .07) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.4)
 @boat('vaporina')
 def vaporina(m, lay):
     h, xa, xb, w, zf, zd, d = work_(m, lay, 9.0, 2.56, (.94, .78, 1.22), helm='none', sa=.30, sb=.78, hw=.14); zt = cab_(m, lay, h, xa + .35, xa + 2.35, .92, zf, 2.1, C, B_); enginebox(m, (h.x(.15, 1.), 0, h.top(.15) - .02), (1.3, 1.1, .42), C, top=GREY, exhaust=True); [lay.stand(x, y, zf) for x, y in ((xa + 3.1, .35), (xa + 3.1, -.35))]; bench(m, (xb - .35, 0, zf + .44), (.44, 1.4), zf, F, C); [lay.seat(xb - .37, y, zf + .44, zf, PI) for y in (-.4, .4)]; return d
