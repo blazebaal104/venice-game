@@ -7,7 +7,7 @@ import java.io.File
 import kotlin.math.*
 import kotlin.math.hypot
 
-/** boats of the jobs, not made by tools/boats: their places are checked by the jobs' own tests */ private val OLD = setOf("taxi", "idroambulanza", "mototopo", "trasporti")
+/** the taxi is not made by tools/boats: its places are checked by the jobs' own tests */ private val OLD = setOf("taxi")
 fun boatTests(assets: File, test: (String, () -> String) -> Unit) {
     fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
     val parts = File(assets, "boats/parts"); fun mesh(n: String) = File(parts, "$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) }

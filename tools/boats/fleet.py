@@ -713,3 +713,33 @@ def houseboat(m, lay):
 @hi
 def bike(m, p):
     x, y, z = p; R = .33; [m.torus((x + dx, y, z + R + .02), R, .018, BLACK, 'y', 18, 5) for dx in (-.52, .52)]; a = v(x - .52, y, z + R + .02); b = v(x + .52, y, z + R + .02); c = v(x - .06, y, z + R - .03); d = v(x - .20, y, z + .82); e = v(x + .36, y, z + .84); [m.tube([p_, q], .016, RED, 5) for p_, q in ((a, c), (a, d), (c, d), (c, e), (d, e), (e, b))]; m.pad(d + v(0, 0, .10), (.24, .13, .06), BLACK, .025); m.tube([e, e + v(0, 0, .12), e + v(.02, -.25, .14)], .013, BLACK, 5); m.tube([e + v(0, 0, .12), e + v(.02, .25, .14)], .013, BLACK, 5)
+
+# ---------------------------------------------------------------- the three that the jobs' own boats look like (the player's are in assets/jobs; these are everybody else's)
+@boat('mototopo')
+def mototopo(m, lay):
+    """the lorry of Venice: fourteen metres of wood, the pilot aft under a little canopy, a crane at the edge of the hold"""
+    h, xa, xb, w, zf, zd, d = work_(m, lay, 14.0, 3.60, (1.10, .86, 1.55), wood_=True, sa=.22, sb=.82, floor=LARCH); crane(m, (xa + .55, .75), zf, 3.4, 1.7, .25, YELLOW, .45)
+    pallet(m, (xa + 2.1, -.62, zf), (1.2, .8), .95, col(.62, .72, .80, .5)); pallet(m, (xa + 3.5, -.60, zf), (1.2, .8), .80, col(.55, .40, .16, .3)); stack(m, xa + 4.6, xb - 2.0, w(.6) - .45, zf, 21, 'parcel', .8)
+    if not kit.LOD:
+        for i in range(4): m.rev([(0, 0), (.12, 0), (.13, .02), (.13, .50), (.08, .62), (.06, .70), (0, .70)], col(.10, .25, .60, .5), 12, (xb - 1.6 + .30 * i, -w(.7) + .42, zf), cr=40)
+        m.box((xa + 2.8, .95, zf + .10), (2.4, .24, .18), LARCH, .01); m.box((xa + 2.8, .70, zf + .09), (2.4, .20, .16), LARCH, .01)
+    return d
+@boat('trasporti')
+def trasporti(m, lay):
+    """a haulier's steel barge, its wheelhouse aft, the hold full"""
+    h, xa, xb, w, zf, zd, d = work_(m, lay, 13.5, 3.30, (1.02, .84, 1.42), helm='house', sa=.27, sb=.81); crane(m, (xa + .50, -.62), zf, 3.2, 1.8, .1, YELLOW, .35)
+    for k, (x, y, H, c) in enumerate(((1.7, .55, 1.0, CREAM), (1.7, -.55, .7, col(.10, .26, .50, .3)), (3.0, .55, .8, col(.45, .10, .07, .3)), (3.0, -.55, 1.1, col(.52, .40, .26, .2)), (4.3, .50, .7, col(.52, .40, .26, .2)), (4.3, -.50, .9, CREAM))): pallet(m, (xa + x, y, zf), (1.15, .95), H, c)
+    stack(m, xa + 5.1, xb - .7, w(.72) - .35, zf, 33, 'crate', .65); return d
+@boat('idroambulanza')
+def idroambulanza(m, lay):
+    """the water ambulance: a planing hull, the pilot forward, the sick bay behind him with its side windows and two leaves to the stern"""
+    h, zt, z, zf, w, y, d = rescue_(m, lay, 9.8, 2.60, (.84, .82, 1.20), -1.9, 2.35, A, 1.92, .26); beaconbar(m, (.75, 0, zt + .11), 1.0); lettering(m, h, 'txt_ambulanza', -.6, .26, .58, 2.3)
+    if not kit.LOD:
+        for sd in (1, -1):
+            a = (-1.35, sd * (y * .985 + .004)); sign(m, (-.55 if sd > 0 else -1.55, sd * (y + .008), z + .34), (-1.55 if sd > 0 else -.55, sd * (y + .008), z + .34), (-1.55 if sd > 0 else -.55, sd * (y - .004), z + .60), (-.55 if sd > 0 else -1.55, sd * (y - .004), z + .60), 'txt_118')
+            for q in (-1.7, .25): m.rev([(0, 0), (.055, 0), (.06, .02), (.05, .07), (0, .09)], col(.02, .10, .75, .8), 10, (q, sd * (y - .25), zt + .06), cr=45)
+        # inside: the stretcher on its rails, the cupboard, the oxygen
+        m.box((-.75, .22, z + .42), (1.85, .52, .08), CHROME, .02); m.pad((-.75, .22, z + .52), (1.82, .50, .10), ORANGE, .04); m.pad((-.05, .22, z + .60), (.34, .42, .10), WHITE, .04); [m.cyl((x, yy, z), (x, yy, z + .40), .018, CHROME, 6) for x in (-1.5, 0.) for yy in (.02, .42)]
+        m.box((-.7, y - .30, z + 1.50), (1.6, .22, .30), WHITE, .02); m.box((-.2, -y + .22, z + .24), (.9, .36, .46), WHITE, .03); [m.cyl((-1.55 + .16 * i, -y + .16, z), (-1.55 + .16 * i, -y + .16, z + .62), .06, GREEN, 10, bev=.02) for i in range(2)]
+    for q in (-.55, .15): lay.seat(q - .2, -y + .30, z + .50, z, PI / 2)
+    return d
