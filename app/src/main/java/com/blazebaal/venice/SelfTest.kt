@@ -375,6 +375,20 @@ object SelfTest {
             if (n == 1 && k < 6 && t > 8f + k * 4f) { shot("traffico-incontro-$k"); k++; Log.i(TAG, "TRAFFIC meeting: ${r?.minding} minded, boat ${boat.x} ${boat.y}") }; n == 9 || k == 6 }
         return l
     }
+    /** every model of the catalogue at its moorings, six at a time from above and close by, by day and at dusk (tools/boats) */
+    private fun fleet(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; var bx = 0f; var by = 0f; val models = boats?.catalog?.variants?.map { it.model }?.distinct() ?: emptyList()
+        val all = if (models.isEmpty()) emptyList() else models
+        for (g in listOf(2)) l += Step("flotta-$g", 60f, { n = 0; Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.showFps = true; Settings.tutorial = false; GameState.hourOverride = if (g % 5 == 4) 19.5f else 11f; com.blazebaal.venice.live.Weather.override = 1; val q = at(45.42780, 12.33000); bx = q[0]; by = q[1]; go(bx, by, 0f)
+            boats?.let { mb -> val m = all.ifEmpty { mb.catalog.variants.map { it.model }.distinct() }; mb.parade = (0 until 6).mapNotNull { j -> m.getOrNull(g * 6 + j)?.let { k -> val v = mb.catalog.variants.first { it.model == k && !it.covered }; floatArrayOf(bx + 26f + (j / 3) * 15f, by + (j % 3 - 1) * 8f, 3.6f, v.id.toFloat()) } } } }) {
+            val from = if (g == 0) 16f else 7f; val p = boats?.parade?.getOrNull(1)
+            com.blazebaal.venice.core.FuelBoats.view = if (n == 0) floatArrayOf(bx + 9f, by - 3f, 8f, bx + 32f, by, 0f) else if (p != null) floatArrayOf(p[0] - 5f, p[1] - 4.5f, 3f, p[0], p[1], 0.7f) else null
+            if (n < 2 && t > from + n * 2.5f && frames > 12) { shot("flotta-$g-$n"); n++ }; if (n == 2) { boats?.parade = emptyList(); com.blazebaal.venice.core.FuelBoats.view = null }; n == 2 }
+        for ((i, q) in listOf(floatArrayOf(2605.2f, 1438.2f, 2497.5f, 1511.1f), floatArrayOf(2205.7f, -834.1f, 2334.1f, -854.3f)).withIndex()) for (on in listOf(true, false)) l += Step("flotta-rive-$i-$on", 90f, { n = 0; GameState.hourOverride = 11f; boats?.rowsOn = on; go(q[0], q[1], 0.6f) }) {
+            com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(q[0], q[1], 9f, q[2], q[3], 0f)
+            if (n == 0 && t > (if (on) 40f else 8f)) { Log.i(TAG, "ROWS $i $on"); shot("flotta-rive-$i-$on"); n = 1 }; if (n == 1 && t > (if (on) 46f else 14f)) { n = 2; boats?.rowsOn = true; com.blazebaal.venice.core.FuelBoats.view = null }; n == 2 }
+        return l
+    }
     /** the police boats (core/PoliceFleet): each kind close by, some at their berths, and one on its round */
     private fun volanti(): List<Step> {
         val l = ArrayList<Step>(); var n = 0; var k0 = 0f; val F = com.blazebaal.venice.core.PoliceFleet; val kinds = listOf("polizia_locale", "polizia", "carabinieri", "guardia_finanza", "polizia_rib", "polizia_tender", "polizia_moto", "polizia_squalo", "guardia_pattugliatore"); fun set() { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0; n = 0 }
@@ -479,6 +493,7 @@ object SelfTest {
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
         if (only == "equipaggi") return aboard()
+        if (only == "flotta") return fleet()
         if (only == "motore") return motor()
         if (only == "rilascio") return letGo()
         if (only == "armi") return guns()
