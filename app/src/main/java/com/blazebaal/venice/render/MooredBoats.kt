@@ -115,7 +115,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
     private fun movingData(v: BoatCatalog.Variant): FloatArray {
         val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") && !it.name.startsWith("ob_") }   // (the motors move: BoatMovers)
-        return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
+        return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) }) + (if (v.parts.any { it.name == "console" }) FloatArray(0) else movers.stools(v.model))
     }
     // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
     // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
@@ -279,7 +279,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** a part in one piece again: what doesn't move on a boat tied up */
     private fun wholePart(name: String): FloatArray? { val d = data(name) ?: return null; return movers.off(name)?.let { d + it } ?: d }
     /** everything of a moored boat besides its hull, its wheel too (which was cut out of the hull) */
-    private fun mooredData(v: BoatCatalog.Variant): FloatArray { val k = BoatCatalog.mergeParts(v, { wholePart(it) }); if (BoatLayout.of(v.model)?.wheel == null || v.parts.any { it.name == "console" }) return k
+    private fun mooredData(v: BoatCatalog.Variant): FloatArray { val k = BoatCatalog.mergeParts(v, { wholePart(it) }) + (if (v.parts.any { it.name == "console" }) FloatArray(0) else movers.stools(v.model)); if (BoatLayout.of(v.model)?.wheel == null || v.parts.any { it.name == "console" }) return k
         val h = "hull_${v.model}"; if (movers.off("wheel_${v.model}") == null && partData[h] == null && h !in missing) readPart(h)?.let { partData[h] = it }; return movers.off("wheel_${v.model}")?.let { k + it } ?: k }
     private fun dataOnce(name: String): FloatArray? {
         partData[name]?.let { return it }
@@ -483,7 +483,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     fun ride(id: Int): BoatRide? = rides[same(id)]
     fun ride(dt: Float, cx: Float, cy: Float, time: Float, amp: Float) { val mv = traffic; val ids = trafficIds; seenNow.clear()
         for (i in mv.indices) { val b = mv[i]; val id = same(ids.getOrElse(i) { -1 }); if (id < 0 || abs(b[0] - cx) > 260f || abs(b[1] - cy) > 260f) continue; val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue; seenNow.add(id); val r = rides.getOrPut(id) { BoatRide(id, v) }
-            pose(b, v, time, amp, r); var cover = 1f; var rad = 0.1f; v.parts.firstOrNull { it.name.startsWith("ob_") }?.let { q -> val hp = q.name.split('_')[1].toFloat(); rad = Outboard.radius(hp); Outboard.hubAt(hp, q.x, q.y, q.z, 0f, Outboard.angle(r.trim, r.tilt), hubP); val hx = model[0] * hubP[0] + model[4] * hubP[1] + model[8] * hubP[2] + model[12]; val hy = model[1] * hubP[0] + model[5] * hubP[1] + model[9] * hubP[2] + model[13]; val hz = model[2] * hubP[0] + model[6] * hubP[1] + model[10] * hubP[2] + model[14]; cover = Waves.height(hx, hy, time, amp) + WakeWaves.sample(hx, hy) - hz - rad }
+            pose(b, v, time, amp, r); var cover = 1f; var rad = 0.1f; v.parts.firstOrNull { it.name.startsWith("ob_") }?.let { q -> val hp = q.name.split('_')[1].toFloat(); rad = Outboard.radius(hp); Outboard.hubAt(hp, q.x, q.y, q.z + Outboard.drop(hp), 0f, Outboard.angle(r.trim, r.tilt), hubP); val hx = model[0] * hubP[0] + model[4] * hubP[1] + model[8] * hubP[2] + model[12]; val hy = model[1] * hubP[0] + model[5] * hubP[1] + model[9] * hubP[2] + model[13]; val hz = model[2] * hubP[0] + model[6] * hubP[1] + model[10] * hubP[2] + model[14]; cover = Waves.height(hx, hy, time, amp) + WakeWaves.sample(hx, hy) - hz - rad }
             r.step(dt, b[2], b[4], asin(model[6].coerceIn(-1f, 1f)), asin(model[2].coerceIn(-1f, 1f)), cover, rad) }
         if (rides.size > seenNow.size) rides.keys.retainAll(seenNow) }
     private val hubP = FloatArray(3)

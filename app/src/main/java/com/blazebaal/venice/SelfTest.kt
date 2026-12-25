@@ -403,6 +403,24 @@ object SelfTest {
             if (n < 4 && t > from + n * 2f && frames > 12) { shot("equipaggi-$k-$n"); n++ }; if (n == 4 && t > from + 8f) { extra = emptyList(); com.blazebaal.venice.core.FuelBoats.view = null; true } else false }
         return l
     }
+    /** a boat of the traffic stopped, checked and let go: the same boat with the same people the whole time, never away from the picture, never a jump */
+    private fun letGo(): List<Step> {
+        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val V = com.blazebaal.venice.core.PatrolCheck.Verdict; var n = 0; var at0 = 0f; var id = -1; val was = FloatArray(3); var had = false; var out = 0; var most = 0f; var lastT = 0f; var looks: String? = null
+        // where it is drawn this frame, whoever has it
+        fun follow() { val mb = boats ?: return; if (id < 0) return; val ids = mb.trafficIds; var i = ids.indexOf(id); if (i < 0 && mb.sameAs == id) i = ids.indexOf(990001); if (i < 0 || i >= mb.traffic.size) { if (had) { out++; Log.i(TAG, "LETGO not there, phase ${PR.run?.phase}") }; return }
+            val p = mb.traffic[i]; if (had) { val j = hypot(p[0] - was[0], p[1] - was[1]) - (abs(p[4]) + 1f) * min(t - lastT, 0.5f); if (j > most) { most = j; if (j > 0.4f) Log.i(TAG, "LETGO jump of $j m, phase ${PR.run?.phase}") } }; was[0] = p[0]; was[1] = p[1]; had = true; lastT = t }
+        l += Step("rilascio-turno", 120f, { Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; Settings.showFps = true; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { t > 10f && PR.radio != null && cast() }
+        for (round in 0..1) {
+            l += Step("rilascio-cerca-$round", 240f, { id = -1; had = false; helm(0f, 0f); val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
+                if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
+                val r = PR.run; if (r != null) { id = r.call.npc; follow() }; r?.phase == PH.STOPPED || r?.phase == PH.FLEE || r?.phase == PH.LOST }
+            l += Step("rilascio-accosta-$round", 90f, { at0 = 0f }) { follow(); val r = PR.run; if (r == null) true else { if (r.phase == PH.STOPPED && t - at0 > 2f) { at0 = t; val b = r.boat; val w = water(b.x - sin(b.heading) * 4.5f, b.y + cos(b.heading) * 4.5f); go(w[0], w[1], b.heading) }; if (PR.canBoard && t - at0 > 0.8f) PR.tapBoard = true; r.phase == PH.CHECK && r.check != null } }
+            l += Step("rilascio-via-$round", 150f, { n = 0; at0 = 0f; lastT = 0f }) { follow(); val r = PR.run; if (r?.phase == PH.CHECK && t > 5f) { r.check?.ask?.let { r.check?.answer(0) }; PR.tapVerdict = V.RELEASE }
+                if (t - at0 > 1.4f && n < 20 && t > 4f) { at0 = t; n++; shot("rilascio-$round-$n") }; val done = r == null && t > 25f && n >= 14; if (done || t > 145f) { if (id >= 0) { Log.i(TAG, "LETGO round $round boat $id: $out frames without it, the biggest jump $most m"); if (out > 0) problem("the boat let go wasn't there for $out frames"); if (most > 1.5f) problem("it jumped $most m") } else problem("nobody was stopped") }; done || t > 146f }
+        }
+        l += Step("rilascio-fine", 30f, { GameState.jobRequest = "-" }) { t > 6f }
+        return l
+    }
     /** the power tilt of your own motor, and between two players */
     private fun motor(): List<Step> {
         val l = ArrayList<Step>(); var n = 0
@@ -414,7 +432,7 @@ object SelfTest {
         // and between two players: each sees the other's motor lifted, on the real server
         var bot: Bot? = null; val got = ArrayList<Pair<Int, FloatArray>>()
         l += Step("motore-due", 90f, { n = 0; com.blazebaal.venice.core.net.Online.room = "p-t"; Settings.online = true; bot = Bot("Alvise", "p-t"); Controls.engineOn = true; Controls.trimPct = 100; Controls.tiltPct = 100; helm(0f, 0f) }) {
-            val b = bot!!; b.frame(); val c = kotlin.math.cos(boat.heading); val o = kotlin.math.sin(boat.heading); b.net.state(boat.x + c * 1.5f - o * 5f, boat.y + o * 1.5f + c * 5f, 0f, boat.heading, 0f, 0f, 0f, if (t < 45f) 1.9f else 0.3f, 0f, 0)
+            val b = bot!!; b.post.pump(); val c = kotlin.math.cos(boat.heading); val o = kotlin.math.sin(boat.heading); b.net.state(boat.x + c * 1.5f - o * 5f, boat.y + o * 1.5f + c * 5f, 0f, boat.heading, 0f, 0f, 0f, if (t < 45f) 1.9f else 0.3f, 0f, 0)
             got.clear(); b.net.players.sample(b.net.serverNow() - 150.0, got); val me = got.firstOrNull()?.second
             com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(boat.x - c * 6.5f - o * 3f, boat.y - o * 6.5f + c * 3f, 2.6f, boat.x - o * 2.4f, boat.y - o * 0.4f + c * 2.4f, 0.4f)
             if (n == 0 && t > 25f && me != null && me[7] > 1.8f) { shot("motore-due-su"); Log.i(TAG, "PROP the other sees my motor at ${me[7]}"); n = 1 }; if (n == 1 && t > 60f) { shot("motore-due-giu"); n = 2 }; if (t > 85f) problem("the other never saw my motor: ${me?.toList()} ${b.net.status}")
@@ -462,6 +480,7 @@ object SelfTest {
         if (only == "volanti") return volanti()
         if (only == "equipaggi") return aboard()
         if (only == "motore") return motor()
+        if (only == "rilascio") return letGo()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
