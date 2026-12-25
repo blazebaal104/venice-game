@@ -3427,6 +3427,7 @@ private fun Suite.ferryTests() {
 
 fun main(args: Array<String>) {
     val s = Suite(File(args[0])); s.define()
+    com.blazebaal.venice.core.BoatLayout.load(File(args[0], "boats/layout.txt").readLines())
     File(args[0], "jobs/fishing_mocap.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }; File(args[0], "jobs/fishing_rod.bin").inputStream().use { com.blazebaal.venice.core.RodTrack.load(it) }
     File(args[0], "jobs/walk.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }; File(args[0], "jobs/people.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }   // the arms of a walk, there from the start as in the game
     var bad = 0; val t0 = System.currentTimeMillis()

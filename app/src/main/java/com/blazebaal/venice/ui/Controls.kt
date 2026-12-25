@@ -17,6 +17,7 @@ object Controls {
     @Volatile var engineOn = true
     /** outboard trim as the player sees it: 0 = fully in (bow down) .. 100 = fully out (bow up). Starts at 30. */
     @Volatile var trimPct = 30
+    /** the power tilt past the end of the trim, 0..100, on an outboard ([hasTilt]) */ @Volatile var tiltPct = 0; @Volatile var hasTilt = false
     /** the power lift (a workshop extra): 0..100 %, its two arrows on the HUD only when it is fitted (hasJack) */
     @Volatile var jackPct = 0
     @Volatile var hasJack = false
@@ -111,6 +112,7 @@ object Controls {
 object GameState {
     /** the power lift: how much the prop is ventilating (0 biting .. 1 out of the water), for the HUD */
     @Volatile var propVent = 0f
+    /** the propeller is turning in the air: the plate beside the gauges */ @Volatile var propOut = false
     // fuel for the HUD: the tank (0..1, litres, capacity), the fuel's name, dry / coughing, the cans, the pour, the
     // station on offer (its name, "" = none), the nearest station (bearing from the bow, rad; distance m; name), the tow
     @Volatile var fuelBoatId = "starter"
