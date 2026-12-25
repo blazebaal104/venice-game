@@ -17,7 +17,7 @@ class NearFolk(private val ctx: Context) {
     fun lost() { crews.values.forEach { c -> c.bodies.forEach { it.dropContext() } }; crews.clear(); shown.clear() }
     fun take(id: Int): List<Actor>? { shown.remove(id); return crews.remove(id)?.bodies }
     /** back from the police's scene, as they are */
-    fun give(id: Int, l: List<Actor>, folk: AboardFolk?, m: FloatArray) { if (id < 0 || crews.containsKey(id)) { l.forEach { it.release() }; return }; crews[id] = Crew(id, folk).also { it.bodies.addAll(l); repeat(l.size) { _ -> it.acts.add(Act()) }; m.copyInto(it.m); it.seen = frame + 3; it.at = frame + 1; it.given = true }; shown[id] = l.takeWhile { it.ready }.size }
+    fun give(id: Int, l: List<Actor>, folk: AboardFolk?, m: FloatArray) { if (id < 0 || folk == null || crews.containsKey(id)) { l.forEach { it.release() }; return }; crews[id] = Crew(id, folk).also { it.bodies.addAll(l); repeat(l.size) { _ -> it.acts.add(Act()) }; m.copyInto(it.m); it.seen = frame + 3; it.at = frame + 1; it.given = true }; shown[id] = l.takeWhile { it.ready }.size }
     fun folkOf(id: Int): AboardFolk? = crews[id]?.takeIf { it.seen >= frame - 1 }?.folk
     /** [look]: a boat looked at from afar through a glass; [most]: how many people at once */
     fun update(dt: Float, ids: List<Int>, poses: List<FloatArray>, mb: MooredBoats, time: Float, amp: Float, camX: Float, camY: Float, look: Int, most: Int) {
