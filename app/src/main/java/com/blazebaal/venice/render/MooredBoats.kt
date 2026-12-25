@@ -435,7 +435,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
-                val hh = hullFor(v.model); val low = if (f <= 0f && (reflection || d > lodDist * 1.9f)) hh.far else hh.lod
+                val hh = hullFor(v.model); val low = if (f <= 0f && (reflection || d > lodDist * 1.7f)) hh.far else hh.lod
                 if (isTaxi) { taxiRecolor(p, tseed, true); hh.lod?.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
                 low?.draw()
                 if (v.covered && !under) hh.cover?.draw()

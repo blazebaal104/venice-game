@@ -4672,7 +4672,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
         if (!reflection) Bench.cat(9)
         if (Bench.on("moored")) moored?.let { mb ->
-            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (leanMirror) 50f else if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection,
+            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (leanMirror) 50f else if (reflection) 90f else mooredDist(), if (Settings.simple) 20f else 48f, reflection,
                 if (leanMirror) 50f else if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
