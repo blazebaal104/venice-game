@@ -211,23 +211,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // peaks with several big things decoded at once). Effects that fail to build are switched off, never fatal.
     private var bootStep = 0
     private var mapEdits = MapEdits()
-    private var mapBytes: ByteArray? = null
     private val boot: List<Pair<String, () -> Unit>> = listOf(
         "Leggo la mappa di Venezia" to {
             NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
-            val bytes = ctx.assets.open("venice.map").use { it.readBytes() }
-            world = WorldMap(MapData(java.io.ByteArrayInputStream(bytes)))
+            // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
+            world = oneWorld ?: ctx.assets.open("venice.map").use { it.readBytes() }.let { b -> mapCrc = java.util.zip.CRC32().apply { update(b) }.value; WorldMap(MapData(java.io.ByteArrayInputStream(b))).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
             GameState.minX = map.minX; GameState.minY = map.minY; GameState.lat0 = map.lat0; GameState.lon0 = map.lon0
             try { com.blazebaal.venice.jobs.FishingRun.load(ctx.assets, map.lat0, map.lon0, ctx) } catch (e: Exception) { android.util.Log.e("Venice", "fishing data", e) }
-            mapBytes = bytes
         },
         "Preparo la cache dei quartieri" to {
             // meshed tiles are cached on the phone; the key changes with the map data and with every app build
-            val crc = java.util.zip.CRC32().apply { update(mapBytes!!) }.value; mapBytes = null
+            val crc = mapCrc
             // the key no longer has the app build in it: an update keeps the phone's cache unless the mesher changed
             // (and most tiles come pre-baked in the APK anyway)
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
@@ -510,6 +508,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         /** the menu flyover: past this the landmarks are drawn with their light model. The camera orbits ~1 km out:
          *  the light models are all it ever needs (no 150 MB of detailed models loaded for the title screen) */
         const val MENU_FAR_AT = -10000f
+        @Volatile private var oneWorld: WorldMap? = null; private var mapCrc = 0L
         /** where the boat was when the last page lost its GL context (x, y, heading) */ @Volatile var back: FloatArray? = null
         const val ROUTES = "Le rotte dei vaporetti"
         /** the multiplayer room (tools/play, deployed as the venice-play worker) */
@@ -5788,6 +5787,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
-    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; SelfTest.boats = null; SelfTest.traffic = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
     fun shutdown() { quitCity(); lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }
