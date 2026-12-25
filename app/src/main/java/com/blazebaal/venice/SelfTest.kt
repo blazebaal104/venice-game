@@ -405,7 +405,7 @@ object SelfTest {
     }
     /** a boat of the traffic stopped, checked and let go: the same boat with the same people the whole time, never away from the picture, never a jump */
     private fun letGo(): List<Step> {
-        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val V = com.blazebaal.venice.core.PatrolCheck.Verdict; var n = 0; var at0 = 0f; var id = -1; val was = FloatArray(3); var had = false; var out = 0; var most = 0f; var lastT = 0f; var looks: String? = null
+        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f; var id = -1; val was = FloatArray(3); var had = false; var out = 0; var most = 0f; var lastT = 0f; var looks: String? = null
         // where it is drawn this frame, whoever has it
         fun follow() { val mb = boats ?: return; if (id < 0) return; val ids = mb.trafficIds; var i = ids.indexOf(id); if (i < 0 && mb.sameAs == id) i = ids.indexOf(990001); if (i < 0 || i >= mb.traffic.size) { if (had) { out++; Log.i(TAG, "LETGO not there, phase ${PR.run?.phase}") }; return }
             val p = mb.traffic[i]; if (had) { val j = hypot(p[0] - was[0], p[1] - was[1]) - (abs(p[4]) + 1f) * min(t - lastT, 0.5f); if (j > most) { most = j; if (j > 0.4f) Log.i(TAG, "LETGO jump of $j m, phase ${PR.run?.phase}") } }; was[0] = p[0]; was[1] = p[1]; had = true; lastT = t }
@@ -415,7 +415,7 @@ object SelfTest {
                 if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
                 val r = PR.run; if (r != null) { id = r.call.npc; follow() }; r?.phase == PH.STOPPED || r?.phase == PH.FLEE || r?.phase == PH.LOST }
             l += Step("rilascio-accosta-$round", 90f, { at0 = 0f }) { follow(); val r = PR.run; if (r == null) true else { if (r.phase == PH.STOPPED && t - at0 > 2f) { at0 = t; val b = r.boat; val w = water(b.x - sin(b.heading) * 4.5f, b.y + cos(b.heading) * 4.5f); go(w[0], w[1], b.heading) }; if (PR.canBoard && t - at0 > 0.8f) PR.tapBoard = true; r.phase == PH.CHECK && r.check != null } }
-            l += Step("rilascio-via-$round", 150f, { n = 0; at0 = 0f; lastT = 0f }) { follow(); val r = PR.run; if (r?.phase == PH.CHECK && t > 5f) { r.check?.ask?.let { r.check?.answer(0) }; PR.tapVerdict = V.RELEASE }
+            l += Step("rilascio-via-$round", 150f, { n = 0; at0 = 0f; lastT = 0f }) { follow(); val r = PR.run; if (r?.phase == PH.CHECK && t > 5f) { r.check?.ask?.let { r.check?.answer(0) }; PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.RELEASE }
                 if (t - at0 > 1.4f && n < 20 && t > 4f) { at0 = t; n++; shot("rilascio-$round-$n") }; val done = r == null && t > 25f && n >= 14; if (done || t > 145f) { if (id >= 0) { Log.i(TAG, "LETGO round $round boat $id: $out frames without it, the biggest jump $most m"); if (out > 0) problem("the boat let go wasn't there for $out frames"); if (most > 1.5f) problem("it jumped $most m") } else problem("nobody was stopped") }; done || t > 146f }
         }
         l += Step("rilascio-fine", 30f, { GameState.jobRequest = "-" }) { t > 6f }
