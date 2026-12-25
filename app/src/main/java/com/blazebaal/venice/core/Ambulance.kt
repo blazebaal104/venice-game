@@ -18,14 +18,27 @@ enum class TriageCode(val title: String, val color: Int, val slack: Float, val d
 }
 
 /** what is taken ashore first: the right one for the symptoms makes the patient better, a wrong one loses time */
-enum class AmbKit(val title: String) { OXYGEN("OSSIGENO"), HEART("MONITOR E DAE"), SPLINT("STECCHE E COLLARE"), BAG("BORSA MEDICA") }
+enum class AmbKit(val title: String, /** after "serve" */ val say: String) {
+    OXYGEN("OSSIGENO", "l'ossigeno"), HEART("MONITOR E DAE", "il monitor"), SPLINT("STECCHE E COLLARE", "il collare con le stecche"), BAG("BORSA MEDICA", "la borsa medica"),
+    // for the harder calls: single things, two of them nearly right
+    DEFIB("DEFIBRILLATORE", "il defibrillatore"), ECG("ELETTROCARDIOGRAMMA", "l'elettrocardiogramma"), PRESSURE("MISURA PRESSIONE", "il misuratore di pressione"), GLUCOSE("MISURA GLICEMIA", "il misuratore di glicemia"),
+    COLLAR("COLLARE CERVICALE", "il collare cervicale"), ARM("STECCA PER BRACCIO", "la stecca per il braccio"), LEG("STECCA PER GAMBA", "la stecca per la gamba"), GAUZE("GARZE STERILI", "le garze sterili"),
+    BANDAGE("BENDA COMPRESSIVA", "la benda compressiva"), ICE("GHIACCIO", "il ghiaccio"), PLASTER("CEROTTI", "i cerotti"), THERMO("TERMOMETRO", "il termometro"), BLANKET("COPERTA TERMICA", "la coperta termica");
+    companion object { val COMMON = listOf(OXYGEN, HEART, SPLINT, BAG) }
+}
 
-class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, val sitting: Boolean, val relatives: Int, val seed: Long, val trip: JobTrip, val kit: AmbKit = AmbKit.BAG, /** the heart has stopped */ val cpr: Boolean = false) {
-    /** three kits to choose from, the right one among them */
-    val kits: List<AmbKit> = Random(seed xor 77L).let { r -> val l = AmbKit.values().filter { it != kit }.toMutableList(); java.util.Collections.shuffle(l, r); (l.take(2) + kit).toMutableList().also { java.util.Collections.shuffle(it, r) } }
+class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, val sitting: Boolean, val relatives: Int, val seed: Long, val trip: JobTrip, val kit: AmbKit = AmbKit.BAG, /** the heart has stopped */ val cpr: Boolean = false,
+              /** a harder one: the two wrong things, both nearly right */ val near: List<AmbKit> = emptyList(), /** where the right one is not to be again (0..2, -1: anywhere) */ notAt: Int = -1) {
+    val hard get() = near.isNotEmpty()
+    /** three kits to choose from, the right one among them, anywhere */
+    val kits: List<AmbKit> = Random(mix(seed)).let { r -> val l = if (hard) near.toMutableList() else AmbKit.COMMON.filter { it != kit }.toMutableList(); java.util.Collections.shuffle(l, r)
+        val at = if (notAt in 0..2) (notAt + 1 + r.nextInt(2)) % 3 else r.nextInt(3); l.take(2).toMutableList().also { it.add(at, kit) } }
     val address get() = trip.a.name
     companion object {
-        private class S(val code: TriageCode, val text: String, val sitting: Boolean, val kit: AmbKit, val mother: Boolean = false, val cpr: Boolean = false)
+        /** java's Random gives nearly the same first numbers for seeds that are near: they are scattered first */
+        private fun mix(s: Long): Long { var z = s + -0x61c8864680b583ebL; z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L; z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L; return z xor (z ushr 31) }
+        /** how many calls are harder ones */ const val HARD = 0.35f
+        private class S(val code: TriageCode, val text: String, val sitting: Boolean, val kit: AmbKit, val mother: Boolean = false, val cpr: Boolean = false, val near: List<AmbKit> = emptyList())
         private val W = TriageCode.WHITE; private val G = TriageCode.GREEN; private val Y = TriageCode.YELLOW; private val R = TriageCode.RED
         private val OX = AmbKit.OXYGEN; private val DAE = AmbKit.HEART; private val SPL = AmbKit.SPLINT; private val BAG = AmbKit.BAG
         private val ALL = listOf(
@@ -37,17 +50,26 @@ class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, v
             S(Y, "Una crisi d'asma, lo spray non basta più", true, OX), S(Y, "È finito in acqua dalla riva, l'hanno tirato su: trema dal freddo", false, OX), S(Y, "Sta per nascere un bambino, le doglie sono vicine", false, BAG, true),
             S(R, "Non respira, il cuore si è fermato", false, DAE, cpr = true), S(R, "È caduto a terra all'improvviso, non respira", false, DAE, cpr = true),
             S(R, "Dolore al petto e sudore freddo", true, DAE), S(R, "Non risponde bene, parla a fatica", false, OX), S(R, "Ha perso i sensi, respira", false, DAE),
-            S(R, "Il bambino sta nascendo adesso, bisogna correre", false, BAG, true))
+            S(R, "Il bambino sta nascendo adesso, bisogna correre", false, BAG, true),
+            // the harder ones: read what happened, two of the three are close
+            S(W, "Ha preso una storta alla mano, è solo un po' gonfia", true, AmbKit.ICE, near = listOf(AmbKit.PLASTER, AmbKit.COLLAR)), S(W, "Ha tremato tutta la notte, la fronte scotta", true, AmbKit.THERMO, near = listOf(AmbKit.GLUCOSE, AmbKit.BLANKET)),
+            S(W, "Un graffio sul ginocchio, piccolo ma sanguina ancora un po'", true, AmbKit.PLASTER, near = listOf(AmbKit.LEG, AmbKit.ICE)),
+            S(G, "Ha toccato una pentola bollente: la mano è già stata sotto l'acqua, ha una vescica", true, AmbKit.GAUZE, near = listOf(AmbKit.ICE, AmbKit.BANDAGE)), S(G, "È scivolato sul ponte, l'avambraccio è piegato male", true, AmbKit.ARM, near = listOf(AmbKit.COLLAR, AmbKit.BANDAGE)),
+            S(G, "Un gradino saltato: la caviglia non regge il peso ed è storta", false, AmbKit.LEG, near = listOf(AmbKit.ARM, AmbKit.PLASTER)),
+            S(Y, "È caduto dalle scale: ha male al collo e gli formicolano le mani", false, AmbKit.COLLAR, near = listOf(AmbKit.ARM, AmbKit.ICE)), S(Y, "È diabetico, non ha mangiato: suda, trema e parla confuso", true, AmbKit.GLUCOSE, near = listOf(AmbKit.THERMO, AmbKit.BLANKET)),
+            S(Y, "Un taglio profondo al braccio, il sangue non si ferma", true, AmbKit.BANDAGE, near = listOf(AmbKit.PLASTER, AmbKit.ARM)), S(Y, "È rimasto un'ora in acqua fredda: è cosciente e trema forte", false, AmbKit.BLANKET, near = listOf(AmbKit.THERMO, AmbKit.PRESSURE)),
+            S(R, "È a terra: non risponde e non respira", false, AmbKit.DEFIB, cpr = true, near = listOf(AmbKit.ECG, AmbKit.PRESSURE)), S(R, "Un peso sul petto che va fino al braccio, è sveglio e respira", true, AmbKit.ECG, near = listOf(AmbKit.DEFIB, AmbKit.ARM)),
+            S(R, "Ha respirato il fumo di un incendio: tossisce e ha le labbra blu", true, OX, near = listOf(AmbKit.ECG, AmbKit.GAUZE)))
         private val WHO = listOf("Signore, %d anni", "Signora, %d anni")
-        fun make(trip: JobTrip, seed: Long): AmbCall {
+        fun make(trip: JobTrip, seed: Long, notAt: Int = -1, /** what was wrong last time */ last: String = ""): AmbCall {
             val r = Random(seed); val u = r.nextFloat()
             // the worst codes are the rarest; a special call is always serious
             val code = if (trip.special) (if (u < 0.5f) Y else R) else if (u < 0.14f) W else if (u < 0.45f) G else if (u < 0.80f) Y else R
-            val s = ALL.filter { it.code == code }.let { it[r.nextInt(it.size)] }
+            val hard = r.nextFloat() < HARD; val s = ALL.filter { it.code == code && it.near.isNotEmpty() == hard && it.text != last && feminine(it.text) != last }.let { it[r.nextInt(it.size)] }
             val f = r.nextBoolean() || s.mother; val age = if (s.mother) 24 + r.nextInt(15) else 34 + r.nextInt(52)
-            return AmbCall(code, WHO[if (f) 1 else 0].format(age), if (f) feminine(s.text) else s.text, s.sitting, 1 + r.nextInt(2), r.nextLong(), trip, s.kit, s.cpr).also { it.female = f }
+            return AmbCall(code, WHO[if (f) 1 else 0].format(age), if (f) feminine(s.text) else s.text, s.sitting, 1 + r.nextInt(2), r.nextLong(), trip, s.kit, s.cpr, s.near, notAt).also { it.female = f }
         }
-        private fun feminine(t: String) = t.replace("scivolato", "scivolata").replace("È caduto", "È caduta").replace("gli fa male", "le fa male").replace("si è dovuto", "si è dovuta").replace("svenuto", "svenuta").replace("si è ripreso", "si è ripresa").replace("confuso", "confusa").replace("finito in acqua", "finita in acqua").replace("l'hanno tirato su", "l'hanno tirata su")
+        private fun feminine(t: String) = t.replace("scivolato", "scivolata").replace("È diabetico", "È diabetica").replace("È rimasto", "È rimasta").replace("gli formicolano", "le formicolano").replace("è sveglio", "è sveglia").replace("È caduto", "È caduta").replace("gli fa male", "le fa male").replace("si è dovuto", "si è dovuta").replace("svenuto", "svenuta").replace("si è ripreso", "si è ripresa").replace("confuso", "confusa").replace("finito in acqua", "finita in acqua").replace("l'hanno tirato su", "l'hanno tirata su")
     }
     var female = false; private set
 }
@@ -180,9 +202,10 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     var beacons = false; set(v) { field = v; if (!v) siren = false }
     /** the kit taken ashore, null: none chosen yet */
     var kit: AmbKit? = null; private set
+    private var kitAt = -1; private var kitAt1 = -1
     val choosing get() = phase == Phase.RESCUE && kit == null && t in KIT_FROM..KIT_TO
     fun choose(i: Int) { val c = call ?: return; if (!choosing) return; val k = c.kits.getOrNull(i) ?: return; kit = k; if (k == c.kit) state?.treat() else state?.hurt(2f)
-        said.add(Ev.Say(if (k == c.kit) "Giusto, è quello che serve" else "Non è questo: serve ${KIT_SAY.getValue(c.kit)}, vado io")) }
+        said.add(Ev.Say(if (k == c.kit) "Giusto, è quello che serve" else "Non è questo: serve ${c.kit.say}, vado io")) }
     private val said = ArrayList<Ev>(); private var update1 = -1f; private var slowT = 0f; private var acc = 0f; private var prevV = 0f; private var askedT = 0f; private var response = 0f
     var careLevel = 0; var softLevel = 0; var levels = 0
     var done = 0; private set
@@ -199,7 +222,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     val left get() = allowed - clock
 
     fun assign(trip: JobTrip) {
-        val c = AmbCall.make(trip, rnd.nextLong()); call = c; state = PatientState(c.code, c.seed, careLevel, softLevel)
+        // the right kit is never three times running in the same place, nor the same case twice
+        val c = AmbCall.make(trip, rnd.nextLong(), if (kitAt == kitAt1) kitAt else -1, call?.symptoms ?: ""); call = c; kitAt1 = kitAt; kitAt = c.kits.indexOf(c.kit); state = PatientState(c.code, c.seed, careLevel, softLevel)
         clock = 0f; allowed = 25f + JobRules.parSeconds("ambulanza", trip.toA, 0f) * c.code.slack; late = false; kit = null; update1 = allowed * (0.30f + 0.2f * rnd.nextFloat()); slowT = 0f; askedT = 0f; response = 0f
         result = null; go(Phase.CALL); shore(true, trip.a)
         said.add(Ev.Radio("Centrale a idroambulanza: ${c.code.title.lowercase()}. ${c.symptoms}. ${c.address}."))
@@ -326,6 +350,5 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     companion object { const val CALL_S = 12f; const val RESULT_S = 12f; const val KIT_FROM = 0.6f; const val KIT_TO = 15f
         /** the dispatcher knows you have them aboard: you never speak */
         private val ABOARD = listOf("Ok, confermato, paziente preso in carico. Dirigetevi verso l'Ospedale Civile.", "Perfetto, paziente a bordo. Al Civile vi aspettano.", "Vi vediamo in movimento: paziente in custodia, andate al pronto soccorso.",
-            "Confermato, il paziente è con voi. Rotta sull'Ospedale Civile.", "Bene così, paziente dentro. Portatelo al Civile senza scossoni.", "Ricevuta la posizione, paziente imbarcato. Il pronto soccorso è avvisato.")
-        private val KIT_SAY = mapOf(AmbKit.OXYGEN to "l'ossigeno", AmbKit.HEART to "il monitor", AmbKit.SPLINT to "il collare con le stecche", AmbKit.BAG to "la borsa medica") }
+            "Confermato, il paziente è con voi. Rotta sull'Ospedale Civile.", "Bene così, paziente dentro. Portatelo al Civile senza scossoni.", "Ricevuta la posizione, paziente imbarcato. Il pronto soccorso è avvisato.") }
 }
