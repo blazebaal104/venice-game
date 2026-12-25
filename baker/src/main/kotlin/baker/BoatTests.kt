@@ -18,7 +18,7 @@ fun boatTests(assets: File, test: (String, () -> String) -> Unit) {
             if (a > 14000) bad.add("$m: $a triangles"); if (b > 2100) bad.add("$m: $b triangles far away"); if (b * 3 > a) bad.add("$m: the light one isn't lighter ($b of $a)")
             // the same boat from far: as long, as wide, as high (thin masts and aerials apart)
             fun box(v: FloatArray): FloatArray { val o = floatArrayOf(9f, -9f, 9f, -9f); for (i in 0 until v.size / 12) { val z = v[i * 12 + 2]; if (z < 0f || z > 1.2f) continue; o[0] = min(o[0], v[i * 12]); o[1] = max(o[1], v[i * 12]); o[2] = min(o[2], v[i * 12 + 1]); o[3] = max(o[3], v[i * 12 + 1]) }; return o }
-            val p = box(h); for (o in listOf("rudder", "tiller", "flag")) mesh("${o}_$m")?.let { e -> val c = box(e); for (i in 0..3) if (c[i] < 8.9f && c[i] > -8.9f) p[i] = if (i % 2 == 0) min(p[i], c[i]) else max(p[i], c[i]) }
+            val p = box(h); for (o in listOf("rudder", "tiller")) mesh("${o}_$m")?.let { e -> val c = box(e); for (i in 0..3) if (c[i] < 8.9f && c[i] > -8.9f) p[i] = if (i % 2 == 0) min(p[i], c[i]) else max(p[i], c[i]) }
             val q = box(l); for (i in 0..3) if (abs(p[i] - q[i]) > 0.28f) bad.add("$m: near and far differ by ${"%.2f".format(abs(p[i] - q[i]))} m (side $i)")
             val r = Rays(h); val g = java.util.Random(7L); var hit = 0; var back = 0; val s = FloatArray(3); val d = FloatArray(3)
             for (look in 0 until 900) { for (k in 0..2) { s[k] = r.lo[k] + (r.hi[k] - r.lo[k]) * g.nextFloat(); d[k] = g.nextGaussian().toFloat() }; d[2] = -abs(d[2]); val w = 1f / sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); for (k in 0..2) { d[k] *= w; s[k] -= d[k] * 30f }; val f = r.first(s, d); if (f != 0) hit++; if (f < 0) back++ }
