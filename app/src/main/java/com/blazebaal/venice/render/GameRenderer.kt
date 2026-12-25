@@ -1844,7 +1844,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** how many real bodies the phone has room for just now, the traffic's: one more or less every two seconds, none while it is late or hot, so that people never cost a frame */
     private var bodies = 0; private var bodiesT = 0f
     private fun peopleRoom(dt: Float): Int {
-        bodiesT += dt; if (bodiesT < 2f) return bodies; bodiesT = 0f; val minS = Settings.minShare(); val free = if (minS > 0.98f) 1f else ((scale - minS) / (1f - minS)).coerceIn(0f, 1f); val most = if (scaler.late || com.blazebaal.venice.Thermal.fps() < 40) 0 else if (free < 0.25f) 0 else if (free < 0.6f) 2 else if (Settings.simple) 2 else if (police.on) 6 else 3
+        if (SelfTest.extra.isNotEmpty()) return 8; bodiesT += dt; if (bodiesT < 2f) return bodies; bodiesT = 0f; val minS = Settings.minShare(); val free = if (minS > 0.98f) 1f else ((scale - minS) / (1f - minS)).coerceIn(0f, 1f); val most = if (scaler.late || com.blazebaal.venice.Thermal.fps() < 40) 0 else if (free < 0.25f) 0 else if (free < 0.6f) 2 else if (Settings.simple) 2 else if (police.on) 7 else 4
         raid.room = if (scaler.late || free < 0.25f) 4 else if (Settings.simple) 5 else 9; bodies += (most - bodies).coerceIn(-2, 1); return bodies
     }
     private fun adaptResolution(dt: Float) {
