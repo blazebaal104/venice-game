@@ -71,7 +71,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val dx = wx - b[0]; val dy = wy - b[1]
         val lx = (c * dx + sn * dy).coerceIn(-v.len * 0.48f, v.len * 0.48f)
         val ly = (-sn * dx + c * dy).let { if (it >= 0f) v.beam * 0.5f else -v.beam * 0.5f }
-        if (bestId >= 0) rides[same(bestId)]?.knock(if (ly >= 0f) 1f else -1f, speed, lx / (v.len * 0.5f))
+        if (bestId >= 0) rides[same(bestId)]?.also { if (speed > 1.5f) it.struck = true }?.knock(if (ly >= 0f) 1f else -1f, speed, lx / (v.len * 0.5f))
         val dmg = damage.getOrPut(keyOf(b, same(bestId))) { Damage() }
         val k = if (dmg.n < 6) dmg.n++ else { System.arraycopy(dmg.m, 8, dmg.m, 0, 5 * 8); 5 }
         val depth = if (speed > 5f) min(0.14f, 0.03f + speed * 0.008f) else 0.012f
@@ -486,6 +486,12 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             pose(b, v, time, amp, r); var cover = 1f; var rad = 0.1f; v.parts.firstOrNull { it.name.startsWith("ob_") }?.let { q -> val hp = q.name.split('_')[1].toFloat(); rad = Outboard.radius(hp); Outboard.hubAt(hp, q.x, q.y, q.z + Outboard.drop(hp), 0f, Outboard.angle(r.trim, r.tilt), hubP); val hx = model[0] * hubP[0] + model[4] * hubP[1] + model[8] * hubP[2] + model[12]; val hy = model[1] * hubP[0] + model[5] * hubP[1] + model[9] * hubP[2] + model[13]; val hz = model[2] * hubP[0] + model[6] * hubP[1] + model[10] * hubP[2] + model[14]; cover = Waves.height(hx, hy, time, amp) + WakeWaves.sample(hx, hy) - hz - rad }
             r.step(dt, b[2], b[4], asin(model[6].coerceIn(-1f, 1f)), asin(model[2].coerceIn(-1f, 1f)), cover, rad) }
         if (rides.size > seenNow.size) rides.keys.retainAll(seenNow) }
+    private var blockT = 0f; private var hornT = 0f
+    /** somebody lies across the bows of a boat that wants to go on, or runs into it: whoever steers it sounds the horn ([sound] at x, y), the hand on the button */
+    fun inTheWay(dt: Float, x: Float, y: Float, v: Float, sound: (Float, Float) -> Unit) { hornT -= dt; val mv = traffic; val ids = trafficIds; var near: BoatRide? = null; var nx = 0f; var ny = 0f
+        for (i in mv.indices) { val b = mv[i]; if (abs(b[0] - x) > 30f || abs(b[1] - y) > 30f) continue; val r = rides[same(ids.getOrElse(i) { -1 })] ?: continue; val q = catalog.variants.getOrNull(b[3].toInt()) ?: continue; if (r.struck) { r.struck = false; if (hornT <= 0f) { near = r; nx = b[0]; ny = b[1]; blockT = 9f }; continue }
+            if (q.hp <= 0f || same(ids[i]) == sameAs || b[4] > 1.2f || v > 2f) continue; val c = cos(b[2]); val s = sin(b[2]); val lx = c * (x - b[0]) + s * (y - b[1]) - q.len / 2; val ly = -s * (x - b[0]) + c * (y - b[1]); if (near == null && lx in 0f..9f && abs(ly) < 2.6f) { near = r; nx = b[0]; ny = b[1] } }
+        blockT = if (near == null) 0f else blockT + dt; if (near != null && blockT > 2.5f && hornT <= 0f) { hornT = 7f; blockT = 0f; near.horn = 1.3f; sound(nx, ny) } }
     private val hubP = FloatArray(3)
     /** the colours of person k aboard boat number id (jobs/NpcPeople): the same somebody from far and near */ var personPaint: ((Int, Int, BoatCatalog.Variant) -> IntArray?)? = null
     /** the frame of a boat of the traffic, as it is drawn: heave, trim and all */

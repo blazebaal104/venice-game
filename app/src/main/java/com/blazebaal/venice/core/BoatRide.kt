@@ -7,6 +7,7 @@ import kotlin.math.*
 class BoatRide(val id: Int, v: BoatCatalog.Variant) {
     /** -1..1, + to port */ var steer = 0f; private set; /** -1..1 */ var throttle = 0f; private set; /** the motor: 0..1 each */ var trim = 0.12f; private set; var tilt = 0f
     /** the propeller's turn (rad) */ var spin = 0f; private set; /** rad, + port side up; + bow up */ var heel = 0f; private set; var pitch = 0f; private set; /** 0..1 */ var rough = 0f; private set; /** sounding its horn */ var horn = 0f
+    /** hit just now: they'll say so */ var struck = false
     /** its propeller out of the water 0..1 (a wave, a jump) */ var air = 0f; private set
     private val top = max(1f, NpcBoats.top(v.base)); private val planes = top > 8f; private val soft = 1f / (1f + v.len * 0.08f); private var lh = Float.NaN; private var lv = 0f; private var w = 0f; private var kick = 0f; private var kickV = 0f; private var nod = 0f; private var nodV = 0f; private var lr = 0f; private var lp = 0f
     /** struck on its [side] (+1 to port) at [speed] m/s, [along] the hull -1 stern..1 bow */
