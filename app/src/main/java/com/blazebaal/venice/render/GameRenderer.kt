@@ -100,6 +100,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE); val key = "fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE
         val tries = p.getInt(key, 0); fastFrames = 0
         fastOk = tries < 2 && try {
+                if (com.blazebaal.venice.SelfTest.refuseFast) throw RuntimeException("refused by the test")
                 facadeEast = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"); facadeEastOpaque = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole")
                 genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
                 genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
