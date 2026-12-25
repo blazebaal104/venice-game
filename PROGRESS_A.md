@@ -68,4 +68,5 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - `baker/BoatTests`: triangoli, buchi, facce al contrario, stessa sagoma da lontano, tutti i pezzi presenti, posti dentro la barca.
 - Peso: cartella delle barche 24,0 -> 28,6 MB.
 - Non rifatte: taxi, mototopo, trasporti, idroambulanza (coordinate dei lavori), le barche della polizia.
-- Da fare: disegno a istanze delle barche ormeggiate, porte che si aprono, le quattro barche dei lavori; non visto in gioco ne' su un telefono.
+- `core/FarRows`: le file di barche lontane sono una sola mesh per tratto di riva (nel posto piu' affollato 125 chiamate alla GPU invece di 224).
+- Da fare: porte che si aprono, le quattro barche dei lavori; non visto in gioco ne' su un telefono.

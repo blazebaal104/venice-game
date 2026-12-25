@@ -13,6 +13,19 @@ fun boatTests(assets: File, test: (String, () -> String) -> Unit) {
     val parts = File(assets, "boats/parts"); fun mesh(n: String) = File(parts, "$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) }
     val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
     val lay = File(assets, "boats/layout.txt").readLines().filter { it.isNotBlank() && it[0] != '#' }.associate { l -> val w = l.split(" "); w[0] to w.drop(1).filter { "=" in it }.map { it.split("=") }.groupBy({ it[0] }, { it[1].split(",") }) }
+    test("boats: far rows: every boat of a stretch of quay once, where it lies, in its own colours; fewer calls to the GPU") {
+        val map = MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)); val world = WorldMap(map); val placed = ArrayList<Pair<Long, List<FloatArray>>>()
+        for (k in map.tileKeys()) { val l = try { world.tile(k % map.tilesX, k / map.tilesX)?.let { Moorings.place(it, cat) } } catch (e: Exception) { null }; if (!l.isNullOrEmpty()) placed.add(k.toLong() to l) }
+        val all = placed.flatMap { it.second }; need(all.size > 500) { "only ${all.size} boats tied up " }; val rows = placed.flatMap { (k, l) -> FarRow.of(k, l, cat.variants) }
+        val own = rows.flatMap { it.boats }; need(own.size == java.util.Collections.newSetFromMap(java.util.IdentityHashMap<FloatArray, Boolean>()).also { it.addAll(own) }.size) { "a boat in two rows" }
+        val far = HashMap<String, FloatArray?>(); val part = { n: String -> far.getOrPut(n) { mesh(n) } }; val big = rows.maxByOrNull { it.boats.size }!!; val d = big.mesh(cat.variants, part); var tri = 0
+        need(big.boats.all { b -> val m = cat.variants[b[3].toInt()].model; tri += (part("hull_${m}_far") ?: part("hull_${m}_lod"))!!.size / 36; (0 until d.size / 12).any { hypot(d[it * 12] + big.x - b[0], d[it * 12 + 1] + big.y - b[1]) < 3f } }) { "a boat is missing from its row" }
+        need(d.all { it.isFinite() } && tri * 36 <= d.size) { "the row's mesh" }
+        // from the busiest places: how many calls it takes with the rows and without
+        val say = StringBuilder(); val busy = rows.sortedByDescending { it.boats.size }.take(200).map { q -> val b = all.count { hypot(it[0] - q.x, it[1] - q.y) < 230f }; val on = rows.filter { val w = hypot(it.x - q.x, it.y - q.y) - it.r; w in 82f..230f }; Triple(b, b - on.sumOf { r -> r.boats.count { hypot(it[0] - q.x, it[1] - q.y) < 230f } } + on.size, q) }.sortedByDescending { it.first }
+        for (t in listOf(busy.first(), busy[busy.size / 2], busy.last())) say.append(" ${t.first} -> ${t.second}"); need(busy.first().second < busy.first().first * 0.75f) { "the rows save nothing:$say" }
+        "${all.size} boats, ${rows.size} rows, the longest ${big.boats.size} boats and ${d.size / 36} triangles; calls within 230 m:$say"
+    }
     test("boats: the new ones: triangles near and far, no holes, no face turned round, their shade, the parts they name") {
         var n = 0; var most = 0; var low = 0; var sum = 0L; val bad = ArrayList<String>()
         for (m in lay.keys) { if (!File(parts, "glass_$m.mesh").isFile && (mesh("hull_$m") ?: continue).let { v -> (0 until v.size / 12).count { v[it * 12 + 6] < -6.5f } } < 300) continue      // (the older ones, not of tools/boats)
