@@ -12,13 +12,16 @@ while p < len(m):
     elif t in (12, 28): segs.append((b, b + n))
     p = b + n
 name = lambda c: names.get(cname.get(c), '?').replace('com.blazebaal.venice.', '')
+roots = {}
 SKIP = {0xff: ids, 1: 2 * ids, 2: ids + 8, 3: ids + 8, 4: ids + 4, 5: ids, 6: ids + 4, 7: ids, 8: ids + 8, 0x89: ids, 0x8a: ids, 0x8b: ids, 0x8c: ids, 0x8d: ids, 0x8e: ids + 8, 0xfe: 4 + ids, 0x90: ids}
 def walk(want):
     for a, z in segs:
         q = a
         while q < z:
             t = m[q]; q += 1
-            if t in SKIP: q += SKIP[t]
+            if t in SKIP:
+                if t not in (0xfe, 0x90): roots.setdefault(U(m, q)[0], t)
+                q += SKIP[t]
             elif t == 0x20:
                 c = U(m, q)[0]; sup = U(m, q + ids + 4)[0]; q += ids + 4 + ids * 6; size = struct.unpack_from('>I', m, q)[0]; q += 4
                 k = struct.unpack_from('>H', m, q)[0]; q += 2
@@ -87,3 +90,28 @@ for depth in range(4):
     if not front: break
 print('HEAP big arrays %.1f MB in %d' % (sum(big.values()) / 1e6, len(big)))
 for s, b in total.most_common(30): print('HEAP %7.1f MB%s' % (b / 1e6, s))
+
+# who keeps every instance of a class alive: the shortest way from a root (a thread, a static field) to each of them
+want = sys.argv[2:]
+if want:
+    out = {}; inst = {}
+    def three(k, o, d):
+        if k == 'i':
+            l = [(U(m, d[1] + off)[0], nm, d[0]) for off, nm in layout(d[0])]; out[o] = l; inst[o] = d[0]
+        elif k == 'a': out[o] = [(r, 0, d[0]) for r in struct.unpack_from('>%d%s' % (d[2], I[1]), m, d[1]) if r]; inst[o] = d[0]
+        elif k == 'c': out[o] = [(r, nm, -1) for nm, r in d[3]]
+    walk(three); par = dict.fromkeys(roots); cur = list(roots)
+    weak = {c for c in cls if any(w in name(c) for w in ('WeakReference', 'SoftReference', 'PhantomReference', 'FinalizerReference', 'sun.misc.Cleaner'))}
+    while cur:
+        nx = []
+        for o in cur:
+            if inst.get(o) in weak: continue
+            for r, nm, c in out.get(o, ()):
+                if r and r not in par: par[r] = (o, nm); nx.append(r)
+        cur = nx
+    for w in want:
+        for o, c in inst.items():
+            if name(c).split('.')[-1].split('/')[-1] != w or o not in par: continue
+            s = w; q = o; n = 0
+            while par[q] is not None and n < 14: h, nm = par[q]; s += ' < %s.%s' % (name(inst[h]) if h in inst else 'static ' + name(h), names.get(nm, '[]') if nm else '[]'); q = h; n += 1
+            print('HOLD %s | root %s' % (s, hex(roots.get(q, 0))))

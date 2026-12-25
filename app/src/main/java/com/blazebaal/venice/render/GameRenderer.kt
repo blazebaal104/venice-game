@@ -552,7 +552,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return loadAtlasBitmap(asset)
     }
 
-    private fun loadAtlasBitmap(asset: String): Int = try {
+    private fun loadAtlasBitmap(asset: String): Int = try { SelfTest.stall(asset)
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
