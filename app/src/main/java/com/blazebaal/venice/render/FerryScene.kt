@@ -51,7 +51,15 @@ void main() {
         upAt = now; read[n] = none; return Mesh(d).also { meshes[n] = it }
     }
     private var wood = 0; private var signs = 0
-    private fun bindWood() { if (wood == 0) wood = atlas(DIR + "wood.jpg"); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, wood) }
+    /** the two pictures, read on the worker and put on the GPU one a frame: true when both are there */
+    private var sheets: java.util.concurrent.Future<Array<Sheet?>>? = null
+    private fun pictures(): Boolean {
+        if (wood != 0 && signs != 0) return true
+        val f = sheets ?: worker.submit<Array<Sheet?>> { Array(2) { i -> try { Sheet.read(ctx, DIR + (if (i == 0) "wood.jpg" else "signs.jpg")) } catch (e: Exception) { null } } }.also { sheets = it }
+        if (!f.isDone) return false
+        val s = f.get(); if (wood == 0) { wood = s[0]?.upload() ?: atlas(DIR + "wood.jpg"); return false }; signs = s[1]?.upload() ?: atlas(DIR + "signs.jpg"); sheets = null; return true
+    }
+    private fun bindWood() { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, wood) }
     private var broken = false
     private fun fault(where: String, e: Throwable) { android.util.Log.e("Venice", "ferry $where", e); broken = true }
 
@@ -82,9 +90,9 @@ void main() {
                 val d = hypot(st.s.x - cx, st.s.y - cy); if (d > most || !visible(st.s.wx(5f, 1f), st.s.wy(5f, 1f), 9f)) continue
                 val k = if (simple) 0.6f else 1f; val lod = if (reflection) 2 else if (d < 26f * k) 0 else if (d < 75f * k) 1 else if (d < 160f * k) 2 else 3
                 val m = mesh(STAGE[lod]) ?: meshes[STAGE[3]] ?: meshes[STAGE[2]] ?: continue
-                if (!bound) { bindWood(); p.i("uAtlas", 6); bound = true }
+                if (!bound) { if (!pictures()) return; bindWood(); p.i("uAtlas", 6); bound = true }
                 p.mat4("uModel", st.m); m.draw()
-                if (d < 150f) { if (signs == 0) signs = atlas(DIR + "signs.jpg"); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, signs); face(st.slot).draw(); glBindTexture(GL_TEXTURE_2D, wood) }
+                if (d < 150f) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, signs); face(st.slot).draw(); glBindTexture(GL_TEXTURE_2D, wood) }
             }
         } catch (e: Throwable) { fault("stages", e) }
     }
@@ -145,7 +153,7 @@ void main() {
         try {
             val d = hypot(hull[12] - cx, hull[13] - cy); val lod = if (reflection) 2 else if (d < (if (simple) 14f else 30f)) 0 else if (d < 70f) 1 else if (d < 160f) 2 else 3
             val m = mesh(HULL[lod]) ?: meshes[HULL[0]] ?: meshes[HULL[2]] ?: return
-            bindWood(); p.i("uAtlas", 6); p.mat4("uModel", hull); paints(p, t); m.draw(); p.f("uPaintOn", 0f)
+            if (!pictures()) return; bindWood(); p.i("uAtlas", 6); p.mat4("uModel", hull); paints(p, t); m.draw(); p.f("uPaintOn", 0f)
             if (!reflection && d < 80f) {
                 if (t.boatLevel >= 1) mesh("kit_cushions")?.draw(); if (t.boatLevel >= 4) mesh("kit_brass")?.draw(); if (t.boatLevel >= 5) mesh("kit_gilt")?.draw()
                 if (t.hullLevel >= 1) mesh("kit_fenders")?.draw(); if (t.hullLevel >= 3) mesh("kit_oak")?.draw(); if (t.hullLevel >= 4) mesh("kit_elm")?.draw()
@@ -212,5 +220,5 @@ void main() {
     }
 
     /** the GL context went, and everything in it */
-    fun lost() { meshes.clear(); asked.clear(); read.clear(); for (i in faces.indices) faces[i] = null; wood = 0; signs = 0; lid = null; line = null; strip = null; man?.dropContext(); man = null; crowd?.forEach { it.dropContext() }; crowd = null; run = null; ridden = false; broken = false }
+    fun lost() { meshes.clear(); asked.clear(); read.clear(); for (i in faces.indices) faces[i] = null; wood = 0; signs = 0; sheets = null; lid = null; line = null; strip = null; man?.dropContext(); man = null; crowd?.forEach { it.dropContext() }; crowd = null; run = null; ridden = false; broken = false }
 }
