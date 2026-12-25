@@ -31,7 +31,7 @@ open class HelmHands {
 
     /** [seat]: its top's middle; [floor]: under the feet; [wheel] or the [tiller] (its grip, its root); [turn] of the wheel (rad, + anticlockwise as the driver sees it); [h] the person's scale */
     /** on their feet at it ([seat] is then where they stand, its z the floor); the throttle's knob and how much the right hand is on it (0..1); the horn's button, pressed; the knees ready for the waves (0..1) */
-    var standing = false; var lever: FloatArray? = null; var onLever = 0f; var horn: FloatArray? = null; var honk = 0f; var brace = 0f; private val knob = grip(Grip.Kind.PINCH, 0.018f, false); private var leverOn = false
+    var standing = false; var lever: FloatArray? = null; var onLever = 0f; var horn: FloatArray? = null; var honk = 0f; var brace = 0f; private val knob = grip(Grip.Kind.WRAP, 0.020f, false); private var leverOn = false
     fun compose(dt: Float, h: Float, seat: FloatArray, floor: Float, wheel: Wheel?, tiller: FloatArray?, root: FloatArray?, turn: Float) {
         clock += dt; val c = act; c.body = if (standing) Act.Body.STAND else Act.Body.SIT; c.x = seat[0]; c.y = seat[1]; c.z = seat[2]; c.seat = (seat[2] - floor).coerceIn(0.2f, 0.95f); c.yaw = 0f; c.stance = 0.36f; c.reach = reach
         c.bend = 0.14f + 0.62f * duck; c.lean = 0.10f; c.side = 0f; c.twist = (turn * 0.05f).coerceIn(-0.08f, 0.08f); c.lookYaw = lookYaw; c.lookPitch = -lookPitch - 0.35f * duck; c.left = null; c.right = null
@@ -51,7 +51,7 @@ open class HelmHands {
                 for (i in 0..2) f[i] = wheel.up[i] * cs + wheel.left[i] * sn; unit(f); for (i in 0..2) g.back[i] = f[i] * 0.75f + wheel.out[i] * 0.65f; unit(g.back)
                 if (s == 0) c.left = g else c.right = g }
             // the throttle: the right hand goes over to it, works it, comes back to the rim
-            lever?.let { k -> leverOn = onLever > (if (leverOn) 0.35f else 0.65f); if (leverOn) { c.twist -= 0.20f; c.lean += 0.07f; c.bend += 0.06f; c.side -= 0.04f; val g = knob; for (i in 0..2) g.p[i] = k[i]; g.axis[0] = 0f; g.axis[1] = 1f; g.axis[2] = 0f; g.back[0] = -0.25f; g.back[1] = 0f; g.back[2] = 0.97f; c.right = g } }
+            lever?.let { k -> leverOn = onLever > (if (leverOn) 0.35f else 0.65f); if (leverOn) { c.twist -= 0.16f; c.lean += 0.08f; c.bend += 0.06f; c.side -= 0.04f; val g = knob; for (i in 0..2) g.p[i] = k[i]; g.axis[0] = 0f; g.axis[1] = 1f; g.axis[2] = 0f; g.back[0] = 0.05f; g.back[1] = 0f; g.back[2] = 1.0f; c.right = g } }
             if (tiller != null) { val g = till; for (i in 0..2) { g.p[i] = tiller[i]; g.axis[i] = if (root != null) tiller[i] - root[i] else if (i == 0) 1f else 0f }; unit(g.axis)
                 // over the top of it, from the driver's side
                 f[0] = 0f; f[1] = -1f; f[2] = 0.35f; val d = f[0] * g.axis[0] + f[1] * g.axis[1] + f[2] * g.axis[2]; for (i in 0..2) g.back[i] = f[i] - g.axis[i] * d; unit(g.back); c.right = g }

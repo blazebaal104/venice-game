@@ -23,7 +23,7 @@ class BoatLayout(val model: String, val max: Int, val helm: Spot, val wheel: Flo
                 val st = h[0] == "stand"; val f = FloatArray(4) { h[it + 1].toFloatOrNull() ?: 0f }; val seats = ArrayList<Spot>()
                 for ((k, q) in v) { fun n(i: Int) = q.getOrNull(i)?.toFloatOrNull() ?: 0f
                     if (k == "seat" && q.size >= 5) seats.add(Spot(false, n(0), n(1), n(2), n(3), n(4), q.getOrNull(5) ?: "bench")) else if (k == "stand" && q.size >= 4) seats.add(Spot(true, n(0), n(1), n(2), n(2), n(3), "stand")) }
-                val wh = nums("wheel").firstOrNull()?.takeIf { it.size >= 5 }; val own = v.firstOrNull { it.first == "wheel" }?.second?.getOrNull(5) == "own"
+                val wh = nums("wheel").firstOrNull()?.takeIf { it.size >= 5 }?.copyOf(5); val own = v.firstOrNull { it.first == "wheel" }?.second?.getOrNull(5) == "own"
                 val floor = if (st) f[2] else h.getOrNull(5)?.toFloatOrNull() ?: (f[2] - 0.45f)
                 out[w[0]] = BoatLayout(w[0], (nums("max").firstOrNull()?.get(0) ?: 1f).toInt().coerceIn(1, 1 + seats.size), Spot(st, f[0], f[1], f[2], floor, f[3], if (st) "stand" else "chair"), wh, own, nums("tiller").firstOrNull()?.takeIf { it.size >= 6 }, v.any { it.first == "oar" }, nums("lever").firstOrNull(), nums("horn").firstOrNull(), seats, nums("board"), nums("walk"), nums("motor"), nums("prop").firstOrNull(), nums("low").firstOrNull()?.getOrNull(0) ?: 99f, nums("row").firstOrNull()?.takeIf { it.size >= 6 }) }
             return out }
