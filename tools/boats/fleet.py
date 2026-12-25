@@ -32,21 +32,21 @@ B_ = B
 @boat('topa')
 def topa(m, lay):
     h, zf, sa, sb, w = topa_(m, lay, 7.6, 2.35, (.72, .60, 1.08)); xb = h.x(sa, 1.); xf = h.x(sb, 1.)
-    for x in (-.1, 1.35): thwart(m, h, x, .47, .27, ins=.035); lay.seat(x, .45, .47, zf, 0., 'bench'); lay.seat(x, -.45, .47, zf, 0., 'bench')
+    for x in (-.30, .92): thwart(m, h, x, .47, .27, ins=.035); lay.seat(x, .45, .47, zf, 0., 'bench'); lay.seat(x, -.45, .47, zf, 0., 'bench')
     bench(m, (xb + .24, 0, .48), (.46, 1.30), zf, cushion=F, base=C, t=.07)
     enginebox(m, (-1.35, 0, zf), (.95, .72, .42), C, top=OAK, exhaust=False)
     lay.helm('sit', (xb + .26, .30, .48)); lay.seat(xb + .26, -.36, .48, zf, 0., 'bench'); a = h.pt(0, 1.)
     # the tiller comes over the transom to the helmsman
-    g = (xb + .62, .10, .86); r = (a[0] - .06, 0, a[2] + .07)
+    g = (xb + .42, .04, .74); r = (a[0] - .06, 0, a[2] + .07)
     with m.into('tiller'): m.tube([r, lerp(np.array(r), np.array(g), .5) + v(0, 0, .03), g], [.030, .025, .019], OAK, 7)
     with m.into('rudder'): m.box((a[0] - .10, 0, a[2] - .28), (.06, .07, .74), DARKW, .012); m.box((a[0] - .27, 0, -.22), (.42, .035, .62), D, .014)
-    hub = inboard(m, h, a[0] + .30, .17, rudder=False); lay.tiller(g, r); lay.lever((-1.86, -.22, .62)); lever(m, (-1.86, -.22, .62)); lay.horn((-1.86, .22, .58)); lay.prop(hub)
+    hub = inboard(m, h, a[0] + .30, .17, rudder=False); lay.tiller(g, r); lay.lever((-1.97, -.08, .62)); lever(m, (-1.97, -.08, .62)); lay.horn((-1.86, .22, .58)); lay.prop(hub)
     if not kit.LOD: horn(m, (h.x(.90, 1.), -.16, h.zd(.90, .16)), 0., 1); bucket(m, (.6, .55, zf + .02)); tank(m, (.62, -.5, zf + .02)); bicolour(m, (h.x(.955, 1.), 0, h.zd(.955, 0) + .02)); rope(m, (xf + .3, .3, h.zd(.78, .3) + .02), (xf - .5, .75, .30), .02); ring(m, h.pt(1., .78) + v(.02, 0, 0), .04, 'y')
     for sd in (1, -1): lay.board(.2, sd * h.half(.5), h.top(.5))
     return dict(hull=h, lid=(h, sa, sb), cover=lambda q: cover(q, h, .04, .80, .20), grime=.35)
 
 # ---------------------------------------------------------------- rowing boats of the lagoon
-def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.28, 1), (.12, -1)), rake=(.18, .55), rocker=(.12, .26), draft=.10, mid=.47, full=2.0, blunt=1., aftp=1.7, seats=((.05, .20),), chine=.70, wood_=C, trim=OAK, ferro=False, regatta=False, oars=2, flare=.03, rk=2.2, sternpost=False, cv=True):
+def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.35, 1), (.45, -1)), rake=(.18, .55), rocker=(.12, .26), draft=.10, mid=.47, full=2.0, blunt=1., aftp=1.7, seats=((.05, .20),), chine=.70, wood_=C, trim=OAK, ferro=False, regatta=False, oars=2, flare=.03, rk=2.2, sternpost=False, cv=True):
     h = Hull(L, B, sheer, draft=draft, stern=stern, mid=mid, full=full, blunt=blunt, aft=aftp, chine=chine, flare=flare, rocker=rocker, rake=rake, th=.022, chine_up=(.12, .35), rk=rk)
     h.skin(m, A, strake=B_, strakek=.88, line=.03, ns=seg(24, 11 if L > 8 else 9)); h.inside(m, zf, wood_, aft, bow, floor=wood_, ribs=wood_, rib=.34); 
     h.deck(m, bow, 1., A if regatta else trim, camber=.04, ends='0', n=seg(9, 3)); h.wall(m, bow, zf, h.top(bow) - .01, trim, face=-1); h.deck(m, 0, aft, A if regatta else trim, camber=.03, ends='1', n=seg(6, 2)); h.wall(m, aft, zf, h.top(aft) - .01, trim, face=1)
@@ -63,7 +63,7 @@ def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.28, 1),
     for sd in (1, -1): lay.board(0, sd * h.half(.5), h.top(.5))
     return h, dict(lid=(h, aft, bow), grime=.12 if regatta else .3, hull=h, cover=(lambda q: cover(q, h, .05, .9, .12)) if cv else None)
 @boat('sandolo')
-def sandolo(m, lay): return rower(m, lay, 6.9, 1.32, (.42, .30, .56), .30, seats=((.75, .19), (-1.2, .19)))[1]
+def sandolo(m, lay): return rower(m, lay, 6.9, 1.32, (.42, .30, .56), .30, seats=((1.15, .19), (-1.25, .19)))[1]
 @boat('sciopon')
 def sciopon(m, lay): return rower(m, lay, 5.4, 1.20, (.36, .27, .46), .22, bow=.70, aft=.14, forc=((-.35, 1),), rake=(.12, .45), oars=1, seats=((-1.1, .17),))[1]
 @boat('mascareta')
@@ -135,7 +135,7 @@ def pram(m, lay, L, B, sheer, motor=True, wood_=False, stern=.76, mast=False):
     xs = (-L * .30, .0, L * .26); 
     for i, x in enumerate(xs): thwart(m, h, x, .24 + .02 * (i == 2), .24, .028, tr); lay.helm('sit', (x, .0, .24)) if i == 0 else (L > 3.6 or i == 1) and lay.seat(x, .0, .24 + .02 * (i == 2), zf, 0.)
     if not kit.LOD:
-        for sd in (1, -1): y = .22 * sd; oar(m, (-L * .28, y, .33), (L * .36, y * .9, .36), .55); p = h.pt(h.s_of(.3), 1., side=sd); m.cyl(p + v(0, -sd * .01, 0), p + v(0, -sd * .01, .07), .010, ZINC, 6); m.torus(p + v(0, -sd * .01, .10), .035, .008, ZINC, 'x', 12, 5)
+        for sd in (1, -1): y = .46 * sd; oar(m, (-L * .28, y, .33), (L * .36, y * .9, .36), .55); p = h.pt(h.s_of(.3), 1., side=sd); m.cyl(p + v(0, -sd * .01, 0), p + v(0, -sd * .01, .07), .010, ZINC, 6); m.torus(p + v(0, -sd * .01, .10), .035, .008, ZINC, 'x', 12, 5)
         floorboards(m, h, -L * .40, L * .24, zf, B * .30, 4, t=.012); bucket(m, (-L * .16, .26, zf + .015), CREAM, .10); coil(m, (L * .12, -.10, zf + .015), .09, 2); ring(m, h.pt(1., .7) + v(.01, 0, 0), .028, 'y')
     lay.board(0, h.half(.5), h.top(.5)); lay.board(0, -h.half(.5), h.top(.5))
     if not motor: lay.oar()
@@ -156,7 +156,7 @@ def skiff(m, lay, L, B, sheer, stern=.86, blunt=.62, full=2.8, kind='flat', bow=
     if not alu: h.rail(m, trim, w=.03, up=.014, down=.045, out=.028, n=seg(24, 8))
     else:
         h.rail(m, ZINC, w=.04, up=.012, down=.03, out=.022, n=seg(24, 8)); [h.strip(m, ZINC, k=k, w=.02, t=.012, n=seg(16, 5)) for k in (.55, .72)]
-    x0, x1 = h.x(sa, 1.), h.x(bow, 1.); xs = [x0 + .30] + [lerp(x0 + 1.55, x1 - .45, i / max(1, seats - 1)) for i in range(seats)] if seats else [x0 + .30]; zt = zf + .36
+    x0, x1 = h.x(sa, 1.), h.x(bow, 1.); xs = [x0 + .30] + [lerp(x0 + 1.45, x1 - .92, i / max(1, seats - 1)) for i in range(seats)] if seats else [x0 + .30]; zt = zf + .36
     for i, x in enumerate(xs):
         ww = min(w(h.s_of(x)), h.yx(x, zf + .03, .05)) - .02; bench(m, (x, 0, zt), (.42 if i == 0 else .30, 2 * ww - .02), zf, F if i == 0 or style != 'alu' else C, C if not alu else ZINC, t=.05)
         for y in ((.30, -.30) if B > 1.6 else (.0,)):
@@ -166,7 +166,7 @@ def skiff(m, lay, L, B, sheer, stern=.86, blunt=.62, full=2.8, kind='flat', bow=
         for sd in (1, -1):
             for s in (.10, .90 if foredeck else .93): q = h.pt(s, 1., ins=.06, side=sd); cleat(m, (q[0], q[1], q[2] - .008), .1 * -sd, .13)
         bicolour(m, (h.x(.965, 1.), 0, h.zd(.965, 0) + .02)); q = h.pt(1., .8); ring(m, q + v(.012, 0, 0), .03, 'y')
-        if gear: tank(m, (x0 + .30 + .42, w(.2) * .55, zf), 1.5, RED, .85); coil(m, (x1 - .28, .15, zf), .12, 2); extinguisher(m, (x0 + .08, w(.1) - .12, zf + .05)) if B > 1.7 else None
+        if gear: tank(m, (x0 + 1.0, w(.2) * .62, zf), 1.5, RED, .80); coil(m, (x1 - .28, .15, zf), .12, 2); extinguisher(m, (x0 + .08, w(.1) - .12, zf + .05)) if B > 1.7 else None
         for i in range(3): m.tube([(x1 - .6 - .012 * 0, -w(.6) + .05 + .03 * i, zf + .3)] * 1 + [(x0 + 1.2, -w(.4) + .05 + .03 * i, zf + .3)], .008, BLACK, 5) if False else None
     lay.board(0, h.half(.5), h.top(.5)); lay.board(0, -h.half(.5), h.top(.5)); lay.motor((h.at(0, zn)[0], 0, zn))
     return h, x0, x1, zf, dict(hull=h, lid=(h, sa, bow), motor=(h.at(0, zn)[0], 0, zn), grime=.25, cover=lambda q: cover(q, h, .03, .97, .14, over=.04))
@@ -218,14 +218,14 @@ def open_(m, lay, L, B, sheer, bow=.80, wd=.17, zf=.12, stern=.90, blunt=.66, fu
     xa, xb = h.x(sa, 1.), h.x(bow, 1.)
     if aftbench:
         W = 2 * w(sa + .03) - .06; bench(m, (xa + .27, 0, zf + .42), (.50, W), zf, F, C, back=.34 if aftbench == 2 else None, t=.09)
-        for y in ((-W * .32, 0, W * .32) if W > 1.45 else (-W * .27, W * .27)): lay.seat(xa + .29, y, zf + .42, zf, 0.)
+        for y in ((-W * .34, 0, W * .34) if W > 1.62 else (-W * .27, W * .27)): lay.seat(xa + .29, y, zf + .42, zf, 0.)
     d = dict(hull=h, lid=(h, sa, bow), grime=.16, cover=lambda q: cover(q, h, .05, .93, .16, hump=lambda s: .25 * ss(.12, .35, s) * (1 - ss(.5, .85, s))))
     if splash: d['motor'] = (h.at(0, zn)[0], 0, zn)
     return h, xa, xb, w, zf, d
 def bowseats(m, lay, h, xb, w, zf, l=1.0):
     """a vee of cushions in the bow"""
     s0 = h.s_of(xb - l); s1 = h.s_of(xb); zt = zf + .36; w0 = w; w = lambda s: min(w0(s), h.yx(h.x(s, 1.), max(zf, h.kx(h.x(s, 1.)) + .06) + .02, .05)); zf0 = zf; zf = max(zf, h.kx(xb) + .08)
-    for sd in (1, -1): q = [(h.x(s0, 1.), sd * (w(s0) - .02)), (h.x(s0, 1.), sd * max(.05, w(s0) - .46)), (h.x(s1, 1.), sd * .01), (h.x(s1, 1.), sd * max(.02, w(s1) - .02))]; q = q if sd < 0 else q; a = sum(q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1] for i in range(4)); q = q if a > 0 else q[::-1]; m.slab(q, zf, zt - .07, C); m.slab(q, zt - .07, zt, F, bev=.02); lay.seat(xb - l * .80, sd * (w(h.s_of(xb - l * .8)) - .22), zt, zf0, PI)
+    for sd in (1, -1): q = [(h.x(s0, 1.), sd * (w(s0) - .02)), (h.x(s0, 1.), sd * max(.05, w(s0) - .46)), (h.x(s1, 1.), sd * .01), (h.x(s1, 1.), sd * max(.02, w(s1) - .02))]; q = q if sd < 0 else q; a = sum(q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1] for i in range(4)); q = q if a > 0 else q[::-1]; m.slab(q, zf, zt - .07, C); m.slab(q, zt - .07, zt, F, bev=.02); lay.seat(xb - l * .80, sd * max(.26, w(h.s_of(xb - l * .8)) - .32), zt, zf0, PI)
 @boat('lancia')
 def lancia(m, lay):
     h, xa, xb, w, zf, d = open_(m, lay, 6.6, 2.10, (.66, .62, .92), bow=.79, notchz=.48, aftbench=2); console(m, (-.55, -.32), zf, .62, .88, .50, C, lay=lay); helmseat(m, (-1.22, -.32, zf + .58), zf); lay.helm('sit', (-1.20, -.32, zf + .58)); bowseats(m, lay, h, xb, w, zf, .95); return d
@@ -234,7 +234,7 @@ def open55(m, lay):
     h, xa, xb, w, zf, d = open_(m, lay, 5.5, 2.15, (.62, .58, .84), bow=.80, notchz=.46, blunt=.60, zf=.10); console(m, (-.45, 0), zf, .66, .88, .48, C, lay=lay, seatfront=True); leaning(m, (-1.10, 0, zf + .80), zf, .72); lay.helm('stand', (-.76, .0, zf)); lay.seat(.22, 0, zf + .47, zf, 0.); return d
 @boat('open_70')
 def open70(m, lay):
-    h, xa, xb, w, zf, d = open_(m, lay, 7.0, 2.50, (.74, .68, 1.00), bow=.80, notchz=.52, aftbench=2, zf=.14); console(m, (-.6, 0), zf, .80, .98, .60, C, lay=lay, seatfront=True); leaning(m, (-1.32, 0, zf + .84), zf, .95); lay.helm('stand', (-.95, .16, zf)); lay.stand(-.95, -.28, zf); bowseats(m, lay, h, xb, w, zf, 1.0)
+    h, xa, xb, w, zf, d = open_(m, lay, 7.0, 2.50, (.74, .68, 1.00), bow=.80, notchz=.52, aftbench=2, zf=.14); console(m, (-.6, 0), zf, .80, .98, .60, C, lay=lay, seatfront=True); leaning(m, (-1.32, 0, zf + .84), zf, .95); lay.helm('stand', (-.95, .20, zf)); lay.stand(-.95, -.33, zf); bowseats(m, lay, h, xb, w, zf, 1.0)
     z = zf + 2.02; roof(m, [(.35, .62, z), (-1.35, .66, z)], C, .06, .05, .05); 
     for sx, sd in ((.18, 1), (.18, -1), (-1.15, 1), (-1.15, -1)): m.tube([(sx - .10, sd * .42, zf), (sx, sd * .50, zf + 1.1), (sx, sd * .60, z)], .022, CHROME, 7)
     if not kit.LOD: antenna(m, (-1.2, .4, z + .08), 1.5); mastlight(m, (-1.1, 0, z + .10), .22); [m.cyl((-1.40, y, z - .02), (-1.46, y, z + .20), .022, BLACK, 7) for y in (-.45, -.15, .15, .45)]
@@ -244,7 +244,7 @@ def fisherman(m, lay):
     h, xa, xb, w, zf, d = open_(m, lay, 6.2, 2.36, (.72, .68, .98), bow=.84, notchz=.50, zf=.13, blunt=.60); console(m, (-.35, 0), zf, .72, .95, .55, C, lay=lay, seatfront=True); leaning(m, (-1.08, 0, zf + .82), zf, .85); lay.helm('stand', (-.70, .0, zf)); lay.seat(.40, 0, zf + .47, zf, 0.); lay.stand(1.3, .3, zf); 
     if not kit.LOD:
         for y in (-.36, -.12, .12, .36): m.cyl((-1.28, y, zf + .70), (-1.36, y, zf + 1.0), .024, WHITE, 8, caps=False); m.tube([(-1.33, y, zf + .8), (-1.58, y * 1.2, zf + 1.8), (-1.91, y * 1.5, zf + 2.9)], [.012, .008, .004], BLACK, 5); m.cyl((-1.42, y - .03, zf + 1.02), (-1.42, y + .03, zf + 1.02), .035, CHROME, 8)
-        m.box((.75, .66, zf + .18), (.55, .36, .34), WHITE, .03); bucket(m, (xa + .85, -.70, zf), WHITE)
+        m.box((.75, .66, zf + .18), (.55, .36, .34), WHITE, .03); bucket(m, (1.0, -.62, zf), WHITE)
     return d
 @boat('bowrider_60')
 def bowrider(m, lay):
@@ -291,9 +291,9 @@ def pilot_(m, lay, L, B, sheer, x0, x1, H=2.05, zf=.14, notchz=.52, walk=.30, mo
     zb = lambda i: (h.top(.5) + .10 - lo[i][2]) / (zt - lo[i][2]); f = lambda i, a, b: (a, max(.44, zb(i)), b, .90, .07)
     house(m, lo, top, col_, {'front': [(.06, .50, .48, .90, .07), (.52, .50, .94, .90, .07)], 0: [f(0, .10, .92)], 1: [f(1, .05, .47), f(1, .53, .95)], 'back': [(.36, .012, .64, .88, .04, 'door'), (.06, .50, .31, .88, .06), (.69, .50, .94, .88, .06)]}, C, .035); roof(m, top, C, .09, .055, .06, front=.16)
     # inside: floor, dash, seats
-    xd = x1 - .62; m.slab([(x0 + .04, -y0 + .04), (xm, -y + .04), (x1 - .1, -y * .5), (x1 - .1, y * .5), (xm, y - .04), (x0 + .04, y0 - .04)], z - .02, z + .012, C, top=PLY); ys = -y * .48; zd = zf + 1.0
-    m.box((xd - .02, 0, zd - .30), (.42, y * 1.55, .72), C, .03); m.box((xd - .235, ys, zd - .02), (.02, .56, .16), BLACK, .005, pitch=-.25); q = (xd - .33, ys, zd - .12); wheel(m, q, .18, .35); dials(m, (xd - .245, ys, zd - .01), .25, 3, .42, .034); l = (xd - .16, ys + .34, zd + .19); lever(m, l); lay.wheel(q, .18, .35); lay.lever(l); lay.horn((xd - .22, ys - .24, zd + .02))
-    helmseat(m, (xd - .92, ys, zf + .66), zf); lay.helm('sit', (xd - .90, ys, zf + .66)); bench(m, ((xd - .75 + x0) / 2, y * .60, zf + .46), (max(.6, xd - .75 - x0 - .1), .46), zf); lay.seat((xd - .75 + x0) / 2, y * .60, zf + .46, zf, -PI / 2)
+    xd = x1 - .62; m.slab([(x0 + .04, -y0 + .04), (xm, -y + .04), (x1 - .1, -y * .5), (x1 - .1, y * .5), (xm, y - .04), (x0 + .04, y0 - .04)], z - .02, z + .012, C, top=PLY); ys = -y * .48; zd = zf + .86
+    m.box((xd + .03, 0, zd - .10), (.40, y * 1.55, .34), C, .03); m.box((xd + .14, 0, zf + .30), (.2, y * 1.4, .60), C, .02, skip='b'); m.box((xd - .175, ys, zd - .02), (.02, .56, .16), BLACK, .005, pitch=-.25); q = (xd - .30, ys, zd - .10); wheel(m, q, .18, .35); dials(m, (xd - .185, ys, zd - .01), .25, 3, .42, .034); l = (xd - .20, ys - .25, zd + .10); lever(m, l); lay.wheel(q, .18, .35); lay.lever(l); lay.horn((xd - .17, ys + .24, zd + .02))
+    helmseat(m, (xd - .84, ys, zf + .50), zf); lay.helm('sit', (xd - .80, ys, zf + .50)); bench(m, ((xd - .75 + x0) / 2, y * .60, zf + .46), (max(.6, xd - .75 - x0 - .1), .46), zf); L > 7 and lay.seat((xd - .75 + x0) / 2 + .08, y * .50, zf + .46, zf, -PI / 2)
     if not kit.LOD:
         r = zt + .11; mastlight(m, (x0 + .35, 0, r), .55); antenna(m, (x0 + .3, .5, r - .04), 1.8); horn(m, (x1 - .62, 0, r - .02)); [handrail(m, (x0 + .2, sd * (y0 * .93 + .02), zt + .06), (xm - .25, sd * (y * .93 + .02), zt + .06)) for sd in (1, -1)]
         for sd in (1, -1): m.tube([(x1 - .60 + .01, sd * y * .26, zt - .10), (x1 - .30, sd * y * .20, zt - .75)], .007, BLACK, 4)                       # wipers
@@ -333,11 +333,11 @@ def rib_(m, lay, L, B, tube_=.24, zf=.10, console_=True, arch=False, seats=2, no
     for sd in (1, -1): lay.board(0, sd * (B / 2 - tube_), zt + tube_)
     if console_:
         xc = -.05 * L; console(m, (xc, 0), zf, .62 if not big else .82, .86 if not big else .98, .46, C, lay=lay, seatfront=not big or True); 
-        for i in range(seats): x = xc - .72 - .70 * i; m.box((x, 0, zf + .27), (.46, .46, .54), C, .04, skip='b'); m.pad((x, 0, zf + .60), (.52, .46, .13), F, .05); m.pad((x - .24, 0, zf + .80), (.09, .42, .30), F, .035, pitch=-.15); (lay.helm('sit', (x + .04, 0, zf + .66)) if i == 0 else lay.seat(x + .04, 0, zf + .66, zf, 0., 'tube'))
+        for i in range(seats): x = xc - .66 - .92 * i; m.box((x - .03, 0, zf + .19), (.36, .52, .38), C, .04, skip='b'); m.pad((x, 0, zf + .42), (.46, .54, .11), F, .05); m.pad((x - .24, 0, zf + .66), (.09, .50, .36), F, .035, pitch=-.15); (lay.helm('sit', (x + .03, 0, zf + .475)) if i == 0 else lay.seat(x + .03, 0, zf + .475, zf, 0., 'chair'))
         lay.seat(xc + .62, 0, zf + .47, zf, 0.)
     else:
-        for i, x in enumerate((-L * .28, .10 * L)): m.box((x, 0, zf + .30), (.26, B - tube_ * 3.6, .035), LARCH, .008); (lay.helm('sit', (x, -.28, zf + .32)) if not i else lay.seat(x, -.28, zf + .32, zf, 0.)); lay.seat(x, .28, zf + .32, zf, 0.)
-        tank(m, (-L * .12, -.3, zf + .02), 1.5)
+        for i, x in enumerate((-L * .28, .10 * L)): m.box((x, 0, zf + .30), (.26, B - tube_ * 3.6, .035), LARCH, .008); lay.helm('sit', (x, -.10, zf + .32)) if not i else (lay.seat(x, -.255, zf + .32, zf, 0.), lay.seat(x, .255, zf + .32, zf, 0.))
+        tank(m, (L * .30, 0, zf + .06), 1.5)
     if arch:
         z = zf + 1.95; x = xt + .35
         for sd in (1, -1): m.tube([(x + .30, sd * (B / 2 - tube_ * 2.2), notchz + .02), (x - .1, sd * (B / 2 - tube_ * 2.3), z - .3), (x - .10, sd * (B / 2 - tube_ * 3.0), z), (x - .10, 0, z + .02)], .026, CHROME, 8); m.tube([(x - .15, sd * (B / 2 - tube_ * 2.2), notchz + .02), (x - .1, sd * (B / 2 - tube_ * 2.3), z - .5)], .020, CHROME, 7)
@@ -347,7 +347,7 @@ def rib_(m, lay, L, B, tube_=.24, zf=.10, console_=True, arch=False, seats=2, no
 @boat('rib')
 def rib(m, lay): return rib_(m, lay, 5.8, 2.0)
 @boat('gommone_45')
-def gommone(m, lay): return rib_(m, lay, 4.5, 1.90, .22, .06, False, notchz=.44, zt=.36)
+def gommone(m, lay): return rib_(m, lay, 4.5, 1.90, .20, .06, False, notchz=.44, zt=.36)
 @boat('rib_80')
 def rib80(m, lay): return rib_(m, lay, 8.0, 2.70, .28, .16, True, True, 3, .56, True, .50)
 
@@ -364,12 +364,12 @@ def launch_(m, lay, L, B, sheer, sa=.10, sb=.66, wood_=MAHO, zf=.18, blunt=.80, 
     hub = inboard(m, h, -L / 2 + .5, .21); lay.prop(hub); xa, xb = h.x(sa, 1.), h.x(sb, 1.); return h, xa, xb, w, zf, dict(hull=h, lid=(h, sa, sb), grime=.10)
 def dash_(m, lay, x, y, z, w=.7, wooden=True, tilt=.35, body=MAHO, zf=.2, leg=True):
     """the instrument board across: x its after face"""
-    m.box((x + .09, y, z), (.20, w, .30), body, .03); m.box((x - .012, y, z + .01), (.012, w * .86, .16), body if wooden else BLACK, .004); dials(m, (x - .02, y, z + .02), .0, 4 if w > .6 else 3, w * .8, .034); q = (x - .13, y, z + .02); wheel(m, q, .19, tilt, CREAM if wooden else BLACK, 3, .012, CHROME, wooden); l = (x - .02, y + (w / 2 + .03) * (-1 if y >= 0 else 1), z + .20); lever(m, l); lay.wheel(q, .19, tilt); lay.lever(l); lay.horn((x - .02, y + w * .3 * (1 if y >= 0 else -1), z + .13))
+    m.box((x + .09, y, z), (.20, w, .30), body, .03); m.box((x - .012, y, z + .01), (.012, w * .86, .16), body if wooden else BLACK, .004); dials(m, (x - .02, y, z + .02), .0, 4 if w > .6 else 3, w * .8, .034); q = (x - .20, y, z + .02); wheel(m, q, .18, tilt, CREAM if wooden else BLACK, 3, .012, CHROME, wooden); l = (x - .10, y - min(w / 2, .30), z + .20); lever(m, l); lay.wheel(q, .18, tilt); lay.lever(l); lay.horn((x - .02, y + w * .3, z + .13))
 @boat('motoscafo_epoca')
 def epoca(m, lay):
     h, xa, xb, w, zf, d = launch_(m, lay, 7.6, 2.16, (.62, .62, .86), sa=.24, sb=.60, stern=.62, blunt=.86); x = xb - .10; W = w(.55); dash_(m, lay, x, -.42, h.top(.58) - .16, .7); m.box((x + .09, .42, h.top(.58) - .16), (.20, .7, .30), MAHO, .03)
     for i, xs in enumerate((x - .85, x - 2.0)):
-        ww = 2 * w(h.s_of(xs)) - .08; bench(m, (xs, 0, zf + .40), (.48, ww), zf, F, MAHO, back=.40, t=.12)
+        ww = 2 * w(h.s_of(xs)) - .08; xs += .10; bench(m, (xs, 0, zf + .40), (.48, ww), zf, F, MAHO, back=.40, t=.12)
         for y in (-.42, .42): lay.helm('sit', (xs + .03, y, zf + .40)) if (i, y) == (0, -.42) else lay.seat(xs + .03, y, zf + .40, zf, 0.)
     a = [(xb + .42, .0, h.zd(h.s_of(xb + .42), 0) + .01), (xb + .20, .62, h.zd(h.s_of(xb + .2), .62) + .01), (xb - .10, .86, h.top(.58) + .01)]; a = [(p[0], -p[1], p[2]) for p in a[:0:-1]] + a; pane(m, a, [(p[0] - .22, p[1] * .95, p[2] + g) for p, g in zip(a, (.28, .38, .40, .38, .28))], CHROME)
     s = .12; m.box((h.x(s, 1.), 0, h.zd(s, 0) + .02), (1.1, .9, .03), MAHO, .01) if not kit.LOD else None
@@ -377,7 +377,7 @@ def epoca(m, lay):
     return d
 @boat('runabout_mogano')
 def runabout(m, lay):
-    h, xa, xb, w, zf, d = launch_(m, lay, 6.4, 2.0, (.56, .60, .78), sa=.30, sb=.60, stern=.70, blunt=.76, full=2.6); x = xb - .08; dash_(m, lay, x, -.38, h.top(.58) - .16, .62); m.box((x + .09, .40, h.top(.58) - .16), (.20, .62, .30), MAHO, .03); xs = x - .82; bench(m, (xs, 0, zf + .38), (.50, 2 * w(.42) - .06), zf, F, MAHO, back=.40, t=.12); lay.helm('sit', (xs + .03, -.38, zf + .38)); lay.seat(xs + .03, .38, zf + .38, zf, 0.)
+    h, xa, xb, w, zf, d = launch_(m, lay, 6.4, 2.0, (.56, .60, .78), sa=.30, sb=.60, stern=.70, blunt=.76, full=2.6); x = xb - .08; dash_(m, lay, x, -.38, h.top(.58) - .16, .62); m.box((x + .09, .40, h.top(.58) - .16), (.20, .62, .30), MAHO, .03); xs = x - .72; bench(m, (xs, 0, zf + .38), (.50, 2 * w(.42) - .06), zf, F, MAHO, back=.40, t=.12); lay.helm('sit', (xs + .03, -.38, zf + .38)); lay.seat(xs + .03, .38, zf + .38, zf, 0.)
     a = [(xb + .38, .0, h.zd(h.s_of(xb + .38), 0) + .01), (xb + .16, .58, h.zd(h.s_of(xb + .16), .58) + .01), (xb - .12, .80, h.top(.58) + .01)]; a = [(p[0], -p[1], p[2]) for p in a[:0:-1]] + a; pane(m, a, [(p[0] - .24, p[1] * .95, p[2] + g) for p, g in zip(a, (.22, .32, .34, .32, .22))], CHROME); s = .15
     m.pad((h.x(s, 1.), 0, h.zd(s, 0) + .03), (1.3, 1.2, .07), F, .03); 
     if not kit.LOD: flag(m, (h.x(.012, 1.), 0, h.top(0)), .7)
@@ -397,7 +397,7 @@ def saloon_(m, lay, L, B, sheer, x0, x1, H=1.62, zf=.22, nwin=3, roofmat=C, roof
         for sd in (1, -1): handrail(m, (x0 + .3, sd * (y(x0) * .90 - .05), zt + .055), (x1 - .5, sd * (y(x0) * .90 - .05), zt + .055), .05, .011, CHROME, 4)
         hatch(m, ((x0 + x1) / 2, 0, zt + .12), (.55, .55), C, CHROME, True)
     # the pilot
-    hx = helmx or x1 + 1.05; dash_(m, lay, hx, -.45, zf + 1.0, .66, True, .45, W); m.box((hx + .09, -.45, zf + .42), (.18, .62, .84), W, .02, skip='b'); lay.helm('stand', (hx - .52, -.45, zf)); lay.stand(hx - .45, .45, zf)
+    hx = helmx or x1 + 1.05; hy = -.34 if B < 2.8 else -.45; dash_(m, lay, hx, hy, zf + 1.0, .66, True, .45, W); m.box((hx + .09, hy, zf + .42), (.18, .62, .84), W, .02, skip='b'); lay.helm('stand', (hx - .60, hy, zf)); lay.stand(hx - .45, .42, zf)
     b = h.s_of(hx + .30); a = [(hx + .50, .0, h.zd(h.s_of(hx + .5), 0) + .01 if hx + .5 > xb else h.top(b) + .02), (hx + .30, y(hx) * .72, h.top(b) + .03), (hx - .15, y(hx) + .07, h.top(b) + .01), (hx - .75, y(hx - .7) + .08, h.top(.6) + .01)]; a = [(p[0], -p[1], p[2]) for p in a[:0:-1]] + a; pane(m, a, [(p[0] - g * .35, p[1] * .96, p[2] + g) for p, g in zip(a, (.34, .56, .60, .60, .60, .56, .34))], CHROME)
     bench(m, (xa + .28, 0, zf + .42), (.50, 2 * w(sa + .03) - .08), zf, F, W, back=.36, t=.10); [lay.seat(xa + .30, q, zf + .42, zf, 0.) for q in (-.5, .5)]
     if not kit.LOD: flag(m, (h.x(.012, 1.), 0, h.top(0)), .8); mastlight(m, (x1 - .5, 0, zt + .12), .30); horn(m, (x1 - .35, .4, zt + .08)); 
@@ -412,7 +412,7 @@ def granturismo(m, lay): h, d, zt = saloon_(m, lay, 13.5, 3.04, (.92, .90, 1.30)
 def scuola(m, lay): h, d, zt = saloon_(m, lay, 13.0, 3.30, (.95, .92, 1.25), -4.6, 2.4, 1.90, zf=.30, nwin=4, sb=.76, wall=C, roofcol=C, deck_=C, sole=C, stripe=True, blunt=.68); return d
 @boat('navetta_hotel')
 def navetta(m, lay):
-    h, xa, xb, w, zf, d = launch_(m, lay, 10.5, 2.58, (.80, .78, 1.12), sa=.09, sb=.74); dash_(m, lay, 1.95, -.45, zf + 1.0, .66, True, .45); m.box((2.04, -.45, zf + .42), (.18, .62, .84), MAHO, .02, skip='b'); lay.helm('stand', (1.43, -.45, zf)); b = h.s_of(2.2); y = lambda x: h.half(h.s_of(x)) - .2
+    h, xa, xb, w, zf, d = launch_(m, lay, 10.5, 2.58, (.80, .78, 1.12), sa=.09, sb=.74); dash_(m, lay, 1.95, -.45, zf + 1.0, .66, True, .45); m.box((2.04, -.45, zf + .42), (.18, .62, .84), MAHO, .02, skip='b'); lay.helm('stand', (1.35, -.45, zf)); b = h.s_of(2.2); y = lambda x: h.half(h.s_of(x)) - .2
     a = [(2.45, 0, h.top(b) + .03), (2.25, .75, h.top(b) + .03), (1.8, y(1.8), h.top(.66) + .01), (1.1, y(1.1), h.top(.6) + .01)]; a = [(p[0], -p[1], p[2]) for p in a[:0:-1]] + a; pane(m, a, [(p[0] - g * .35, p[1] * .96, p[2] + g) for p, g in zip(a, (.34, .56, .60, .60, .60, .56, .34))], CHROME); z = zf + 2.02
     roof(m, [(1.5, .85, z), (-3.7, 1.02, z)], E, .06, .03, .10)
     for x in (1.3, -.4, -2.0, -3.5):
@@ -424,8 +424,8 @@ def navetta(m, lay):
     return d
 @boat('funebre')
 def funebre(m, lay):
-    h, xa, xb, w, zf, d = launch_(m, lay, 10.0, 2.46, (.80, .76, 1.12), sa=.10, sb=.72, wood_=DARKW, deck_=A, sole=DARKW); x0, x1 = -.3, 1.0; y = 1.0; zt = zf + 1.86; lo = [(x1, .72, zf), (x1 - .25, y, zf), (x0, y, zf)]; top = [(p[0] - .12 * (i < 2), p[1] * .92, zt) for i, p in enumerate(lo)]; wv = .50
-    house(m, lo, top, DARKW, {'front': [(.08, wv, .47, .90, .05), (.53, wv, .92, .90, .05)], 1: [(.12, wv, .88, .90, .05)], 'back': [(.3, .012, .7, .92, .04, 'door')]}, DARKW, .035, frame=BRASS); roof(m, top, A, .07, .05, .10); dash_(m, lay, .72, -.42, zf + 1.0, .6, True, .4, DARKW); lay.helm('stand', (.22, -.42, zf)); lay.stand(.2, .45, zf)
+    h, xa, xb, w, zf, d = launch_(m, lay, 10.0, 2.46, (.80, .76, 1.12), sa=.10, sb=.72, wood_=DARKW, deck_=A, sole=DARKW); x0, x1 = -.3, 1.0; y = 1.0; zt = zf + 1.98; lo = [(x1, .72, zf), (x1 - .25, y, zf), (x0, y, zf)]; top = [(p[0] - .12 * (i < 2), p[1] * .92, zt) for i, p in enumerate(lo)]; wv = .50
+    house(m, lo, top, DARKW, {'front': [(.08, wv, .47, .90, .05), (.53, wv, .92, .90, .05)], 1: [(.12, wv, .88, .90, .05)], 'back': [(.3, .012, .7, .92, .04, 'door')]}, DARKW, .035, frame=BRASS); roof(m, top, A, .07, .05, .10); dash_(m, lay, .72, -.42, zf + 1.0, .6, True, .4, DARKW); lay.helm('stand', (.13, -.42, zf)); lay.stand(.15, .45, zf)
     # the bier, the coffin with its flowers, the four lamps
     m.box((-2.1, 0, zf + .28), (2.5, .95, .56), DARKW, .02); m.box((-2.1, 0, zf + .585), (2.5, .99, .04), BRASS, .008); f = [(-.95, .18), (-.35, .31), (.95, .22), (.95, -.22), (-.35, -.31), (-.95, -.18)]; f = f[::-1] if sum(f[i][0] * f[(i + 1) % 6][1] - f[(i + 1) % 6][0] * f[i][1] for i in range(6)) < 0 else f; m.slab([(x - 2.1, y_) for x, y_ in f], zf + .62, zf + .96, MAHO, bev=.03); m.slab([(x * .9 - 2.1, y_ * .8) for x, y_ in f], zf + .96, zf + 1.03, MAHO, bev=.02)
     if not kit.LOD:
@@ -441,14 +441,14 @@ def funebre(m, lay):
 def gozzo(m, lay):
     h, zf, sa, sb, w = topa_(m, lay, 6.0, 2.16, (.72, .58, .96)); xb = h.x(sa, 1.); bench(m, (xb + .25, 0, .46), (.46, 1.2), zf, t=.07); console(m, (xb + 1.35, -.35), zf, .55, .86, .42, OAK, lay=lay, screen=False); lay.helm('stand', (xb + .92, -.35, zf + .02)); [lay.seat(xb + .27, y, .46, zf, 0.) for y in (-.35, .35)]; enginebox(m, (xb + 1.9, .15, zf), (.75, .6, .36), C, top=OAK); hub = inboard(m, h, -2.7, .17); lay.prop(hub); bimini(m, -2.3, -.2, 1.7, zf + 2.0, h.top(.3), y0=.95, bows=3); [lay.board(.2, sd * h.half(.5), h.top(.5)) for sd in (1, -1)]
     return dict(hull=h, lid=(h, sa, sb), grime=.3, cover=lambda q: cover(q, h, .04, .80, .18))
-def woodcabin(m, lay, h, zf, x0, x1, H, y=None, mat=C, rf=OAK, helm_y=-.35):
+def woodcabin(m, lay, h, zf, x0, x1, H, y=None, mat=C, rf=OAK, helm_y=-.20):
     """a square little wheelhouse of painted wood"""
     s = h.s_of; y = y or min(h.half(s(x0)), h.half(s(x1))) - .30; zt = zf + H; lo = [(x1, y * .94, zf), (x0, y, zf)]; top = [(x1 - .10, y * .90, zt), (x0, y * .95, zt)]; wv = max(.46, (h.top(.5) + .12 - zf) / H); n = 2 if x1 - x0 > 1.3 else 1
     house(m, lo, top, mat, {'front': [(.07, wv, .48, .88, .03), (.52, wv, .93, .88, .03)], 0: [((i + .12) / n, wv, (i + .88) / n, .88, .03) for i in range(n)], 'back': [(.34, .012, .70, .90, .02, 'door'), (.07, wv, .29, .88, .03)]}, mat, .035, frame=OAK if mat != OAK else BLACK); roof(m, top, rf, .10, .035, .07, front=.18); dash_(m, lay, x1 - .38, helm_y, zf + 1.0, .55, True, .4, OAK if mat != OAK else DARKW); lay.helm('stand', (x1 - .88, helm_y, zf + .01)); return y, zt
 @boat('gozzo_cabinato_75')
 def gozzo_cab(m, lay):
-    h, zf, sa, sb, w = topa_(m, lay, 7.5, 2.50, (.80, .66, 1.12)); woodcabin(m, lay, h, zf, -.75, .85, 1.92, .82); bench(m, (h.x(sa, 1.) + .26, 0, .48), (.46, 1.4), zf, t=.07); [lay.seat(h.x(sa, 1.) + .28, y, .48, zf, 0.) for y in (-.4, .4)]; hub = inboard(m, h, -3.4, .18); lay.prop(hub); [lay.board(-1.6, sd * h.half(.3), h.top(.3)) for sd in (1, -1)]
-    if not kit.LOD: mastlight(m, (-.4, 0, zf + 2.02), .4); lifering(m, (.0, .86, zf + 1.1) if False else (-.80, .55, zf + 1.35), 'x', .24); enginebox(m, (-1.75, 0, zf), (.8, .7, .34), C, top=OAK)
+    h, zf, sa, sb, w = topa_(m, lay, 7.5, 2.50, (.80, .66, 1.12)); woodcabin(m, lay, h, zf, -.75, .85, 2.02, .82); bench(m, (h.x(sa, 1.) + .26, 0, .48), (.46, 1.4), zf, t=.07); [lay.seat(h.x(sa, 1.) + .28, y, .48, zf, 0.) for y in (-.4, .4)]; hub = inboard(m, h, -3.4, .18); lay.prop(hub); [lay.board(-1.6, sd * h.half(.3), h.top(.3)) for sd in (1, -1)]
+    if not kit.LOD: mastlight(m, (-.4, 0, zf + 2.02), .4); lifering(m, (.0, .86, zf + 1.1) if False else (-.80, .55, zf + 1.35), 'x', .24); enginebox(m, (-1.32, 0, zf), (.8, .7, .34), C, top=OAK)
     return dict(hull=h, lid=(h, sa, sb), grime=.3)
 def mast_(m, x, z0, H, r=.05, mat=OAK, stays=(), top=True):
     m.tube([(x, 0, z0), (x, 0, z0 + H * .6), (x, 0, z0 + H)], [r, r * .9, r * .5], mat, 8)
@@ -461,7 +461,7 @@ def lugsail(m, x, z0, H, foot, colr, set_=True, motif=None):
     else: m.tube([(x + foot * .24, .10, z0 + .62), (x - foot * .3, .12, z0 + .70), (x - foot * .8, .10, z0 + .66)], [.05, .12, .06], colr, 8); m.tube([(x + foot * .28, .10, z0 + .74), (x - foot * .84, .10, z0 + .78)], .028, OAK, 6)
 @boat('sanpierota')
 def sanpierota(m, lay):
-    h, x0, x1, zf, d = skiff(m, lay, 7.2, 1.86, (.52, .46, .82), stern=.58, blunt=.92, full=2.0, bow=.70, trim=OAK, seats=1, rake=.50, chine=.74, notch=.44, rk=2.4, gear=False); mast_(m, 1.0, zf, 4.3, .05); lugsail(m, 1.0, zf + .25, 4.0, 3.2, col(.60, .20, .06, .05), True); 
+    h, x0, x1, zf, d = skiff(m, lay, 7.2, 1.86, (.52, .46, .82), stern=.58, blunt=.92, full=2.0, bow=.70, trim=OAK, seats=1, rake=.50, chine=.74, notch=.44, rk=2.4, gear=False); mast_(m, 1.0, zf, 4.3, .05); lugsail(m, 1.0, zf + .80, 3.7, 3.2, col(.60, .20, .06, .05), True); 
     with m.into('rudder'): m.box((h.x(0, 1.) - .12, .32, -.05), (.34, .03, .9), OAK, .01)
     d['cover'] = None; return d
 @boat('topo')
@@ -477,7 +477,7 @@ def pescatore(m, lay):
 def bragozzo(m, lay):
     """the painted fishing boat of Chioggia: round and full at both ends, two masts, lug sails furled or set"""
     h = Hull(8.6, 2.90, (.98, .72, 1.42), draft=.40, stern=.52, mid=.48, full=2.8, blunt=.62, aft=2.2, chine=.80, flare=.09, rocker=(.10, .36), rake=(.10, .30), th=.05, chine_up=(.1, .5)); zf = .22; sa, sb = .22, .70; h.skin(m, A, strake=B_, strakek=.80, line=.10); w = lambda s: h.half(s) - .42; h.deck(m, sb, 1., OAK, camber=.07, ends='0'); h.deck(m, 0, sa, OAK, camber=.04, ends='1'); h.deck(m, sa, sb, OAK, inner=w, n=seg(14, 5), nc=1, lip=.05); h.well(m, sa, sb, w, zf, C, floor=LARCH, lip=.05); h.rail(m, DARKW, w=.09, up=.16, down=.05, out=.03); h.strip(m, DARKW, z=.22, w=.07, t=.04)
-    mast_(m, 1.55, zf, 5.6, .075, OAK, [(1.5, sd * h.half(.68), h.top(.68)) for sd in (1, -1)]); lugsail(m, 1.55, zf + .9, 4.6, 3.6, col(.62, .20, .05, .05), False); y, zt = woodcabin(m, lay, h, zf, -2.35, -.95, 2.0, .80, C, E); hub = inboard(m, h, -3.75, .24); lay.prop(hub); [lay.board(.4, sd * h.half(.5), h.top(.5) + .16) for sd in (1, -1)]; lay.stand(1.15, .30, zf); lay.stand(-.45, -.25, zf); net(m, (.3, .45, zf), (1.2, .8, .4), seed=5); crate(m, (1.0, -.6, zf), .1, fill=col(.45, .52, .55, .6)); crate(m, (.35, -.7, zf), 0)
+    mast_(m, 1.55, zf, 5.6, .075, OAK, [(1.5, sd * h.half(.68), h.top(.68)) for sd in (1, -1)]); lugsail(m, 1.55, zf + .9, 4.6, 3.6, col(.62, .20, .05, .05), False); y, zt = woodcabin(m, lay, h, zf, -2.35, -.95, 2.0, .80, C, E); hub = inboard(m, h, -3.75, .24); lay.prop(hub); [lay.board(.4, sd * h.half(.5), h.top(.5) + .16) for sd in (1, -1)]; lay.stand(-.45, -.25, zf); net(m, (.3, .45, zf), (1.2, .8, .4), seed=5); crate(m, (1.0, -.6, zf), .1, fill=col(.45, .52, .55, .6)); crate(m, (.35, -.7, zf), 0)
     p = h.pt(1., 1.); m.box((p[0] - .10, 0, p[2] + .10), (.18, .13, .62), DARKW, .02); [bollard(m, (h.x(s, 1.), sd * (h.half(s) - .2), h.zd(s, h.half(s) - .2)), .24) for s in (.06, .88) for sd in (1, -1)] if not kit.LOD else None
     if not kit.LOD: [m.cyl(h.pt(.955, .74, side=sd) + v(0, -sd * .01, 0), h.pt(.955, .74, side=sd) + v(.01, sd * .016, 0), .11, WHITE, 16) for sd in (1, -1)]; [m.cyl(h.pt(.955, .74, side=sd), h.pt(.955, .74, side=sd) + v(.012, sd * .024, 0), .05, BLACK, 12) for sd in (1, -1)]; anchor(m, (h.x(.90, 1.), .2, h.zd(.9, .2) + .01), .4, 1.2)
     return dict(hull=h, lid=(h, sa, sb), grime=.45)
@@ -506,9 +506,9 @@ def sloop(m, lay):
     for sd in (1, -1):
         P = [h.pt(s, 1., ins=.06, side=sd) for s in (.06, .26, .46, .66, .84)]; [m.tube([p, p + v(0, 0, .55)], .011, CHROME, 5) for p in P]; 
         if not kit.LOD: [m.tube([p + v(0, 0, q) for p in P], .004, ZINC, 4) for q in (.55, .28)]
-    with m.into('tiller'): m.tube([(h.x(.03, 1.), 0, h.top(0) + .06), (h.x(.03, 1.) + 1.0, 0, h.top(0) + .16)], .02, OAK, 6)
+    with m.into('tiller'): m.tube([(h.x(.03, 1.), 0, h.top(0) + .06), (h.x(.03, 1.) + .85, .50, h.top(0) + .20)], .02, OAK, 6)
     with m.into('rudder'): m.box((h.x(0, 1.) + .10, 0, -.05), (.34, .04, 1.2), D, .012)
-    m.box((-.2, 0, -.62), (1.9, .10, .7), D, .04); lay.tiller((h.x(.03, 1.) + .95, 0, h.top(0) + .155), (h.x(.03, 1.), 0, h.top(0) + .06)); lay.helm('sit', (-3.0, w(.15) + .16, h.top(.15) + .05)); [lay.seat(x, sd * (w(.2) + .16), h.top(.2) + .05, zf, -sd * PI / 2) for x, sd in ((-2.3, 1), (-2.6, -1), (-1.9, -1))]; [lay.board(-1.0, sd * h.half(.38), h.top(.38)) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.12)
+    m.box((-.2, 0, -.62), (1.9, .10, .7), D, .04); lay.tiller((h.x(.03, 1.) + .81, .475, h.top(0) + .195), (h.x(.03, 1.), 0, h.top(0) + .06)); lay.k.append('helm=sit,-3.0,%.3f,%.3f,%.3f,%.3f' % (w(.15) + .10, h.top(.15) + .05, -PI / 2, zf)); [lay.seat(x, sd * (w(.2) + .16), h.top(.2) + .05, zf, -sd * PI / 2) for x, sd in ((-2.3, 1), (-2.6, -1), (-1.9, -1))]; [lay.board(-1.0, sd * h.half(.38), h.top(.38)) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.12)
 
 # ---------------------------------------------------------------- the boats that work
 def work_(m, lay, L, B, sheer, sa=.24, sb=.80, zf=.20, wood_=False, helm='canopy', hw=.16, tyres_=True, bul=.0, hmat=None, floor=None, house_=None, canopyw=None, rail_=None, stripe=True, blunt=.58, full=3.2, draft=.45, stern=.80):
@@ -541,7 +541,7 @@ def cab_(m, lay, h, x0, x1, y, z, H, mat=None, rf=None, over=.12, rake=.14, back
     """a steel wheelhouse"""
     mat = mat or C; zt = z + H; lo = [(x1, y * .72, z), (x1 - .22, y, z), (x0, y, z)]; top = [(x1 - rake, y * .70, zt), (x1 - .22 - rake * .8, y * .95, zt), (x0, y * .95, zt)]
     house(m, lo, top, mat, {'front': [(.06, .50, .48, .88, .06), (.52, .50, .94, .88, .06)], 0: [(.12, .50, .88, .88, .05)], 1: [(.08, .50, .48, .88, .06), (.56, .012, .94, .88, .05, 'door')] if x1 - x0 > 1.3 else [(.1, .50, .9, .88, .06)], 'back': [(.10, .50, .45, .88, .06), (.55, .50, .90, .88, .06)] if x1 - x0 > 1.3 else [(.3, .012, .7, .88, .04, 'door')]}, CREAM, .04); roof(m, top, rf or B_, over, .05, .06, front=.18)
-    xd = x1 - .42; m.box((xd + .02, 0, z + .78), (.40, y * 1.35, .44), CREAM, .03); m.box((xd + .02, 0, z + .28), (.36, y * 1.2, .56), CREAM, .02, skip='b'); dials(m, (xd - .19, -.05, z + .88), .15, 4, .7, .036); q = (xd - .30, -.05, z + .84); wheel(m, q, .24, .30, DARKW, 6, .015, BRASS); l = (xd - .02, y * .45, z + 1.12); lever(m, l); lay.wheel(q, .24, .30); lay.lever(l); lay.horn((xd - .19, -.42, z + .92)); lay.helm('stand', (xd - .80, -.05, z + .01)); 
+    xd = x1 - .42; m.box((xd + .02, 0, z + .78), (.40, y * 1.35, .44), CREAM, .03); m.box((xd + .02, 0, z + .28), (.36, y * 1.2, .56), CREAM, .02, skip='b'); dials(m, (xd - .19, -.05, z + .88), .15, 4, .7, .036); q = (xd - .32, .05, z + .98); wheel(m, q, .20, .30, DARKW, 6, .015, BRASS); l = (xd - .22, -.30, z + 1.10); m.box((xd - .10, -.30, z + .98), (.24, .16, .10), CREAM, .02); lever(m, l); lay.wheel(q, .20, .30); lay.lever(l); lay.horn((xd - .19, .38, z + .92)); lay.helm('stand', (xd - .74, -.02, z + .01)); 
     if not kit.LOD: mastlight(m, (x0 + .4, 0, zt + .12), .8); horn(m, (x1 - .5, .35, zt + .08), 0., 2); antenna(m, (x0 + .2, -.4, zt + .06), 1.9); radar(m, (x0 + .75, 0, zt + .12), .24); lifering(m, (x0 - .06, 0, z + 1.35) if back != 'door' else (x0 - .06, y * .0, z + 1.3), 'x', .27) if x1 - x0 > 1.3 else None; handrail(m, (x0 + .2, y * .95 + .02, z + 1.0) if False else (x0 + .15, y * .85, zt + .06), (x1 - .45, y * .80, zt + .06), .05, .012, CHROME, 3)
     return zt
 def stack(m, x0, x1, y, z, seed, kind='parcel', H=1.0):
@@ -642,9 +642,9 @@ def peata(m, lay):
     for x in xs:
         for sd in (1, -1): m.tube([(x, sd * (h.half(h.s_of(x)) - .16), h.top(h.s_of(x))), (x, sd * 1.74, z)], .035, OAK, 7)
         if not kit.LOD: m.tube([(x, -1.74 + 3.48 * j / 8, z - .02 + .42 * (1 - (2 * j / 8 - 1) ** 2)) for j in range(9)], .025, OAK, 6)
-    q = h.pt(.12, 1., side=1); forcola(m, (q[0], q[1] - .08, q[2] + .15), 0., 1.3); enginebox(m, (h.x(.05, 1.), 0, h.zd(.05, 0)), (.8, .9, .35), DARKW, top=OAK); hub = inboard(m, h, -6.4, .30); lay.prop(hub); g = (h.x(.13, 1.), .25, h.top(.1) + .82); r = (h.x(.01, 1.), 0, h.top(0) + .15); 
+    q = h.pt(.12, 1., side=1); forcola(m, (q[0], q[1] - .08, q[2] + .15), 0., 1.3); enginebox(m, (h.x(.05, 1.), 0, h.zd(.05, 0)), (.8, .9, .35), DARKW, top=OAK); hub = inboard(m, h, -6.4, .30); lay.prop(hub); g = (h.x(.13, 1.), .08, h.top(.1) + .84); r = (h.x(.01, 1.), 0, h.top(0) + .15); 
     with m.into('tiller'): m.tube([r, lerp(np.array(r), np.array(g), .5) + v(0, 0, .05), g], [.045, .035, .025], OAK, 7)
-    lay.tiller(g, r); lay.helm('stand', (h.x(.13, 1.), -.15, h.zd(.13, .1) + .01)); [lay.board(-.5, sd * h.half(.48), h.top(.48) + .07) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.4)
+    lay.tiller(g, r); lay.helm('stand', (h.x(.13, 1.) - .06, .36, h.zd(.12, .3) + .01)); [lay.board(-.5, sd * h.half(.48), h.top(.48) + .07) for sd in (1, -1)]; return dict(hull=h, lid=(h, sa, sb), grime=.4)
 @boat('vaporina')
 def vaporina(m, lay):
     h, xa, xb, w, zf, zd, d = work_(m, lay, 9.0, 2.56, (.94, .78, 1.22), helm='none', sa=.30, sb=.78, hw=.14); zt = cab_(m, lay, h, xa + .35, xa + 2.35, .92, zf, 2.1, C, B_); enginebox(m, (h.x(.15, 1.), 0, h.top(.15) - .02), (1.3, 1.1, .42), C, top=GREY, exhaust=True); [lay.stand(x, y, zf) for x, y in ((xa + 3.1, .35), (xa + 3.1, -.35))]; bench(m, (xb - .35, 0, zf + .44), (.44, 1.4), zf, F, C); [lay.seat(xb - .37, y, zf + .44, zf, PI) for y in (-.4, .4)]; return d
@@ -664,8 +664,8 @@ def rimorchiatore(m, lay):
 def rescue_(m, lay, L, B, sheer, x0, x1, cabmat, H=2.0, zf=.30):
     """a fast launch with a wheelhouse forward of amidships and a working deck behind"""
     h = Hull(L, B, sheer, draft=.50, kind='vee', stern=.86, mid=.42, full=2.7, blunt=.66, aft=2.2, chine=.82, flare=.05, dead=.30, rocker=(.02, .46), rake=(-.08, .85), th=.045, chine_up=(0., .62), rk=2.1); sa, sb = .07, .40; w = lambda s: h.half(s) - .24; h.skin(m, A, strake=B_, strakek=.84, line=.08, ns=seg(28, 9)); h.deck(m, 0, sa, C, camber=0, n=2, ends='1'); h.deck(m, sb, 1., C, camber=.07, ends='0', n=seg(16, 5)); h.deck(m, sa, sb, C, inner=w, camber=0, nc=1); h.well(m, sa, sb, w, zf, C, floor=GREY); h.rail(m, BLACK, w=.03, up=.02, down=.10, out=.06, n=seg(26, 9)); bowrail(m, h, .50, .985, .55, .10, 6, .014, low=True)
-    z = h.top(sb) - .04; y = min(h.half(h.s_of(x0)), h.half(h.s_of(x1 - .5))) - .34; zt = z + H; lo = [(x1, y * .62, h.zd(h.s_of(x1), .5) - .05), (x1 - .5, y, h.zd(h.s_of(x1 - .5), y) - .05), (x0, y, z)]; top = [(x1 - .80, y * .58, zt), (x1 - 1.05, y * .92, zt), (x0 + .05, y * .92, zt)]; house(m, lo, top, cabmat, {'front': [(.05, .46, .48, .92, .07), (.52, .46, .95, .92, .07)], 0: [(.10, .46, .90, .92, .06)], 1: [(.06, .46, .46, .92, .07), (.54, .46, .94, .92, .07)], 'back': [(.34, .012, .66, .92, .05, 'door'), (.06, .46, .29, .92, .05), (.71, .46, .94, .92, .05)]}, CREAM, .04); roof(m, top, cabmat, .10, .06, .06, front=.2)
-    xd = x1 - 1.35; m.box((xd, 0, z + .72), (.45, y * 1.6, .60), BLACK, .04); m.box((xd, 0, z + .22), (.40, y * 1.4, .44), CREAM, .02); dials(m, (xd - .235, -y * .42, z + .88), .12, 4, .55, .034, True); q = (xd - .34, -y * .42, z + .82); wheel(m, q, .19, .3); l = (xd - .10, -y * .42 + .40, z + 1.10); lever(m, l); lay.wheel(q, .19, .3); lay.lever(l); lay.horn((xd - .23, -y * .42 - .30, z + .92)); helmseat(m, (xd - 1.0, -y * .42, z + .68), z); lay.helm('sit', (xd - .98, -y * .42, z + .68)); helmseat(m, (xd - 1.0, y * .42, z + .68), z); lay.seat(xd - .98, y * .42, z + .68, z, 0., 'chair')
+    z = max(h.top(sb) - .04, h.zd(h.s_of(x1 - 1.35), 0) + .015); y = min(h.half(h.s_of(x0)), h.half(h.s_of(x1 - .5))) - .34; zt = z + H; m.slab([(x0 + .02, -y + .03), (x1 - .5, -y + .03), (x1 - .5, y - .03), (x0 + .02, y - .03)], h.top(sb) - .10, z, C, top=GREY); lo = [(x1, y * .62, h.zd(h.s_of(x1), .5) - .05), (x1 - .5, y, h.zd(h.s_of(x1 - .5), y) - .05), (x0, y, h.top(sb) - .05)]; top = [(x1 - .80, y * .58, zt), (x1 - 1.05, y * .92, zt), (x0 + .05, y * .92, zt)]; house(m, lo, top, cabmat, {'front': [(.05, .46, .48, .92, .07), (.52, .46, .95, .92, .07)], 0: [(.10, .46, .90, .92, .06)], 1: [(.06, .46, .46, .92, .07), (.54, .46, .94, .92, .07)], 'back': [(.34, .012, .66, .92, .05, 'door'), (.06, .46, .29, .92, .05), (.71, .46, .94, .92, .05)]}, CREAM, .04); roof(m, top, cabmat, .10, .06, .06, front=.2)
+    xd = x1 - 1.35; m.box((xd + .05, 0, z + .74), (.45, y * 1.6, .36), BLACK, .04); m.box((xd + .15, 0, z + .28), (.26, y * 1.4, .56), CREAM, .02); dials(m, (xd - .185, -y * .42, z + .80), .12, 4, .55, .034, True); q = (xd - .32, -y * .42, z + .76); wheel(m, q, .18, .3); l = (xd - .26, -y * .42 - .27, z + .92); m.box((xd - .14, l[1], z + .80), (.26, .14, .10), BLACK, .02); lever(m, l); lay.wheel(q, .18, .3); lay.lever(l); lay.horn((xd - .18, -y * .42 + .28, z + .82)); helmseat(m, (xd - .90, -y * .42, z + .50), z); lay.helm('sit', (xd - .86, -y * .42, z + .50)); helmseat(m, (xd - .90, y * .42, z + .50), z); lay.seat(xd - .86, y * .42, z + .50, z, 0., 'chair')
     hub = inboard(m, h, -L / 2 + .7, .25, r=.028, blade=(.4, .5)); lay.prop(hub); lay.stand(h.x(.28, 1.), .5, zf); lay.stand(h.x(.22, 1.), -.5, zf); [lay.board(h.x(.2, 1.), sd * h.half(.2), h.top(.2)) for sd in (1, -1)]
     if not kit.LOD:
         for sd in (1, -1):
@@ -702,7 +702,7 @@ def houseboat(m, lay):
     """the holiday houseboat of the lagoon: a long glazed cabin on a flat hull, the helm forward, a sun deck on the roof"""
     h = Hull(10.4, 3.50, (.95, .92, 1.10), draft=.48, kind='vee', stern=.92, mid=.45, full=3.4, blunt=.52, aft=2.6, chine=.86, dead=.16, rocker=(.02, .40), rake=(0, .45), th=.04, chine_up=(0, .5), rk=2.0); h.skin(m, A, strake=B_, strakek=.86, line=.08); h.deck(m, 0, 1., C, camber=.02, n=seg(22, 7)); h.rail(m, BLACK, w=.02, up=.01, down=.08, out=.05); z = h.top(.4) - .01; zt = z + 2.0; y = 1.40; lo = [(2.9, 1.0, z), (2.5, y, z), (-.4, y, z), (-3.4, y, z)]; top = [(2.25, .98, zt), (2.0, y * .96, zt), (-.4, y * .96, zt), (-3.4, y * .96, zt)]
     house(m, lo, top, C, {'front': [(.05, .42, .48, .92, .06), (.52, .42, .95, .92, .06)], 0: [(.12, .42, .88, .92, .05)], 1: [(.06, .42, .48, .90, .06), (.54, .42, .95, .90, .06)], 2: [(.05, .42, .30, .90, .06), (.36, .42, .61, .90, .06), (.69, .012, .94, .92, .05, 'door')], 'back': [(.12, .42, .46, .90, .06), (.54, .42, .88, .90, .06)]}, CREAM, .04); roof(m, top, C, .16, .06, .05)
-    m.box((1.35, 0, z + .70), (.4, 2.3, .55), CREAM, .03); q = (1.02, -.6, z + .86); wheel(m, q, .21, .3, DARKW, 5, .014, BRASS); dials(m, (1.14, -.6, z + .90), .1, 3, .5, .034); l = (1.2, -.15, z + 1.10); lever(m, l); lay.wheel(q, .21, .3); lay.lever(l); lay.horn((1.14, -.95, z + .9)); helmseat(m, (.40, -.6, z + .68), z); lay.helm('sit', (.42, -.6, z + .68)); bench(m, (-1.3, 1.02, z + .44), (1.8, .5), z, F, OAK); [lay.seat(xx, 1.0, z + .44, z, -PI / 2) for xx in (-1.8, -.9)]; m.box((-1.3, .35, z + .72), (1.2, .6, .04), OAK, .01); m.box((-1.3, .35, z + .35), (.12, .12, .70), OAK, .01); bench(m, (-4.35, 0, z + .42), (.48, 2.0), z, F, C); [lay.seat(-4.37, yy, z + .42, z, 0.) for yy in (-.5, .5)]; hub = inboard(m, h, -4.6, .24); lay.prop(hub); [lay.board(-4.0, sd * h.half(.12), h.top(.12)) for sd in (1, -1)]; bowrail(m, h, .74, .985, .60, .08, 3, .014, low=True); zz = zt + .10; P = [(2.0, 1.3), (-3.4, 1.4)]
+    m.box((1.38, 0, z + .76), (.4, 2.3, .32), CREAM, .03); m.box((1.48, 0, z + .30), (.2, 2.2, .60), CREAM, .02, skip='b'); q = (1.04, -.55, z + .78); wheel(m, q, .19, .3, DARKW, 5, .014, BRASS); dials(m, (1.175, -.55, z + .80), .1, 3, .5, .034); l = (1.12, -.84, z + .96); lever(m, l); lay.wheel(q, .19, .3); lay.lever(l); lay.horn((1.17, -.22, z + .8)); helmseat(m, (.48, -.55, z + .50), z); lay.helm('sit', (.52, -.55, z + .50)); bench(m, (-1.3, 1.02, z + .44), (1.8, .5), z, F, OAK); [lay.seat(xx, 1.0, z + .44, z, -PI / 2) for xx in (-1.8, -.9)]; m.box((-1.3, .35, z + .72), (1.2, .6, .04), OAK, .01); m.box((-1.3, .35, z + .35), (.12, .12, .70), OAK, .01); bench(m, (-4.35, 0, z + .42), (.48, 2.0), z, F, C); [lay.seat(-4.37, yy, z + .42, z, 0.) for yy in (-.5, .5)]; hub = inboard(m, h, -4.6, .24); lay.prop(hub); [lay.board(-4.0, sd * h.half(.12), h.top(.12)) for sd in (1, -1)]; bowrail(m, h, .74, .985, .60, .08, 3, .014, low=True); zz = zt + .10; P = [(2.0, 1.3), (-3.4, 1.4)]
     for sd in (1, -1): [m.tube([(x, sd * 1.36, zz - .04), (x, sd * 1.36, zz + .55)], .013, CHROME, 5) for x in (-3.4, -1.8, -.2, 1.4)]; m.tube([(-3.4, sd * 1.36, zz + .55), (1.4, sd * 1.36, zz + .55)], .013, CHROME, 5)
     m.tube([(-3.4, -1.36, zz + .55), (-3.4, 1.36, zz + .55)], .013, CHROME, 5); m.tube([(1.4, -1.36, zz + .55), (1.4, 1.36, zz + .55)], .013, CHROME, 5)
     if not kit.LOD: [m.pad((-1.2 + 1.9 * i, .55 * (1 - 2 * i), zz + .06), (1.8, .62, .10), F, .04) for i in range(2)]; bike(m, (-2.9, -.5, zz + .02)); lifering(m, (-3.44, .0, z + 1.2), 'x', .27); mastlight(m, (1.8, 0, zz), .5)

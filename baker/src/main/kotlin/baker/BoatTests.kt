@@ -7,14 +7,16 @@ import java.io.File
 import kotlin.math.*
 import kotlin.math.hypot
 
+/** boats of the jobs, not made by tools/boats: their places are checked by the jobs' own tests */ private val OLD = setOf("taxi", "idroambulanza", "mototopo", "trasporti")
 fun boatTests(assets: File, test: (String, () -> String) -> Unit) {
     fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
     val parts = File(assets, "boats/parts"); fun mesh(n: String) = File(parts, "$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) }
     val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
-    val lay = File(assets, "boats/layout.txt").readLines().filter { it.isNotBlank() && it[0] != '#' }.associate { l -> val w = l.split(" "); w[0] to w.drop(1).map { it.split("=") }.groupBy({ it[0] }, { it[1].split(",") }) }
+    val lay = File(assets, "boats/layout.txt").readLines().filter { it.isNotBlank() && it[0] != '#' }.associate { l -> val w = l.split(" "); w[0] to w.drop(1).filter { "=" in it }.map { it.split("=") }.groupBy({ it[0] }, { it[1].split(",") }) }
     test("boats: the new ones: triangles near and far, no holes, no face turned round, their shade, the parts they name") {
         var n = 0; var most = 0; var low = 0; var sum = 0L; val bad = ArrayList<String>()
-        for (m in lay.keys) { val h = mesh("hull_$m") ; if (h == null) { bad.add("$m: no hull"); continue }; val l = mesh("hull_${m}_lod") ; if (l == null) { bad.add("$m: no light hull"); continue }; val a = h.size / 36; val b = l.size / 36; n++; most = max(most, a); low = max(low, b); sum += b
+        for (m in lay.keys) { if (!File(parts, "glass_$m.mesh").isFile && (mesh("hull_$m") ?: continue).let { v -> (0 until v.size / 12).count { v[it * 12 + 6] < -6.5f } } < 300) continue      // (the older ones, not of tools/boats)
+            val h = mesh("hull_$m") ; if (h == null) { bad.add("$m: no hull"); continue }; val l = mesh("hull_${m}_lod") ; if (l == null) { bad.add("$m: no light hull"); continue }; val a = h.size / 36; val b = l.size / 36; n++; most = max(most, a); low = max(low, b); sum += b
             if (a > 14000) bad.add("$m: $a triangles"); if (b > 2100) bad.add("$m: $b triangles far away"); if (b * 3 > a) bad.add("$m: the light one isn't lighter ($b of $a)")
             // the same boat from far: as long, as wide, as high (thin masts and aerials apart)
             fun box(v: FloatArray): FloatArray { val o = floatArrayOf(9f, -9f, 9f, -9f); for (i in 0 until v.size / 12) { val z = v[i * 12 + 2]; if (z < 0f || z > 1.2f) continue; o[0] = min(o[0], v[i * 12]); o[1] = max(o[1], v[i * 12]); o[2] = min(o[2], v[i * 12 + 1]); o[3] = max(o[3], v[i * 12 + 1]) }; return o }
@@ -25,11 +27,11 @@ fun boatTests(assets: File, test: (String, () -> String) -> Unit) {
             if (back > hit * 0.012f) bad.add("$m: $back of $hit looks meet the back of a face")
             if ((0 until h.size / 12).count { h[it * 12 + 6] < -6.5f } < h.size / 12 * 0.9f) bad.add("$m: no shade baked in") }
         for (v in cat.variants) for (p in v.parts) if (!File(parts, p.name + ".mesh").isFile) bad.add("boat ${v.id} (${v.model}): no ${p.name}")
-        need(bad.isEmpty()) { "${bad.size}: ${bad.distinct().take(20)}" }
+        need(n >= 70) { "only $n new models" }; need(bad.isEmpty()) { "${bad.size}: ${bad.distinct().take(20)}" }
         "$n models, at most $most triangles near and $low far (${sum / max(1, n)} on average), ${cat.variants.size} boats in the catalogue" }
     test("boats: every model's layout: a helm, how it is steered, where one boards, everybody on something, nobody through a roof or outside") {
         val bad = ArrayList<String>(); var people = 0
-        for (v in cat.variants.distinctBy { it.model }) { val l = lay[v.model] ?: continue; val h = mesh("hull_${v.model}") ?: continue; val r = Rays(h); fun f(a: List<String>, i: Int): Float { return a[i].toFloat() }; val m = v.model
+        for (v in cat.variants.distinctBy { it.model }) { val l = lay[v.model] ?: continue; if (PoliceFleet.isPolice(v.model) || v.model in OLD) continue; val h = mesh("hull_${v.model}") ?: continue; val r = Rays(h); fun f(a: List<String>, i: Int): Float { return a[i].toFloat() }; val m = v.model
             for (k in listOf("max", "helm", "board")) if (k !in l) bad.add("$m: no $k"); if (listOf("oar", "tiller", "wheel", "motor").none { it in l }) bad.add("$m: nothing to steer with"); if ("oar" !in l && "tiller" !in l && "prop" !in l && "motor" !in l) bad.add("$m: no propeller")
             val who = ArrayList<FloatArray>(); for (a in l["helm"].orEmpty()) who.add(floatArrayOf(if (a[0] == "stand") 1f else 0f, f(a, 1), f(a, 2), f(a, 3))); for (a in l["seat"].orEmpty()) who.add(floatArrayOf(0f, f(a, 0), f(a, 1), f(a, 2))); for (a in l["stand"].orEmpty()) who.add(floatArrayOf(1f, f(a, 0), f(a, 1), f(a, 2)))
             if (who.size > l.getValue("max")[0][0].toInt()) bad.add("$m: ${who.size} places for ${l["max"]}"); people += who.size

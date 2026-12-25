@@ -304,6 +304,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         /** its panes: see-through, drawn after the water (glass()) */
         val glass: Mesh? get() = g ?: meshSoon(covers, nGlass)?.also { g = it }
         val lod: Mesh? get() = l ?: meshSoon(hullLods, nLod)?.also { l = it } ?: if (nLod in missing) full else null
+        /** from far away and in the water's mirror: the big shapes alone, half the light version's triangles */
+        private val nFar = "hull_${base}_far"; private var w: Mesh? = null
+        val far: Mesh? get() = w ?: meshSoon(hullLods, nFar)?.also { w = it } ?: lod
         val cover: Mesh? get() = c ?: meshSoon(covers, nCover)?.also { c = it }
     }
     private val hullOf = HashMap<String, Hull>()
@@ -432,9 +435,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
-                val hh = hullFor(v.model)
+                val hh = hullFor(v.model); val low = if (f <= 0f && (reflection || d > lodDist * 1.9f)) hh.far else hh.lod
                 if (isTaxi) { taxiRecolor(p, tseed, true); hh.lod?.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
-                hh.lod?.draw()
+                low?.draw()
                 if (v.covered && !under) hh.cover?.draw()
             }
             // the water lid (see drawLids): only open boats near enough for the water to show inside

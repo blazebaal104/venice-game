@@ -1,1 +1,1 @@
-kayak max=2 helm=sit,-0.8,0,0.08,0 seat=0.64,0,0.08,-0.03,0,floor oar=1 board=-0.7,0.33,0.22
+kayak max=2 helm=sit,-0.8,0,0.08,0,-0.030 seat=0.64,0,0.08,-0.03,0,floor oar=1 board=-0.7,0.33,0.22

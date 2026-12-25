@@ -30,7 +30,7 @@ def rot(yaw=0., pitch=0., roll=0.):
     cy, sy, cp, sp, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
     return np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[cp, 0, -sp], [0, 1, 0], [sp, 0, cp]]) @ np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
 LOD = 0            # 1 while the light version is made
-def seg(hi, lo): return lo if LOD else hi
+def seg(hi, lo): return hi if not LOD else lo if LOD == 1 else max(1, round(lo * .55)) if lo > 1 else 1      # 2: from far away, the big shapes only
 
 class Made:
     """triangles by part ('hull', 'glass', 'wheel', ...)"""
@@ -66,6 +66,7 @@ class Made:
     def box(self, c, s, m, bev=0.012, yaw=0., pitch=0., roll=0., top=None, skip=''):
         """middle c, whole sizes s, edges bevelled; top: another material for the upper face; skip: faces nobody sees ('b' bottom)"""
         with self.at(c, yaw, pitch, roll):
+            if LOD == 2 and sorted(s)[1] < .22: return
             h = v(*s) / 2; b = 0 if LOD else min(bev, .45 * min(s)); T = top or m
             if b <= 0:
                 X, Y, Z = h
@@ -94,7 +95,8 @@ class Made:
             self.grid([[q[i] for q in R] for i in range(len(R[0]))], m, closed=True, cr=70); self.poly(R[-1], m, cr=70); self.poly(R[0], m, flip=True, cr=70)
     def rev(self, prof, m, n=16, p=(0, 0, 0), axis='z', cr=None, half=None):
         """a turned shape: prof = [(r, h), ...] from the bottom up (outside on the right of the way), round 'axis'"""
-        n = max(5, n // 2) if LOD else n; ax = {'z': np.eye(3), 'x': np.array([[0, 0, 1.], [1, 0, 0], [0, 1, 0]]), 'y': np.array([[0, 1., 0], [0, 0, 1], [1, 0, 0]])}[axis]
+        if LOD == 2 and max(r for r, _ in prof) < .16 and axis != 'x': return
+        n = (max(5, n // 2) if LOD == 1 else 5) if LOD else n; ax = {'z': np.eye(3), 'x': np.array([[0, 0, 1.], [1, 0, 0], [0, 1, 0]]), 'y': np.array([[0, 1., 0], [0, 0, 1], [1, 0, 0]])}[axis]
         a1 = 2 * PI if half is None else half
         with self.at(p, R=ax):
             P = [[(max(r, 1e-6) * math.cos(a1 * i / n), max(r, 1e-6) * math.sin(a1 * i / n), h) for r, h in prof] for i in range(n + (half is not None))]
@@ -107,8 +109,8 @@ class Made:
         """a pipe or a rope along the points"""
         if LOD:
             r = max(r) if hasattr(r, '__len__') else r
-            if r < .009: return
-            n = 3; pts = pts if len(pts) < 5 else [pts[i] for i in sorted({round(k * (len(pts) - 1) / 4) for k in range(5)})]
+            if r < (.009 if LOD == 1 else .025): return
+            n = 3; q = 4 if LOD == 1 else 2; pts = pts if len(pts) < q + 1 else [pts[i] for i in sorted({round(k * (len(pts) - 1) / q) for k in range(q + 1)})]
         P = [np.array(p, float) for p in pts]; k = len(P); rings = []; u = None
         for i in range(k):
             t = nrm(P[(i + 1) % k] - P[i - 1]) if closed else nrm(P[min(i + 1, k - 1)] - P[max(i - 1, 0)])
@@ -350,6 +352,7 @@ class Hull:
             for y0, y1 in (((-hw + .002, hw - .002),) if not nw else ((-hw + .002, -nw), (nw, hw - .002))): m.box((a[0] - out + (w + out) / 2 - .004, (y0 + y1) / 2, a[2] + (up - down) / 2 + dz), (w + out + .008, y1 - y0, up + down + .002), mat, .008)
     def strip(h, m, mat, k=None, z=None, w=.03, t=.02, s0=0., s1=1., n=None, sides=(1, -1)):
         """a rubbing strake along the skin at the share k of its height (or at the height z below the sheer)"""
+        if LOD == 2: return
         n = n or seg(22, 7)
         for sd in sides:
             S = [s0 + (s1 - s0) * q for q in h.ends(n)]; P = [h.at(s, h.top(s) - z, side=sd) if z is not None else h.pt(s, k, side=sd) for s in S]; O = []

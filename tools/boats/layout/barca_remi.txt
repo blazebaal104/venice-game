@@ -1,1 +1,1 @@
-barca_remi max=3 helm=sit,-1.26,0,0.24,0 seat=0,0,0.24,0.02,0,bench seat=1.092,0,0.26,0.02,0,bench board=0,0.724,0.407 board=0,-0.724,0.407 oar=1
+barca_remi max=3 helm=sit,-1.26,0,0.24,0,0.020 seat=0,0,0.24,0.02,0,bench seat=1.092,0,0.26,0.02,0,bench board=0,0.724,0.407 board=0,-0.724,0.407 oar=1

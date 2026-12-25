@@ -36,7 +36,7 @@ def people(name, T, lay):
             if g - zf > .16: bad.append('sit %d at %.2f %.2f: something %.2f high where the feet go (floor %.2f)' % (i, x, y, g, zf))
     for i in range(len(P)):
         for j in range(i): 
-            if np.hypot(P[i][1] - P[j][1], P[i][2] - P[j][2]) < .40 and abs(P[i][3] - P[j][3]) < 1: bad.append('two in one place: %d %d' % (i, j))
+            if np.hypot(P[i][1] - P[j][1], P[i][2] - P[j][2]) < .505 and abs(P[i][3] - P[j][3]) < 1: bad.append('two in one place: %d %d' % (i, j))
     return bad, len(P)
 if __name__ == '__main__':
     import fleet; tot = 0
