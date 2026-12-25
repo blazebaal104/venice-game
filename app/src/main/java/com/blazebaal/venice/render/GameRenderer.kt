@@ -353,7 +353,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
         used = true; ready = false; bootStep = 0; routesThread = null
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost()           // (its buffers went with the context)
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
