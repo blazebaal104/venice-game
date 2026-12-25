@@ -252,9 +252,11 @@ object SelfTest {
      *  At each: what Android counts, the vertex buffers, the textures (MEM lines in the log). What the second round has more than the first is a leak. */
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
-        fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0
-            l += Step("mem-$n", limit, { from = System.nanoTime(); f0 = 0; enter() }) {
+        fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
+            l += Step("mem-$n", limit, { from = System.nanoTime(); f0 = 0; gc = 0; enter() }) {
                 if (!ready()) return@Step t > limit - 3f && true.also { problem("never ready") }
+                if (gc == 0) { Runtime.getRuntime().gc(); gc = 1; at = frames }; if (frames < at + 6) return@Step false
+                if (n.endsWith("inizio")) Log.i(TAG, "HEAP $n")
                 val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
                 if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
@@ -263,7 +265,7 @@ object SelfTest {
         val tour = listOf("rialto" to (45.43800 to 12.33570), "bacino" to (45.43170 to 12.34050), "arsenale" to (45.43300 to 12.35200), "giudecca" to (45.42700 to 12.32900), "tronchetto" to (45.44100 to 12.30300), "cannaregio" to (45.44600 to 12.32700),
             "murano" to (45.45600 to 12.35300), "burano" to (45.48400 to 12.41700), "lido" to (45.41700 to 12.36900), "chioggia" to (45.22000 to 12.28000), "marghera" to (45.45500 to 12.26500), "sanmarco" to (45.43280 to 12.33400))
         for (r in 1..2) { mem("$r-inizio") { go(SPAWN_X, SPAWN_Y, 0.7f) }
-            for ((n, q) in tour) mem("$r-$n") { val a = at(q.first, q.second); val w = water(a[0], a[1]); go(w[0], w[1], 0.6f); helm(0f, 0f) } }
+            for ((n, q) in if (r == 1) tour else tour.take(5)) mem("$r-$n") { val a = at(q.first, q.second); val w = water(a[0], a[1]); go(w[0], w[1], 0.6f); helm(0f, 0f) } }
         val V = com.blazebaal.venice.jobs.StationVisit; val S = com.blazebaal.venice.core.Station
         for ((i, s) in listOf(S.HQ, S.SAN_MARCO).withIndex()) {
             var in0 = -1f; mem("stazione-$i", { if (V.inside && in0 < 0f) in0 = t; in0 >= 0f && t - in0 > 10f && frames > 40 }, 240f) { in0 = -1f; Controls.menuContext = false; if (!V.enter(s)) problem("cannot go in: ${V.mayEnter()}") }
