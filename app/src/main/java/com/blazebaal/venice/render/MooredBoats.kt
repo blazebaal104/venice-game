@@ -112,7 +112,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
     private fun movingData(v: BoatCatalog.Variant): FloatArray {
         val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
-            .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
+            .map { if (it.name.startsWith("ob_") || it.name.startsWith("prop_ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
         return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
     }
     // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
@@ -243,6 +243,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val decks = HashMap<String, Mesh?>()
     /** the boats drawn in the main pass this frame (model matrix, hull) for the water lids (drawLids) */
     private val lidModels = ArrayList<FloatArray>(); private val lidBases = ArrayList<String>(); private var lidN = 0
+    /** the panes of the boats drawn whole this frame */
+    private val glassModels = ArrayList<FloatArray>(); private val glassOf = ArrayList<Mesh>(); private var glassN = 0
+    /** the windows, over everything that isn't glass; [p]: the program of the tinted panes, blending set by the caller */
+    val hasGlass get() = glassN > 0
+    fun glass(p: Program) {
+        if (glassN == 0) return
+        p.f("uDark", 0.10f); for (i in 0 until glassN) { p.mat4("uModel", glassModels[i]); glassOf[i].draw() }
+    }
     private val riderLocal = FloatArray(16); private val riderModel = FloatArray(16)
     private val tilePlaces = HashMap<Long, List<FloatArray>>()
     /** tiles whose berths are being worked out off the drawing thread (a tile can take tens of milliseconds) */
@@ -290,8 +298,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private inner class Hull(base: String) {
         private val nFull = "hull_$base"; private val nLod = "hull_${base}_lod"; private val nCover = "cover_$base"
         val nDeck = "deck_$base"
-        private var f: Mesh? = null; private var l: Mesh? = null; private var c: Mesh? = null
+        private val nGlass = "glass_$base"
+        private var f: Mesh? = null; private var l: Mesh? = null; private var c: Mesh? = null; private var g: Mesh? = null
         val full: Mesh? get() = f ?: meshSoon(hulls, nFull)?.also { f = it }
+        /** its panes: see-through, drawn after the water (glass()) */
+        val glass: Mesh? get() = g ?: meshSoon(covers, nGlass)?.also { g = it }
         val lod: Mesh? get() = l ?: meshSoon(hullLods, nLod)?.also { l = it } ?: if (nLod in missing) full else null
         val cover: Mesh? get() = c ?: meshSoon(covers, nCover)?.also { c = it }
     }
@@ -374,7 +385,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         var lastPaint: FloatArray? = null
         val fadeLoc = p.loc("uFadeDist")
         var lastFade = -1f
-        if (!reflection) lidN = 0
+        if (!reflection) { lidN = 0; glassN = 0 }
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
             if (bi >= near.size) { val tid = trafficIdsNow.getOrElse(bi - near.size) { -1 }; if (hiddenId >= 0 && tid == hiddenId || tid >= 990100) continue }        // (drawn by their own scenes: render/PoliceScene, render/RaidScene)
@@ -413,6 +424,10 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                     if (isTaxi) { taxiRecolor(p, tseed, true); full.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
                     full.draw()
                     (if (under) movingKits[v.id] else kits[v.id])?.draw()
+                    if (!reflection && f > 0.3f && !(v.covered && !under)) hh.glass?.let { g ->
+                        if (glassN == glassModels.size) { glassModels.add(FloatArray(16)); glassOf.add(g) }
+                        System.arraycopy(model, 0, glassModels[glassN], 0, 16); glassOf[glassN] = g; glassN++
+                    }
                 }
             }
             if (f < 1f) {

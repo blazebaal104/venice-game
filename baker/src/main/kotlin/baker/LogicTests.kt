@@ -1162,6 +1162,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }; policeFleetTests(assets) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
+    boatTests(assets) { n, f -> test(n, f) }
     postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     Navigator.moored = FleetBake.moored(BoatCatalog(File(assets, "boats/catalog.txt").readLines())); convoyTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }

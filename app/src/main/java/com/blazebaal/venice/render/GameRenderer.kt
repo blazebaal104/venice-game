@@ -4331,6 +4331,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); heli.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         }
+        // the windows and windscreens of the boats near by, over the people inside
+        if (moored?.hasGlass == true) tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); moored?.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         if (!driverBroken && remotes.isNotEmpty()) {
             try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }

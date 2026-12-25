@@ -47,3 +47,6 @@ def make(name, fn, paints=None, out=OUT):
 if __name__ == '__main__':
     import fleet
     for n in sys.argv[1:] or fleet.BOATS: make(n, fleet.BOATS[n])
+    # one file for the game: our lines, and whatever else is in it already
+    f = os.path.join(OUT, '../layout.txt'); old = open(f).read().splitlines() if os.path.exists(f) else ['# where everything is aboard, a line a model (tools/boats/README.md)']
+    ours = {n: open('%s/%s.txt' % (LAY, n)).read().strip() for n in fleet.BOATS if os.path.exists('%s/%s.txt' % (LAY, n))}; keep = [l for l in old if l.split(' ')[0] not in ours]; open(f, 'w').write('\n'.join(keep + [ours[n] for n in sorted(ours)]) + '\n')

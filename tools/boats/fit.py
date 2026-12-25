@@ -190,8 +190,8 @@ def flag(m, p, h=.75, w=.42, colours=None, yaw=PI):
             G = [[(x - .115 - w * (k + i / 3) / 3, y + .03 * math.sin((k + i / 3) * 2.2), z + h - .30 + .28 * j / 3 - .02 * (k + i / 3)) for j in range(4)] for i in range(4)]; m.sheet(G, c, .004)
 
 # ---- gear
-@hi
 def oar(m, a, b, blade=.75, mat=LARCH):
+    if kit.LOD: return m.tube([a, b], .022, mat)
     a, b = np.array(a, float), np.array(b, float); t = nrm(b - a); l = np.linalg.norm(b - a); m.tube([a, b - t * blade * .9], .021, mat, 6)
     u = nrm(np.cross(v(0, 0, 1), t)); w = np.cross(t, u); S = [(0, .022, .02), (.25, .055, .014), (.8, .075, .009), (1, .068, .007)]; P = []
     for f, hw, ht in S: c = b - t * blade * (1 - f); P.append([c + u * hw, c + w * ht, c - u * hw, c - w * ht])

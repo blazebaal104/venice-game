@@ -150,7 +150,7 @@ class Made:
             self.quad(a, b, c, d, m, cr=20)
             for h in hs: self.poly([p + n * .006 for p in h], GLASSD)
             return
-        self.poly([a, b, c, d], m, holes=hs, cr=20); I = [p - n * t for p in (a, b, c, d)]; hi = [[p - n * t for p in h] for h in hs]; self.poly(I, inner or m, holes=hi, flip=True, cr=20)
+        self.flat(lambda: self.poly([a, b, c, d], m, holes=hs, cr=20)); I = [p - n * t for p in (a, b, c, d)]; hi = [[p - n * t for p in h] for h in hs]; self.flat(lambda: self.poly(I, inner or m, holes=hi, flip=True, cr=20))
         for h, g in zip(hs, hi):
             self.grid([[q, p] for p, q in zip(h, g)], frame or BLACK, flip=True, closed=True, cr=30)
             if frame is not None or True:      # a rubber or metal rim standing a little proud
@@ -158,6 +158,9 @@ class Made:
                 if len(w) > 5: continue
                 o = [np.array(p) + nrm(np.array(p) - np.mean(h, 0)) * .016 + n * .007 for p in h]; i2 = [np.array(p) + n * .007 for p in h]; self.grid([[o[q], i2[q]] for q in range(k)], frame or BLACK, closed=True, cr=30); self.grid([[o[q] - n * .008, o[q]] for q in range(k)], frame or BLACK, closed=True, cr=30)
             with self.into('glass'): self.poly([p - n * t * .5 for p in h], glass)
+    def flat(self, f):
+        """a wall cut up by its windows: one shade over the whole of it, darker only towards the bottom (long thin triangles would show)"""
+        l = self.t.setdefault(self.part, []); n = len(l); f(); self.walls = getattr(self, 'walls', []); self.walls.append((self.part, {id(t) for t in l[n:]}))
     def sheet(self, G, m, t=0.006, cr=60):
         """cloth: a grid of points with two sides"""
         t = max(t, .03) if LOD else t; n = len(G); k = len(G[0]); G = [[np.array(p, float) for p in r] for r in G]; N = [[None] * k for _ in range(n)]
@@ -207,6 +210,10 @@ class Made:
         if grime:       # rain streaks, scum at the water, dust where nobody cleans
             x, y, z = P.reshape(-1, 3).T; h = np.sin(x * 7.3 + np.sin(x * 3.1 + y) * 2) * .5 + np.sin(x * 17.7 + z * 2.1 + y * 5) * .5; low = np.exp(-np.maximum(z, 0) / .10); s *= 1 - grime * (.10 + .10 * h * (np.abs(nn[:, 2]) < .5) + .45 * low * (z > -.3))
         s = s.reshape(n, 3)
+        for part_, ids in getattr(self, 'walls', []):
+            if part_ != part: continue
+            q = [i for i, t in enumerate(T) if id(t) in ids]
+            if q: z = P[q][:, :, 2]; lo, hi_ = z.min(), z.max(); k = np.clip((z - lo) / max(1e-6, hi_ - lo), 0, 1); s[q] = min(1., np.percentile(s[q], 70)) * (.80 + .20 * np.minimum(1, k * 2.5))
         # the same place, the same way: the same shade (so that corners weld again)
         k2 = np.round(np.concatenate([P.reshape(-1, 3) * 2000, Nn.reshape(-1, 3) * 40], 1)).astype('i8'); _, iv = np.unique(k2, axis=0, return_inverse=True); iv = iv.reshape(-1); mean = np.bincount(iv, s.reshape(-1)) / np.bincount(iv); s = mean[iv].reshape(n, 3)
         o[:, :, 6] = -7; o[:, :, 7] = np.round(np.clip(s, .08, 1) * 64) / 64
@@ -249,7 +256,7 @@ class Hull:
         a, m, b = h.sheer; c = h.mid * .9
         return m + (a - m) * ((c - s) / c) ** 2 if s < c else m + (b - m) * ((s - c) / (1 - c)) ** h.rk
     def keel(h, s): return -h.draft + h.rocker[0] * max(0., (h.mid - s) / h.mid) ** 2.2 + h.rocker[1] * max(0., (s - .5) / .5) ** 2.4
-    def fz(h, zf, gap=.045): return lambda s: max(zf, h.keel(s) + gap)
+    def fz(h, zf, gap=.045): gap += .03 * LOD; return lambda s: max(zf, h.keel(s) + gap)
     def sec(h, s, n=22):
         """the section there from the keel up: [(y, z)]"""
         b, zt, zk = h.half(s), h.top(s), h.keel(s); 
@@ -352,7 +359,7 @@ class Hull:
             m.sweep(P, pr, mat, O, flip=sd > 0, cr=60)
     def inside(h, m, zf, mat, s0, s1, floor=None, ins=None, ribs=None, rib=.42, nf=None, ztop=None, fz=None):
         """the inner skin from the floor up to the gunwale between two stations, the floor, ribs"""
-        ins = h.th if ins is None else ins; n = seg(18, 7); S = h.st(s0, s1, n); fz = fz or h.fz(zf); K = [0, .5, 1] if not LOD else [0, 1]
+        ins = (h.th if ins is None else ins) + .025 * LOD; n = seg(18, 11 if h.L > 8 else 8); S = h.st(s0, s1, n); fz = fz or h.fz(zf); K = [0, .5, 1] if not LOD else [0, 1]
         for sd in (1, -1):
             P = []
             for s in S:
@@ -408,6 +415,8 @@ def house(m, lo, top, mat, wins={}, inner=None, t=.03, back=True, front=True, fr
     for i in range(n):        # the posts at the corners
         if i == 0 and lo[0][1] < .02 or LOD: continue
         for q in (lambda p: np.array(p, float), lambda p: np.array(mi(p), float)): a, b = q(lo[i]), q(top[i]); d = nrm(v(np.mean([p[0] for p in lo]) - a[0], -a[1], 0)) * t * .55; m.tube([a + d, b + d], t * .62, mat, 6, caps=False)
+    if not back and not LOD:        # the edge of the walls where they stop
+        a, d = (np.array(p, float) for p in (lo[-1], top[-1])); i = v(0, t, 0); m.quad(a, a - i, d - i, d, mat, cr=20); a, d = (np.array(mi(p), float) for p in (lo[-1], top[-1])); m.quad(a + i, a, d, d + i, mat, cr=20)
     if back: m.panel(lo[-1], mi(lo[-1]), mi(top[-1]), top[-1], mat, wins.get('back', []), t, inner, frame)
 def roof(m, top, mat, over=.05, thick=.05, camber=.06, under=None, front=None, back=None):
     """a roof over a house: rounded edges, higher in the middle. front, back: how far it reaches beyond the walls there"""
