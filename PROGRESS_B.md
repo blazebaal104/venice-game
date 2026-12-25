@@ -10,8 +10,16 @@ Branch `jobs/boat-people`. Accordo con chi fa le barche (CLAUDE A): `assets/boat
 - **Fuoribordo** (core/Outboard, core/Boat): il trim oltre il 100 continua nel tilt; profondita' vera dell'elica; aria, giri che salgono, spinta e timone che spariscono, ritorno graduale; avviso con bip; suono dei pistoni.
 - **Prove**: "layout:" (ogni barca, posto, corpo) e "propeller:" (assetto, onde, carico, tilt).
 
-## Da fare
-- Filmati da vicino, due telefoni, confronto delle prestazioni, rilascio.
+- **Filmati nell'emulatore**: 16 equipaggi da vicino, il motore alzato, due giocatori sul server vero (ognuno vede il motore dell'altro), due controlli con "lascia andare" (mai un fotogramma senza la barca).
+- **Prestazioni**: stessa prova, main e questo ramo: canale 5,5 e 5,6 fotogrammi, mercato 5,9 e 6,8, bacino 7,4 e 7,7, rio 6,5 e 7,1, laguna 8,5 e 9,3, notte 5,6 e 4,4. Macchine diverse: vuol dire uguali entro il rumore. Il lavoro della CPU era salito di 1-3 ms: poi alleggerito, non rimisurato.
+
+## Debole o non provato
+- Nessun telefono vero.
+- In un controllo la prova ha misurato un passo di 2,3 m della barca fermata: non so ancora in che momento (il filmato adesso lo dice).
+- Scafi di oggi, in attesa di quelli nuovi: coscia nel sedile su polizia_rib, avambraccio del rematore sul sandolo, soffitto basso sul daycruiser_95, braccio dell'idroambulanza (elenco KNOWN in LayoutTests).
+- Mani: controllate da vicino su 11 corpi (tools/actor/HandShots): pollici e polsi a posto; sul corpo piu' grosso le dita in riposo stanno un po' staccate dalla coscia.
+- Le figure semplici lontane dei rematori non hanno il remo.
+- Clacson del traffico e suono dei pistoni: non ascoltati su un telefono.
 
 # Turno di notte, Claude B: stazioni, sala operativa, eventi
 
