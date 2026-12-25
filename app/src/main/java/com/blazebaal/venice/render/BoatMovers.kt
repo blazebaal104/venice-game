@@ -7,7 +7,7 @@ import kotlin.math.*
 
 class BoatMovers(/** a part's mesh as it is in the files, null: none (any thread) */ private val file: (String) -> FloatArray?) {
     private val loose = java.util.concurrent.ConcurrentHashMap<String, FloatArray>(); private val meshes = HashMap<String, Mesh?>(); private val rigs = HashMap<Int, HelmRig?>()
-    private val a = FloatArray(16); private val b = FloatArray(16); private val c = FloatArray(16); private val none = FloatArray(0)
+    private val a = FloatArray(16); private val b = FloatArray(16); private val c = FloatArray(16); private val none = FloatArray(0); private val propOf = HashMap<String, String>()
     /** [d], just read as [name], without what is drawn on its own */
     fun strip(name: String, d: FloatArray): FloatArray { try {
         if (name.startsWith("hull_") && !name.endsWith("_lod")) { val m = name.substring(5); val l = BoatLayout.of(m) ?: return d; var out = d; val w = l.wheel
@@ -41,8 +41,8 @@ class BoatMovers(/** a part's mesh as it is in the files, null: none (any thread
     fun wheel(p: Program, m: FloatArray, model: String, w: FloatArray, an: Float) { val q = mesh("wheel_$model") { loose["wheel_$model"] } ?: return; turned(w[0], w[1], w[2], -cos(w[4]), 0f, sin(w[4]), an, a); Mat4.mul(m, a, b); p.mat4("uModel", b); q.draw() }
     /** all that moves on [v], whose hull is at [m]; [part] gets a part's mesh data; [d] how far it is; [folk] who drives it, when they are there to see */
     fun draw(p: Program, m: FloatArray, v: BoatCatalog.Variant, r: BoatRide?, d: Float, part: (String) -> FloatArray?, folk: AboardFolk?) { val g = rig(v); val st = r?.steer ?: 0f
-        for (q in v.parts) { if (!q.name.startsWith("ob_")) continue; val hp = q.name.split('_')[1].toFloat(); val o = mesh(q.name) { part(q.name) } ?: continue; Outboard.matrix(-st * Outboard.STEER, Outboard.angle(r?.trim ?: 0.12f, r?.tilt ?: 0f), a); a[12] += q.x; a[13] += q.y; a[14] += q.z + Outboard.drop(hp); Mat4.mul(m, a, b); p.mat4("uModel", b); o.draw()
-            if (d < 60f) mesh("prop_${q.name}") { loose["prop_${q.name}"] ?: none }?.let { pr -> val h = Outboard.hub(hp); turned(h[0], h[1], h[2], 1f, 0f, 0f, r?.spin ?: 0f, a); Mat4.mul(b, a, c); p.mat4("uModel", c); pr.draw() } }
+        for (q in g?.motors ?: emptyList()) { val hp = g!!.hp1; val o = mesh(q.name) { part(q.name) } ?: continue; Outboard.matrix(-st * Outboard.STEER, Outboard.angle(r?.trim ?: 0.12f, r?.tilt ?: 0f), a); a[12] += q.x; a[13] += q.y; a[14] += q.z + Outboard.drop(hp); Mat4.mul(m, a, b); p.mat4("uModel", b); o.draw()
+            if (d < 60f) mesh(propOf.getOrPut(q.name) { "prop_${q.name}" }) { loose["prop_${q.name}"] ?: none }?.let { pr -> val h = Outboard.hub(hp); turned(h[0], h[1], h[2], 1f, 0f, 0f, r?.spin ?: 0f, a); Mat4.mul(b, a, c); p.mat4("uModel", c); pr.draw() } }
         if (d > 90f || g == null) return; val l = g.l; val con = v.parts.firstOrNull { it.name == "console" }
         if (con != null) { val q = mesh("wheel_console") { loose["wheel_console"] }; if (q != null) { turned(CONSOLE[0], CONSOLE[1], CONSOLE[2], -cos(CONSOLE[4]), 0f, sin(CONSOLE[4]), st * 2f, a); a[12] += con.x; a[13] += con.y; a[14] += con.z; Mat4.mul(m, a, b); p.mat4("uModel", b); q.draw() } }
         else l.wheel?.let { w -> wheel(p, m, v.model, w, st * 2f) }

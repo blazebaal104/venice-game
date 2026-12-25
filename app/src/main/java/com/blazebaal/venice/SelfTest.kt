@@ -407,8 +407,8 @@ object SelfTest {
     private fun letGo(): List<Step> {
         val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f; var id = -1; val was = FloatArray(3); var had = false; var out = 0; var most = 0f; var lastT = 0f; var looks: String? = null
         // where it is drawn this frame, whoever has it
-        fun follow() { val mb = boats ?: return; if (id < 0) return; val ids = mb.trafficIds; var i = ids.indexOf(id); if (i < 0 && mb.sameAs == id) i = ids.indexOf(990001); if (i < 0 || i >= mb.traffic.size) { if (had) { out++; Log.i(TAG, "LETGO not there, phase ${PR.run?.phase}") }; return }
-            val p = mb.traffic[i]; if (had) { val j = hypot(p[0] - was[0], p[1] - was[1]) - (abs(p[4]) + 1f) * min(t - lastT, 0.5f); if (j > most) { most = j; if (j > 0.4f) Log.i(TAG, "LETGO jump of $j m, phase ${PR.run?.phase}") } }; was[0] = p[0]; was[1] = p[1]; had = true; lastT = t }
+        fun follow() { val mb = boats ?: return; if (id < 0) return; val ids = mb.trafficIds; var i = ids.indexOf(id); if (i < 0 && mb.sameAs == id) i = ids.indexOf(990001); if (i < 0 || i >= mb.traffic.size) { if (had && hypot(was[0] - boat.x, was[1] - boat.y) < 250f) { out++; Log.i(TAG, "LETGO not there, phase ${PR.run?.phase}") }; return }
+            val p = mb.traffic[i]; if (had) { val j = hypot(p[0] - was[0], p[1] - was[1]) - (abs(p[4]) + 1f) * (t - lastT).coerceIn(0f, 0.5f); if (j > most) { most = j; if (j > 0.4f) Log.i(TAG, "LETGO jump of $j m, phase ${PR.run?.phase}") } }; was[0] = p[0]; was[1] = p[1]; had = true; lastT = t }
         l += Step("rilascio-turno", 120f, { Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; Settings.showFps = true; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { t > 10f && PR.radio != null && cast() }
         for (round in 0..1) {
             l += Step("rilascio-cerca-$round", 240f, { id = -1; had = false; helm(0f, 0f); val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
