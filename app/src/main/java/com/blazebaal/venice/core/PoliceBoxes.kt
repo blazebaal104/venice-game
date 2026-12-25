@@ -5,6 +5,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class PoliceBoxes(val lay: HudSafe.Layout) {
+    companion object { /** the damage card, or the round wheel, stands on the left: the notices move over beside it (dp) */ @Volatile var aside = 0f }
     private val s = lay.s
     private val l = lay.margin + 258 * s; private val r = lay.w - lay.margin - 170 * s
     private val mid = (l + r) / 2
@@ -24,10 +25,15 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     val scan get() = key(2)
     /** the escape's meter, hanging under the banner that ends at [top] */
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
-    /** the dispatch card */
-    fun offer(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 380 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 8 * s, m + w / 2, top + 8 * s + 158 * s) }
-    /** what the radio says, a line under the banner; with its two answers at the right end */
-    fun radio(top: Float): FloatArray { val q = offer(top); return floatArrayOf(q[0], q[1], q[2], q[1] + 50 * s) }
+    // ---- the notices: on the left between the map and the steering, never in the middle of the picture (ui/Notice)
+    /** all of it: the card hangs from its top, the short lines stand on its foot */
+    val slot: FloatArray get() { val y0 = lay.margin + 118 * s; val y1 = lay.h - lay.margin - 90 * s; val x = if (aside in 1f..150f) lay.damage()[2] + 8 * s else lay.margin + aside * s; val w = min((if (aside > 0f) 204 else 236) * s, lay.w * 0.34f); val dx = HudSafe.shiftX(x, y0, x + w, y1, lay.cuts, lay.w, 6 * s); return floatArrayOf(x + dx, y0, x + dx + w, y1) }
+    /** a call's card */
+    fun offer(top: Float): FloatArray { val q = slot; return floatArrayOf(q[0], q[1], q[2], q[1] + 94 * s) }
+    /** what the radio says, what you are at */
+    fun radio(top: Float): FloatArray { val q = slot; return floatArrayOf(q[0], q[1], q[2], q[1] + 62 * s) }
+    /** a word to the others: the fourth key of the row on the right */
+    val talk get() = key(3)
     /** the papers: over everything (the boat is tied up) */
     val papers: FloatArray get() { val w = min(lay.w - 2 * lay.margin, 520 * s); val h = min(lay.h - 2 * lay.margin, 306 * s); return floatArrayOf(lay.w / 2 - w / 2, lay.h / 2 - h / 2, lay.w / 2 + w / 2, lay.h / 2 + h / 2) }
 }

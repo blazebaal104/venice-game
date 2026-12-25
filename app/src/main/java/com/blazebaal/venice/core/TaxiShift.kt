@@ -353,7 +353,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         }
         group = list
         pram.shown = specs.any { it.carry == TaxiTalk.Carry.STROLLER }
-        if (pram.shown) { val c = list.firstOrNull { it.spec.carry == TaxiTalk.Carry.STROLLER }; if (c != null) { pram.x = c.x + p.nx * 0.6f; pram.y = c.y + p.ny * 0.6f; pram.z = QUAY; pram.yaw = c.yaw } }
+        if (pram.shown) { val c = list.firstOrNull { it.spec.carry == TaxiTalk.Carry.STROLLER }; if (c != null) { pram.x = c.x + p.nx * 0.90f; pram.y = c.y + p.ny * 0.90f; pram.z = QUAY; pram.yaw = c.yaw } }
     }
 
     /** a random person who is not the player: a preset with its face blended with two others, random clothes */
@@ -593,7 +593,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             // to the edge, a step down into the open cockpit by the helm (where the taxi's real doors are), through
             // the companion door in the cabin's front, bent under its frame and the roof, and down into the seat
             m.route.add(Wp(false, p.x - p.nx * 0.4f, p.y - p.ny * 0.4f, QUAY, 1.9f, 0f))
-            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK + 0.15f, 1.3f, 0f, crouch = 0.1f))
+            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK, 1.3f, 0f, crouch = 0.1f))
             m.route.add(Wp(true, BOARD_X - 0.05f, side * 0.3f, COCKPIT_Z, 1.2f, 0f, crouch = 0.4f))
             // under the canvas (1.86 m over the water, the cockpit floor 0.60): bent right down
             m.route.add(Wp(true, COCKPIT_X, 0.1f * side, COCKPIT_Z, 1.0f, 0f, crouch = 1f))
@@ -612,14 +612,14 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         val tangX = -p.ny; val tangY = p.nx
         for ((i, m) in group.withIndex()) {
             val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
-            m.route.clear(); m.offBoat = false; m.wait = 0.15f + i * 0.5f; m.gone = false
+            m.route.clear(); m.offBoat = false; m.wait = 0.15f + i * 1.5f; m.gone = false
             m.segD = -1f; m.pause = 0f; m.sitT = 1f
             m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 1.1f, 0f, crouch = 0.85f))
             m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 1.1f, 0f, crouch = 1f))
             m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 1.0f, 0f, crouch = 1f))
             m.route.add(Wp(true, COCKPIT_X, 0.1f * side, COCKPIT_Z, 1.0f, 0f, crouch = 1f))
             m.route.add(Wp(true, BOARD_X - 0.05f, side * 0.3f, COCKPIT_Z, 1.2f, 0f, crouch = 0.4f))
-            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK + 0.15f, 1.3f, 0f, crouch = 0.1f))
+            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK, 1.3f, 0f, crouch = 0.1f))
             m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.6f))
             if (p.kind == 1 && !p.exitX.isNaN()) {
                 // along the pontoon to its gangway, and up it to the fondamenta
@@ -667,7 +667,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             // slower setting off and arriving, a bit slower still when bent double
             val f = (1f - d / m.segD).coerceIn(0f, 1f)
             val ease = (0.45f + 0.55f * sin(PI.toFloat() * f).coerceAtLeast(0f)).coerceAtMost(1f) * (1f - 0.25f * m.crouch)
-            val step = w.speed * dt * max(0.35f, ease)
+            // one behind the other, never one through the other: whoever is nearer to where they go is let by
+            val near = group.any { o -> o !== m && !o.gone && hypot(o.x - m.x, o.y - m.y) < 0.78f && (o.x - m.x) * dx + (o.y - m.y) * dy > 0f && o.anim != Anim.SIT && (o.walking || o.wait > 0f) && (o.route.size < m.route.size || o.route.size == m.route.size && o.seat < m.seat) }
+            val step = w.speed * dt * max(0.35f, ease) * (if (near) 0.12f else 1f)
             if (d <= step + 0.02f) {
                 m.x = wx; m.y = wy; m.z = wz; m.crouch = w.crouch; m.segD = -1f
                 m.pause = w.pause
@@ -711,7 +713,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                 if (c.anim == Anim.SIT || (phase == Phase.RIDE)) {
                     pram.x = bWorldX(cx, cy, ch, -1.7f, 0f); pram.y = bWorldY(cx, cy, ch, -1.7f, 0f); pram.z = SOLE; pram.yaw = ch
                 } else if (!c.gone) {
-                    pram.x = c.x + cs(c.yaw) * 0.6f; pram.y = c.y + sn(c.yaw) * 0.6f; pram.z = c.z; pram.yaw = c.yaw
+                    val o = 0.90f + TaxiFolk.PUSH * c.crouch; pram.x = c.x + cs(c.yaw) * o; pram.y = c.y + sn(c.yaw) * o; pram.z = c.z; pram.yaw = c.yaw
                 } else pram.shown = false
             }
         }

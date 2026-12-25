@@ -62,7 +62,7 @@ object RaidRun {
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
         q.clerk = Wire.others().none { it.who < Wire.me }; if (on) dispatch(dt, q, boat, world)
         q.tick(dt, ::cop) { c -> paid(c, ctx) }; if (on || HeliLink.mine) HeliOps.ready(world); HeliLink.tick(dt, q.mine?.boss == true); if (!on && HeliLink.mine) HeliOps.fly(dt, world)
-        for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) run(c, world) }
+        for (c in q.cases) { for (e in c.out) heard(c, e, boat); c.out.clear(); if (c.boss) { run(c, world); send(c, world) } }; haul(dt, boat, world); undress(dt)
         for (f in q.fired) { shooters.add(f.who); val d = hypot(f.x - boat.x, f.y - boat.y); if (d > 600f) continue; ArmedRun.out.add(Armed.Ev.Theirs(f.x, f.y, f.z, f.tx, f.ty, f.tz, 9f)); Audio.event(Audio.EV_GUN, 1f, f.x, f.y, 0f); if (f.on == 3 || f.on == 4) { val ex = f.tx - f.x; val ey = f.ty - f.y; val ez = f.tz - f.z; val l = max(0.1f, hypot(hypot(ex, ey), ez)); dents.add(floatArrayOf(f.x, f.y, f.z, ex / l, ey / l, ez / l, l)) }; strike(f.on, f.tx, f.ty, f.tz, 0f, 0f, 1f, false) }; q.fired.clear()
         if (!on) { marks = emptyList(); pins = emptyList(); return }
         words(dt, boat)
@@ -74,6 +74,15 @@ object RaidRun {
     }
     private fun reset() { prey = null; board = null; auto = null; dip = 0f; askT = 0f; canMate = false; gun = null; may = false; aimed = false; sight = 0f; held = false; canCuff = false; canHelp = ""; help = 0f; marks = emptyList(); if (pinned) { pinned = false; if (GameState.wpJob) GameState.clearWaypoint() }; if (scene < 0f) black = 0f; if (down) up(""); civil = 0 }
 
+    // ---- a chase of my own that ended with them giving up (jobs/ArmedRun): from here on it is one of these
+    /** the one that is not to be seen yet: its people are being dressed (the renderer says when: [dressed]); 0: none */ @Volatile var quiet = 0; private set; @Volatile var dressed = false; private var quietT = 0f; private var shown: (() -> Unit)? = null
+    /** [then]: the moment it can be seen, for whoever showed it until now */
+    fun adopt(model: String, fit: String, b: Boat, place: String, looks: List<String>, mates: List<FloatArray>, then: () -> Unit): Boolean { val q = raids ?: return false; val m = me ?: return false; if (q.mine != null) return false; val id = Raids.OWN + (System.currentTimeMillis() / 100L % 400_000_000L).toInt(); quiet = id; dressed = false; quietT = 0f; shown = then; q.adopt(Raid.caught(q.world, id, r.nextInt(), model, fit, b.x, b.y, b.heading, looks, m.x, m.y, mates), place); told = id; hp = 1f; downT = 0f; civil = 0; armedSaid = 1; return true }
+    private fun undress(dt: Float) { if (quiet == 0) return; quietT += dt; if (dressed || quietT > 7f) { quiet = 0; shown?.invoke(); shown = null } }
+    /** the self-test: a robbery that has just ended near ([x], [y]), its patrol and two arrested, sent to the station; [watch] looks at it */
+    @Volatile var watch: FloatArray? = null
+    fun filmTow(x: Float, y: Float, h: Float): Int { val q = raids ?: return 0; val w = tows ?: return 0; val id = 900 + (System.currentTimeMillis() / 1000 % 90).toInt(); val rd = Raid.caught(q.world, id, 77, "selemar", "hc=3;dc=1", x, y, h, listOf("", ""), x, y, listOf(floatArrayOf(x + cos(h + 1.9f) * 9f, y + sin(h + 1.9f) * 9f, h + 2.4f)))
+        val ev = ArrayList<Raid.Ev>(); for (m in rd.men) { rd.cuff(m, rd.patrolId(1), ev) }; val l = w.plan(rd, planner ?: RoutePlanner(q.world).also { planner = it }) { true }; if (l.isNotEmpty()) w.send(rd, l); return if (l.isEmpty()) 0 else id }
     // ---- the control room: every so often something happens somewhere, to whoever is on duty
     private fun dispatch(dt: Float, q: Raids, boat: Boat, world: WorldMap) {
         val of = officers(); if (of.any { it.who < Wire.me }) { nextT = max(nextT, 25f); if (!force) return }
@@ -91,7 +100,7 @@ object RaidRun {
         if (CrewRun.riding && o.officers.any { it != Wire.me && Wire.of(it)?.seat == CrewRun.driverSeat }) { q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; return }      // your boat is going: so are you
         offer = o; offerT += dt; beepT -= dt; if (beepT <= 0f && offerT < 8f) { beepT = 1.6f; Audio.event(Audio.EV_BEEP, 0.7f) }
         val t = tapAnswer; tapAnswer = 0
-        if (t == 1) { if (PoliceRun.run != null || PoliceRun.mission != null) PoliceRun.clear(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
+        if (t == 1) { PoliceRun.handOver(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
         else if (t == 2 || offerT > OFFER_S && PoliceRun.run == null) { q.refuse(o); offer = null }
     }
     /** the boat your searchlight keeps on, by its key (jobs/PoliceRun.search) */ val lit: Boat? get() { val b = me ?: return null; val rd = raid ?: return null; if (!PoliceRun.search || scene >= 0f || rd.stage >= Raid.Stage.CUSTODY) return null; return rd.craft.filter { !it.police && !it.empty && !it.spare }.minByOrNull { hypot(it.boat.x - b.x, it.boat.y - b.y) }?.boat?.takeIf { hypot(it.x - b.x, it.y - b.y) < 170f } }
@@ -167,9 +176,10 @@ object RaidRun {
     private var read = false
     /** the lamp under the barrel lights where you aim */ val torch get() = fitted(Part.LIGHT) && (gun?.up ?: 0f) > 0.6f
     /** the finger is held on the trigger: the rifle goes on by itself */ @Volatile var held = false
+    /** nearer to the eye, for whoever has [g] in his hand */ fun look(dt: Float, g: Sidearm) { if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f) }
     private fun shoot(dt: Float, q: Raids, c: Raids.Case, rd: Raid, boat: Boat) {
         if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
-        ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
+        ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; look(dt, g); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
         may = scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
         if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }
@@ -220,6 +230,7 @@ object RaidRun {
     /** alone aboard: the colleague can go instead of you */ @Volatile var canMate = false; private set; /** he is being fetched */ val boarding get() = board?.let { it.sent < 0f } == true
     /** this officer is over there now: he isn't at his place in his own boat */
     fun away(who: Int): Boolean { val l = raids?.cases ?: return false; for (c in l) { val rd = c.raid ?: continue; for (m in rd.men) if (m.does == Raid.Does.TAKEN && m.by == who && !m.mate) return true }; return false }
+    /** I have skipped the rest of this one: it goes on for the others, I look out from my own boat */ @Volatile var unseen = false; private set; private var skipT = -1f
     /** you are; your colleague is */ val taking get() = away(Wire.me); val mateAway get() = raid?.men?.any { it.does == Raid.Does.TAKEN && it.by == Wire.me && it.mate } == true
     private fun alongside(c: Raids.Case, rd: Raid, m: Raid.Man, who: Int, mate: Boolean, boat: Boat): Boolean {
         if (board != null || CrewRun.riding || down || scene >= 0f) return false; val k = rd.craft[m.craft]; val keep = officers().filter { it.who != Wire.me }.mapNotNull { cop(it.who) }.filter { hypot(it.x - boat.x, it.y - boat.y) > 1f }.map { floatArrayOf(it.x, it.y, it.h) }
@@ -229,6 +240,7 @@ object RaidRun {
     private fun arrest(dt: Float, q: Raids, c: Raids.Case, rd: Raid, boat: Boat) {
         if (!ears2) { ears2 = true; Wire.post.on("board/") { m -> if (m.isEvent && m.topic == "board/" + Post.hex(Wire.me) && m.data.size >= 5) try { val d = java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)); val id = d.readInt(); val n = d.readUnsignedByte(); val k = case; val r2 = k?.raid; val man = r2?.men?.getOrNull(n); val b = me
             if (k != null && k.id == id && r2 != null && man != null && b != null && man.does == Raid.Does.HANDS && CrewRun.aboard.any { it.first == m.who } && alongside(k, r2, man, m.who, false, b)) Events.post("ACCOSTI", Events.INFO, "${Wire.of(m.who)?.name ?: "Il collega"} sale a prenderlo", cooldownMs = 0) } catch (e: Exception) { } } }
+        if (!taking) { unseen = false; if (scene < 0f) tapSkip = false } else if (tapSkip) { tapSkip = false; if (!unseen && skipT < 0f) skipT = 0f }
         val b = board; val m = if (down || scene >= 0f || b != null || taking || askT > 0f) null else rd.arrestable(boat.x, boat.y, boat.surge); canCuff = m != null; canMate = m != null && !CrewRun.riding && CrewRun.aboard.isEmpty()
         if (askT > 0f) { askT -= dt; if (taking) askT = 0f else if (askT <= 0f) say("Qui non riesco ad accostare, avviciniamoci ancora.") }
         val go = tapCuff; val send = tapMate; tapCuff = false; tapMate = false
@@ -236,6 +248,7 @@ object RaidRun {
             if (CrewRun.riding) { askT = 9f; asked = m.n; gun?.takeIf { it.wanted }?.holster(ArrayList()); Wire.post.event("board/" + Post.hex(CrewRun.driverWho), Post.build { writeInt(c.id); writeByte(m.n) }) }
             else if (!alongside(c, rd, m, Wire.me, send, boat)) { dip = 1.2f; asked = m.n }      // no water for a boat beside them: done in the dark
         }
+        if (skipT >= 0f) { val was = skipT; skipT += dt; black = if (skipT < 0.4f) skipT / 0.4f else if (skipT < 0.9f) 1f else max(0f, 1f - (skipT - 0.9f) / 0.5f); if (was < 0.4f && skipT >= 0.4f) { unseen = true; if (Cut.alone()) rd.men.firstOrNull { it.does == Raid.Does.TAKEN && it.by == Wire.me && !it.mate }?.let { q.finish(c, it.n) } }; if (skipT > 1.4f) { skipT = -1f; black = 0f } }
         if (dip > 0f) { val w = dip; dip = max(0f, dip - dt); if (w > 0.6f && dip <= 0.6f) q.cuff(c, asked); if (scene < 0f) black = (1f - abs(dip - 0.6f) / 0.6f * 1.4f + 0.4f).coerceIn(0f, 1f).let { if (dip <= 0f) 0f else it } }
         if (b == null) { auto = null; return }
         val man = rd.men.getOrNull(b.man); b.t += dt; if (b.sent >= 0f) b.sent += dt; val mine = man != null && man.does == Raid.Does.TAKEN && man.by == b.who
@@ -249,7 +262,7 @@ object RaidRun {
     // ---- seen from beside them while it is you: from where nothing stands in the way, kept until it is over
     private val shot = FloatArray(6); private var shotOf = -1; private var shotAt = 0; private val lookAt = FloatArray(3)
     private fun arrestCam(): FloatArray? {
-        val rd = raid ?: return null; val m = rd.men.firstOrNull { it.does == Raid.Does.TAKEN && it.by == Wire.me && !it.mate } ?: run { shotOf = -1; return null }; val c = rd.craft[m.craft]; val s = rd.spot(m); val a = Arrest(m.seed); a.at(m.t); val w = raids?.world
+        val rd = raid ?: return null; if (unseen) return null; val m = rd.men.firstOrNull { it.does == Raid.Does.TAKEN && it.by == Wire.me && !it.mate } ?: run { shotOf = -1; return null }; val c = rd.craft[m.craft]; val s = rd.spot(m); val a = Arrest(m.seed); a.at(m.t); val w = raids?.world
         val fresh = shotOf != m.n; if (fresh) { shotOf = m.n; val free = VIEWS.indices.map { i -> val v = VIEWS[i]; var bad = 0f; for (q in 1..4) { val p = rd.world(c, s[0] + v[0] * q / 4f, v[1] * m.side * q / 4f, 0f); if (w != null) bad += w.solid(p[0], p[1]) * q }; bad + i * 0.2f }; shotAt = free.indices.minByOrNull { free[it] } ?: 0 }
         val v = VIEWS[shotAt]; val e = rd.world(c, s[0] + v[0], v[1] * m.side, v[2]); val over = when { a.step <= Arrest.Step.COVER -> 0.75f; a.step == Arrest.Step.OVER -> 0.75f - 0.6f * a.k; a.step == Arrest.Step.BACK -> 0.15f + 0.85f * a.k; a.step > Arrest.Step.BACK -> 1f; else -> 0.1f }; val low = if (a.step in Arrest.Step.KNEEL..Arrest.Step.SEARCH) 0.95f else 1.25f
         val t = rd.world(c, s[0] - (if (a.step >= Arrest.Step.SEAT) 0.4f else 0f), m.side * over * (c.beam / 2f + 0.9f), low); for (i in 0..2) lookAt[i] = if (fresh) t[i] else lookAt[i] + (t[i] - lookAt[i]) * 0.06f
@@ -266,19 +279,22 @@ object RaidRun {
 
     // ---------------------------------------------------------------- the end: theirs towed away, then "good job"
     private fun end(dt: Float, c: Raids.Case, rd: Raid, boat: Boat) {
-        val p = rd.prize?.boat; if (scene < 0f && rd.stage == Raid.Stage.TOW && sceneOf != c.id) { sceneOf = c.id; if (c.there > 6f && p != null && rd.tug != null && hypot(p.x - boat.x, p.y - boat.y) < 400f) { scene = 0f; gun?.holster(ArrayList()) } }
+        val j = tows?.job(c.id)?.takeIf { it.ways.isNotEmpty() }; val p = j?.raid?.prize?.boat; if (scene < 0f && rd.stage >= Raid.Stage.TOW && sceneOf != c.id && j != null) { sceneOf = c.id; tapSkip = false; mine(j); if (c.there > 6f && p != null && hypot(p.x - boat.x, p.y - boat.y) < 400f && j.raid.tug?.boat?.let { hypot(it.x - p.x, it.y - p.y) < 26f } == true) { scene = 0f; gun?.holster(ArrayList()) } }
         if (scene < 0f) { if (rd.stage == Raid.Stage.CLOSED && c.shut > 0.6f) close(c); return }
-        if (scene < SCENE_S && rd.stage == Raid.Stage.CLOSED && scene < SCENE_S - 1.4f) scene = SCENE_S - 1.4f       // it closed while you were still looking
-        scene += dt; val s = scene; black = if (s < 0.5f) s / 0.5f else if (s < 0.9f) 1f else if (s < 1.6f) 1f - (s - 0.9f) / 0.7f else if (s < SCENE_S - 1.4f) 0f else if (s < SCENE_S - 0.8f) (s - SCENE_S + 1.4f) / 0.6f else if (s < SCENE_S - 0.5f) 1f else max(0f, (SCENE_S - s) / 0.5f)
+        if (tapSkip) { tapSkip = false; if (scene < SCENE_S - 1.4f) scene = SCENE_S - 1.4f }
+        scene += dt; val s = scene; black = if (s < 0.5f) s / 0.5f else if (s < 0.75f) 1f else if (s < 1.3f) 1f - (s - 0.75f) / 0.55f else if (s < SCENE_S - 1.4f) 0f else if (s < SCENE_S - 0.8f) (s - SCENE_S + 1.4f) / 0.6f else if (s < SCENE_S - 0.5f) 1f else max(0f, (SCENE_S - s) / 0.5f)
         if (s > SCENE_S) { scene = -1f; black = 0f; close(c) }
     }
+    /** SALTA */ @Volatile var tapSkip = false
+    /** whom I arrested sits on my stern bench until I bring him in */
+    private fun mine(j: Tows.Job) { val l = j.raid.men.filter { it.does == Raid.Does.CUFFED && it.by == Wire.me }; if (l.isNotEmpty() && !CrewRun.riding) StationRun.bring(j.id, l.sortedBy { it.bench }.map { it.n to it.seed }, l.sortedBy { it.bench }.map { it.look }, me?.x ?: 0f, me?.y ?: 0f) }
     private fun close(c: Raids.Case) { if (c.pay == 2) say(GOOD.random()); PoliceRun.card(); raids?.leave(c); reset() }
     /** your launch is right in front of the last picture's camera */ @Volatile var hides = false; private set
     val filming get() = scene > 0.7f && scene < SCENE_S - 0.65f
     /** low over the water beside them as they go by, turning after them */
     private val cam = FloatArray(6)
     fun camera(): FloatArray? {
-        hides = false; if (!filming) return arrestCam(); val rd = raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
+        watch?.let { return it }; hides = false; if (!filming) return arrestCam(); val rd = tows?.job(sceneOf)?.raid ?: return null; if (!rd.picture((scene - 0.7f) / (SCENE_S - 1.3f), cam, me?.x ?: 1e6f, me?.y ?: 1e6f)) return null; return cam
     }
     private fun paid(c: Raids.Case, ctx: Context) {
         val rd = c.raid ?: return; val n = c.officers.size.coerceAtLeast(1); val by = rd.men.count { it.by == Wire.me }; val caught = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }
@@ -296,11 +312,27 @@ object RaidRun {
         if (out.isEmpty()) return others; if (heardOf === others && heardN.size == others.size + out.size) return heardN; heardOf = others; out.addAll(0, others); heardN = out; return out
     }
     /** their boats, to run into and to be drawn over */
-    fun solids(): List<FloatArray> = raids?.cases?.flatMap { it.raid?.solids() ?: emptyList() } ?: emptyList()
-    fun near(x: Float, y: Float, d: Float): List<Raid> = raids?.cases?.mapNotNull { it.raid }?.filter { q -> q.craft.any { hypot(it.boat.x - x, it.boat.y - y) < d } } ?: emptyList()
+    fun solids(): List<FloatArray> = everywhere().flatMap { it.solids() }
+    fun near(x: Float, y: Float, d: Float): List<Raid> = everywhere().filter { q -> q.craft.any { !it.empty && hypot(it.boat.x - x, it.boat.y - y) < d } }
+    /** the robberies, each as it is to be seen: once its boats are on the way to the station, those (core/net/Tows) */
+    private fun everywhere(): List<Raid> { val t = tows?.jobs ?: emptyList<Tows.Job>(); return (raids?.cases?.mapNotNull { it.raid }?.filter { r -> r.stage != Raid.Stage.CLOSED && t.none { it.id == r.id && it.ways.isNotEmpty() } } ?: emptyList()) + t.filter { it.ways.isNotEmpty() }.map { it.raid } }
+    @Volatile var tows: Tows? = null; private set; private var planning = 0
+    /** it is over: the journeys of its boats, worked out once, by the phone that ran it */
+    private fun send(c: Raids.Case, world: WorldMap) { val rd = c.raid ?: return; val w = tows ?: return; if (rd.stage != Raid.Stage.TOW || rd.sent || planning == c.id || w.job(c.id) != null) return; planning = c.id; val copy = Raid(world, rd.id, rd.seed, rd.x0, rd.y0); copy.hear(rd.write(), first = true); val busy = BooleanArray(Station.sites.size) { StationRun.berths.held(it, 0) }
+        exec.execute { val l = try { w.plan(copy, planner ?: RoutePlanner(world).also { planner = it }) { !busy[it] } } catch (e: Throwable) { android.util.Log.e("Venice", "raid tow", e); emptyList() }; back.add { if (rd.stage == Raid.Stage.TOW) { if (l.isNotEmpty()) w.send(rd, l); rd.sent = true } } } }
+    /** a patrol for somebody in handcuffs on a quay: [then] true when it is on its way */
+    fun collect(id: Int, seed: Int, look: String, stop: FloatArray, world: WorldMap, then: (Boolean) -> Unit) { val w = tows ?: return then(false); val busy = BooleanArray(Station.sites.size) { StationRun.berths.held(it, 0) }
+        exec.execute { val l = try { w.fetch(id, seed, look, stop, planner ?: RoutePlanner(world).also { planner = it }) { !busy[it] } } catch (e: Throwable) { android.util.Log.e("Venice", "collect", e); null }; back.add { if (l != null) w.send(l.first, listOf(l.second)); then(l != null) } } }
+    /** one frame of whatever is on its way */
+    private fun haul(dt: Float, boat: Boat, world: WorldMap) {
+        val w = tows ?: Tows(world, Wire.post) { Wire.now() }.also { tows = it }; val e = eyeAt; w.tick(dt, if (e[0].isNaN()) boat.x else e[0], if (e[0].isNaN()) boat.y else e[1], boat.time, boat.waveAmp, raids?.clerk != false)
+        val d = BooleanArray(Station.sites.size) { k -> w.jobs.any { j -> j.ways.any { it.site == k } } }; if (!d.contentEquals(Station.due)) Station.due = d
+        for (j in w.done) for (c in j.ways) if (c.site >= 0) c.prizes.firstOrNull()?.let { p -> j.raid.craft.getOrNull(p.n)?.let { StationRun.seized(c.site, it.model, j.id.toLong()) } }; w.done.clear()
+    }
+    /** the picture's eye (the renderer's) */ val eyeAt = floatArrayOf(Float.NaN, 0f, 0f)
 
     /** where the arrest is looked at from: ahead of him, to the far side (their frame, y times the launch's side), how high */ private val VIEWS = arrayOf(floatArrayOf(3.3f, -2.1f, 2.15f), floatArrayOf(-3.6f, -2.1f, 2.25f), floatArrayOf(4.4f, 1.2f, 2.6f), floatArrayOf(-4.6f, 1.0f, 2.7f))
-    const val SCENE_S = 10.4f
+    const val SCENE_S = 13f
     private val SHOPS = listOf("gioielleria", "tabaccheria", "banca", "bottega del vetro", "farmacia", "ufficio postale")
     private val GOOD = listOf("Ottimo lavoro. Davvero.", "Bel lavoro, tutti quanti.", "Presi. Ottimo lavoro!")
     private val THEIRS = setOf("yield", "bluff")

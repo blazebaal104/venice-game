@@ -33,6 +33,13 @@ object CrewRun {
     /** you came off duty: the shift ends as you get off; not to be stopped by the changing of jobs that is part of it */ @Volatile var guest = false; private set; private var turning = false
     /** the end of the shift, or another job, asked for while you are carried: first off the boat */ @Volatile var then: String? = null
     private var hold = 0f; private var going: Crews.Ev.Seat? = null; private var goT = 0f; private var camWas = 0; private var heldSaid = false; private var atSaid = 0f
+    // ---- on your feet aboard (core/DeckWalk)
+    /** the walk about her deck, null: in your place. Moved by render/CrewScene */ @Volatile var deck: DeckWalk? = null; @Volatile var tapFeet = false; @Volatile var stickX = 0f; @Volatile var stickY = 0f
+    /** nothing on that wants you in your place */ val mayWalk get() = riding && walk == null && !RaidRun.busy && !ArmedRun.gunOut
+    /** the others on their feet: x y z yaw in their boat's frame, and when it was said */ val decks = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>(); private val deckAt = java.util.concurrent.ConcurrentHashMap<Int, Long>(); private var deckT = 0f; private var deckWired = false
+    fun onDeck(who: Int): FloatArray? = decks[who]?.takeIf { System.nanoTime() - (deckAt[who] ?: 0L) < 1_500_000_000L }
+    fun tellDeck(dt: Float) { if (!deckWired) { deckWired = true; Others.on("deck") { from, b -> if (b.size == 16) { val q = java.nio.ByteBuffer.wrap(b); val v = FloatArray(4) { q.getFloat() }; if (v.all { it.isFinite() && kotlin.math.abs(it) < 30f }) { decks[from] = v; deckAt[from] = System.nanoTime() } } }; Others.left { decks.remove(it) } }
+        val d = deck ?: return; deckT -= dt; if (deckT > 0f || !Others.together) return; deckT = 0.12f; Others.cast("deck", java.nio.ByteBuffer.allocate(16).putFloat(d.x).putFloat(d.y).putFloat(d.z).putFloat(d.yaw).array()) }
     /** how many wait at the door besides the first */ @Volatile var queue = 0; private set
     /** the seats (the room's numbers) of whoever is carried by somebody: none of them has a boat, to look at, to run into, on the map or by name. From the moment the
      *  room gave them the place until a moment after they left it */

@@ -49,6 +49,8 @@ class Arrest(val seed: Int, /** he is already in handcuffs' reach of a second of
             val o = sin(PI.toFloat() * behind) * 0.24f; mix(ml, gl, behind); mix(mr, gr, behind); val c = cos(a.yaw); val n = sin(a.yaw); ml.p[0] -= n * o; ml.p[1] += c * o; mr.p[0] += n * o; mr.p[1] -= c * o }
         a.left = ml; a.right = mr
     }
+    /** the officer beside him on the side where he will be on the launch too, whichever way she lies: else they walk through each other */
+    private fun aft(p: Place) = if (cos(p.turn) >= 0f) 0.60f else -0.60f
     /** over the two rails, from ([ax], [ay], [az]) to ([bx], [by], [bz]): up on the one with a stair's step, then down off the other with a step of the walk and a give of the knees. [u] 0..1 */
     private fun cross(a: Act, u: Float, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, r0: Float, r1: Float) {
         val top = max(r0, r1); val g = u * 0.75f + sm(u) * 0.25f; a.x = ax + (bx - ax) * g; a.y = ay + (by - ay) * g
@@ -69,7 +71,7 @@ class Arrest(val seed: Int, /** he is already in handcuffs' reach of a second of
         o.x = p.sx; o.y = by; o.z = p.sz; o.yaw = off; val idle = clock
         when (step) {
             Step.WALK, Step.HOME -> { val f = p.launch(p.from[0], p.from[1], Boarding.SOLE); val e = p.launch(-2.05f, 0f, Boarding.SOLE); val a = if (step == Step.WALK) f else e; val b = if (step == Step.WALK) dk else f; val far = hypot(b[0] - a[0], b[1] - a[1]); val g = 0.5f * sm(k) + 0.5f * k; o.x = a[0] + (b[0] - a[0]) * g; o.y = a[1] + (b[1] - a[1]) * g; o.z = a[2] + (b[2] - a[2]) * g
-                val y0 = if (step == Step.WALK) p.turn else Pilot.wrap(p.turn + PI.toFloat()); val y1 = if (step == Step.WALK) toward else p.turn; val w = if (far > 0.5f) atan2(b[1] - a[1], b[0] - a[0]) else y1; o.yaw = Pilot.wrap(y0 + Pilot.wrap(w - y0) * sm(k * 5f)); o.yaw = Pilot.wrap(o.yaw + Pilot.wrap(y1 - o.yaw) * sm((k - 0.75f) / 0.25f)); if (far > 0.5f && k < 0.97f) clip(o, "f_walk", g * far / 1.35f) else clip(o, "f_pstand", idle); gun = step == Step.WALK && k > 0.55f; raise = span(1.1f, 1.7f); aboard = true }
+                val y0 = if (step == Step.WALK) p.turn else Pilot.wrap(p.turn + PI.toFloat()); val y1 = if (step == Step.WALK) toward else p.turn; val w = if (far > 0.5f) atan2(b[1] - a[1], b[0] - a[0]) else y1; o.yaw = Pilot.wrap(y0 + Pilot.wrap(w - y0) * sm(k * 5f)); o.yaw = Pilot.wrap(o.yaw + Pilot.wrap(y1 - o.yaw) * sm((k - 0.75f) / 0.25f)); /* the steps are the body's own: they fit whatever deck and way she lies */ if (far <= 0.5f) clip(o, "f_pstand", idle); gun = step == Step.WALK && k > 0.55f; raise = span(1.1f, 1.7f); aboard = true }
             Step.COVER -> { o.x = dk[0]; o.y = dk[1]; o.z = dk[2]; gun = true; clip(o, "f_pstand", idle) }
             Step.OVER -> { gun = s < 0.35f || s > 2.2f; raise = if (s < 1f) 1f - span(0f, 0.3f) else 0f; cross(o, k, dk[0], dk[1], dk[2], p.sx, by, p.sz, lr, p.rail) }
             Step.SPLASH, Step.SWIM, Step.CLIMB, Step.ORDER, Step.KNEEL, Step.AGAIN -> { gun = true; clip(o, "f_pstand", idle); raise = if (step == Step.ORDER && kind != 1 || step == Step.SPLASH) span(0f, 0.5f) else if (step == Step.AGAIN) span(0.4f, 0.9f) else 1f; if (step == Step.AGAIN && s < 0.4f) gun = false; o.lookPitch = if (step == Step.KNEEL || step == Step.AGAIN || step == Step.SWIM) 0.35f else 0.1f }
@@ -77,8 +79,8 @@ class Arrest(val seed: Int, /** he is already in handcuffs' reach of a second of
             Step.SHOVE -> clip(o, "f_hit2", s)
             Step.CUFF, Step.SEARCH -> { clip(o, "f_kneel", len("f_kneel")); o.clipBack = 0.6f; o.lean = 0.10f; o.lookPitch = 0.45f }
             Step.RISE -> { val c = len("f_cstand"); clip(o, "f_cstand", 0.25f * c + k * 0.75f * c, 1f, 0.7f) }
-            Step.TURN -> { o.x = p.sx + 0.52f * sm(k); o.y = by + (sy - by) * 0.45f * sm(k); o.yaw = off + PI.toFloat() * sm(k) }
-            Step.BACK -> { val b = p.launch(-1.75f, 0.35f * ps, Boarding.SOLE); val u = ((s - 0.35f) / 2.5f).coerceIn(0f, 1f); cross(o, u, p.sx + 0.52f, by + (sy - by) * 0.45f, p.sz, b[0] + 0.0f, b[1], b[2], p.rail, lr); o.yaw = toward }
+            Step.TURN -> { o.x = p.sx + aft(p) * sm(k); o.y = by + (sy - by) * 0.45f * sm(k); o.yaw = off + PI.toFloat() * sm(k) }
+            Step.BACK -> { val b = p.launch(-1.75f, 0.35f * ps, Boarding.SOLE); val u = ((s - 0.35f) / 2.5f).coerceIn(0f, 1f); cross(o, u, p.sx + aft(p), by + (sy - by) * 0.45f, p.sz, b[0] + 0.0f, b[1], b[2], p.rail, lr); o.yaw = toward }
             Step.SEAT -> { val b = p.launch(-1.75f, 0.35f * ps, Boarding.SOLE); val e = p.launch(-2.05f, 0f, Boarding.SOLE); val q = sm(k * 1.6f); o.x = b[0] + (e[0] - b[0]) * q; o.y = b[1] + (e[1] - b[1]) * q; o.z = b[2]; o.yaw = Pilot.wrap(toward + Pilot.wrap(p.turn + PI.toFloat() - toward) * q); o.lookPitch = 0.25f; aboard = true }
         }
         // ---- the man
@@ -103,14 +105,40 @@ class Arrest(val seed: Int, /** he is already in handcuffs' reach of a second of
         }
         // ---- the officer's hands: on his wrists, along his sides, on his arm
         when (step) {
-            Step.CUFF -> { val l = span(0.2f, 0.7f); val r = span(0.9f, 1.4f); hold(ol, mr, 0.05f); hold(or, ml, 0.05f); o.left = if (l > 0f) ol else null; o.right = if (r > 0f || s > 0.5f) or else null; if (s < 0.9f) o.right = null }
+            Step.CUFF -> { val l = span(0.2f, 0.7f); val r = span(0.9f, 1.4f); hold(ol, ml, 0.05f); hold(or, mr, 0.05f); o.left = if (l > 0f) ol else null; o.right = if (r > 0f || s > 0.5f) or else null; if (s < 0.9f) o.right = null }
             Step.SEARCH -> { val u = 0.62f + 0.38f * abs(cos(s * 2.1f)); put(gl, m, 0.02f, -0.21f, u * 0.92f - 0.10f, 0f, -1f, 0f, 0.3f, 0f, 1f); put(gr, m, 0.02f, 0.21f, (1.62f - u) * 0.62f, 0f, 1f, 0f, 0.3f, 0f, 1f); copy(gl, ol); copy(gr, or); o.left = ol; o.right = or }
             Step.RISE, Step.TURN, Step.BACK -> { // the arm just over the elbow, from behind and beside him
-                val sideOf = if (step == Step.RISE) 1f else ((o.x - m.x) * -sin(m.yaw) + (o.y - m.y) * cos(m.yaw)).let { if (it >= 0f) 1f else -1f }; val h = if (step == Step.RISE) 1.18f - low * 0.85f * (1f - sm(k)) else 1.18f + (if (step == Step.BACK) lift((s / 2.6f).coerceIn(0f, 1f)) else 0f); put(gl, m, -0.06f, 0.24f * sideOf, h, 0f, sideOf, 0.2f, 1f, 0f, 0.2f)
-                val lefty = (gl.p[0] - o.x) * -sin(o.yaw) + (gl.p[1] - o.y) * cos(o.yaw) > 0f; if (lefty) { copy(gl, ol); o.left = ol } else { copy(gl, or); o.right = or }; o.reach = 0.3f }
+                if (grab == 0f) grab = ((o.x - m.x) * -sin(m.yaw) + (o.y - m.y) * cos(m.yaw)).let { if (it >= 0f) 1f else -1f }; val sideOf = if (step == Step.RISE) 1f else grab; if (step == Step.RISE) grab = 0f; val h = if (step == Step.RISE) 1.18f - low * 0.85f * (1f - sm(k)) else 1.18f + (if (step == Step.BACK) lift((s / 2.6f).coerceIn(0f, 1f)) else 0f); put(gl, m, -0.06f, 0.24f * sideOf, h, 0f, sideOf, 0.2f, 1f, 0f, 0.2f)
+                if (palm == 0 || step == Step.RISE && s < 0.05f) palm = if ((gl.p[0] - o.x) * -sin(o.yaw) + (gl.p[1] - o.y) * cos(o.yaw) > 0f) 1 else -1; if (palm > 0) { copy(gl, ol); o.left = ol } else { copy(gl, or); o.right = or }; o.reach = 0.3f }
             else -> { }
         }
     }
+    private val a3 = FloatArray(3); private val b3 = FloatArray(3); private val c3 = FloatArray(3); private val d3 = FloatArray(3)
+    /** the officer's hands where the man's own body has come to be this frame (call it between the two): on his forearms, on his sides, round his arm. By the script alone they would be where a drawing of him is, and so inside him or beside him */
+    fun touch(his: BodyPose) {
+        val o = officer; val r = his.rig; if (!r.ok) return; val c = cos(man.yaw); val n = sin(man.yaw)
+        fun limb(g: Grip, from: Int, to: Int, k: Float, out: Float) { his.joint(from, a3); his.joint(to, b3); var x = b3[0] - a3[0]; var y = b3[1] - a3[1]; var z = b3[2] - a3[2]; val l = max(0.05f, sqrt(x * x + y * y + z * z)); x /= l; y /= l; z /= l; for (i in 0..2) g.p[i] = a3[i] + (b3[i] - a3[i]) * k; g.axis[0] = x; g.axis[1] = y; g.axis[2] = z
+            // the palm from the officer's side of it, square to the limb
+            var dx = o.x - g.p[0]; var dy = o.y - g.p[1]; val dl = max(0.05f, hypot(dx, dy)); dx /= dl; dy /= dl; var dz = 0.35f; val d = dx * x + dy * y + dz * z; dx -= d * x; dy -= d * y; dz -= d * z; val m = max(0.05f, sqrt(dx * dx + dy * dy + dz * dz)); g.back[0] = dx / m; g.back[1] = dy / m; g.back[2] = dz / m; for (i in 0..2) g.p[i] += g.back[i] * out; clear(g, his, 0.075f) }
+        when (step) {
+            Step.CUFF -> { limb(ol, r.fore[0], r.hand[0], 0.80f, 0.01f); limb(or, r.fore[1], r.hand[1], 0.80f, 0.01f) }
+            Step.SEARCH -> { val u = 0.12f + 0.76f * abs(cos(s * 2.1f)); val v = 0.88f - 0.76f * abs(cos(s * 2.1f)); for (i in 0..1) { val g = if (i == 0) ol else or; val q = if (i == 0) u else v; val sd = if (i == 0) 1f else -1f; his.joint(r.thigh[i], a3); his.joint(r.upper[i], b3); for (k in 0..2) g.p[k] = a3[k] + (b3[k] - a3[k]) * q; g.back[0] = -n * sd * 0.9f - c * 0.45f; g.back[1] = c * sd * 0.9f - n * 0.45f; g.back[2] = 0f; for (k in 0..2) g.axis[k] = b3[k] - a3[k]; val m = max(0.05f, sqrt(g.axis[0] * g.axis[0] + g.axis[1] * g.axis[1] + g.axis[2] * g.axis[2])); for (k in 0..2) g.axis[k] /= m; clear(g, his, 0.055f) } }
+            Step.RISE, Step.TURN, Step.BACK -> { val g = if (o.left != null) ol else or; his.joint(r.upper[0], c3); his.joint(r.upper[1], d3); val i = if (hypot(c3[0] - o.x, c3[1] - o.y) <= hypot(d3[0] - o.x, d3[1] - o.y)) 0 else 1; if (near < 0) near = i; val k = near; limb(g, r.upper[k], r.fore[k], 0.70f, 0.02f) }
+            else -> { near = -1; return } }
+        if (step < Step.RISE) near = -1
+    }
+    private var near = -1
+    /** which of his arms, and with which hand: chosen once, not again at every step they take */
+    private var grab = 0f; private var palm = 0
+    /** [mine] has a hand round [his] arm, over the elbow, walking behind or beside him; false: too far */
+    fun lead(his: BodyPose, mine: Act): Boolean {
+        val r = his.rig; if (!r.ok) return false; his.joint(r.upper[0], c3); his.joint(r.upper[1], d3); val u = hypot(c3[0] - mine.x, c3[1] - mine.y); val v = hypot(d3[0] - mine.x, d3[1] - mine.y); if (min(u, v) > 0.95f) { near = -1; return false }; if (near < 0) near = if (u <= v) 0 else 1
+        val k = near; his.joint(r.upper[k], a3); his.joint(r.fore[k], b3); var x = b3[0] - a3[0]; var y = b3[1] - a3[1]; var z = b3[2] - a3[2]; val l = max(0.05f, sqrt(x * x + y * y + z * z)); x /= l; y /= l; z /= l; val tx = a3[0] + (b3[0] - a3[0]) * 0.7f; val ty = a3[1] + (b3[1] - a3[1]) * 0.7f; val right = -sin(mine.yaw) * (tx - mine.x) + cos(mine.yaw) * (ty - mine.y) < 0f; val g = if (right) or else ol
+        g.axis[0] = x; g.axis[1] = y; g.axis[2] = z; var dx = mine.x - tx; var dy = mine.y - ty; val dl = max(0.05f, hypot(dx, dy)); dx /= dl; dy /= dl; var dz = 0.2f; val d = dx * x + dy * y + dz * z; dx -= d * x; dy -= d * y; dz -= d * z; val m = max(0.05f, sqrt(dx * dx + dy * dy + dz * dz)); g.back[0] = dx / m; g.back[1] = dy / m; g.back[2] = dz / m
+        g.p[0] = tx + g.back[0] * 0.02f; g.p[1] = ty + g.back[1] * 0.02f; g.p[2] = a3[2] + (b3[2] - a3[2]) * 0.7f + g.back[2] * 0.02f; clear(g, his, 0.075f); if (right) mine.right = g else mine.left = g; mine.reach = 0.4f; return true
+    }
+    /** out along its back until it is clear of his trunk */
+    private fun clear(g: Grip, his: BodyPose, r: Float) { for (i in 0 until 12) { if (his.inBody(g.p, r) <= 0.002f) break; for (q in 0..2) g.p[q] += g.back[q] * 0.02f } }
     /** how high the stairs' recording has the hips over the act's own floor */
     private fun lift(u: Float) = 0f
     private fun copy(a: Grip, b: Grip) { a.p.copyInto(b.p); a.axis.copyInto(b.axis); a.back.copyInto(b.back) }

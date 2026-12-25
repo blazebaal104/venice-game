@@ -5,7 +5,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object Guns {
-    const val MUZZLE_X = 0.47f; const val BORE_Z = 0.083f; /** where the other hand is */ const val FORE_X = 0.225f; const val FORE_Z = 0.052f; /** the middle of the sight */ const val SIGHT_Z = 0.158f
+    const val MUZZLE_X = 0.47f; const val BORE_Z = 0.083f; /** where the other hand is */ const val FORE_X = 0.225f; const val FORE_Z = 0.052f; /** the middle of the sight */ const val SIGHT_Z = 0.158f; /** without a scope: the top of the post, in the notch */ const val IRON_Z = 0.1355f; /** the pistol's: the tops of its post and its notch over the grip */ const val PISTOL_Z = 0.0718f; /** and how far before the eye it is held */ const val PISTOL_X = 0.44f
     private fun rod(m: MeshBuilder, x0: Float, x1: Float, z: Float, r0: Float, r1: Float, n: Int = 12) { for (i in 0 until n) { val a = i * 2f * PI.toFloat() / n; val b = (i + 1) * 2f * PI.toFloat() / n; val ca = cos(a); val sa = sin(a); val cb = cos(b); val sb = sin(b)
         m.cv(x0, ca * r0, z + sa * r0, 0f, ca, sa); m.cv(x1, ca * r1, z + sa * r1, 0f, ca, sa); m.cv(x1, cb * r1, z + sb * r1, 0f, cb, sb); m.cv(x0, ca * r0, z + sa * r0, 0f, ca, sa); m.cv(x1, cb * r1, z + sb * r1, 0f, cb, sb); m.cv(x0, cb * r0, z + sb * r0, 0f, cb, sb)
         m.cv(x1, 0f, z, 1f, 0f, 0f); m.cv(x1, cb * r1, z + sb * r1, 1f, 0f, 0f); m.cv(x1, ca * r1, z + sa * r1, 1f, 0f, 0f); m.cv(x0, 0f, z, -1f, 0f, 0f); m.cv(x0, ca * r0, z + sa * r0, -1f, 0f, 0f); m.cv(x0, cb * r0, z + sb * r0, -1f, 0f, 0f) } }

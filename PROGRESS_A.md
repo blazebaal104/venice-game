@@ -47,3 +47,15 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - In: core/NpcRunner (who is there, who runs whom), core/NpcHelm (steering: tries lanes and paces ahead), core/NpcLook (who it is, from its number). Police boats: PoliceFleet.sails, one in thirty.
 - Tests: baker/TrafficTests, tools/play/traffic (real clients). The room needs no new deploy; tools/play/room.js only forgets boats sooner.
 - Not done: seen on a phone; people fishing at anchor, boats that moor and stay.
+
+## 24 Dec, night: every animation looked at frame by frame (anim/overhaul)
+- `baker/BodyCheck`, `BodyScenes`, `BodyGate`: the checker, the movements, the numbers that may only go down. `tools/actor/BodyShots.kt`: pictures and films of the faults. `docs/ANIMATION_INVENTORY.md`: the list.
+- `core/BodyPose`: legs before arms, feet that never cross or slide, turning at the pace of the feet, high steps taken slowly, arms that let go by their own joints (no more hands turned over), people turn first and reach then, `Act.roof` (they stoop under a low ceiling), no joint faster than a person's.
+- `core/TaxiFolk` + `render/Passengers`: taxi passengers on the common body. `core/HelmPose` + `render/Driver`: whoever is at a wheel too; the old Poser is gone.
+- `core/CargoWork`, `FishStage`, `AmbulanceScene`: real decks and steps, room between people, the doorway.
+- Not done: see "still weak" in the inventory; NearFolk, event scenes and station furniture are not in the checker; not seen on a phone.
+
+## 25 dic, seconda parte delle animazioni (anim/two)
+- Difetti gravi: 3.173 -> 2.894 (cargo 339 -> 255, ambulanza 737 -> 671, arresti 402 -> 329, stazioni 267 -> 225).
+- Da qui in poi persone, animazioni e motori sono dell'altro Claude; io (A) passo alle barche: tools/blender/boats, modelli, catalog.txt, LOD.
+- Ancora debole: ambulanza (corridoio stretto, barella posata a terra), pesca (console della topa), arresti sui corpi robusti, passeggeri del traghetto; folla lontana, eventi e mobili delle stazioni non sono nel controllore; non visto su un telefono.

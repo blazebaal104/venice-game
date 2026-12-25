@@ -12,7 +12,7 @@ class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the
      *  (the head's own directions: x to the person's left, y backwards, z up), so that a phone lies on this person's ear however tall and however they look round */
     enum class Face { EAR, MOUTH }
     var face = 0f; var faceAt = Face.EAR; val facePt = FloatArray(3); val faceAxis = floatArrayOf(0f, 0f, 1f); val faceBack = floatArrayOf(-1f, 0f, 0f)
-    enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT }
+    enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT, /** three fingers round a gun's grip, the index on the trigger (its place: core/GunHold) */ GUN }
 }
 
 class Act {
@@ -33,6 +33,10 @@ class Act {
     var lookYaw = 0f; var lookPitch = 0f
     /** the height of the ground at (x, y) where it has steps, so that each foot finds its own; null: flat, at [z] */
     var ground: ((Float, Float) -> Float)? = null
+    /** the height of what is over the head at (x, y): a cabin's ceiling, the top of a doorway; they stoop as far as they must. Large: the sky */
+    var roof: ((Float, Float) -> Float)? = null
+    /** 0..1: little room to the sides (an aisle, people on both hands): the arms stay by the body instead of swinging */
+    var narrow = 0f
     /** over rails and uneven decks: the hips give way softly when a leg comes to its full length */
     var soft = false
     /** 0..1: the free arms go out to the sides to keep the balance, the one across from the foot in the air forward */ var balance = 0f

@@ -6,20 +6,20 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class GunHold {
-    val right = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.WRAP, slips = false); val left = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
+    val right = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.GUN, slips = false); val left = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false)
     /** the gun and its magazine, column-major */ val gun = FloatArray(16); val mag = FloatArray(16); var magIn = true; private set
     private val f = FloatArray(3); private val l = FloatArray(3); private val u = FloatArray(3); private var away = 0f; private var inn = 0f; private var long = false; private var two = false
-    /** the small things that make a hold one a wrist can do (HOLDS), as they are now */ private val T = FloatArray(6); private var knee = 0f; /** his arm is shorter than the hold asks: so much nearer (m) */ private var near = 0f; /** how the gun came to lie against where it was asked for */ private val off = FloatArray(3)
+    /** the small things that make a hold one a wrist can do (HOLDS), as they are now */ private val T = FloatArray(6); private var knee = 0f; /** his arm is shorter than the hold asks: so much nearer (m) */ private var near = 0f; private var stuck = 0f; /** how the gun came to lie against where it was asked for */ private val off = FloatArray(3)
     private fun sm(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
     private fun axes(yaw: Float, pit: Float, cant: Float) { val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pit); val sp = sin(pit); f[0] = cy * cp; f[1] = sy * cp; f[2] = sp; val cc = cos(cant); val sc = sin(cant); val ux = -cy * sp; val uy = -sy * sp; val rx = sy; val ry = -cy
         u[0] = ux * cc + rx * sc; u[1] = uy * cc + ry * sc; u[2] = cp * cc; l[0] = -rx * cc + ux * sc; l[1] = -ry * cc + uy * sc; l[2] = cp * sc }
     /** [eye]: his eyes; [yaw], [pitch]: where he aims; [up] 0 the gun low before him .. 1 at the eye; [kick] rad; [reload] s into it, -1 none, [load] how long it takes against the pistol's; [low]: he is down on a knee */
-    fun aim(eye: FloatArray, yaw: Float, pitch: Float, up: Float, kick: Float, reload: Float, load: Float, arm: Arm, support: Boolean, low: Boolean = false, dt: Float = 0f, /** the rifle's sight at the eye, 0..1 */ sight: Float = 0f) {
+    fun aim(eye: FloatArray, yaw: Float, pitch: Float, up: Float, kick: Float, reload: Float, load: Float, arm: Arm, support: Boolean, low: Boolean = false, dt: Float = 0f, /** the sights at the eye, 0..1 */ sight: Float = 0f, /** the pistol so much farther out than in two hands (m) */ far1: Float = 0f, /** the rifle's line of sight over the grip (m) */ sightZ: Float = Guns.SIGHT_Z) {
         long = arm == Arm.RIFLE; two = support; val e = sm(up); knee += ((if (low) 1f else 0f) - knee) * (if (dt <= 0f) 1f else min(1f, dt * 5f)); val h = if (long) 3 else 0; for (i in T.indices) T[i] = (HOLDS[h][i] * (1f - knee) + HOLDS[h + 1][i] * knee) * e + HOLDS[h + 2][i] * (1f - e); val rl = if (reload < 0f) 0f else sm(reload / 0.38f) * (1f - sm((reload / load - 1.32f) / 0.33f)); axes(yaw + 0.30f * rl + (if (long) 0.35f else 0.1f) * (1f - e), pitch * e + kick * 0.75f - (if (long) 0.62f else 0.80f) * (1f - e) + 0.30f * rl, -0.05f - 0.60f * rl)
         val cy = cos(yaw); val sy = sin(yaw); val px: Float; val ps: Float; val pz: Float
         if (long) { px = 0.20f + 0.03f * (1f - e); ps = 0.115f; pz = -0.225f - 0.13f * (1f - e) } else { px = 0.40f - 0.03f * min(1f, kick * 6f) - 0.13f * (1f - e) - 0.08f * rl; ps = 0.02f + 0.03f * (1f - e); pz = -0.085f + 0.02f * min(1f, kick * 5f) - 0.33f * (1f - e) - 0.08f * rl }
         val k = if (long) min(0.05f, kick * 0.35f) else 0f; val x = eye[0] + cy * px + sy * ps - f[0] * k; val y = eye[1] + sy * px - cy * ps - f[1] * k; val z = eye[2] + pz + sin(pitch) * px * e * 0.9f - f[2] * k; put(x + cy * (T[0] - near) + sy * T[1], y + sy * (T[0] - near) - cy * T[1], z + T[2])
-        if (long && sight > 0f) for (i in 0..2) { val a = eye[i] + f[i] * (0.185f - k) - u[i] * Guns.SIGHT_Z; gun[12 + i] += (a - gun[12 + i]) * sight }; if (long && sight > 0f) magAt()
+        if (sight > 0f) { val far = if (long) 0.185f - k else Guns.PISTOL_X + far1 - near - 0.03f * min(1f, kick * 6f); val hi = if (long) sightZ else Guns.PISTOL_Z; for (i in 0..2) { val a = eye[i] + f[i] * far - u[i] * hi; gun[12 + i] += (a - gun[12 + i]) * sight }; magAt() }
         val t = reload; inn = if (t < 0f) 0f else sm((t / load - 0.22f) / 0.40f) * (1f - sm((t / load - 1.35f) / 0.30f)); magIn = t < 0f || t > 0.62f * load; away = if (t < 0f || t > 0.95f * load) 0f else ((0.95f * load - t) / (0.33f * load)).coerceIn(0f, 1f); hands()
     }
     private fun put(x: Float, y: Float, z: Float) { for (i in 0..2) { gun[i] = f[i]; gun[4 + i] = l[i]; gun[8 + i] = u[i] }; gun[3] = 0f; gun[7] = 0f; gun[11] = 0f; gun[12] = x; gun[13] = y; gun[14] = z; gun[15] = 1f; magAt() }
@@ -39,7 +39,10 @@ class GunHold {
     fun into(a: Act) { a.yaw -= T[5]; a.lookYaw += T[5]; a.right = right; a.left = if (two || inn > 0.02f) left else null; a.reach = 0.12f }
     /** the hand as it came out: [p] the middle of its hold, [z] from the little finger to the index, [y] out of the palm (BodyPose.hands, handTurn): the gun goes there */
     fun hang(p: FloatArray, z: FloatArray, y: FloatArray, dt: Float = 0f) {
-        val r = sqrt((p[0] - right.p[0]).pow(2) + (p[1] - right.p[1]).pow(2) + (p[2] - right.p[2]).pow(2)); if (dt > 0f) near = if (r in 0.004f..0.12f) min(0.12f, near + (r - 0.003f) * min(1f, dt * 6f)) else max(0f, near - dt * 0.003f)
+        val r = sqrt((p[0] - right.p[0]).pow(2) + (p[1] - right.p[1]).pow(2) + (p[2] - right.p[2]).pow(2)); if (dt > 0f) {
+            near = if (r in 0.004f..0.12f) min(0.12f, near + (r - 0.003f) * min(1f, dt * 6f)) else max(0f, near - dt * 0.003f)
+            // nearer didn't bring the hand to it: then it isn't the arm that is too short (it was still on its way there), and so near the wrist can't do it any more. Out again, from the start
+            stuck = if (r < 0.004f) 0f else stuck + dt; if (stuck > 0.6f && near > 0.03f) { near = 0f; stuck = -0.6f } }
         val x = gun[12]; val y0 = gun[13]; val z0 = gun[14]; hang(p, z, y, gun, f, l, u); magAt(); val k = if (dt <= 0f) 0f else min(1f, dt * 14f); val d0 = gun[12] - x; val d1 = gun[13] - y0; val d2 = gun[14] - z0; val n = min(1f, 0.08f / max(1e-4f, sqrt(d0 * d0 + d1 * d1 + d2 * d2))); off[0] += (d0 * n - off[0]) * k; off[1] += (d1 * n - off[1]) * k; off[2] += (d2 * n - off[2]) * k }
     /** where the second hand has its place on the gun as it lies now */
     fun fore(o: FloatArray) { if (long) for (i in 0..2) o[i] = gun[12 + i] + gun[i] * Guns.FORE_X + gun[8 + i] * (Guns.FORE_Z - 0.004f) else for (i in 0..2) o[i] = gun[12 + i] - gun[8 + i] * 0.040f + gun[i] * 0.022f + gun[4 + i] * 0.034f }
@@ -48,7 +51,7 @@ class GunHold {
          *  Found by trying: on all the bodies of the game, aiming up, level and down, both hands are where they should be to the millimetre and no wrist is asked for more than it has */
         val HOLDS = arrayOf(floatArrayOf(0f, -0.018f, 0f, 0.261f, 0.541f, -0.020f), floatArrayOf(0f, -0.084f, 0f, 0.718f, 0.612f, -0.015f), floatArrayOf(0f, 0.120f, 0f, 1.300f, -1.217f, 0.118f), floatArrayOf(-0.037f, 0.115f, 0f, -0.297f, -0.080f, 0.138f), floatArrayOf(-0.001f, 0.120f, 0.001f, -0.033f, -0.379f, 0.121f), floatArrayOf(-0.001f, 0.030f, 0.001f, -0.330f, -0.125f, 0.136f))
 
-        const val PALM_Z = 0.016f; const val PALM_X = 0.004f; const val RAKE_U = 0.96f; const val RAKE_F = 0.28f
+        const val PALM_Z = 0.016f; const val PALM_X = 0.004f; /** the front of the trigger, the gun's frame (the pistol's and the rifle's are within half a centimetre) */ const val TRIGGER_X = 0.039f; const val TRIGGER_Z = 0.016f; const val RAKE_U = 0.96f; const val RAKE_F = 0.28f
         fun hang(p: FloatArray, z: FloatArray, y: FloatArray, o: FloatArray, f: FloatArray = FloatArray(3), l: FloatArray = FloatArray(3), u: FloatArray = FloatArray(3)) {
             val nz = max(1e-5f, sqrt(z[0] * z[0] + z[1] * z[1] + z[2] * z[2])); val ax = z[0] / nz; val ay = z[1] / nz; val az = z[2] / nz; val d = y[0] * ax + y[1] * ay + y[2] * az; l[0] = y[0] - ax * d; l[1] = y[1] - ay * d; l[2] = y[2] - az * d; val nl = max(1e-5f, sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2])); for (i in 0..2) l[i] /= nl
             val qx = l[1] * az - l[2] * ay; val qy = l[2] * ax - l[0] * az; val qz = l[0] * ay - l[1] * ax

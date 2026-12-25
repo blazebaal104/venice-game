@@ -1,0 +1,36 @@
+// The arrest aboard (core/Arrest) seen without a phone, and measured: ArrestDump ASSETS OUTDIR HULL SECONDS_BETWEEN KIND(0 goes along, 1 the water, 2 a shove). Views: side, three quarters, the other side, the officer's eyes.
+// Prints what the eye would not forgive: joints that jump, hands inside the other's body.
+package tools
+
+import com.blazebaal.venice.core.*
+import java.awt.image.BufferedImage
+import java.io.*
+import kotlin.math.*
+import kotlin.math.hypot
+
+object ArrestDump { @JvmStatic fun main(a: Array<String>) {
+    for (m in listOf("jobs/people.bin", "jobs/walk.bin", "jobs/police/mocap.bin", "jobs/police/fight.bin")) File(a[0], m).takeIf { it.isFile }?.let { FileInputStream(it).use { s -> Mocap.load(s) } }
+    val out = File(a[1]).also { it.mkdirs(); it.listFiles()?.forEach { f -> f.delete() } }; val own = FileInputStream(File(a[0], "boats/police/launch_1.mesh")).use { FleetBake.readMesh(it) }; val his = FileInputStream(File(a[0], "boats/parts/hull_${a[2]}.mesh")).use { FleetBake.readMesh(it) }
+    val dk = Decks(his, STRIDE); val half = dk.box[3]; val off = 1.25f + half + 0.25f; val who = floatArrayOf(dk.box[0] - 0.8f, 0f); val zf = dk.height(who[0], who[1]).let { if (it.isNaN()) 0.4f else it }; var rail = 0.5f; for (i in 0 until his.size / STRIDE) if (abs(his[i * STRIDE] - who[0]) < 0.5f && abs(his[i * STRIDE + 1]) > half * 0.8f) rail = max(rail, his[i * STRIDE + 2])
+    val kind = a.getOrElse(4) { "0" }.toInt(); val ar = Arrest(a.getOrElse(5) { "7" }.toInt(), kind); val pl = Arrest.Place(who[0], zf, 1f, half, rail, 0f, 0) { x, y, z -> floatArrayOf(x + who[0] + 1.95f, y + off, z) }
+    val you = BoardDump.person(a[0], "mhp_bruce"); val him = BoardDump.person(a[0], a.getOrElse(6) { "mhp_ada" }); val dt = 1f / 60f; var t = 0f; var n = 0; val every = a[3].toFloat(); val from = (System.getenv("FROM") ?: "0").toFloat(); val to = (System.getenv("TO") ?: "99").toFloat(); var next = from; val q = FloatArray(3); val jw = HashMap<Int, FloatArray>(); val o3 = FloatArray(3); val bad = java.util.TreeMap<Float, String>(); var deep = 0f; var deepAt = ""; val say = StringBuilder(); var was: Arrest.Step? = null
+    val gun = GunHold(); val gm = listOf("pistol", "pistol_slide", "pistol_mag").map { FileInputStream(File(a[0], "jobs/gun/$it.mesh")).use { s -> FleetBake.readMesh(s) } }; var up = 0f; val z = FloatArray(3); val y = FloatArray(3); var gunOn = false
+    println("half beam $half rail $rail floor $zf, ${ar.length} s")
+    while (t < ar.length) {
+        ar.pose(t, pl, t); if (ar.step != was) { say.append(" ${ar.step}@%.1f".format(t)); was = ar.step }
+        gunOn = ar.gun && t > 0.1f; if (gunOn) { val b = you.body; val e = b.eye; val cs = cos(b.yaw); val sn = sin(b.yaw); val ex = floatArrayOf(b.x - e[1] * cs - e[0] * sn, b.y - e[1] * sn + e[0] * cs, b.z + e[2]); up += (ar.raise - up) * min(1f, dt * 6f); val dx = ar.man.x - ar.officer.x; val dy = ar.man.y - ar.officer.y; val low = if (ar.step >= Arrest.Step.KNEEL || ar.step == Arrest.Step.SWIM) 0.75f else 0f; gun.aim(ex, atan2(dy, dx), -atan2(low + (ar.officer.z - ar.man.z), max(0.6f, hypot(dx, dy))), up, 0f, -1f, 1f, Arm.PISTOL, true, false, dt); gun.into(ar.officer) }
+        him.body.update(ar.man, dt, 1f); ar.touch(him.body); you.body.update(ar.officer, dt, 1f); if (gunOn) { you.body.handTurn(1, z, y); gun.hang(you.body.hands[1], z, y, dt) }
+        for ((k, p) in listOf(you, him).withIndex()) for (j in 0 until p.body.rigJoints) { p.body.joint(j, q); val o = jw.getOrPut(k * 1000 + j) { q.copyOf() }; val v = sqrt((q[0] - o[0]).pow(2) + (q[1] - o[1]).pow(2) + (q[2] - o[2]).pow(2)) / dt; if (t > 0.1f && v > 5f) { val nm = "${if (k == 0) "officer" else "man"} ${p.body.rig.names[j]} ${ar.step}+%.2f".format(ar.s); bad[-v - j * 1e-5f - k * 1e-3f] = nm }; q.copyInto(o) }
+        // each hand and elbow against the other's trunk
+        for ((k, pr) in listOf(you to him, him to you).withIndex()) for (j in intArrayOf(pr.first.body.rig.hand[0], pr.first.body.rig.hand[1], pr.first.body.rig.fore[0], pr.first.body.rig.fore[1])) { pr.first.body.joint(j, q); val d = pr.second.body.inBody(q, 0.03f); if (d > deep) { deep = d; deepAt = "${if (k == 0) "officer" else "man"} ${pr.first.body.rig.names[j]} ${ar.step}+%.2f".format(ar.s) }; if (d > 0.03f) insides.merge("${if (k == 0) "officer" else "man"} ${pr.first.body.rig.names[j]} ${ar.step}", d, ::maxOf) }
+        if (t >= next && t in from..to) { next += every; val ps = listOf(BoardDump.skin(you), BoardDump.skin(him)); val shots = ArrayList<Shot>(); val mx = (ar.officer.x + ar.man.x) / 2; val my = (ar.officer.y + ar.man.y) / 2; val mz = (ar.officer.z + ar.man.z) / 2 + 0.95f; val e = you.body.eye; val cy = cos(you.body.yaw); val sy = sin(you.body.yaw); val ex = you.body.x - cy * e[1] - sy * e[0]; val ey = you.body.y - sy * e[1] + cy * e[0]; val ez = you.body.z + e[2]
+            for (v in 0..3) { val ra = if (v < 3) { val o = arrayOf(floatArrayOf(-2.9f, 0.4f, 0.6f), floatArrayOf(-1.9f, -2.3f, 1.1f), floatArrayOf(2.7f, 0.9f, 0.9f))[v]; Raster(floatArrayOf(mx + o[0], my + o[1], mz + o[2]), floatArrayOf(mx, my, mz), 0.80f) } else Raster(floatArrayOf(ex, ey, ez), floatArrayOf(ar.man.x + 0.01f, ar.man.y, ar.man.z + (if (ar.step in Arrest.Step.KNEEL..Arrest.Step.SEARCH) 0.7f else 1.2f)), 1.05f)
+                val p = FloatArray(9); for ((k, m) in listOf(own, his).withIndex()) for (f in 0 until m.size / STRIDE / 3) { val o = f * 3 * STRIDE; for (c in 0..2) { p[c * 3] = m[o + c * STRIDE] + (if (k == 0) who[0] + 1.95f else 0f); p[c * 3 + 1] = m[o + c * STRIDE + 1] + (if (k == 0) off else 0f); p[c * 3 + 2] = m[o + c * STRIDE + 2] }; ra.tri(p, if (k == 0) 0xD8DCE2 else 0xC8B090, null) }
+                if (gunOn) for (d in gm) for (f in 0 until d.size / STRIDE / 3) { val o = f * 3 * STRIDE; val g = gun.gun; for (c in 0..2) for (i in 0..2) p[c * 3 + i] = g[i] * d[o + c * STRIDE] + g[4 + i] * d[o + c * STRIDE + 1] + g[8 + i] * d[o + c * STRIDE + 2] + g[12 + i]; ra.tri(p, 0x38424E, null) }
+                val nn = FloatArray(9); for ((pi, ys) in ps.withIndex()) for ((k, pv) in ys) { if (v == 3 && pi == 0 && k.kind !in 7..10 && k.kind != 2) continue; for (f in 0 until k.idx.size / 3) { for (c in 0..2) for (i in 0..2) { p[c * 3 + i] = pv[k.idx[f * 3 + c] * 6 + i]; nn[c * 3 + i] = pv[k.idx[f * 3 + c] * 6 + 3 + i] }; ra.tri(p, if (pi == 1 && (colour(k.kind) and 255) > 120 && (colour(k.kind) shr 16) < 100) 0xB04A3A else colour(k.kind), nn) } }
+                shots.add(ra.shot()) }
+            val img = BufferedImage(W * 4, H, 1); for ((k, x) in shots.withIndex()) img.setRGB(k * W, 0, W, H, x.px, 0, W); img.createGraphics().apply { color = java.awt.Color.BLACK; font = font.deriveFont(28f); drawString("%.2f ${ar.step} %.2f".format(t, ar.s), 8, 30) }; javax.imageio.ImageIO.write(img, "jpg", File(out, "f%04d.jpg".format(n++))) }
+        t += dt }
+    println("steps$say"); val seen = HashSet<String>(); var c = 0; for ((v, s) in bad) { val key = s.substringBefore('+'); if (seen.add(key) && c++ < 26) println("  %.1f m/s $s".format(-v)) }; println("${bad.size} joint frames over 5 m/s; deepest inside the other %.0f mm: $deepAt".format(deep * 1000)); for ((k, v) in insides.entries.sortedByDescending { it.value }.take(14)) println("  inside %.0f mm $k".format(v * 1000)) }
+    private val insides = HashMap<String, Float>()
+}
