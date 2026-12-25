@@ -116,6 +116,7 @@ object PoliceCalls {
 
     /** the stop of a boat that was passing by. [hp], [length], [beam]: its own; [v] m/s now */
     fun ofTraffic(id: Int, c: Citizen, name: String, hp: Int, length: Float, beam: Float, pose: FloatArray, v: Float, overBy: Float): PoliceCall {
+        Citizens.seen(c, (pose.size - 6) / NpcBoats.RIDER_F)
         val m = BoatModels.Model("traffico", name, "", 0, "", "", length, beam, 250f + 85f * length * beam, max(4, c.realHp), 1, 170f, 35, 60, 62, 60, 60, 60, 60, 5)
         // what the hull and the real power give: an opened-up 40 runs like the 60 it is
         val top = (18f + 5.6f * sqrt(c.realHp.toFloat()) * (5.5f / length).pow(0.35f)).coerceIn(12f, 98f)
