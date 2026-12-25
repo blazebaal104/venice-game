@@ -2301,8 +2301,28 @@ class ChrData(val id: String) {
     }
 }
 
-/** A character on the GPU (GL thread). */
-class ChrModel(val data: ChrData) {
+/** People's pictures on the GPU, each once however many wear it (everybody aboard, ashore and in a station used to bring their own copies: some 10 MB a
+ *  person). GL thread. */
+object PeopleTex {
+    private class T(val id: Int) { var n = 1 }
+    private val all = HashMap<String, T>()
+    /** the picture [name], put there from [bmp] (which is used up) unless somebody has it already */
+    fun take(name: String, bmp: Bitmap): Int {
+        val key = "$name ${bmp.width}"; all[key]?.let { it.n++; bmp.recycle(); return it.id }
+        val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); glGenerateMipmap(GL_TEXTURE_2D)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        Aniso.apply(GL_TEXTURE_2D, 4f)
+        bmp.recycle(); all[key] = T(t[0]); return t[0]
+    }
+    fun drop(id: Int) { val e = all.entries.firstOrNull { it.value.id == id } ?: return; if (--e.value.n > 0) return; all.remove(e.key); glDeleteTextures(1, intArrayOf(id), 0) }
+    /** the context went, and all of them with it */
+    fun lost() = all.clear()
+}
+
+/** A character on the GPU (GL thread). [slowly]: a piece at a time, step() until it says true. */
+class ChrModel(val data: ChrData, slowly: Boolean = false) {
     class GpuPart(val p: ChrData.Part, val vao: Int, val vbo: Int, val ibo: Int) {
         /** fewer triangles over the same vertices, for somebody far away (core/BodyLod); 0 = none */
         var farIbo = 0; var farN = 0
@@ -2332,8 +2352,25 @@ class ChrModel(val data: ChrData) {
         m[1] = abs(rest("upperarm_l", 0, 0.16f)); m[2] = rest("pelvis", 2, m[0] * 0.53f); m[3] = rest("calf_l", 2, m[0] * 0.28f)
     }
 
+    private val pics = ArrayList(data.bitmaps.entries.map { it.key to it.value }); private var done = 0
+    /** everything of theirs is on the GPU */ var whole = false; private set
+
     init {
-        for (p in data.parts) {
+        val w = IntArray(1); glGenTextures(1, w, 0); whiteTex = w[0]
+        glBindTexture(GL_TEXTURE_2D, whiteTex)
+        val px = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).put(byteArrayOf(-1, -1, -1, -1))
+        px.position(0)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glBindTexture(GL_TEXTURE_2D, 0)
+        if (!slowly) while (!step()) { }
+    }
+    /** the next piece of them on the GPU, a part of the body or one picture: true when that was the last. (Somebody whole, a dozen parts and as many pictures with their
+     *  smaller copies, in one frame: the game stopped for a moment whenever people came near) */
+    fun step(): Boolean {
+        if (whole) return true
+        val i = done++
+        if (i < data.parts.size) { val p = data.parts[i]
             val a = IntArray(3); glGenVertexArrays(1, a, 0); glGenBuffers(2, a, 1)
             glBindVertexArray(a[0])
             glBindBuffer(GL_ARRAY_BUFFER, a[1]); p.verts.position(0); glBufferData(GL_ARRAY_BUFFER, p.nVerts * 32, p.verts, if (p.basePos != null) GL_DYNAMIC_DRAW else GL_STATIC_DRAW)
@@ -2344,25 +2381,12 @@ class ChrModel(val data: ChrData) {
             glEnableVertexAttribArray(4); glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, true, 32, 28)
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, a[2]); p.idx.position(0); glBufferData(GL_ELEMENT_ARRAY_BUFFER, p.idx.capacity(), p.idx, GL_STATIC_DRAW)
             glBindVertexArray(0)
-            parts.add(GpuPart(p, a[0], a[1], a[2]))
-        }
-        for ((name, bmp) in data.bitmaps) {
-            val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
-            bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); glGenerateMipmap(GL_TEXTURE_2D)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            Aniso.apply(GL_TEXTURE_2D, 4f)
-            textures[name] = t[0]; bmp.recycle()
-        }
-        data.bitmaps.clear()
-        val w = IntArray(1); glGenTextures(1, w, 0); whiteTex = w[0]
-        glBindTexture(GL_TEXTURE_2D, whiteTex)
-        val px = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).put(byteArrayOf(-1, -1, -1, -1))
-        px.position(0)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glBindTexture(GL_TEXTURE_2D, 0)
+            parts.add(GpuPart(p, a[0], a[1], a[2])); bytes += p.nVerts * 32L + p.idx.capacity()
+        } else if (i - data.parts.size < pics.size) { val (name, bmp) = pics[i - data.parts.size]; textures[name] = PeopleTex.take(name, bmp); glBindTexture(GL_TEXTURE_2D, 0) }
+        if (done < data.parts.size + pics.size) return false
+        whole = true; pics.clear(); data.bitmaps.clear(); com.blazebaal.venice.MemTrack.vboAdd(bytes); return true
     }
+    private var bytes = 0L
 
     fun tex(name: String) = textures[name] ?: whiteTex
 
@@ -2412,7 +2436,8 @@ class ChrModel(val data: ChrData) {
 
     fun release() {
         for (gp in parts) { glDeleteVertexArrays(1, intArrayOf(gp.vao), 0); glDeleteBuffers(3, intArrayOf(gp.vbo, gp.ibo, gp.farIbo), 0) }
-        if (textures.isNotEmpty()) glDeleteTextures(textures.size, textures.values.toIntArray(), 0)
+        for (id in textures.values) PeopleTex.drop(id)
+        if (whole) com.blazebaal.venice.MemTrack.vboAdd(-bytes)
         if (whiteTex != 0) glDeleteTextures(1, intArrayOf(whiteTex), 0)
         parts.clear(); textures.clear()
     }

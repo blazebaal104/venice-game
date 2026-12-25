@@ -48,6 +48,10 @@ object SelfTest {
     fun fault(m: String) { if (on) problem(m) else Log.e(TAG, m) }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
+    private val slowLoads = HashSet<String>()
+    /** a file read by the drawing thread while playing: on a slow phone that is a frame that sticks (a line each in the log) */
+    fun stall(asset: String) { if (on && GameState.booted && Thread.currentThread().name.startsWith("GLThread") && slowLoads.add(asset)) Log.i(TAG, "TOP STALL $stepName: $asset") }
+
     /** an OpenGL error so far? (while loading and in the menu, where the script isn't running yet) */
     fun gl(what: String, detail: String) {
         if (!on) return
@@ -288,6 +292,7 @@ object SelfTest {
         fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
             l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
                 if (resumes > r0) { if (Controls.screen == Screen.PAUSE) Controls.screen = Screen.NONE; back++ } else if (System.nanoTime() - from > 120_000_000_000L) { problem("never came back"); return@Step true }
+                if (back == 59 && how == "nuovo") { Runtime.getRuntime().gc(); Log.i(TAG, "HEAP $n") }
                 if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
                 back > 60 } }
         l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }

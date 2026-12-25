@@ -51,8 +51,8 @@ class LmModel(val asset: String) {
     @Volatile var data: Welded? = null
     var partial: Mesh? = null
     /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
-    class Welded(raw: FloatArray) {
-        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
+    class Welded(raw: FloatArray, /** look for equal corners in the whole of it, not only near by (a boat's lie far apart) */ whole: Boolean = false) {
+        private val w = if (whole) MeshIndex.weld(raw, raw.size / 12, 12)?.also { q -> val s = q.src!!; for (i in 0 until q.verts) if (s[i] != i) System.arraycopy(raw, s[i] * 12, raw, i * 12, 12) } else MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
         val verts = w?.verts ?: (raw.size / 12); val index = w?.index
         private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
         val buf = CityNormals.compact(plain, 12, ten = true)!!
@@ -353,7 +353,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
         used = true; ready = false; bootStep = 0; routesThread = null
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost()           // (its buffers went with the context)
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
@@ -552,7 +552,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return loadAtlasBitmap(asset)
     }
 
-    private fun loadAtlasBitmap(asset: String): Int = try {
+    private fun loadAtlasBitmap(asset: String): Int = try { SelfTest.stall(asset)
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
