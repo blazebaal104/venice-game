@@ -401,10 +401,24 @@ object SelfTest {
                 val v = when (n) { 0 -> floatArrayOf(s.x + 1.9f, s.y + 1.7f, s.floor + 1.9f, s.x, s.y, s.floor + 0.95f); 1 -> floatArrayOf(s.x - 1.3f, s.y - 1.5f, s.floor + 2.1f, s.x + 0.4f, s.y, s.floor + 0.8f); 2 -> floatArrayOf(0.5f, far + 0.8f, 2.6f, 0f, 0f, 0.5f); else -> floatArrayOf(st - 2.4f, 1.8f, 1.5f, st, 0f, 0.2f) }
                 val c = kotlin.math.cos(p[2]); val o = kotlin.math.sin(p[2]); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p[0] + c * v[0] - o * v[1], p[1] + o * v[0] + c * v[1], v[2], p[0] + c * v[3] - o * v[4], p[1] + o * v[3] + c * v[4], v[5]) } }
             if (n < 4 && t > from + n * 2f && frames > 12) { shot("equipaggi-$k-$n"); n++ }; if (n == 4 && t > from + 8f) { extra = emptyList(); com.blazebaal.venice.core.FuelBoats.view = null; true } else false }
+        return l
+    }
+    /** the power tilt of your own motor, and between two players */
+    private fun motor(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0
+        l += Step("motore-inizio", 60f, { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0 }) { t > 6f }
         // your own motor: trimmed out, tilted while the engine runs, back in the water
         for ((g, q) in listOf(100 to 0, 100 to 45, 100 to 100, 30 to 0).withIndex()) l += Step("motore-$g", 60f, { n = 0; if (g == 0) { val w = at(45.42780, 12.33000); go(w[0], w[1], 0f) }; Controls.engineOn = true; Controls.trimPct = q.first; Controls.tiltPct = q.second }) {
             helm(if (g == 2) 0.6f else 0f, 0.55f); if (n == 0 && t > 7f) { shot("motore-$g"); Log.i(TAG, "PROP trim ${q.first} tilt ${q.second}: cover ${boat.propCover} air ${boat.ventilation} speed ${boat.surge} turn ${boat.yawRate}"); n = 1 }; if (n == 1) { boat.let { b -> val c = kotlin.math.cos(b.heading); val o = kotlin.math.sin(b.heading); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(b.x - c * 5.2f - o * 2.2f, b.y - o * 5.2f + c * 2.2f, 1.7f, b.x - c * 2.6f, b.y - o * 2.6f, 0.2f) }; if (t > 9f) { shot("motore-$g-vicino"); n = 2 } }
             if (n == 2 && t > 9.6f) { com.blazebaal.venice.core.FuelBoats.view = null; helm(0f, 0f); true } else false }
+        // and between two players: each sees the other's motor lifted, on the real server
+        var bot: Bot? = null; val got = ArrayList<Pair<Int, FloatArray>>()
+        l += Step("motore-due", 90f, { n = 0; com.blazebaal.venice.core.net.Online.room = "p-t"; Settings.online = true; bot = Bot("Alvise", "p-t"); Controls.engineOn = true; Controls.trimPct = 100; Controls.tiltPct = 100; helm(0f, 0f) }) {
+            val b = bot!!; b.frame(); val c = kotlin.math.cos(boat.heading); val o = kotlin.math.sin(boat.heading); b.net.state(boat.x + c * 1.5f - o * 5f, boat.y + o * 1.5f + c * 5f, 0f, boat.heading, 0f, 0f, 0f, if (t < 45f) 1.9f else 0.3f, 0f, 0)
+            got.clear(); b.net.players.sample(b.net.serverNow() - 150.0, got); val me = got.firstOrNull()?.second
+            com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(boat.x - c * 6.5f - o * 3f, boat.y - o * 6.5f + c * 3f, 2.6f, boat.x - o * 2.4f, boat.y - o * 0.4f + c * 2.4f, 0.4f)
+            if (n == 0 && t > 25f && me != null && me[7] > 1.8f) { shot("motore-due-su"); Log.i(TAG, "PROP the other sees my motor at ${me[7]}"); n = 1 }; if (n == 1 && t > 60f) { shot("motore-due-giu"); n = 2 }; if (t > 85f) problem("the other never saw my motor: ${me?.toList()} ${b.net.status}")
+            if (n == 2 && t > 62f || t > 86f) { com.blazebaal.venice.core.FuelBoats.view = null; Settings.online = false; b.stop(); Controls.tiltPct = 0; Controls.trimPct = 30; true } else false }
         return l
     }
     /** the pistol at the wheel through your own eyes and from outside: ahead, at the sights, to both sides, reloading */
@@ -447,6 +461,7 @@ object SelfTest {
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
         if (only == "equipaggi") return aboard()
+        if (only == "motore") return motor()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
