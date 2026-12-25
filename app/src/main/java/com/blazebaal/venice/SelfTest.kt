@@ -52,6 +52,7 @@ object SelfTest {
     /** one step: `run` is called every frame and returns true when done; `limit` in simulated seconds */
     private class Step(val name: String, val limit: Float, val enter: () -> Unit = {}, val run: () -> Boolean)
     /** the boats tied up, for their pictures */ @Volatile var boats: com.blazebaal.venice.render.MooredBoats? = null
+    /** boats put among the traffic for their pictures: number, pose (core/NpcBoats) */ @Volatile var extra: List<Pair<Int, FloatArray>> = emptyList()
     /** the city's boats, for their own test */ @Volatile var traffic: com.blazebaal.venice.core.NpcRunner? = null
     private lateinit var boat: Boat; private lateinit var world: WorldMap
     private var steps: List<Step> = emptyList()
@@ -377,13 +378,65 @@ object SelfTest {
     /** the police boats (core/PoliceFleet): each kind close by, some at their berths, and one on its round */
     private fun volanti(): List<Step> {
         val l = ArrayList<Step>(); var n = 0; var k0 = 0f; val F = com.blazebaal.venice.core.PoliceFleet; val kinds = listOf("polizia_locale", "polizia", "carabinieri", "guardia_finanza", "polizia_rib", "polizia_tender", "polizia_moto", "polizia_squalo", "guardia_pattugliatore"); fun set() { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0; n = 0 }
-        for ((g, k) in kinds.withIndex()) l += Step("volanti-$g", 60f, { set(); val (bx, by) = at(45.42780, 12.33000); go(bx, by, 0f); boats?.let { mb -> val v = mb.catalog.byModel(k)!!; val rn = java.util.Random(3); val crew = F.crew(v, List(3) { com.blazebaal.venice.core.NpcCatalog.pick(11, rn) }) ?: emptyList()
+        for ((g, k) in kinds.withIndex()) l += Step("volanti-$g", 60f, { set(); val (bx, by) = at(45.42780, 12.33000); go(bx, by, 0f); boats?.let { mb -> val v = mb.catalog.byModel(k)!!; val rn = java.util.Random(3); val crew = F.crew(v, List(3) { com.blazebaal.venice.core.NpcCatalog.pick(11, rn) }, rn) ?: emptyList()
             mb.parade = listOf(floatArrayOf(bx + 4f + v.len * 0.45f, by + 1.6f + v.len * 0.22f, 0.45f, v.id.toFloat(), 0f, crew.size.toFloat()) + crew.flatMap { listOf(if (it.stand) 1f else 0f, it.x, it.y, it.z, it.yaw, it.type.shirt.toFloat(), it.type.trousers.toFloat(), it.type.skin.toFloat(), it.type.hair.toFloat()) }.toFloatArray()) } }) {
             if (n < 1 && t > (if (g == 0) 14f else 7f)) { shot("volanti-$k"); n++ }; if (n == 1 && t > (if (g == 0) 15f else 8f)) { boats?.parade = emptyList(); n = 2 }; n == 2 }
         for ((i, b) in F.berths.withIndex()) if (i in listOf(0, 6, 8, 11)) l += Step("volanti-molo-$i", 60f, { set(); val L = (boats?.catalog?.byModel(b.model)?.len ?: 10f); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h); val o = 6f + L * 0.35f
             val sd = if (water(b.x - s * o, b.y + c * o).let { hypot(it[0] - b.x + s * o, it[1] - b.y - c * o) } < water(b.x + s * o, b.y - c * o).let { hypot(it[0] - b.x - s * o, it[1] - b.y + c * o) }) 1f else -1f; go(b.x - s * o * sd - c * L, b.y + c * o * sd - s * L, b.h) }) { if (n < 1 && t > 12f) { shot("volanti-molo-$i"); n++ }; n == 1 && t > 13f }
         l += Step("volanti-giro", 90f, { set() }) { val q = traffic?.patrol(); if (n == 0 && t > 0.5f) { if (q == null) { if (t > 60f) n = 9 } else { go(q[0] + kotlin.math.cos(q[2]) * (q[3] * 7f + 2f) - kotlin.math.sin(q[2]) * 7f, q[1] + kotlin.math.sin(q[2]) * (q[3] * 7f + 2f) + kotlin.math.cos(q[2]) * 6.5f, q[2]); n = 1; k0 = t } }
             if (n in 1..3 && t > k0 + 6f + n * 1.6f) { shot("volanti-giro-$n"); n++ }; n >= 4 }
+        return l
+    }
+    /** everybody at their places on the boats of the traffic: under way, the helm hard over one way and the other, on small waves and on big ones */
+    private fun aboard(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0; val L = com.blazebaal.venice.core.BoatLayout; val N = com.blazebaal.venice.core.NpcBoats; val C = com.blazebaal.venice.core.NpcCatalog; var bx = 0f; var by = 0f; val mine = ArrayList<FloatArray>()
+        val kinds = listOf("barchino", "mototopo", "taxi", "topa", "sandolo", "open_70", "polizia", "mascareta", "gondola", "bragozzo", "carabinieri", "rib_80", "lancia", "sciopon", "vigili_fuoco", "polizia_rib")
+        for ((g, k) in kinds.withIndex()) l += Step("equipaggi-$k", 90f, { n = 0; Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0; val q = at(45.42780, 12.33000); bx = q[0]; by = q[1]; go(bx, by, 0f); mine.clear()
+            boats?.let { mb -> val v = mb.catalog.variants.firstOrNull { v -> v.model == k && !v.covered && L.of(k)?.let { N.steers(v, it) } == true }; val b = L.of(k); if (v == null || b == null) { problem("no $k to steer"); return@let }; val r = java.util.Random(g + 3L); val who = N.places(v, b, List(4) { C.pick(11, r) }, min(b.max, 6), r)
+                mine.add(floatArrayOf(bx + 3.5f + v.len * 0.45f, by + 1.2f + v.len * 0.24f, 0.45f, v.id.toFloat(), 0f, who.size.toFloat()) + who.flatMap { listOf(if (it.stand) 1f else 0f, it.x, it.y, it.z, it.yaw, it.type.shirt.toFloat(), it.type.trousers.toFloat(), it.type.skin.toFloat(), it.type.hair.toFloat()) }.toFloatArray()); extra = listOf(700000 + g * 24 to mine[0]) } }) {
+            mine.firstOrNull()?.let { p -> val a = t * 0.9f; p[2] = 0.45f + 0.35f * kotlin.math.sin(a); p[4] = 3.2f }
+            // from close by: the driver from ahead, from behind the shoulder, then everybody, and the stern with its motor
+            val from = if (g == 0) 18f else 9f; val q = L.of(k); val hv = boats?.catalog?.variants?.getOrNull(mine.firstOrNull()?.get(3)?.toInt() ?: -1); val f = if (q != null && hv != null) com.blazebaal.venice.core.AboardFolk(hv, q) else null
+            mine.firstOrNull()?.let { p -> f?.spot(0)?.let { s -> val far = max(3.2f, (hv?.len ?: 6f) * 0.62f); val st = -(hv?.len ?: 6f) / 2f
+                val v = when (n) { 0 -> floatArrayOf(s.x + 1.9f, s.y + 1.7f, s.floor + 1.9f, s.x, s.y, s.floor + 0.95f); 1 -> floatArrayOf(s.x - 1.3f, s.y - 1.5f, s.floor + 2.1f, s.x + 0.4f, s.y, s.floor + 0.8f); 2 -> floatArrayOf(0.5f, far + 0.8f, 2.6f, 0f, 0f, 0.5f); else -> floatArrayOf(st - 2.4f, 1.8f, 1.5f, st, 0f, 0.2f) }
+                val c = kotlin.math.cos(p[2]); val o = kotlin.math.sin(p[2]); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p[0] + c * v[0] - o * v[1], p[1] + o * v[0] + c * v[1], v[2], p[0] + c * v[3] - o * v[4], p[1] + o * v[3] + c * v[4], v[5]) } }
+            if (n < 4 && t > from + n * 2f && frames > 12) { shot("equipaggi-$k-$n"); n++ }; if (n == 4 && t > from + 8f) { extra = emptyList(); com.blazebaal.venice.core.FuelBoats.view = null; true } else false }
+        return l
+    }
+    /** a boat of the traffic stopped, checked and let go: the same boat with the same people the whole time, never away from the picture, never a jump */
+    private fun letGo(): List<Step> {
+        val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f; var id = -1; val was = FloatArray(3); var had = false; var out = 0; var most = 0f; var lastT = 0f; var looks: String? = null
+        // where it is drawn this frame, whoever has it
+        fun follow() { val mb = boats ?: return; if (id < 0) return; val ids = mb.trafficIds; var i = ids.indexOf(id); if (i < 0 && mb.sameAs == id) i = ids.indexOf(990001); if (i < 0 || i >= mb.traffic.size) { if (had) { out++; Log.i(TAG, "LETGO not there, phase ${PR.run?.phase}") }; return }
+            val p = mb.traffic[i]; if (had) { val j = hypot(p[0] - was[0], p[1] - was[1]) - (abs(p[4]) + 1f) * min(t - lastT, 0.5f); if (j > most) { most = j; if (j > 0.4f) Log.i(TAG, "LETGO jump of $j m, phase ${PR.run?.phase}") } }; was[0] = p[0]; was[1] = p[1]; had = true; lastT = t }
+        l += Step("rilascio-turno", 120f, { Controls.menuContext = false; Controls.screen = Screen.NONE; Settings.tutorial = false; Settings.showFps = true; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { t > 10f && PR.radio != null && cast() }
+        for (round in 0..1) {
+            l += Step("rilascio-cerca-$round", 240f, { id = -1; had = false; helm(0f, 0f); val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
+                if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
+                val r = PR.run; if (r != null) { id = r.call.npc; follow() }; r?.phase == PH.STOPPED || r?.phase == PH.FLEE || r?.phase == PH.LOST }
+            l += Step("rilascio-accosta-$round", 90f, { at0 = 0f }) { follow(); val r = PR.run; if (r == null) true else { if (r.phase == PH.STOPPED && t - at0 > 2f) { at0 = t; val b = r.boat; val w = water(b.x - sin(b.heading) * 4.5f, b.y + cos(b.heading) * 4.5f); go(w[0], w[1], b.heading) }; if (PR.canBoard && t - at0 > 0.8f) PR.tapBoard = true; r.phase == PH.CHECK && r.check != null } }
+            l += Step("rilascio-via-$round", 150f, { n = 0; at0 = 0f; lastT = 0f }) { follow(); val r = PR.run; if (r?.phase == PH.CHECK && t > 5f) { r.check?.ask?.let { r.check?.answer(0) }; PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.RELEASE }
+                if (t - at0 > 1.4f && n < 20 && t > 4f) { at0 = t; n++; shot("rilascio-$round-$n") }; val done = r == null && t > 25f && n >= 14; if (done || t > 145f) { if (id >= 0) { Log.i(TAG, "LETGO round $round boat $id: $out frames without it, the biggest jump $most m"); if (out > 0) problem("the boat let go wasn't there for $out frames"); if (most > 1.5f) problem("it jumped $most m") } else problem("nobody was stopped") }; done || t > 146f }
+        }
+        l += Step("rilascio-fine", 30f, { GameState.jobRequest = "-" }) { t > 6f }
+        return l
+    }
+    /** the power tilt of your own motor, and between two players */
+    private fun motor(): List<Step> {
+        val l = ArrayList<Step>(); var n = 0
+        l += Step("motore-inizio", 60f, { Controls.menuContext = false; Controls.screen = Screen.NONE; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Settings.showFps = true; Settings.tutorial = false; Controls.cameraMode = 0 }) { t > 6f }
+        // your own motor: trimmed out, tilted while the engine runs, back in the water
+        for ((g, q) in listOf(100 to 0, 100 to 45, 100 to 100, 30 to 0).withIndex()) l += Step("motore-$g", 60f, { n = 0; if (g == 0) { val w = at(45.42780, 12.33000); go(w[0], w[1], 0f) }; Controls.engineOn = true; Controls.trimPct = q.first; Controls.tiltPct = q.second }) {
+            helm(if (g == 2) 0.6f else 0f, 0.55f); if (n == 0 && t > 7f) { shot("motore-$g"); Log.i(TAG, "PROP trim ${q.first} tilt ${q.second}: cover ${boat.propCover} air ${boat.ventilation} speed ${boat.surge} turn ${boat.yawRate}"); n = 1 }; if (n == 1) { boat.let { b -> val c = kotlin.math.cos(b.heading); val o = kotlin.math.sin(b.heading); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(b.x - c * 5.2f - o * 2.2f, b.y - o * 5.2f + c * 2.2f, 1.7f, b.x - c * 2.6f, b.y - o * 2.6f, 0.2f) }; if (t > 9f) { shot("motore-$g-vicino"); n = 2 } }
+            if (n == 2 && t > 9.6f) { com.blazebaal.venice.core.FuelBoats.view = null; helm(0f, 0f); true } else false }
+        // and between two players: each sees the other's motor lifted, on the real server
+        var bot: Bot? = null; val got = ArrayList<Pair<Int, FloatArray>>()
+        l += Step("motore-due", 90f, { n = 0; com.blazebaal.venice.core.net.Online.room = "p-t"; Settings.online = true; bot = Bot("Alvise", "p-t"); Controls.engineOn = true; Controls.trimPct = 100; Controls.tiltPct = 100; helm(0f, 0f) }) {
+            val b = bot!!; b.post.pump(); val c = kotlin.math.cos(boat.heading); val o = kotlin.math.sin(boat.heading); b.net.state(boat.x + c * 1.5f - o * 5f, boat.y + o * 1.5f + c * 5f, 0f, boat.heading, 0f, 0f, 0f, if (t < 45f) 1.9f else 0.3f, 0f, 0)
+            got.clear(); b.net.players.sample(b.net.serverNow() - 150.0, got); val me = got.firstOrNull()?.second
+            com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(boat.x - c * 6.5f - o * 3f, boat.y - o * 6.5f + c * 3f, 2.6f, boat.x - o * 2.4f, boat.y - o * 0.4f + c * 2.4f, 0.4f)
+            if (n == 0 && t > 25f && me != null && me[7] > 1.8f) { shot("motore-due-su"); Log.i(TAG, "PROP the other sees my motor at ${me[7]}"); n = 1 }; if (n == 1 && t > 60f) { shot("motore-due-giu"); n = 2 }; if (t > 85f) problem("the other never saw my motor: ${me?.toList()} ${b.net.status}")
+            if (n == 2 && t > 62f || t > 86f) { com.blazebaal.venice.core.FuelBoats.view = null; Settings.online = false; b.stop(); Controls.tiltPct = 0; Controls.trimPct = 30; true } else false }
         return l
     }
     /** the pistol at the wheel through your own eyes and from outside: ahead, at the sights, to both sides, reloading */
@@ -425,6 +478,9 @@ object SelfTest {
         if (only == "insieme") return together()
         if (only == "traffico") return traffic()
         if (only == "volanti") return volanti()
+        if (only == "equipaggi") return aboard()
+        if (only == "motore") return motor()
+        if (only == "rilascio") return letGo()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()

@@ -17,13 +17,13 @@ class NpcLook(val id: Int, val variant: BoatCatalog.Variant, /** what is drawn (
         private var usable: Map<String, List<BoatCatalog.Variant>> = emptyMap(); private var of: BoatCatalog? = null
         /** one boat in thirty or so belongs to the forces of order */
         fun make(cat: BoatCatalog, id: Int): NpcLook {
-            val list = synchronized(this) { if (of !== cat) { of = cat; usable = cat.variants.filter { !it.covered && it.base in NpcBoats.SPEED && !PoliceFleet.isPolice(it.model) }.groupBy { it.base } }; usable }
+            val list = synchronized(this) { if (of !== cat) { of = cat; usable = cat.variants.filter { !it.covered && it.base in NpcBoats.SPEED && !PoliceFleet.isPolice(it.model) && (BoatLayout.of(it.model)?.let { l -> NpcBoats.steers(it, l) } ?: true) }.groupBy { it.base } }; usable }
             val r = Random(id * 7919L + 17L); r.nextInt(); val hour = id % 24; var type = NpcCatalog.pick(hour, r); var k = 0
             while (k++ < 60 && NpcCatalog.boatsFor(type.role).none { it.first in list }) type = NpcCatalog.pick((6 + k) % 24, r)
             val made = NpcCatalog.boatsFor(type.role).filter { it.first in list }; var x = r.nextFloat() * made.sumOf { (it.second * (NpcBoats.MIX[it.first] ?: .03f)).toDouble() }.toFloat(); var base = made.lastOrNull()?.first ?: "barchino"
             for ((b, w) in made) { x -= w * (NpcBoats.MIX[b] ?: .03f); if (x < 0f) { base = b; break } }
             val v = PoliceFleet.sails(cat, id) ?: list[base]!!.let { it[r.nextInt(it.size)] }
-            val aboard = PoliceFleet.crew(v, listOf(type, NpcCatalog.pick(hour, r))) ?: NpcBoats.seat(v, type, r); val p = FloatArray(6 + aboard.size * NpcBoats.RIDER_F); p[3] = v.id.toFloat(); p[5] = aboard.size.toFloat()
+            val aboard = PoliceFleet.crew(v, listOf(type, NpcCatalog.pick(hour, r)), r) ?: NpcBoats.seat(v, type, r); val p = FloatArray(6 + aboard.size * NpcBoats.RIDER_F); p[3] = v.id.toFloat(); p[5] = aboard.size.toFloat()
             for ((i, q) in aboard.withIndex()) { val b = 6 + i * NpcBoats.RIDER_F; p[b] = if (q.stand) 1f else 0f; p[b + 1] = q.x; p[b + 2] = q.y; p[b + 3] = q.z; p[b + 4] = q.yaw; p[b + 5] = q.type.shirt.toFloat(); p[b + 6] = q.type.trousers.toFloat(); p[b + 7] = q.type.skin.toFloat(); p[b + 8] = q.type.hair.toFloat() }
             return NpcLook(id, v, p, r.nextFloat().let { if (it < .25f) 0 else if (it < .75f) 1 else 2 }, .85f + .25f * r.nextFloat(), r.nextFloat() < .7f, v.propulsion == "row" && v.hp <= 0f && v.base != "gondola")
         }

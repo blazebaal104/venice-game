@@ -1,3 +1,18 @@
+# Persone sulle barche, fuoribordo veri (25 dicembre, dalle 00:22), Claude B
+
+Branch `jobs/boat-people`. Accordo con chi fa le barche (CLAUDE A): `assets/boats/layout.txt`, una riga per modello; lui porta scafi, `wheel_`, `lever_`, `tiller_`, `prop_` come pezzi separati.
+
+- **Posti** (core/BoatLayout, assets/boats/layout.txt): 77 modelli. Scritti da baker/LayoutMake provando corpi veri, corretti a mano dove serviva. Capienza, posto di guida, volante o barra o remo, leva, clacson, perno del motore.
+- **Chi e' a bordo** (core/AboardFolk, render/NearFolk): da 1 alla capienza, uno per posto, sempre qualcuno alla guida. Chi guida gira il volante, lavora sulla leva, tiene la barra o rema; si inclina con le onde. Tutto e' nel sistema della barca.
+- **Come va la barca** (core/BoatRide): timone, gas, inclinazione in curva e nei colpi, ricavati dalla rotta: uguali su ogni telefono senza mandare altro.
+- **Parti che si muovono** (render/BoatMovers, core/BoatCut): volante, motore, elica, barra, remo, tagliati dai modelli di oggi.
+- **Dopo un controllo**: la barca restava senza padrone per qualche fotogramma (il traffico la riprendeva un passo dopo) e i taxi cambiavano legno e lunghezza. Adesso resta la stessa e riparte da dov'e'.
+- **Fuoribordo** (core/Outboard, core/Boat): il trim oltre il 100 continua nel tilt; profondita' vera dell'elica; aria, giri che salgono, spinta e timone che spariscono, ritorno graduale; avviso con bip; suono dei pistoni.
+- **Prove**: "layout:" (ogni barca, posto, corpo) e "propeller:" (assetto, onde, carico, tilt).
+
+## Da fare
+- Filmati da vicino, due telefoni, confronto delle prestazioni, rilascio.
+
 # Turno di notte, Claude B: stazioni, sala operativa, eventi
 
 Branch: `jobs/night-stations` (il cammino sulle registrazioni aspetta su `jobs/walk-legs`). Se il lavoro si interrompe, si riparte da qui.

@@ -12,6 +12,8 @@ import kotlin.math.*
 
 class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     val catalog: BoatCatalog = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { BoatCatalog(emptyList()) }
+    init { if (BoatLayout.models.isEmpty()) try { BoatLayout.load(ctx.assets.open("boats/layout.txt").bufferedReader().readLines()) } catch (e: Exception) { android.util.Log.e("Venice", "boat layout", e) } }
+    /** wheels, motors, tillers, oars: what moves */ private val movers = BoatMovers { n -> try { FleetBake.readMesh(ctx.assets.open("boats/parts/$n.mesh")) } catch (e: Exception) { null } }
     private val partData = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
     // ---- hulls and kits are read, merged and welded on this worker (30-100 ms each on a phone: they stopped the game
     // whenever a new kind of boat came near); the render thread uploads one a frame. Until then the boat shows its light
@@ -69,7 +71,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val dx = wx - b[0]; val dy = wy - b[1]
         val lx = (c * dx + sn * dy).coerceIn(-v.len * 0.48f, v.len * 0.48f)
         val ly = (-sn * dx + c * dy).let { if (it >= 0f) v.beam * 0.5f else -v.beam * 0.5f }
-        val dmg = damage.getOrPut(keyOf(b, bestId)) { Damage() }
+        if (bestId >= 0) rides[same(bestId)]?.also { if (speed > 1.5f) it.struck = true }?.knock(if (ly >= 0f) 1f else -1f, speed, lx / (v.len * 0.5f))
+        val dmg = damage.getOrPut(keyOf(b, same(bestId))) { Damage() }
         val k = if (dmg.n < 6) dmg.n++ else { System.arraycopy(dmg.m, 8, dmg.m, 0, 5 * 8); 5 }
         val depth = if (speed > 5f) min(0.14f, 0.03f + speed * 0.008f) else 0.012f
         val o = k * 8
@@ -111,15 +114,15 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         return Mesh(d).also { movingKits[v.id] = it }
     }
     private fun movingData(v: BoatCatalog.Variant): FloatArray {
-        val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
-            .map { if (it.name.startsWith("ob_") || it.name.startsWith("prop_ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
-        return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
+        // what moves is drawn on its own (BoatMovers): motors, propellers, wheel, throttle, tiller and its rudder
+        val own = BoatLayout.of(v.model) != null; val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") && !it.name.startsWith("ob_") && !(own && BoatMovers.moves(it.name, v.model)) }
     }
     // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
     // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
     private var mine: BoatCatalog.Variant? = null
     /** the model matrix of the taxi as last drawn (boat frame -> world) */
     var taxiPhysics: Boat? = null
+    /** how far your wheel is turned, and the other player's being drawn (rad) */ var playerWheel = 0f; var otherWheel = 0f
     val playerModel = FloatArray(16)
     private val playerPose = FloatArray(6)
     /** what the player is driving: the taxi, or a job's boat by its catalogue model (drawn in its own paint) */
@@ -235,6 +238,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         movingKit(v)?.draw()
+        BoatLayout.of(v.model)?.wheel?.let { w -> if (v.parts.none { it.name == "console" }) movers.wheel(p, model, v.model, w, if (mine) playerWheel else otherWheel) }
         if (playerFenders && !job) fenders()?.draw()
         p.f("uPaintOn", 0f); grain(p, false)
     }
@@ -284,12 +288,17 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (name in missing) return null            // a part that isn't there is looked up once, not every frame
         // whole meshes (hulls, lids, people) go straight to the GPU: no copy of them kept on the heap (the taxi's hull
         // alone is ~6 MB of floats); only the small parts merged into the kits stay cached (dataOnce)
-        val m = (partData[name] ?: readPart(name))?.let { Mesh(it) }
+        val m = ((if (name.startsWith("hull_")) partData.remove(name) else partData[name]) ?: readPart(name))?.let { Mesh(it) }
         if (m == null) missing.add(name) else map[name] = m
         return m
     }
     private fun readPart(name: String): FloatArray? =
-        try { FleetBake.readMesh(ctx.assets.open("boats/parts/$name.mesh")) } catch (e: Exception) { null }
+        try { movers.strip(name, FleetBake.readMesh(ctx.assets.open("boats/parts/$name.mesh"))) } catch (e: Exception) { null }
+    /** a part in one piece again: what doesn't move on a boat tied up */
+    private fun wholePart(name: String): FloatArray? { val d = data(name) ?: return null; return movers.off(name)?.let { d + it } ?: d }
+    /** everything of a moored boat besides its hull, its wheel too (which was cut out of the hull) */
+    private fun mooredData(v: BoatCatalog.Variant): FloatArray { val k = BoatCatalog.mergeParts(v, { wholePart(it) }) + (if (v.parts.any { it.name == "console" }) FloatArray(0) else movers.stools(v.model)); if (BoatLayout.of(v.model)?.wheel == null || v.parts.any { it.name == "console" || it.name.startsWith("wheel_") }) return k
+        val h = "hull_${v.model}"; if (movers.off("wheel_${v.model}") == null && partData[h] == null && h !in missing) readPart(h)?.let { partData[h] = it }; return movers.off("wheel_${v.model}")?.let { k + it } ?: k }
     private fun dataOnce(name: String): FloatArray? {
         partData[name]?.let { return it }
         if (name in missing) return null
@@ -301,7 +310,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun meshSoon(map: HashMap<String, Mesh?>, name: String): Mesh? {
         map[name]?.let { return it }
         if (name in missing) return null
-        ask(name, { partData[name] ?: readPart(name) }) { m -> if (m == null) missing.add(name) else if (map[name] == null) map[name] = m else m.release() }
+        ask(name, { (if (name.startsWith("hull_")) partData.remove(name) else partData[name]) ?: readPart(name) }) { m -> if (m == null) missing.add(name) else if (map[name] == null) map[name] = m else m.release() }
         return null
     }
     /** the shared meshes of a variant's hull (the names built once, not per boat per frame) */
@@ -329,7 +338,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val map = if (under) movingKits else kits; val none = if (under) noMovingKit else noKit
         if (map.containsKey(v.id) || v.id in none) return true
         val waiting = if (under) askedMoving else askedKit
-        if (waiting.add(v.id)) ask(if (under) "moving ${v.id}" else "kit ${v.id}", { if (under) movingData(v) else BoatCatalog.mergeParts(v, { data(it) }) }) { m ->
+        if (waiting.add(v.id)) ask(if (under) "moving ${v.id}" else "kit ${v.id}", { if (under) movingData(v) else mooredData(v) }) { m ->
             waiting.remove(v.id)
             if (m == null) none.add(v.id) else map.put(v.id, m)?.release()
         }
@@ -419,10 +428,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
             val whole = !reflection && d < lodDist + band * 2.5f && kitReady(v, under) and (hullFor(v.model).full != null)
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
-            pose(b, v, time, waveAmp)
+            val tid = if (under) same(trafficIdsNow.getOrElse(bi - near.size) { -1 }) else -1; val ride = if (under) rides[tid] else null
+            pose(b, v, time, waveAmp, ride)
             val isTaxi = v.model == "taxi"
             // which taxi this is: a boat under way by its traffic id, a moored one by where it is tied up
-            val tseed = if (!isTaxi) 0 else if (under) trafficIdsNow.getOrElse(bi - near.size) { bi } * 131 + v.id else (b[0] * 0.5f).toInt() * 73856093 xor (b[1] * 0.5f).toInt() * 19349663
+            val tseed = if (!isTaxi) 0 else if (under) (if (tid >= 0) tid else bi) * 131 + v.id else (b[0] * 0.5f).toInt() * 73856093 xor (b[1] * 0.5f).toInt() * 19349663
             if (isTaxi) {
                 // no two taxis alike: each one a little longer or shorter (the model's length axis stretched)
                 val st = taxiStretch(tseed)
@@ -430,7 +440,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (lastPaint !== v.paint) { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(loc, 6, paint, 0); lastPaint = v.paint }
             p.mat4("uModel", model); grain(p, true)
-            if (!reflection) dentUniforms(p, b, if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1)
+            if (!reflection) dentUniforms(p, b, tid)
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
             val f = if (!whole) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
             if (f > 0f) {
@@ -445,6 +455,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                         if (glassN == glassModels.size) { glassModels.add(FloatArray(16)); glassOf.add(g) }
                         System.arraycopy(model, 0, glassModels[glassN], 0, 16); glassOf[glassN] = g; glassN++
                     }
+                    if (under) { movers.draw(p, model, v, ride, d, partOf, aboard?.invoke(tid)); p.mat4("uModel", model) }
                 }
             }
             if (f < 1f) {
@@ -463,15 +474,16 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             // dissolving in at their own distance instead of appearing on deck whole
             val folk = if (reflection) 180f else 180f * min(zoom, 2.4f)
             val fid = if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1
-            if (under && b.size > 6 && d < folk && fid !in bodied) {
+            val real = if (fid >= 0) bodied[fid] ?: 0 else 0
+            if (under && b.size > 6 && d < folk && b[5] > real) {
                 glUniform1f(ditherLoc, 0f)
                 glUniform1f(fadeLoc, folk); lastFade = folk
                 val nr = b[5].toInt()
-                for (k in 0 until nr) {
+                for (k in real until nr) {
                     val o = 6 + k * NpcBoats.RIDER_F
                     if (o + NpcBoats.RIDER_F > b.size) break
                     val mesh = meshSoon(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
-                    val own = if (fid in 0 until 990000) personPaint?.invoke(fid, k, v) else null
+                    val own = if (tid in 0 until 990000) personPaint?.invoke(tid, k, v) else null
                     for (j in 0 until 4) {
                         val c = own?.get(j) ?: b[o + 5 + j].toInt(); val q = j * 4
                         paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
@@ -495,10 +507,31 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (dentSet) { p.i("uDentN", 0); dentSet = false }
     }
     private var trafficIdsNow: List<Int> = emptyList()
-    /** the traffic's boats whose people have real bodies just now (render/NearFolk) */ var bodied: Set<Int> = emptySet()
+    /** the traffic's boats whose people have real bodies just now (render/NearFolk), and how many of them */ var bodied: Map<Int, Int> = emptyMap()
+    /** who is seen aboard boat number id: their hands move the throttle and the oar */ var aboard: ((Int) -> AboardFolk?)? = null
+    private val partOf = { n: String -> partData[n] ?: run { if (n !in missing && asked.none { it == n }) ask(n, { dataOnce(n); null }) { }; null } }
+    /** a boat stopped by the police goes on being itself: what is drawn as [sameId] is boat number [same] of the traffic */ @Volatile var sameId = -1; @Volatile var sameAs = -1
+    private fun same(id: Int) = if (id == sameId && sameAs >= 0) sameAs else id
+    // ---- how each of them is being driven (core/BoatRide)
+    private val rides = HashMap<Int, BoatRide>(); private val rideM = FloatArray(16); private val seenNow = HashSet<Int>()
+    fun ride(id: Int): BoatRide? = rides[same(id)]
+    fun ride(dt: Float, cx: Float, cy: Float, time: Float, amp: Float) { val mv = traffic; val ids = trafficIds; seenNow.clear()
+        for (i in mv.indices) { val b = mv[i]; val id = same(ids.getOrElse(i) { -1 }); if (id < 0 || abs(b[0] - cx) > 260f || abs(b[1] - cy) > 260f) continue; val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue; seenNow.add(id); val r = rides.getOrPut(id) { BoatRide(id, v) }
+            pose(b, v, time, amp, r); var cover = 1f; var rad = 0.1f; v.parts.firstOrNull { it.name.startsWith("ob_") }?.let { q -> val hp = q.name.split('_')[1].toFloat(); rad = Outboard.radius(hp); Outboard.hubAt(hp, q.x, q.y, q.z + Outboard.drop(hp), 0f, Outboard.angle(r.trim, r.tilt), hubP); val hx = model[0] * hubP[0] + model[4] * hubP[1] + model[8] * hubP[2] + model[12]; val hy = model[1] * hubP[0] + model[5] * hubP[1] + model[9] * hubP[2] + model[13]; val hz = model[2] * hubP[0] + model[6] * hubP[1] + model[10] * hubP[2] + model[14]; cover = Waves.height(hx, hy, time, amp) + WakeWaves.sample(hx, hy) - hz - rad }
+            r.step(dt, b[2], b[4], asin(model[6].coerceIn(-1f, 1f)), asin(model[2].coerceIn(-1f, 1f)), cover, rad) }
+        if (rides.size > seenNow.size) rides.keys.retainAll(seenNow) }
+    private var blockT = 0f; private var hornT = 0f
+    /** somebody lies across the bows of a boat that wants to go on, or runs into it: whoever steers it sounds the horn ([sound] at x, y), the hand on the button */
+    fun inTheWay(dt: Float, x: Float, y: Float, v: Float, sound: (Float, Float) -> Unit) { hornT -= dt; val mv = traffic; val ids = trafficIds; var near: BoatRide? = null; var nx = 0f; var ny = 0f
+        for (i in mv.indices) { val b = mv[i]; if (abs(b[0] - x) > 30f || abs(b[1] - y) > 30f) continue; val r = rides[same(ids.getOrElse(i) { -1 })] ?: continue; val q = catalog.variants.getOrNull(b[3].toInt()) ?: continue; if (r.struck) { r.struck = false; if (hornT <= 0f) { near = r; nx = b[0]; ny = b[1]; blockT = 9f }; continue }
+            if (q.hp <= 0f || same(ids[i]) == sameAs || b[4] > 1.2f || v > 2f) continue; val c = cos(b[2]); val s = sin(b[2]); val lx = c * (x - b[0]) + s * (y - b[1]) - q.len / 2; val ly = -s * (x - b[0]) + c * (y - b[1]); if (near == null && lx in 0f..9f && abs(ly) < 2.6f) { near = r; nx = b[0]; ny = b[1] } }
+        blockT = if (near == null) 0f else blockT + dt; if (near != null && blockT > 2.5f && hornT <= 0f) { hornT = 7f; blockT = 0f; near.horn = 1.3f; sound(nx, ny) } }
+    private val hubP = FloatArray(3)
     /** the colours of person k aboard boat number id (jobs/NpcPeople): the same somebody from far and near */ var personPaint: ((Int, Int, BoatCatalog.Variant) -> IntArray?)? = null
     /** the frame of a boat of the traffic, as it is drawn: heave, trim and all */
-    fun frameOf(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float, out: FloatArray) { pose(b, v, time, amp); model.copyInto(out) }
+    fun frameOf(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float, out: FloatArray, id: Int = -1) { val q = same(id); pose(b, v, time, amp, rides[q]); model.copyInto(out)
+        // no two taxis are as long: the people go along with their seats
+        if (v.model == "taxi" && q >= 0) { val k = (taxiStretch(q * 131 + v.id) - 1f) * (BoatLayout.of("taxi")?.helm?.x ?: 1f); for (i in 0..2) out[12 + i] += model[i] * k } }
 
     private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
     private fun srgb(c: Int): Float = (c / 255f).pow(2.2f)
@@ -516,7 +549,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
 
     /** riding at its lines: heave with the waves, a little roll and pitch, a slow yaw swing */
-    private fun pose(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float) {
+    private fun pose(b: FloatArray, v: BoatCatalog.Variant, time: Float, amp: Float, r: BoatRide? = null) {
         val x = b[0]; val y = b[1]
         val ph = (x * 0.37f + y * 0.73f)
         val h0 = Waves.height(x, y, time, amp)
@@ -555,6 +588,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         var z = ride + hz + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
         var pitch = ((bow-aft)/(2f*l)).coerceIn(-0.15f,0.15f) + ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.12f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift
         var roll = ((port-star)/(2f*w)).coerceIn(-0.21f,0.21f) + ((hs - h0) / (v.beam * 0.5f)) * (if (under) 0.14f else 0.5f) + (if (under) 0f else 0.012f * sin(time * 1.3f + ph * 1.7f) * light)
+        if (r != null) { pitch += r.pitch; roll += r.heel }
         // For the driven taxi use the integrated buoyancy, including momentum on landing.
         // Keep its trim about the transom, subtract the planing offset already included by Boat.
         if (b === playerPose) taxiPhysics?.let { hull ->
