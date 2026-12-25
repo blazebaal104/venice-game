@@ -38,7 +38,7 @@ class HudView(ctx: Context) : View(ctx) {
     private var placeName = ""; private var placeAt = 0L
     private var clockMinute = -1; private var clockText = ""
     // trim buttons: tap = 1 step, hold = repeats, slowly at first and then faster
-    private var trimId = -1; private var trimDir = 0; private var trimHoldStart = 0L; private var trimAcc = 0f
+    private var trimId = -1; private var trimDir = 0; private var trimHoldStart = 0L; private var trimAcc = 0f; private var trimEnd = 0L
 
     init {
         MapLayer.load(ctx) { postInvalidate() }
@@ -67,7 +67,10 @@ class HudView(ctx: Context) : View(ctx) {
     }
     private fun stepTrim(d: Int) {
         if (com.blazebaal.venice.Bench.active) return          // the performance test drives at a fixed trim
-        val v = (Controls.trimPct + d).coerceIn(0, 100)
+        // past the end of the trim the same button goes on lifting the whole motor, after a moment (it is not where you want to be under way); down brings that back first
+        if (Controls.hasTilt && (d < 0 && Controls.tiltPct > 0 || d > 0 && Controls.trimPct == 100)) { if (d > 0 && Controls.tiltPct == 0 && System.currentTimeMillis() - trimEnd < 550L) return
+            val w = (Controls.tiltPct + d * 2).coerceIn(0, 100); if (w != Controls.tiltPct) { Controls.tiltPct = w; if (w % 10 == 0) haptic() }; return }
+        val v = (Controls.trimPct + d).coerceIn(0, 100); if (v == 100 && Controls.trimPct < 100) trimEnd = System.currentTimeMillis()
         if (v != Controls.trimPct) { Controls.trimPct = v; if (v % 5 == 0 || v == 0 || v == 100) haptic() }
     }
     private fun holdTrim() {
@@ -507,6 +510,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawTags()
         drawTopRight()
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
+        if (GameState.propOut && !away && !GameState.noMotor) drawPropOut()
         if (!GameState.serviceBoat && !away) drawFuel() else fuelR.setEmpty()
         val carried = com.blazebaal.venice.jobs.CrewRun.riding
         if (!GameState.noMotor && !away && !carried) drawRightColumn()
@@ -641,6 +645,11 @@ class HudView(ctx: Context) : View(ctx) {
         c.restoreToCount(sv)
     }
     private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
+
+    /** the propeller turns in the air: a small lit plate beside the gauges, under the minimap */
+    private fun drawPropOut() { val b = lay.propOut(); val r = RectF(b[0], b[1], b[2], b[3]); val k = 0.55f + 0.45f * sin(System.nanoTime() / 1e9f * 9f); ink.glass(r, 8 * s, Color.argb((120 + 90 * k).toInt(), 150, 20, 14))
+        val x = r.left + 12 * s; val y = r.centerY(); val a = System.nanoTime() / 1e9f * 14f; ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.TEXT; for (i in 0..2) { val g = a + i * 2.094f; c.drawOval(RectF(x + cos(g) * 4.2f * s - 2.9f * s, y + sin(g) * 4.2f * s - 2.9f * s, x + cos(g) * 4.2f * s + 2.9f * s, y + sin(g) * 4.2f * s + 2.9f * s), ink.fill) }
+        ink.label("ELICA FUORI", r.left + 22 * s, y - 1.5f * s, 8.5f, Theme.TEXT, Paint.Align.LEFT, Theme.black); ink.label("DALL'ACQUA", r.left + 22 * s, y + 8.5f * s, 8.5f, Theme.TEXT, Paint.Align.LEFT, Theme.black) }
 
     private fun drawSpeedo() {
         val ctr = speedoC(); val r = 48 * s
@@ -1062,8 +1071,8 @@ class HudView(ctx: Context) : View(ctx) {
         spine(up.x, up.y, dn.y, Controls.trimPct / 100f, if (Controls.trimPct >= 85) Theme.RED else if (Controls.trimPct >= 60) Theme.YELLOW else Theme.TEAL)
         ink.glassCircle(up.x, up.y, 20 * s); motorGlyph(up.x, up.y, 1, tilt = true)
         ink.glassCircle(dn.x, dn.y, 20 * s); motorGlyph(dn.x, dn.y, -1, tilt = true)
-        val tp = Controls.trimPct
-        between(up, dn, "TRIM", "$tp", if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, tp / 100f, true)
+        val tp = Controls.trimPct; val ti = Controls.tiltPct
+        if (ti > 0) between(up, dn, "TILT", "$ti", Theme.RED, ti / 100f, false) else between(up, dn, "TRIM", "$tp", if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, tp / 100f, true)
 
         // the lights' switch
         if (Controls.hasLights) {
