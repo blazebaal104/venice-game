@@ -14,7 +14,13 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     val catalog: BoatCatalog = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { BoatCatalog(emptyList()) }
     init { if (BoatLayout.models.isEmpty()) try { BoatLayout.load(ctx.assets.open("boats/layout.txt").bufferedReader().readLines()) } catch (e: Exception) { android.util.Log.e("Venice", "boat layout", e) } }
     /** wheels, motors, tillers, oars: what moves */ private val movers = BoatMovers { n -> try { FleetBake.readMesh(ctx.assets.open("boats/parts/$n.mesh")) } catch (e: Exception) { null } }
-    private val partData = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+    /** parts as numbers, for the kits they are merged into: the last ones used, [keep] floats at most (every part of every boat ever met used to stay) */
+    private class Parts(val keep: Int) { private val m = LinkedHashMap<String, FloatArray>(64, .75f, true); private var n = 0
+        @Synchronized operator fun get(k: String): FloatArray? = m[k]
+        @Synchronized operator fun set(k: String, d: FloatArray) { m.put(k, d)?.let { n -= it.size }; n += d.size; val it = m.entries.iterator(); while (n > keep && m.size > 1) { val e = it.next(); if (e.key == k) continue; n -= e.value.size; it.remove() } }
+        @Synchronized fun remove(k: String): FloatArray? = m.remove(k)?.also { n -= it.size }
+        @Synchronized fun clear() { m.clear(); n = 0 } }
+    private val partData = Parts(4_000_000)
     // ---- hulls and kits are read, merged and welded on this worker (30-100 ms each on a phone: they stopped the game
     // whenever a new kind of boat came near); the render thread uploads one a frame. Until then the boat shows its light
     // version, which it does further away anyway
@@ -234,7 +240,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); if (!job) p.f("uRecolor", 1f) else { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(p.loc("uPaint"), 6, paint, 0) }
         // your own taxi: the cabin's side windows open (outer glass and inner lining), the panes drawn over them
         if (mine && !job) { p.mat4("uCutInv", Mat4.invert(model)); p.f("uCut", 1f) }
-        meshOf(hulls, "hull_${v.model}")?.draw()          // (your own is never missing: read here if it has to be)
+        hullFor(v.model).now()?.draw()          // (your own is never missing: read here if it has to be)
         p.f("uRecolor", 0f); p.f("uCut", 0f)
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
@@ -320,17 +326,24 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val nDeck = "deck_$base"
         private val nGlass = "glass_$base"
         private var f: Mesh? = null; private var l: Mesh? = null; private var c: Mesh? = null; private var g: Mesh? = null
-        val full: Mesh? get() = f ?: meshSoon(hulls, nFull)?.also { f = it }
+        /** the second it was last drawn from near by */ private var at = 0L
+        val full: Mesh? get() { at = sec; return f ?: meshSoon(hulls, nFull)?.also { f = it } }
+        fun now(): Mesh? { at = sec; return f ?: meshOf(hulls, nFull)?.also { f = it } }
+        /** nobody has been near one of these for a while: only its light version stays */
+        fun rest(idle: Long) { if (sec - at < idle || f == null && g == null && c == null) return; hulls.remove(nFull); f?.release(); f = null; covers.remove(nGlass); g?.release(); g = null; covers.remove(nCover); c?.release(); c = null }
         /** its panes: see-through, drawn after the water (glass()) */
-        val glass: Mesh? get() = g ?: meshSoon(covers, nGlass)?.also { g = it }
+        val glass: Mesh? get() { at = sec; return g ?: meshSoon(covers, nGlass)?.also { g = it } }
         val lod: Mesh? get() = l ?: meshSoon(hullLods, nLod)?.also { l = it } ?: if (nLod in missing) full else null
         /** from far away and in the water's mirror: the big shapes alone, half the light version's triangles */
         private val nFar = "hull_${base}_far"; private var w: Mesh? = null
         val far: Mesh? get() = w ?: meshSoon(hullLods, nFar)?.also { w = it } ?: lod
-        val cover: Mesh? get() = c ?: meshSoon(covers, nCover)?.also { c = it }
+        val cover: Mesh? get() { at = sec; return c ?: meshSoon(covers, nCover)?.also { c = it } }
     }
     private val hullOf = HashMap<String, Hull>()
     private fun hullFor(base: String) = hullOf.getOrPut(base) { Hull(base) }
+    private var sec = 0L; private var restAt = 0L
+    /** what isn't near any more leaves the memory (every kind of boat ever met used to stay in it) */
+    private fun rest() { sec = System.nanoTime() / 1_000_000_000L; if (sec - restAt < 4) return; restAt = sec; val idle = if (com.blazebaal.venice.MemTrack.tight > 0) 8L else 45L; for (h in hullOf.values) h.rest(idle); if (com.blazebaal.venice.MemTrack.tight > 0 && asked.isEmpty()) partData.clear() }
     /** variants without any part of their own */
     private val noKit = HashSet<Int>(); private val noMovingKit = HashSet<Int>()
     private val askedKit = HashSet<Int>(); private val askedMoving = HashSet<Int>()
@@ -351,7 +364,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** other places whose boats stay placed (the city's cameras): x, y */ var keep: List<FloatArray> = emptyList()
     /** boats laid out by the self test (x, y, heading, variant) */ @Volatile var parade: List<FloatArray> = emptyList()
     fun update(x: Float, y: Float, radius: Float) {
-        if (catalog.variants.isEmpty()) return
+        if (catalog.variants.isEmpty()) return; rest()
         // the lists only need refreshing when the camera has moved a little (no garbage every frame)
         val now = System.nanoTime()
         if (!lastX.isNaN() && hypot(x - lastX, y - lastY) < 4f && now - lastNs < 400_000_000L) return

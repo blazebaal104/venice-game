@@ -23,6 +23,8 @@ while [ -z "$result" ]; do
     while IFS= read -r l; do
       case "$l" in
         *VeniceTest*"SHOT "*) n=$(echo "${l##*SHOT }" | tr -dc 'a-z0-9-'); adb exec-out screencap -p > "$OUT/$n.png"; echo "[$now s] picture: $n";;
+        *VeniceTest*"HEAP "*) n=$(echo "${l##*HEAP }" | tr -dc 'a-z0-9-'); adb shell am dumpheap $PKG /data/local/tmp/h.hprof > /dev/null 2>&1; sleep 12; adb pull /data/local/tmp/h.hprof "$OUT/h.hprof" > /dev/null 2>&1; adb shell rm -f /data/local/tmp/h.hprof
+          echo "== heap $n"; timeout 240 python3 tools/bench/heap.py "$OUT/h.hprof"; rm -f "$OUT/h.hprof";;
         *VeniceTest*"LIFE "[vpn]*) [[ "$l" == *"LIFE nuovo"* ]] && k=1 || k=0; adb shell settings put global always_finish_activities $k; adb shell input keyevent KEYCODE_HOME; sleep 4
           adb shell am send-trim-memory $PKG COMPLETE > /dev/null 2>&1; adb shell am start $GO > /dev/null; echo "[$now s] ${l##*): }";;
         *VeniceTest*"RESULT "*) result="${l##*RESULT }";;
