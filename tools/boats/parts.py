@@ -16,3 +16,6 @@ if __name__ == '__main__':
     for ln in (.8, 1.2, 1.6):
         for rs in (.3, .55, .8, 1.05):
             m = Made(); P = [(.15 * math.sin(i / 10 * PI), ln * i / 10, rs * i / 10 - .22 * math.sin(i / 10 * PI)) for i in range(11)]; m.tube(P, .012, ROPE, 5); m.tube([(-.07, .0, .03), (.05, .02, .05), (.06, -.02, .03), (-.05, -.02, .05), (0, 0, .06)], .012, ROPE, 5); save('%s/line_%g_%g.mesh' % (OUT, ln, rs), m.verts('hull', rays=8))
+    import signs
+    for i in range(len(signs.NAMES)):
+        m = Made(); m.box((0, 0, 0), (.60, .014, .15), MAHO, .004); sign(m, (.285, .009, -.065), (-.285, .009, -.065), (-.285, .009, .065), (.285, .009, .065), 'name_%d' % i); save('%s/name_%d.mesh' % (OUT, i), m.verts('hull', rays=8))

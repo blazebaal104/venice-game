@@ -348,3 +348,19 @@ def inboard(m, h, x=None, R=.20, rudder=True, r=.02, blade=(.34, .42)):
         w, H = blade; xr = x - R * .55 - .04
         with m.into('rudder'): m.box((xr - w * .35, 0, z), (w, .03, H), D, .012); m.cyl((xr, 0, z + H / 2), (xr, 0, zk + .25), .018, ZINC, 7)
     return (x, 0, z)
+
+# ---- signs: a cell of the boats' sheet of signs (cells.txt)
+_cells = {}
+def signcell(k):
+    if not _cells: _cells.update({l.split()[0]: tuple(float(x) for x in l.split()[1:]) for l in open(kit.HERE + '/cells.txt')})
+    return _cells[k]
+def sign(m, a, b, c, d, k):
+    """a, b along the bottom (left to right for the reader), c, d along the top"""
+    u0, v0, u1, v1 = signcell(k); m.quad(a, b, c, d, (300., 1, 1, 1), ((u0, v1), (u1, v1), (u1, v0), (u0, v0)))
+def lettering(m, h, k, x, z0, z1, l, n=6):
+    """words along both sides of the hull, x their middle, between the heights z0 and z1 below... (metres above the water)"""
+    if kit.LOD: return
+    u0, v0, u1, v1 = signcell(k)
+    for sd in (1, -1):
+        P = [h.s_of(x - sd * l * (i / n - .5), (z0 + z1) / 2) for i in range(n + 1)]; Q = [[h.at(s, z, 0, sd) + v(0, sd * .012, 0) for z in (z0, z1)] for s in P]       # the reader's left is the bow on the port side
+        for i in range(n): a, b = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n; m.quad(Q[i][0], Q[i + 1][0], Q[i + 1][1], Q[i][1], (300., 1, 1, 1), ((a, v1), (b, v1), (b, v0), (a, v0)))

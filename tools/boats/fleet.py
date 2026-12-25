@@ -567,7 +567,10 @@ def corriere(m, lay): h, xa, xb, w, zf, zd, d = work_(m, lay, 12.0, 3.06, (.98, 
 def bevande(m, lay): h, xa, xb, w, zf, zd, d = work_(m, lay, 12.5, 3.16, (.98, .80, 1.35), wood_=True); stack(m, xa + 1.4, xb - .8, .85, zf, 7, 'crate', 1.25); [m.rev([(0, 0), (.20, 0), (.21, .02), (.21, .56), (.20, .58), (0, .57)], ZINC, 12, (xa + .55 + .46 * i, y, zf), cr=40) for i in range(2) for y in (-.7, -.24, .24, .7)]; return d
 @boat('poste')
 def poste(m, lay):
-    h, xa, xb, w, zf, zd, d = work_(m, lay, 11.5, 2.96, (.98, .80, 1.30), stripe=True); y = min(w(.35), w(.70)) - .12; van_(m, xa + .35, xb - .45, y, zf + .1, 2.0, A, B_); return d
+    h, xa, xb, w, zf, zd, d = work_(m, lay, 11.5, 2.96, (.98, .80, 1.30), stripe=True); y = min(w(.35), w(.70)) - .12; van_(m, xa + .35, xb - .45, y, zf + .1, 2.0, A, B_); vansign(m, (xa + xb) / 2, y, zf + 1.65, 'txt_poste'); return d
+def vansign(m, x, y, z, k, l=2.4):
+    if not kit.LOD:
+        for sd in (1, -1): sign(m, (x + sd * l / 2, sd * (y + .012), z - l / 8), (x - sd * l / 2, sd * (y + .012), z - l / 8), (x - sd * l / 2, sd * (y + .012), z + l / 8), (x + sd * l / 2, sd * (y + .012), z + l / 8), k)
 def van_(m, x0, x1, y, z, H, mat, band, shut=True):
     """a closed box over the hold: ribs, a rolling shutter aft, lamps"""
     m.box(((x0 + x1) / 2, 0, z + H / 2), (x1 - x0, 2 * y, H), mat, .05); 
@@ -580,7 +583,7 @@ def van_(m, x0, x1, y, z, H, mat, band, shut=True):
         m.box((x0 - .03, 0, z + .20), (.05, .3, .04), CHROME, .008); [m.box((x0 - .02, sd * (y - .1), z + H - .14), (.03, .08, .06), RED, .006) for sd in (1, -1)]
 @boat('frigo')
 def frigo(m, lay):
-    h, xa, xb, w, zf, zd, d = work_(m, lay, 12.0, 3.06, (.98, .80, 1.35), stripe=True); y = min(w(.35), w(.70)) - .14; van_(m, xa + .35, xb - .75, y, zf + .1, 2.05, WHITE, B_); m.box((xb - .55, 0, zf + 1.65), (.45, 1.1, .75), WHITE, .05); [m.box((xb - .32, 0, zf + 1.42 + .1 * i), (.02, .9, .05), BLACK, .003) for i in range(5)] if not kit.LOD else None; return d
+    h, xa, xb, w, zf, zd, d = work_(m, lay, 12.0, 3.06, (.98, .80, 1.35), stripe=True); y = min(w(.35), w(.70)) - .14; van_(m, xa + .35, xb - .75, y, zf + .1, 2.05, WHITE, B_); vansign(m, (xa + xb) / 2 - .2, y, zf + 1.68, 'txt_frigo', 2.6); m.box((xb - .55, 0, zf + 1.65), (.45, 1.1, .75), WHITE, .05); [m.box((xb - .32, 0, zf + 1.42 + .1 * i), (.02, .9, .05), BLACK, .003) for i in range(5)] if not kit.LOD else None; return d
 @boat('veritas')
 def veritas(m, lay):
     """the rubbish boat: a covered hopper with hatches, bins, and the arm that empties the handcarts"""
@@ -588,7 +591,7 @@ def veritas(m, lay):
     for i in range(n):
         for sd in (1, -1): m.box((lerp(x0, x1, (i + .5) / n), sd * y * .5, zf + 1.47), ((x1 - x0) / n * .90, y * .92, .06), BLACK if i % 2 else GREY, .02, roll=sd * .06)
         if not kit.LOD: [m.box((lerp(x0, x1, i / n) + .06, sd * (y + .02), zf + .72), (.08, .06, 1.30), g, .01) for sd in (1, -1)]
-    crane(m, (xa + .85, -.55), zf, 3.0, 1.75, .12, YELLOW, .25)
+    crane(m, (xa + .85, -.55), zf, 3.0, 1.75, .12, YELLOW, .25); lettering(m, h, 'txt_veritas', 1.2, .22, .52, 1.9)
     for i in range(3): bin_(m, (xa + .45 + .0 * i, .95 - .62 * i if i < 2 else .95, zf) if i < 2 else (xa + 1.12, .95, zf), GREEN)
     return d
 def bin_(m, p, mat):
@@ -670,7 +673,7 @@ def rescue_(m, lay, L, B, sheer, x0, x1, cabmat, H=2.0, zf=.30):
     return h, zt, z, zf, w, y, dict(hull=h, lid=(h, sa, sb), grime=.15)
 @boat('vigili_fuoco')
 def vigili(m, lay):
-    h, zt, z, zf, w, y, d = rescue_(m, lay, 12.5, 2.95, (1.05, 1.0, 1.42), -1.2, 2.6, A); beaconbar(m, (.6, 0, zt + .11), 1.3); 
+    h, zt, z, zf, w, y, d = rescue_(m, lay, 12.5, 2.95, (1.05, 1.0, 1.42), -1.2, 2.6, A); beaconbar(m, (.6, 0, zt + .11), 1.3); lettering(m, h, 'txt_pompieri', -1.6, .30, .72, 2.6)
     # the monitors, the pump, the hose reels
     for x, zz in ((4.0, h.zd(h.s_of(4.0), 0)), (-4.6, h.zd(.05, 0) if False else zf + .9)):
         m.cyl((x, 0, zz), (x, 0, zz + .55), .10, RED, 12); m.tube([(x, 0, zz + .55), (x + .12, 0, zz + .72), (x + .85, 0, zz + .98)], [.07, .065, .045], CHROME, 9); m.torus((x - .16, 0, zz + .60), .13, .014, BLACK, 'x', 14, 5) if not kit.LOD else None
@@ -679,7 +682,7 @@ def vigili(m, lay):
     return d
 @boat('guardia_costiera')
 def costiera(m, lay):
-    h, zt, z, zf, w, y, d = rescue_(m, lay, 10.8, 2.80, (.98, .92, 1.36), -1.1, 2.4, WHITE); beaconbar(m, (.5, 0, zt + .11), 1.1); 
+    h, zt, z, zf, w, y, d = rescue_(m, lay, 10.8, 2.80, (.98, .92, 1.36), -1.1, 2.4, WHITE); beaconbar(m, (.5, 0, zt + .11), 1.1); lettering(m, h, 'txt_costiera', -1.2, .28, .66, 2.4)
     for sd in (1, -1):      # the slanting stripe of the bow: two bands
         for k, (c, wd) in enumerate(((RED, .55), (GREEN, .16))):
             x = 2.55 - k * .50; S = [h.s_of(x + dx) for dx in (0, wd * .5, wd)]; m.grid([[h.pt(min(.99, s + q * .030), lerp(.36, .82, q), side=sd) + v(0, sd * .006, 0) for q in (0, .34, .67, 1)] for s in S], c, flip=sd > 0, cr=60)
