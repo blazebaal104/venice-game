@@ -11,7 +11,10 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb logcat -G 8M; adb logcat -c
 adb logcat -v time VeniceTest:V Venice:W VenicePerf:W AndroidRuntime:E ActivityManager:I lowmemorykiller:I DEBUG:F libc:F '*:S' > "$LOG" & LP=$!
 trap 'kill $LP 2>/dev/null' EXIT
-adb shell am start -S -W -n $PKG/.MainActivity --ez bench_selftest true --es bench_shots ${SHOTS:-cockpit} --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-simple} ${EXTRA:-}
+GO="-n $PKG/.MainActivity --ez bench_selftest true --es bench_shots ${SHOTS:-cockpit} --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-simple} ${EXTRA:-}"
+adb shell am start -S -W $GO
+# "vita": away and back while it is still loading, three times
+[ "${SHOTS:-}" = jobs-vita ] && for s in 1 4 9; do sleep $s; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am send-trim-memory $PKG COMPLETE; adb shell am start $GO > /dev/null; echo "away while loading, pid $(adb shell pidof $PKG)"; done
 START=$(date +%s); seen=0; result=""; gone=0
 while [ -z "$result" ]; do
   sleep 0.5; now=$(( $(date +%s) - START ))
@@ -20,6 +23,8 @@ while [ -z "$result" ]; do
     while IFS= read -r l; do
       case "$l" in
         *VeniceTest*"SHOT "*) n=$(echo "${l##*SHOT }" | tr -dc 'a-z0-9-'); adb exec-out screencap -p > "$OUT/$n.png"; echo "[$now s] picture: $n";;
+        *VeniceTest*"LIFE "[vpn]*) [[ "$l" == *"LIFE nuovo"* ]] && k=1 || k=0; adb shell settings put global always_finish_activities $k; adb shell input keyevent KEYCODE_HOME; sleep 4
+          adb shell am send-trim-memory $PKG COMPLETE > /dev/null 2>&1; adb shell am start $GO > /dev/null; echo "[$now s] ${l##*): }";;
         *VeniceTest*"RESULT "*) result="${l##*RESULT }";;
         *VeniceTest*PROBLEM*) echo "[$now s] ${l#*): }";;
       esac

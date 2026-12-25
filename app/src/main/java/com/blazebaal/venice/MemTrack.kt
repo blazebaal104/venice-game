@@ -14,6 +14,9 @@ object MemTrack {
     val vboPeak = AtomicLong()
     fun vboAdd(bytes: Long) { val v = vbo.addAndGet(bytes); if (v > vboPeak.get()) vboPeak.set(v) }
 
+    /** the GL context went, and every buffer with it */
+    fun vboClear() { vbo.set(0) }
+
     @Volatile var last = ""; private set
     @Volatile var lastPssMb=0; private set
     private var thread: Thread? = null

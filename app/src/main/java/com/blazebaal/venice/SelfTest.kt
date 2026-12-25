@@ -32,6 +32,9 @@ object SelfTest {
     @Volatile var resumes = 0
     /** play as on a phone whose driver won't have the pixel-saving programs (GameRenderer.fastPrograms) */
     @Volatile var refuseFast = false
+    /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
+    @Volatile var dropGl = false
+    /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
     @Volatile var shots = ""
@@ -276,6 +279,29 @@ object SelfTest {
         l += Step("mem-fine", 5f, { Log.i(TAG, "TOP MEM peak $top MB") }) { true }
         return l
     }
+    /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
+     *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
+    private fun lifecycle(): List<Step> {
+        val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
+        fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
+            l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
+                if (resumes > r0) { if (Controls.screen == Screen.PAUSE) Controls.screen = Screen.NONE; back++ } else if (System.nanoTime() - from > 120_000_000_000L) { problem("never came back"); return@Step true }
+                if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
+                back > 60 } }
+        l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }
+        val ways = listOf("via", "perso", "nuovo")
+        for (h in ways) away("guida", h)
+        l += Step("vita-dentro", 240f, { Controls.menuContext = false; helm(0f, 0f); if (!V.enter(com.blazebaal.venice.core.Station.HQ)) problem("cannot go in: ${V.mayEnter()}") }) { V.inside && frames > 60 }
+        away("stazione", "via"); away("stazione", "perso")
+        l += Step("vita-fuori", 90f, { if (V.on) V.tapExit = true }) { !V.on && t > 4f }
+        for (id in listOf("polizia", "merci")) { l += Step("vita-$id", 180f, { GameState.jobRequest = id }) { com.blazebaal.venice.jobs.JobBook.active == id && GameState.black < 0.1f && t > 15f }; for (h in ways) away(id, h) }
+        l += Step("vita-fine-turno", 60f, { GameState.jobRequest = "-" }) { t > 8f }
+        l += Step("vita-rete", 120f, { com.blazebaal.venice.core.net.Online.room = "p-v" + java.lang.Long.toString(System.nanoTime() % 60466176L, 36).padStart(5, '0'); Settings.online = true }) { com.blazebaal.venice.core.net.Online.players > 0 && t > 8f }
+        for (h in ways) { away("rete", h); l += Step("vita-rete-$h-di-nuovo", 120f) { com.blazebaal.venice.core.net.Online.players > 0 && t > 5f } }
+        l += Step("vita-fine", 20f, { Settings.online = false; go(SPAWN_X, SPAWN_Y, 0.7f) }) { t > 8f }
+        return l
+    }
+    private fun count(name: String): Int { val a = arrayOfNulls<Thread>(Thread.activeCount() + 40); val n = Thread.enumerate(a); return (0 until n).count { a[it]?.name == name && a[it]?.isAlive == true } }
     /** the control rooms' walls and the city's cameras on them: by day, by night, one alone, two players in view and one behind the houses */
     private fun cameras(): List<Step> {
         val V = com.blazebaal.venice.jobs.StationVisit; val C = com.blazebaal.venice.render.CityCams; val S = com.blazebaal.venice.core.Station; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var t1 = 0L; var k0 = 0
@@ -505,6 +531,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only == "vita") return lifecycle()
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()

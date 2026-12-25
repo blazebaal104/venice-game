@@ -339,6 +339,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
@@ -5770,5 +5771,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.cullSnapshot= floatArrayOf(camX,camY,yaw,half,atan(tan(half)*cullPadding))+tiles
     }
 
-    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
+    /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    fun shutdown() { quitCity(); lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }
