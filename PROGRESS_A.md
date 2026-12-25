@@ -59,3 +59,13 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - Difetti gravi: 3.173 -> 2.894 (cargo 339 -> 255, ambulanza 737 -> 671, arresti 402 -> 329, stazioni 267 -> 225).
 - Da qui in poi persone, animazioni e motori sono dell'altro Claude; io (A) passo alle barche: tools/blender/boats, modelli, catalog.txt, LOD.
 - Ancora debole: ambulanza (corridoio stretto, barella posata a terra), pesca (console della topa), arresti sui corpi robusti, passeggeri del traghetto; folla lontana, eventi e mobili delle stazioni non sono nel controllore; non visto su un telefono.
+
+## 25 dic: tutte le barche rifatte (boats/rebuild)
+- `tools/boats/`: le barche nascono da codice (scafi, coperte, cabine con finestre vere, timoni, motori, vele, scritte), tre livelli di dettaglio dallo stesso disegno. `README.md` spiega come aggiungerne una.
+- 70 modelli rifatti da zero, 7 tipi nuovi (cofano, patanella, vallesana, topo, sloop, yacht 12 m, houseboat); 84 modelli e 643 barche diverse nel catalogo.
+- Vetri trasparenti con riflessi (`glass_*`), ombra cotta nei modelli (u = -7), volante, manetta, barra, timone, elica e motore come pezzi separati.
+- `assets/boats/layout.txt`: posti, guida, motore, elica di ogni barca (formato concordato con l'altro Claude).
+- `baker/BoatTests`: triangoli, buchi, facce al contrario, stessa sagoma da lontano, tutti i pezzi presenti, posti dentro la barca.
+- Peso: cartella delle barche 24,0 -> 28,6 MB.
+- Non rifatte: taxi, mototopo, trasporti, idroambulanza (coordinate dei lavori), le barche della polizia.
+- Da fare: disegno a istanze delle barche ormeggiate, porte che si aprono, le quattro barche dei lavori; non visto in gioco ne' su un telefono.
