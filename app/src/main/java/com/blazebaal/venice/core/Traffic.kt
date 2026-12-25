@@ -5,7 +5,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object Traffic {
-    /** phones with the same number see the same boats (the room keeps the generations apart). Up to 1: the fixed rounds; from 1001 on boats that live round the players */ const val VERSION = 1001
+    /** phones with the same number see the same boats (the room keeps the generations apart). Up to 1: the fixed rounds; from 1001 on boats that live round the players */ const val VERSION = 1002   // 1002: people by the boats' own places (boats/layout.txt)
     fun wrap(a: Float): Float { var d = a; while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat(); return d }
     private val ROME = java.util.TimeZone.getTimeZone("Europe/Rome")
     /** the hour in Venice, with its minutes: the same on every phone, wherever it is and whatever its own clock says */

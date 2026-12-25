@@ -6,7 +6,7 @@ import java.io.File
  *  each job and written down here; a change may lower a number, never raise it. When it does lower one, write the new number. */
 object BodyGate {
     private val KNOWN = linkedMapOf(
-        "walk" to 5, "clip" to 136, "ambulance" to 671, "cargo" to 255, "ferry" to 201, "fishing" to 515, "market" to 44, "taxi" to 65, "boarding" to 60 /* four real hulls now; the 54 had a light _lod copy among the four */, "arrest aboard" to 129, "arrest" to 329, "launch" to 103, "overboard" to 52, "station outside" to 93, "station inside" to 132, "guns" to 46, "wheel" to 64)
+        "walk" to 5, "clip" to 136, "ambulance" to 671, "cargo" to 255, "ferry" to 201, "fishing" to 515, "market" to 44, "taxi" to 65, "boarding" to 60, "arrest aboard" to 129, "arrest" to 329, "launch" to 103, "overboard" to 52, "station outside" to 93, "station inside" to 132, "guns" to 46, "wheel" to 64)
     /** what differs a little from one machine to the next */ private const val SLACK = 4
     fun run(assets: File): String {
         BodyCheck.found.clear(); BodyCheck.played.clear(); BodyCheck.on(); try { BodyScenes(assets, "").play() } finally { BodyCheck.off() }

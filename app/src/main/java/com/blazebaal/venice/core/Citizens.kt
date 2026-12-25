@@ -60,6 +60,11 @@ class Citizen(val seed: Long, val level: Level) {
 }
 
 object Citizens {
+    /** the papers agree with the [n] people who are really seen on the boat */
+    fun seen(c: Citizen, n: Int) { if (n < 1 || n == c.aboard) return; c.aboard = n; val T = Citizen.Trouble.JACKETS
+        if (Citizen.Trouble.CROWD in c.troubles) { if (n > 1) c.allowed = max(1, n - 1) else { c.troubles.remove(Citizen.Trouble.CROWD); if (T !in c.troubles) c.troubles.add(T) } }; if (Citizen.Trouble.CROWD !in c.troubles) c.allowed = max(c.allowed, n)
+        c.jackets = if (T in c.troubles) max(0, min(c.jackets, n - 1)) else max(c.jackets, n); if (n < 2) { c.minor = false; c.soberMate = false }; if (n < 3 && c.minor) c.soberMate = false }
+
     private val MEN = listOf("Marco", "Luca", "Andrea", "Matteo", "Davide", "Nicola", "Alvise", "Giulio", "Simone", "Tommaso", "Pietro", "Enrico", "Sebastiano", "Zaccaria", "Bepi", "Toni", "Francesco", "Lorenzo", "Riccardo", "Stefano", "Michele", "Paolo", "Giacomo", "Angelo", "Gino", "Leonardo")
     private val WOMEN = listOf("Giulia", "Chiara", "Marta", "Elena", "Francesca", "Silvia", "Anna", "Lucia", "Caterina", "Marina", "Sofia", "Beatrice", "Alessandra", "Paola", "Orsola", "Ilaria", "Valentina", "Teresa", "Irene", "Camilla")
     private val LAST = listOf("Zanon", "Scarpa", "Vianello", "Busetto", "Dal Corso", "Ballarin", "Rossetti", "Furlan", "Marangon", "Penso", "Trevisan", "Gallo", "Zennaro", "Costantini", "Tagliapietra", "Seno", "Rosada", "Barbini", "Moretti", "Nardo", "Bullo", "Boscolo", "Tiozzo", "D'Este", "Memo", "Padoan", "Vio", "Pavan", "Rizzo", "Favaretto", "Molin", "Santi", "Enzo", "Bognolo", "Salviato")
