@@ -16,7 +16,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
     var back = 0f; private set; val closed get() = clicks
     enum class Ev { CLICK, DONE }
     val events = ArrayList<Ev>()
-    private var hold = 0f
+    private var hold = 0f; private var crossed = false
     private val l = grip(); private val r = grip(); private val ml = grip(); private val mr = grip()
     private fun grip() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.030f, Grip.Kind.WRAP, slips = false)
     private fun go(s: Step) { step = s; t = 0f }
@@ -36,7 +36,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
             Step.HELD -> { }
             Step.WALK -> if (!him.walking && t > 0.4f) { me.beside(him); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))); go(Step.OVER) }
             // room first, then they come after you as far as the rail
-            Step.LEAD -> { if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f || t > 5f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))) } }
+            Step.LEAD -> { if (me.hopping) crossed = true; if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f && crossed && !me.hopping || t > 9f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))) } }
             Step.OVER -> if (!him.hopping && t > 1f) go(Step.BENCH)
             Step.BENCH -> if (!him.walking && t > 0.5f && abs(sin(him.yaw / 2f)) < 0.13f) go(Step.SIT)
             Step.SIT -> if (t > 1.6f) go(Step.DONE)

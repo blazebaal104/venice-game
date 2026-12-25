@@ -317,11 +317,12 @@ def outboard(m, hp, cowl, long_=0., tiller=None, label=None):
     R = .058 * s; pr = [(.001, .20 * s), (R * .55, .165 * s), (R * .9, .10 * s), (R, 0.), (R * .97, -.16 * s), (R * .72, -.225 * s)]; m.rev([(r, h) for r, h in pr[::-1]] if False else [(R * .72, -.225 * s), (R * .97, -.16 * s), (R, 0), (R * .9, .10 * s), (R * .55, .165 * s), (.001, .20 * s)], leg, 12, (x0, 0, zp), 'x', cr=60)
     m.poly([(x0 - .225 * s, R * .72 * math.cos(2 * PI * i / 8), zp + R * .72 * math.sin(2 * PI * i / 8)) for i in range(8)], leg, flip=True)
     sk = [(x0 + .06 * s, zp - R * .7), (x0 - .13 * s, zp - R * .7), (x0 - .16 * s, zp - .20 * s), (x0 - .07 * s, zp - .21 * s)]; e = .008 * s
-    m.poly([(x, -e, z) for x, z in sk], leg, flip=True); m.poly([(x, e, z) for x, z in sk], leg); m.grid([[(x, e, z), (x, -e, z)] for x, z in sk], leg, closed=True, flip=True)
+    with m.solid(): m.poly([(x, -e, z) for x, z in sk], leg); m.poly([(x, e, z) for x, z in sk], leg, flip=True); m.grid([[(x, e, z), (x, -e, z)] for x, z in sk], leg, closed=True)
     hub = (x0 - .285 * s, 0, zp); Rp = .155 * s + .03
     with m.into('prop'): propeller(m, hub, Rp, R * .72, dark if hp < 60 else CHROME)
     if tiller:
-        a = fx - .02; m.tube([(a, 0, z1 + .02 * s), (a + .16 * s, .02, z1 + .05 * s), (a + .62 * s, .03, z1 + .13 * s)], [.022, .018, .016], dark, 6); m.tube([(a + .60 * s, .03, z1 + .127 * s), (a + .60 * s + .13, .031, z1 + .127 * s + .022)], .021, RUBBER, 8)
+        # the grip lies where core/Outboard.tiller says, so that the driver's hand closes on it
+        a = fx - .02; g = v(.05 + .30 * s, .065, .19); u = nrm(g - v(-.10, 0, .14)); m.tube([(a, 0, z1 + .02 * s), lerp(v(a, 0, z1 + .02 * s), g - u * .07, .5) + v(0, 0, -.012), g - u * .06], [.022, .018, .016], dark, 6); m.tube([g - u * .08, g + u * .06], .021, RUBBER, 8)
     elif not kit.LOD: m.tube([(fx - .02, -.05 * s, z1 + .02 * s), (fx + .14 * s, -.06 * s, z1 - .02 * s), (fx + .28 * s, -.06 * s, z1 - .14 * s)], .022 * s, RUBBER, 7)
     if label is not None and not kit.LOD:       # the power, on both sides (a cell of the decals)
         u0, v0, u1, v1 = label; lw, lh = cl * .50, ch * .26; zc = z1 + ch * .47

@@ -170,7 +170,7 @@ class Made:
             for j in range(k): N[i][j] = nrm(np.cross(G[min(i + 1, n - 1)][j] - G[max(i - 1, 0)][j], G[i][min(j + 1, k - 1)] - G[i][max(j - 1, 0)]))
         U = [[G[i][j] + N[i][j] * t / 2 for j in range(k)] for i in range(n)]; L = [[G[i][j] - N[i][j] * t / 2 for j in range(k)] for i in range(n)]
         self.grid(U, m, cr=cr); self.grid(L, m, flip=True, cr=cr)
-        if not LOD:
+        if LOD < 2:
             e = [(i, 0) for i in range(n)] + [(n - 1, j) for j in range(1, k)] + [(i, k - 1) for i in range(n - 2, -1, -1)] + [(0, j) for j in range(k - 2, 0, -1)]
             self.grid([[L[i][j], U[i][j]] for i, j in e], m, closed=True, cr=cr)
     # ---- the finished thing
