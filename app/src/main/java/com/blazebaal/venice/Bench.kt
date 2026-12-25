@@ -44,6 +44,8 @@ object Bench {
     @Volatile var perf = false
     /** the renderer's pixel-saving programs are in use (GameRenderer.fastPrograms) */
     @Volatile var fastWalls = false
+    /** why not, in the driver's own words */
+    @Volatile var fastWhy = ""
     @Volatile var autostart = false
     @Volatile var drive = false
     /** "simple" / "real" / "" (keep the saved one) */
@@ -236,6 +238,7 @@ object Bench {
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
         SelfTest.shots = i?.getStringExtra("bench_shots") ?: ""
+        SelfTest.refuseFast = i?.getBooleanExtra("bench_no_fast", false) ?: false
         if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
         active = true
         savedDamage = Settings.damage

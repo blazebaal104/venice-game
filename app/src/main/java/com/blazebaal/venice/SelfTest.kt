@@ -30,6 +30,8 @@ object SelfTest {
     @Volatile var background = false
     /** times the game came back from the background (MainActivity.onResume) */
     @Volatile var resumes = 0
+    /** play as on a phone whose driver won't have the pixel-saving programs (GameRenderer.fastPrograms) */
+    @Volatile var refuseFast = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
     @Volatile var shots = ""
@@ -243,6 +245,37 @@ object SelfTest {
     }
     /** every job: its card, its upgrades, the change of shift, its base and boat, the banner at each step, the map with the
      *  way, the top speed on the speedometer (stock and fully upgraded), and your own boat back as it was */
+    /** where the memory goes: the whole city twice over, then every place with models of its own and every job, then the start again.
+     *  At each: what Android counts, the vertex buffers, the textures (MEM lines in the log). What the second round has more than the first is a leak. */
+    private fun memoryTour(): List<Step> {
+        val l = ArrayList<Step>(); var top = 0
+        fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0
+            l += Step("mem-$n", limit, { from = System.nanoTime(); f0 = 0; enter() }) {
+                if (!ready()) return@Step t > limit - 3f && true.also { problem("never ready") }
+                val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexAudit.json()
+                Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
+                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
+                true } }
+        l += Step("pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f }) { frames > 25 && !GameState.loading }
+        val tour = listOf("rialto" to (45.43800 to 12.33570), "bacino" to (45.43170 to 12.34050), "arsenale" to (45.43300 to 12.35200), "giudecca" to (45.42700 to 12.32900), "tronchetto" to (45.44100 to 12.30300), "cannaregio" to (45.44600 to 12.32700),
+            "murano" to (45.45600 to 12.35300), "burano" to (45.48400 to 12.41700), "lido" to (45.41700 to 12.36900), "chioggia" to (45.22000 to 12.28000), "marghera" to (45.45500 to 12.26500), "sanmarco" to (45.43280 to 12.33400))
+        for (r in 1..2) { mem("$r-inizio") { go(SPAWN_X, SPAWN_Y, 0.7f) }
+            for ((n, q) in tour) mem("$r-$n") { val a = at(q.first, q.second); val w = water(a[0], a[1]); go(w[0], w[1], 0.6f); helm(0f, 0f) } }
+        val V = com.blazebaal.venice.jobs.StationVisit; val S = com.blazebaal.venice.core.Station
+        for ((i, s) in listOf(S.HQ, S.SAN_MARCO).withIndex()) {
+            var in0 = -1f; mem("stazione-$i", { if (V.inside && in0 < 0f) in0 = t; in0 >= 0f && t - in0 > 10f && frames > 40 }, 240f) { in0 = -1f; Controls.menuContext = false; if (!V.enter(s)) problem("cannot go in: ${V.mayEnter()}") }
+            mem("sala-$i", { t > 25f && frames > 60 }) { V.goRoom = "operativa" }
+            l += Step("stazione-$i-fuori", 60f, { V.tapExit = true }) { !V.on && t > 4f } }
+        mem("officina", { t > 12f && frames > 60 }) { val s = com.blazebaal.venice.core.Workshop.SITES[0]; val w = water(s.x, s.y); go(w[0], w[1], 0f) }        // (beside it: the test may not go in by itself, but the yard's models are here)
+        mem("concessionario", { t > 12f && frames > 60 }) { val w = water(com.blazebaal.venice.core.Dealer.zoneX, com.blazebaal.venice.core.Dealer.zoneY); go(w[0], w[1], 0f) }
+        mem("dopo-negozi") { Controls.screen = Screen.NONE; go(SPAWN_X, SPAWN_Y, 0.7f) }
+        for (id in listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci")) { var went = false
+            mem("lavoro-$id", { if (GameState.jobBlack > 0.5f) went = true; went && com.blazebaal.venice.jobs.JobBook.active == id && GameState.black < 0.1f && t > 20f && frames > 40 }, 180f) { went = false; GameState.jobRequest = id } }
+        l += Step("fine-turno", 60f, { GameState.jobRequest = "-" }) { t > 12f }
+        mem("3-inizio") { go(SPAWN_X, SPAWN_Y, 0.7f) }
+        l += Step("mem-fine", 5f, { Log.i(TAG, "TOP MEM peak $top MB") }) { true }
+        return l
+    }
     /** the control rooms' walls and the city's cameras on them: by day, by night, one alone, two players in view and one behind the houses */
     private fun cameras(): List<Step> {
         val V = com.blazebaal.venice.jobs.StationVisit; val C = com.blazebaal.venice.render.CityCams; val S = com.blazebaal.venice.core.Station; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var t1 = 0L; var k0 = 0
@@ -471,6 +504,7 @@ object SelfTest {
         return l
     }
     private fun jobs(only: String): List<Step> {
+        if (only == "memoria") return memoryTour()
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()
