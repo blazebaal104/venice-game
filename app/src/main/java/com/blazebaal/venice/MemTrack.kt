@@ -29,11 +29,12 @@ object MemTrack {
      *  (boats' hulls, shops, the city ahead) keeps less of them meanwhile */
     @Volatile var tight = 0; private set
     @Volatile private var tightAt = 0L; private var am: android.app.ActivityManager? = null; private val mi = android.app.ActivityManager.MemoryInfo()
+    /** a phone with 4 GB or less */ @Volatile var small = false; private set
     /** the system says so (MainActivity.onTrimMemory) */
     fun warn(level: Int) { if (level >= tight) { tight = level; tightAt = android.os.SystemClock.elapsedRealtime() } }
     /** free memory against the mark at which Android starts closing apps; an alarm lasts at least 40 s */
-    private fun look() { val a = am ?: return; a.getMemoryInfo(mi); val n = level(mi.availMem, mi.threshold, mi.lowMemory)
-        if (n >= tight) { if (n > 0) warn(n) } else if (android.os.SystemClock.elapsedRealtime() - tightAt > 40_000) tight = n }
+    private fun look() { val a = am ?: return; a.getMemoryInfo(mi); small = mi.totalMem / 1048576 in 1..4500; val n = level(mi.availMem, mi.threshold, mi.lowMemory)
+        if (n > 0 && tight == 0) com.blazebaal.venice.core.PlanRoom.forget(); if (n >= tight) { if (n > 0) warn(n) } else if (android.os.SystemClock.elapsedRealtime() - tightAt > 40_000) tight = n }
     fun level(avail: Long, mark: Long, low: Boolean) = if (low || avail < mark + (mark shr 2)) 2 else if (avail < mark * 2) 1 else 0
 
     /** start the 15 s snapshots (once) */

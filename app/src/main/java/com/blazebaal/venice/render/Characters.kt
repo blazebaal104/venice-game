@@ -143,7 +143,7 @@ class ChrData(val id: String) {
         // remote driver (worker threads only; the bitmaps in here are copied out, never uploaded directly,
         // because uploading recycles them). Small on purpose: a few hair textures, not whole people twice.
         private val donorCache = object : LinkedHashMap<String, ChrData>(8, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChrData>?): Boolean = size > 6
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChrData>?): Boolean = size > (if (com.blazebaal.venice.MemTrack.small) 2 else 6)
         }
         private fun cached(ctx: Context, cacheKey: String, path: String, id: String, half: Boolean): ChrData =
             synchronized(donorCache) {

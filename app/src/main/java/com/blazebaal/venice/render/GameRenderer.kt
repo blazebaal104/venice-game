@@ -2852,17 +2852,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
-    @Volatile private var starterOwnData: FloatArray? = null; @Volatile private var starterOwnAsked = false
+    @Volatile private var starterOwn: com.blazebaal.venice.core.BoatDress.Shape? = null; @Volatile private var starterOwnAsked = false
     private fun ownLookUpdate() {
         val m = BoatGarage.activeModel()
         // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
         val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
-        val data = ownHull?.data ?: starterOwnData
+        val data = ownHull?.data; val own = starterOwn
         // (inflating the 9 MB of it here held the first frames up)
-        if (data == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwnData = d } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
-        if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
+        if (data == null && own == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwn = com.blazebaal.venice.core.BoatDress.Shape(d, Boat.SCALE) } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
+        if (data != null) ownLook.update(m.id, mods, data, 1f, Controls.lightsOn || Workshop.inside()) else if (own != null) ownLook.update(m.id, mods, own, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
         var i = 0

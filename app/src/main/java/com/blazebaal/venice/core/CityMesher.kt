@@ -169,6 +169,8 @@ class CityMesher {
     /** Every item is built on its own: if one building, boat or prop fails (bad data, a bug), only that item is
      *  skipped - never the whole tile (a failed tile used to leave a hole in the city until the app restarted).
      *  minimal = quays and ground only, the last-resort build for a tile that keeps failing. */
+    /** between a tile and the next: the room only the biggest needed goes back */
+    fun trim() { fac.trim(); genMain.trim(); veg.trim(); det.trim(); quay.trim() }
     fun build(t: TileData, minimal: Boolean = false): TileMeshes {
         gen = genMain
         fac.clear(); genMain.clear(); veg.clear(); det.clear()

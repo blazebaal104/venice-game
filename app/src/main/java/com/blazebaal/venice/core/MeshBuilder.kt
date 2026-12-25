@@ -9,7 +9,12 @@ import kotlin.math.*
 
 const val STRIDE = 12
 
-class MeshBuilder(initial: Int = 4096) {
+/** floats a builder may keep between one tile and the next */
+private const val KEEP = 1_200_000
+
+class MeshBuilder(private val initial: Int = 4096) {
+    /** one enormous district is no reason to keep room for it for good (60 MB of a phone's 500) */
+    fun trim() { count = 0; if (data.size > KEEP) data = FloatArray(initial * STRIDE) }
     var data = FloatArray(initial * STRIDE)
     var count = 0 // vertices
         private set
@@ -128,7 +133,9 @@ fun faceOut(a: FloatArray): FloatArray {
     return a
 }
 
-class FacadeBuilder(initial: Int = 4096) {
+class FacadeBuilder(private val initial: Int = 4096) {
+    /** one enormous district is no reason to keep room for it for good (60 MB of a phone's 500) */
+    fun trim() { count = 0; if (data.size > KEEP) data = FloatArray(initial * FSTRIDE) }
     var data = FloatArray(initial * FSTRIDE)
     var count = 0
         private set
