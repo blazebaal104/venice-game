@@ -1,0 +1,1 @@
+mascareta max=2 helm=stand,-1.3,-0.12,0.075,0 oar=1 stand=0.7,0.1,0.075,0 board=0,0.612,0.293 board=0,-0.612,0.293

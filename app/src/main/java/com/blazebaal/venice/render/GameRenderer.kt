@@ -4350,6 +4350,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); heli.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         }
+        // the windows and windscreens of the boats near by, over the people inside
+        if (moored?.hasGlass == true) tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); moored?.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         if (!driverBroken && remotes.isNotEmpty()) {
             try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
@@ -4689,7 +4691,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
         if (!reflection) Bench.cat(9)
         if (Bench.on("moored")) moored?.let { mb ->
-            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (leanMirror) 50f else if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection,
+            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (leanMirror) 50f else if (reflection) 90f else mooredDist(), if (Settings.simple) 20f else 48f, reflection,
                 if (leanMirror) 50f else if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }

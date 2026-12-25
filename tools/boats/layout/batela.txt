@@ -1,0 +1,1 @@
+batela max=4 seat=-0.4,0,0.28,0.06,0,bench seat=1.6,0,0.28,0.06,0,bench helm=stand,-1.85,-0.12,0.075,0 oar=1 stand=0.65,0.1,0.075,0 board=0,0.797,0.384 board=0,-0.797,0.384

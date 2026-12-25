@@ -754,6 +754,9 @@ void main() {
         vec4 a = texture(uAlb, vec3(q / (westAsphalt ? 5.0 : 2.2), westAsphalt ? 5.0 : m));
         alb = mix(lin(a.rgb) * A.yzw, A.yzw * (westAsphalt ? 0.28 : 1.0) * a.rgb * 2.0, a.a);
     } else alb = A.yzw;
+#ifndef OPAQUE
+    if (uPaintOn > 0.5 && vUv.x < -6.5) alb *= vUv.y;      // the boats' own shade, worked out when they are made (tools/boats)
+#endif
     float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
 #ifndef DAY
@@ -1113,6 +1116,7 @@ void main() {
             if (abs(det) > 1e-12) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 1.6);
         }
     }
+    if (uPaintOn > 0.5 && vUv.x < -6.5) alb *= vUv.y;      // the boats' own shade, worked out when they are made (tools/boats)
     float wet = smoothstep(0.5, -0.05, vW.z);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet); rough = mix(rough, 0.25, wet);
     float ao = mix(0.7, 1.0, smoothstep(0.0, 1.6, vW.z));

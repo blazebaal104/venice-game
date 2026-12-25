@@ -59,3 +59,14 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - Difetti gravi: 3.173 -> 2.894 (cargo 339 -> 255, ambulanza 737 -> 671, arresti 402 -> 329, stazioni 267 -> 225).
 - Da qui in poi persone, animazioni e motori sono dell'altro Claude; io (A) passo alle barche: tools/blender/boats, modelli, catalog.txt, LOD.
 - Ancora debole: ambulanza (corridoio stretto, barella posata a terra), pesca (console della topa), arresti sui corpi robusti, passeggeri del traghetto; folla lontana, eventi e mobili delle stazioni non sono nel controllore; non visto su un telefono.
+
+## 25 dic: tutte le barche rifatte (boats/rebuild)
+- `tools/boats/`: le barche nascono da codice (scafi, coperte, cabine con finestre vere, timoni, motori, vele, scritte), tre livelli di dettaglio dallo stesso disegno. `README.md` spiega come aggiungerne una.
+- 73 modelli rifatti da zero (anche mototopo, trasporti e idroambulanza), 7 tipi nuovi (cofano, patanella, vallesana, topo, sloop, yacht 12 m, houseboat); 84 modelli e 643 barche diverse nel catalogo.
+- Vetri trasparenti con riflessi (`glass_*`), ombra cotta nei modelli (u = -7), volante, manetta, barra, timone, elica e motore come pezzi separati.
+- `assets/boats/layout.txt`: posti, guida, motore, elica di ogni barca (formato concordato con l'altro Claude).
+- `baker/BoatTests`: triangoli, buchi, facce al contrario, stessa sagoma da lontano, tutti i pezzi presenti, posti dentro la barca.
+- Peso: cartella delle barche 24,0 -> 28,6 MB.
+- Non rifatte: il taxi (come chiesto) e le barche della polizia.
+- `core/FarRows`: le file di barche lontane sono una sola mesh per tratto di riva (nel posto piu' affollato 125 chiamate alla GPU invece di 224).
+- Da fare: porte che si aprono; barche della polizia con interni e vetri veri; viste nel gioco solo sull'emulatore, non su un telefono.
