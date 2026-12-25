@@ -116,6 +116,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun movingData(v: BoatCatalog.Variant): FloatArray {
         // what moves is drawn on its own (BoatMovers): motors, propellers, wheel, throttle, tiller and its rudder
         val own = BoatLayout.of(v.model) != null; val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") && !it.name.startsWith("ob_") && !(own && BoatMovers.moves(it.name, v.model)) }
+        return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) }) + (if (v.parts.any { it.name == "console" }) FloatArray(0) else movers.stools(v.model))
     }
     // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
     // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
