@@ -180,9 +180,12 @@ def barchino_alu(m, lay): return skiff(m, lay, 4.4, 1.70, (.56, .52, .70), blunt
 def passera(m, lay): return skiff(m, lay, 4.4, 1.62, (.56, .50, .78), kind='round', blunt=.70, stern=.74, full=2.3, seats=2, trim=OAK, rake=.24)[4]
 @boat('cofano')
 def cofano(m, lay):
-    """the square, flat boat the young Venetians go round in: a tray with a blunt bow"""
-    h, x0, x1, zf, d = skiff(m, lay, 5.2, 1.95, (.52, .50, .60), stern=.94, blunt=.30, full=5.0, bow=.84, rake=.42, rk=1.8, chine=.88, seats=0, gear=True); m.pad((x1 - .45, 0, zf + .10), (.9, 1.30, .16), F, .05); lay.seat(x1 - .42, .35, zf + .18, zf, PI, 'floor'); lay.seat(x1 - .42, -.35, zf + .18, zf, PI, 'floor')
-    if not kit.LOD: m.box((.1, -.45, zf + .16), (.46, .34, .30), BLACK, .03); m.cyl((.1, -.45 + .172, zf + .16), (.1, -.45 + .180, zf + .16), .11, GREY, 14); m.box((-.4, .5, zf + .15), (.5, .32, .28), WHITE, .03, top=BLUE)
+    """what the young Venetians go round in: a low sharp boat, decked for nearly half its length ("cofano": the bonnet), a small cockpit aft"""
+    h, x0, x1, zf, d = skiff(m, lay, 5.5, 1.85, (.50, .52, .68), kind='vee', stern=.86, blunt=.86, full=2.1, bow=.54, rake=.62, rk=1.5, chine=.80, seats=0, gear=True); m.pad((x1 - .34, 0, zf + .10), (.56, 1.10, .16), F, .05); lay.seat(x1 - .36, .30, zf + .18, zf, PI, 'floor'); lay.seat(x1 - .36, -.30, zf + .18, zf, PI, 'floor')
+    m.pad((x1 - .055, 0, zf + .30), (.07, 1.10, .20), F, .03)                      # a cushion to lean on, under the deck's edge
+    if not kit.LOD:
+        for sd in (1, -1): cleat(m, (h.x(.60, 1.), sd * (h.half(.60) - .07), h.zd(.60, h.half(.60) - .07)), .1 * -sd, .13)
+        hatch(m, (h.x(.72, 1.), 0, h.zd(.72, 0) + .012), (.40, .46), C, B_); m.box((x1 - .95, -.60, zf + .16), (.40, .28, .28), BLACK, .03); m.cyl((x1 - .95, -.60 + .142, zf + .16), (x1 - .95, -.60 + .150, zf + .16), .10, GREY, 14)
     return d
 @boat('patanella')
 def patanella(m, lay): return skiff(m, lay, 4.9, 1.70, (.44, .40, .64), stern=.80, blunt=.80, full=2.2, bow=.76, trim=OAK, seats=1, rake=.36, chine=.76)[4]

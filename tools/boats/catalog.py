@@ -43,7 +43,7 @@ def parts(name, L, Bm, hp, covered, r, prop):
         y = (B2 * .7 if rib else h.half(s) * .86); z = zt(s) + .02; ln = min((.8, 1.2, 1.6), key=lambda q: abs(q - (B2 + .35 - y + .45))); rs = min((.3, .55, .8, 1.05), key=lambda q: abs(q - (1.15 - z))); add('line_%g_%g' % (ln, rs), h.x(s, 1.), y, z)
     return o
 # the new models: family (who drives it, where it is moored), sizes, material, propulsion, how many
-NEW = [('cofano', 'barchino', 5.2, 1.95, 'plastic', 'outboard', 8), ('patanella', 'barchino', 4.9, 1.70, 'wood', 'outboard', 6), ('vallesana', 'topa', 7.0, 1.85, 'wood', 'outboard', 4), ('topo', 'topa', 9.2, 2.60, 'wood', 'inboard', 5), ('sloop_85', 'bragozzo', 8.5, 2.70, 'plastic', 'inboard', 6), ('yacht_12', 'cruiser', 12.2, 3.75, 'plastic', 'inboard', 3), ('houseboat_10', 'barge', 10.4, 3.50, 'plastic', 'inboard', 3)]
+NEW = [('cofano', 'barchino', 5.5, 1.85, 'plastic', 'outboard', 8), ('patanella', 'barchino', 4.9, 1.70, 'wood', 'outboard', 6), ('vallesana', 'topa', 7.0, 1.85, 'wood', 'outboard', 4), ('topo', 'topa', 9.2, 2.60, 'wood', 'inboard', 5), ('sloop_85', 'bragozzo', 8.5, 2.70, 'plastic', 'inboard', 6), ('yacht_12', 'cruiser', 12.2, 3.75, 'plastic', 'inboard', 3), ('houseboat_10', 'barge', 10.4, 3.50, 'plastic', 'inboard', 3)]
 MORE = {m: 2 for m in ('open_55', 'open_70', 'bowrider_60', 'cuddy_65', 'fisherman_62', 'walkaround_75', 'cabinato_85', 'pilotina_65', 'gozzo_60', 'gozzo_cabinato_75', 'topetta', 'sanpierota', 'barchino_vtr', 'barchino_alu', 'gommone_45', 'rib_80', 'pescatore_laguna', 'barca_remi', 'vela_laguna', 'corriere', 'kayak')}
 fm = lambda p: ' '.join('%g,%g,%g,%g' % tuple(round(q, 4) for q in x) for x in p)
 if __name__ == '__main__':
