@@ -35,6 +35,8 @@ object NpcBoats {
         "rib" to floatArrayOf(-1.76f, 0.3f, 0.53f, -1.76f, -0.3f, 0.53f), "cruiser" to floatArrayOf(-1.3f, 0.52f, 0.93f, -2.83f, 0f, 0.53f),
         "motoscafo" to floatArrayOf(-4.15f, 0.35f, 0.84f, -4.15f, -0.35f, 0.84f), "bragozzo" to floatArrayOf(0.1f, 0.25f, 0.35f, 0.1f, -0.25f, 0.35f))
 
+    /** there is something to steer it with that a driver can hold: a boat with a big outboard and neither wheel nor console stays at its mooring */
+    fun steers(v: BoatCatalog.Variant, l: BoatLayout): Boolean { val r = HelmRig(v, l); return r.rowed && l.row != null || v.hp > 0f && (r.wheel != null || r.byHand || l.tiller != null) }
     /** who is aboard of [v] and where: the driver [t] at the helm of that kind of boat, and the company some people keep */
     fun seat(v: BoatCatalog.Variant, t: NpcCatalog.Type, rnd: Random): List<Rider> {
         val l = seat0(v, t, rnd); val a = NpcSeats.AT[v.model] ?: return l

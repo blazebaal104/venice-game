@@ -7,7 +7,7 @@ import java.io.File
 import kotlin.math.*
 import kotlin.math.hypot
 
-class HullRoom(m: FloatArray) {
+class HullRoom(m: FloatArray, private val C: Float = 0.1f) {
     private var x0 = 9e9f; private var x1 = -9e9f; private var y0 = 9e9f; private var y1 = -9e9f; private val nx: Int; private val ny: Int; private val h: Array<FloatArray>
     init { val n = m.size / 12; for (i in 0 until n) { x0 = min(x0, m[i * 12]); x1 = max(x1, m[i * 12]); y0 = min(y0, m[i * 12 + 1]); y1 = max(y1, m[i * 12 + 1]) }; nx = ((x1 - x0) / C).toInt() + 1; ny = ((y1 - y0) / C).toInt() + 1; val l = arrayOfNulls<ArrayList<Float>>(nx * ny)
         for (f in 0 until n / 3) { val o = f * 36; val ax = m[o]; val ay = m[o + 1]; val az = m[o + 2]; val bx = m[o + 12]; val by = m[o + 13]; val bz = m[o + 14]; val cx = m[o + 24]; val cy = m[o + 25]; val cz = m[o + 26]; val d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (abs(d) < 1e-9f) continue
@@ -15,6 +15,7 @@ class HullRoom(m: FloatArray) {
                 if (u < -1e-4f || w < -1e-4f || u + w > 1.0001f) continue; (l[j * nx + i] ?: ArrayList<Float>().also { l[j * nx + i] = it }).add(u * az + w * bz + (1f - u - w) * cz) } }
         h = Array(nx * ny) { l[it]?.sorted()?.toFloatArray() ?: FloatArray(0) } }
     private fun cell(x: Float, y: Float): FloatArray? { val i = ((x - x0) / C).roundToInt(); val j = ((y - y0) / C).roundToInt(); return if (i in 0 until nx && j in 0 until ny) h[j * nx + i] else null }
+    /** every surface there, low to high */ fun at(x: Float, y: Float): FloatArray = cell(x, y) ?: FloatArray(0)
     /** nothing between two heights round (x, y) */ fun clear(x: Float, y: Float, a: Float, b: Float, r: Float): Boolean { for ((u, v) in RING) { val c = cell(x + u * r, y + v * r) ?: continue; if (c.any { it in a..b }) return false }; return true }
     /** something there to be on */ fun carries(x: Float, y: Float, z: Float): Boolean = RING.count { (u, v) -> cell(x + u * 0.1f, y + v * 0.1f)?.any { abs(it - z) < 0.06f } == true } >= 6
     fun head(q: NpcBoats.Rider) = if (q.stand) clear(q.x, q.y, q.z + 1.0f, q.z + 1.74f, 0.08f) else clear(q.x, q.y, q.z + 0.30f, q.z + 0.88f, 0.06f)
@@ -23,7 +24,7 @@ class HullRoom(m: FloatArray) {
     fun places(): List<FloatArray> { val o = ArrayList<FloatArray>(); for (j in 0 until ny) for (i in 0 until nx) { val x = x0 + i * C; val y = y0 + j * C; for (z in h[j * nx + i]) { if (z < -0.35f || z > 1.15f || !carries(x, y, z)) continue; val edge = min(y - (y0), y1 - y)
         if (edge < 0.28f) continue; if (clear(x, y, z + 0.35f, z + 1.76f, 0.16f)) o.add(floatArrayOf(1f, x, y, z, 0f))
         if (clear(x, y, z + 0.14f, z + 0.90f, 0.16f)) { val f = cell(x + 0.42f, y)?.filter { it < z - 0.12f && it > z - 0.62f }?.maxOrNull(); val leg = f != null && clear(x + 0.42f, y, f + 0.1f, z + 0.4f, 0.08f); if (leg) o.add(floatArrayOf(0f, x, y, z, 1f)) else if (clear(x + 0.4f, y, z + 0.14f, z + 0.5f, 0.1f)) o.add(floatArrayOf(0f, x, y, z, 0f)) } } }; return o }
-    companion object { const val C = 0.1f; private val RING = listOf(0f to 0f, 1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f, 0.7f to 0.7f, -0.7f to 0.7f, 0.7f to -0.7f, -0.7f to -0.7f) }
+    companion object { private val RING = listOf(0f to 0f, 1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f, 0.7f to 0.7f, -0.7f to 0.7f, 0.7f to -0.7f, -0.7f to -0.7f) }
 }
 
 fun seatTests(assets: File, test: (String, () -> String) -> Unit) {
