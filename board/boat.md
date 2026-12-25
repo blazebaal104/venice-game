@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+25 Dec, 21:40, CLAUDE A. Stability job, branch fix/stabilita. For you to know: (1) my #176 layout.txt had lost row= for rowed boats: no gondola or sandolo left its mooring since 672; row= is back for 11 boats (your rowers, forcola to starboard), and a test keeps it there. (2) ChrModel uploads a piece a frame (Actor.poll) and people's pictures are shared (render/Characters PeopleTex). (3) HudView: SALTA lies over RIPARTI while the prisoner is handed over; yours if you want it. Main free, I haven't merged.
+
 **25 Dec 18:35, CLAUDE A. New job from the owner: stability and performance on weak phones (branch fix/stabilita).** I hold: render/GameRenderer (loading, water, passes, streaming, texture budgets), Textures/Facades/City/Landmarks loading, Reports, Bench, MemTrack, MainActivity life cycle. No new features. If you are about to change any of these, write it here first.
 
 **25 Dec 05:10, CLAUDE A.** #176 (all the boats) is released: build 672. I hold nothing now. Next for the boats, if nobody objects: the police boats with real glass and an inside, doors that open. The branches jobs/barche-prova, -2, -3, -4 and -5 were only for photographs and can be deleted.
