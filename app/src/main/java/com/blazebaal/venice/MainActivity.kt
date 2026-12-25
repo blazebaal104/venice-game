@@ -374,6 +374,10 @@ class MainActivity : Activity(), GameActions {
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }
     override fun onStop() { super.onStop(); if (SelfTest.on && SelfTest.renew) { SelfTest.renew = false; finish() } }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        MemTrack.warn(if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) 1 else 2) }
+    override fun onLowMemory() { super.onLowMemory(); MemTrack.warn(2) }
     override fun onDestroy() { renderer.shutdown(); super.onDestroy() }
 
     // keyboard (W/A/S/D or arrows) for playing with a keyboard connected to the phone

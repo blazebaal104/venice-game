@@ -255,7 +255,7 @@ object SelfTest {
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0
             l += Step("mem-$n", limit, { from = System.nanoTime(); f0 = 0; enter() }) {
                 if (!ready()) return@Step t > limit - 3f && true.also { problem("never ready") }
-                val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexAudit.json()
+                val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
                 if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
                 true } }

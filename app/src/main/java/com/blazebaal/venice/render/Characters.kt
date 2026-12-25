@@ -2348,7 +2348,7 @@ class ChrModel(val data: ChrData) {
         }
         for ((name, bmp) in data.bitmaps) {
             val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); glGenerateMipmap(GL_TEXTURE_2D)
+            bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); glGenerateMipmap(GL_TEXTURE_2D)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
             Aniso.apply(GL_TEXTURE_2D, 4f)
