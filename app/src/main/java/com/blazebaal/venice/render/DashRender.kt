@@ -354,7 +354,7 @@ class DashRender {
         if (atlas != 0) Tex.release(atlas)
         val ids = IntArray(1); glGenTextures(1, ids, 0); atlas = ids[0]
         glBindTexture(GL_TEXTURE_2D, atlas)
-        GLUtils.texImage2D(GL_TEXTURE_2D, 0, out, 0)
+        bitmapTex(GL_TEXTURE_2D, 0, out, 0)
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
@@ -537,7 +537,7 @@ class DashRender {
             glBindTexture(GL_TEXTURE_2D, screenTex)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, scrBmp, 0)
+            bitmapTex(GL_TEXTURE_2D, 0, scrBmp, 0)
         } else { glBindTexture(GL_TEXTURE_2D, screenTex); GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, scrBmp) }
     }
     private fun txt(c: Canvas, s: String, x: Float, y: Float, size: Float, col: Int, align: Paint.Align = Paint.Align.CENTER) { st.textSize = size; st.color = col; st.textAlign = align; c.drawText(s, x, y, st) }

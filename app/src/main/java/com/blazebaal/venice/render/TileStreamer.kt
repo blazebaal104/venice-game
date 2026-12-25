@@ -255,7 +255,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
         val t = world.tile(tx, ty) ?: return null
         cache?.baked(tx, ty, 1 shl 2)?.let { return Built(t, false, null, null, null, null, null, true, null, it.meshes[2]?.cells, detOk = true, detOnly = true, baked = it.meshes) }
         val c = cache?.read(tx, ty, 1 shl 2)
-        val buf = if (c != null) c[3] as FloatBuffer? else direct(meshers.get()!!.build(t, false).detail)
+        val buf = if (c != null) c[3] as FloatBuffer? else direct(meshers.get()!!.let { q -> q.build(t, false).detail.also { q.trim() } })
         val d = SubCells.split(buf)
         return Built(t, false, null, null, d?.first ?: buf, null, null, true, null, d?.second, detOk = true, detOnly = true)
     }
@@ -280,7 +280,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
             return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second, front,
                 detOk = withDetail)
         }
-        val m = meshers.get()!!.build(t, minimal)
+        val m = meshers.get()!!.let { q -> q.build(t, minimal).also { q.trim() } }
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
         val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))

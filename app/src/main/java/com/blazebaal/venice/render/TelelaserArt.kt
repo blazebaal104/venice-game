@@ -41,7 +41,7 @@ class TelelaserArt(private val ctx: Context) {
         val p = prog ?: Program(VS, FS, "telelaser").also { prog = it }
         if (tex == 0) { val t = IntArray(1); glGenTextures(1, t, 0); tex = t[0]; glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex)
-        if (fresh) { val b = back!!; if (!made) { android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); made = true } else android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); fresh = false }
+        if (fresh) { val b = back!!; if (!made) { bitmapTex(GL_TEXTURE_2D, 0, b, 0); made = true } else android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); fresh = false }
         s.pose(true, m); var o = 0
         fun corner(u: Float, w: Float, out: Float, kind: Float) { s.point(u, w, m, a, out); for (i in 0..2) v[o++] = a[i]; v[o++] = u; v[o++] = w; v[o++] = kind }
         fun face(u0: Float, v0: Float, u1: Float, v1: Float, out: Float, kind: Float) { corner(u0, v0, out, kind); corner(u1, v0, out, kind); corner(u1, v1, out, kind); corner(u0, v0, out, kind); corner(u1, v1, out, kind); corner(u0, v1, out, kind) }

@@ -51,8 +51,8 @@ class LmModel(val asset: String) {
     @Volatile var data: Welded? = null
     var partial: Mesh? = null
     /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
-    class Welded(raw: FloatArray) {
-        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
+    class Welded(raw: FloatArray, /** look for equal corners in the whole of it, not only near by (a boat's lie far apart) */ whole: Boolean = false) {
+        private val w = if (whole) MeshIndex.weld(raw, raw.size / 12, 12)?.also { q -> val s = q.src!!; for (i in 0 until q.verts) if (s[i] != i) System.arraycopy(raw, s[i] * 12, raw, i * 12, 12) } else MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
         val verts = w?.verts ?: (raw.size / 12); val index = w?.index
         private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
         val buf = CityNormals.compact(plain, 12, ten = true)!!
@@ -211,23 +211,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // peaks with several big things decoded at once). Effects that fail to build are switched off, never fatal.
     private var bootStep = 0
     private var mapEdits = MapEdits()
-    private var mapBytes: ByteArray? = null
     private val boot: List<Pair<String, () -> Unit>> = listOf(
         "Leggo la mappa di Venezia" to {
             NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
-            val bytes = ctx.assets.open("venice.map").use { it.readBytes() }
-            world = WorldMap(MapData(java.io.ByteArrayInputStream(bytes)))
+            // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
+            world = oneWorld ?: ctx.assets.open("venice.map").use { it.readBytes() }.let { b -> mapCrc = java.util.zip.CRC32().apply { update(b) }.value; WorldMap(MapData(java.io.ByteArrayInputStream(b))).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
             GameState.minX = map.minX; GameState.minY = map.minY; GameState.lat0 = map.lat0; GameState.lon0 = map.lon0
             try { com.blazebaal.venice.jobs.FishingRun.load(ctx.assets, map.lat0, map.lon0, ctx) } catch (e: Exception) { android.util.Log.e("Venice", "fishing data", e) }
-            mapBytes = bytes
         },
         "Preparo la cache dei quartieri" to {
             // meshed tiles are cached on the phone; the key changes with the map data and with every app build
-            val crc = java.util.zip.CRC32().apply { update(mapBytes!!) }.value; mapBytes = null
+            val crc = mapCrc
             // the key no longer has the app build in it: an update keeps the phone's cache unless the mesher changed
             // (and most tiles come pre-baked in the APK anyway)
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
@@ -326,20 +324,34 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         },
         "Metto in acqua" to {
-            boat = Boat(SPAWN_X, SPAWN_Y, SPAWN_H)
+            boat = back?.let { Boat(it[0], it[1], it[2]) } ?: Boat(SPAWN_X, SPAWN_Y, SPAWN_H); back = null
+            // a shift the old page had begun: its boat, its people and its fares went with that page
+            if (com.blazebaal.venice.jobs.JobBook.active != null) { try { endJob() } catch (e: Throwable) { android.util.Log.e("Venice", "old shift", e); com.blazebaal.venice.jobs.JobBook.active = null }; Events.post("TURNO FINITO", Events.INFO, "Il telefono aveva chiuso il gioco nello sfondo") }
             Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box()
             findWater()
             camX = boat.x - 9f; camY = boat.y; camZ = 3.2f
         },
     )
 
+    /** this renderer has had its context */ private var used = false; /** and lost it */ @Volatile private var gone = false
+    /** Android took the GL context away while the game was in the background (short of memory). Some two hundred meshes, textures and programs
+     *  went with it; one forgotten name drew from nothing and closed the game 20 s after coming back. So nothing is mended here: the
+     *  page is made again with a new renderer, and the boat is put back where it was */
+    private fun goneContext() {
+        if (gone) return
+        gone = true; if (ready) back = floatArrayOf(boat.x, boat.y, boat.heading)
+        ready = false; GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
+        quitCity(); android.util.Log.w("Venice", "the GL context went: a new page"); (ctx as? android.app.Activity)?.let { a -> a.runOnUiThread { a.recreate() } }
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
         Program.current = 0
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
-        ready = false; bootStep = 0; routesThread = null
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear()           // (its buffers went with the context)
+        if (used) { goneContext(); return }
+        used = true; ready = false; bootStep = 0; routesThread = null
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
@@ -496,6 +508,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         /** the menu flyover: past this the landmarks are drawn with their light model. The camera orbits ~1 km out:
          *  the light models are all it ever needs (no 150 MB of detailed models loaded for the title screen) */
         const val MENU_FAR_AT = -10000f
+        @Volatile private var oneWorld: WorldMap? = null; private var mapCrc = 0L
+        /** where the boat was when the last page lost its GL context (x, y, heading) */ @Volatile var back: FloatArray? = null
         const val ROUTES = "Le rotte dei vaporetti"
         /** the multiplayer room (tools/play, deployed as the venice-play worker) */
         const val ONLINE_URL = "wss://venice-play.perlospam696.workers.dev/room/venezia/ws"
@@ -522,7 +536,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
-        android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
@@ -537,11 +551,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return loadAtlasBitmap(asset)
     }
 
-    private fun loadAtlasBitmap(asset: String): Int = try {
+    private fun loadAtlasBitmap(asset: String): Int = try { SelfTest.stall(asset)
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
-        android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
@@ -2838,17 +2852,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
-    @Volatile private var starterOwnData: FloatArray? = null; @Volatile private var starterOwnAsked = false
+    @Volatile private var starterOwn: com.blazebaal.venice.core.BoatDress.Shape? = null; @Volatile private var starterOwnAsked = false
     private fun ownLookUpdate() {
         val m = BoatGarage.activeModel()
         // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
         val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
-        val data = ownHull?.data ?: starterOwnData
+        val data = ownHull?.data; val own = starterOwn
         // (inflating the 9 MB of it here held the first frames up)
-        if (data == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwnData = d } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
-        if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
+        if (data == null && own == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwn = com.blazebaal.venice.core.BoatDress.Shape(d, Boat.SCALE) } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
+        if (data != null) ownLook.update(m.id, mods, data, 1f, Controls.lightsOn || Workshop.inside()) else if (own != null) ownLook.update(m.id, mods, own, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
         var i = 0
@@ -3537,6 +3551,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     override fun onDrawFrame(gl: GL10?) {
+        if (gone) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
         if (!ready) {
             // loading: the loading screen (ScreenView) covers this; one step per frame
             glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -5772,6 +5787,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
-    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; SelfTest.boats = null; SelfTest.traffic = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
     fun shutdown() { quitCity(); lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }

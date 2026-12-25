@@ -78,7 +78,7 @@ class MainActivity : Activity(), GameActions {
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
         // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
         if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        Controls.screen = Screen.MENU
+        Controls.screen = if (GameRenderer.back != null) Screen.PAUSE else Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
         // The renderer may auto-tune after this activity is created.
@@ -374,6 +374,10 @@ class MainActivity : Activity(), GameActions {
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }
     override fun onStop() { super.onStop(); if (SelfTest.on && SelfTest.renew) { SelfTest.renew = false; finish() } }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        MemTrack.warn(if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) 1 else 2) }
+    override fun onLowMemory() { super.onLowMemory(); MemTrack.warn(2) }
     override fun onDestroy() { renderer.shutdown(); super.onDestroy() }
 
     // keyboard (W/A/S/D or arrows) for playing with a keyboard connected to the phone

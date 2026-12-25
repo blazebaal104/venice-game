@@ -409,6 +409,13 @@ object Settings {
         else { applyPreset(BALANCED); sharpen = 0.5f }
     }
 
+    /** a step down after the phone ran out of memory; false when it has plenty or is down there already */
+    fun lighter(ramMb: Long): Boolean {
+        if (ramMb !in 1..6500 || simple && texQuality == 0 && renderDistance <= 384f) return false
+        if (!simple) applyMode(true)
+        texQuality = 0; renderDistance = min(renderDistance, 384f); return true
+    }
+
     /** Quality presets set the distances too; the player can still fine-tune them afterwards. */
     fun applyPreset(q: Int) {
         quality = q

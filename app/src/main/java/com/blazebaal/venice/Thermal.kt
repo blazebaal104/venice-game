@@ -33,8 +33,10 @@ object Thermal {
     @Volatile var displayHz = 0f
 
     fun init(ctx: Context) {
-        pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (Build.VERSION.SDK_INT >= 31) try { hintManager = ctx.getSystemService(android.os.PerformanceHintManager::class.java) } catch (_: Throwable) { }
+        // the app's, not the page's, and once: Android kept every page that had ever asked, with its whole city (150 MB each)
+        if (pm != null) return
+        val app = ctx.applicationContext; pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (Build.VERSION.SDK_INT >= 31) try { hintManager = app.getSystemService(android.os.PerformanceHintManager::class.java) } catch (_: Throwable) { }
         if (Build.VERSION.SDK_INT >= 29) try { pm?.addThermalStatusListener { s -> status = s } } catch (_: Throwable) { }
     }
 
