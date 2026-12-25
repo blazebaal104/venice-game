@@ -326,19 +326,33 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         },
         "Metto in acqua" to {
-            boat = Boat(SPAWN_X, SPAWN_Y, SPAWN_H)
+            boat = back?.let { Boat(it[0], it[1], it[2]) } ?: Boat(SPAWN_X, SPAWN_Y, SPAWN_H); back = null
+            // a shift the old page had begun: its boat, its people and its fares went with that page
+            if (com.blazebaal.venice.jobs.JobBook.active != null) { try { endJob() } catch (e: Throwable) { android.util.Log.e("Venice", "old shift", e); com.blazebaal.venice.jobs.JobBook.active = null }; Events.post("TURNO FINITO", Events.INFO, "Il telefono aveva chiuso il gioco nello sfondo") }
             Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box()
             findWater()
             camX = boat.x - 9f; camY = boat.y; camZ = 3.2f
         },
     )
 
+    /** this renderer has had its context */ private var used = false; /** and lost it */ @Volatile private var gone = false
+    /** Android took the GL context away while the game was in the background (short of memory). Some two hundred meshes, textures and programs
+     *  went with it; one forgotten name drew from nothing and closed the game 20 s after coming back. So nothing is mended here: the
+     *  page is made again with a new renderer, and the boat is put back where it was */
+    private fun goneContext() {
+        if (gone) return
+        gone = true; if (ready) back = floatArrayOf(boat.x, boat.y, boat.heading)
+        ready = false; GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
+        quitCity(); android.util.Log.w("Venice", "the GL context went: a new page"); (ctx as? android.app.Activity)?.let { a -> a.runOnUiThread { a.recreate() } }
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
         Program.current = 0
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
-        ready = false; bootStep = 0; routesThread = null
+        if (used) { goneContext(); return }
+        used = true; ready = false; bootStep = 0; routesThread = null
         quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
@@ -496,6 +510,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         /** the menu flyover: past this the landmarks are drawn with their light model. The camera orbits ~1 km out:
          *  the light models are all it ever needs (no 150 MB of detailed models loaded for the title screen) */
         const val MENU_FAR_AT = -10000f
+        /** where the boat was when the last page lost its GL context (x, y, heading) */ @Volatile var back: FloatArray? = null
         const val ROUTES = "Le rotte dei vaporetti"
         /** the multiplayer room (tools/play, deployed as the venice-play worker) */
         const val ONLINE_URL = "wss://venice-play.perlospam696.workers.dev/room/venezia/ws"
@@ -3537,6 +3552,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     override fun onDrawFrame(gl: GL10?) {
+        if (gone) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
         if (!ready) {
             // loading: the loading screen (ScreenView) covers this; one step per frame
             glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)

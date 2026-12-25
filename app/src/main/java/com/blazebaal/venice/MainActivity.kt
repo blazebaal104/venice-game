@@ -78,7 +78,7 @@ class MainActivity : Activity(), GameActions {
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
         // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
         if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        Controls.screen = Screen.MENU
+        Controls.screen = if (GameRenderer.back != null) Screen.PAUSE else Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
         // The renderer may auto-tune after this activity is created.
