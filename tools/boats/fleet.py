@@ -718,7 +718,7 @@ def bike(m, p):
 @boat('mototopo')
 def mototopo(m, lay):
     """the lorry of Venice: fourteen metres of wood, the pilot aft under a little canopy, a crane at the edge of the hold"""
-    h, xa, xb, w, zf, zd, d = work_(m, lay, 14.0, 3.60, (1.10, .86, 1.55), wood_=True, sa=.22, sb=.82, floor=LARCH); crane(m, (xa + .55, .75), zf, 3.4, 1.7, .25, YELLOW, .45)
+    h, xa, xb, w, zf, zd, d = work_(m, lay, 14.0, 3.60, (1.10, .86, 1.45), wood_=True, sa=.22, sb=.82, floor=LARCH); crane(m, (xa + .55, .75), zf, 3.4, 1.7, .25, YELLOW, .45)
     pallet(m, (xa + 2.1, -.62, zf), (1.2, .8), .95, col(.62, .72, .80, .5)); pallet(m, (xa + 3.5, -.60, zf), (1.2, .8), .80, col(.55, .40, .16, .3)); stack(m, xa + 4.6, xb - 2.0, w(.6) - .45, zf, 21, 'parcel', .8)
     if not kit.LOD:
         for i in range(4): m.rev([(0, 0), (.12, 0), (.13, .02), (.13, .50), (.08, .62), (.06, .70), (0, .70)], col(.10, .25, .60, .5), 12, (xb - 1.6 + .30 * i, -w(.7) + .42, zf), cr=40)
@@ -741,5 +741,5 @@ def idroambulanza(m, lay):
         # inside: the stretcher on its rails, the cupboard, the oxygen
         m.box((-.75, .22, z + .42), (1.85, .52, .08), CHROME, .02); m.pad((-.75, .22, z + .52), (1.82, .50, .10), ORANGE, .04); m.pad((-.05, .22, z + .60), (.34, .42, .10), WHITE, .04); [m.cyl((x, yy, z), (x, yy, z + .40), .018, CHROME, 6) for x in (-1.5, 0.) for yy in (.02, .42)]
         m.box((-.7, y - .30, z + 1.50), (1.6, .22, .30), WHITE, .02); m.box((-.2, -y + .22, z + .24), (.9, .36, .46), WHITE, .03); [m.cyl((-1.55 + .16 * i, -y + .16, z), (-1.55 + .16 * i, -y + .16, z + .62), .06, GREEN, 10, bev=.02) for i in range(2)]
-    for q in (-.55, .15): lay.seat(q - .2, -y + .30, z + .50, z, PI / 2)
+    m.pad((-1.05, -y + .30, z + .46), (.44, .40, .07), F, .02); m.box((-1.05, -y + .14, z + .42), (.40, .06, .30), CHROME, .01); lay.seat(-1.05, -y + .34, z + .50, z, PI / 2)      # the attendant's folding seat
     return d
