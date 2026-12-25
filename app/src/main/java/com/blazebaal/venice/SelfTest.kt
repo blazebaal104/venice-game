@@ -471,6 +471,12 @@ object SelfTest {
         return l
     }
     private fun jobs(only: String): List<Step> {
+        if (only == "scritte") { val q = ArrayList<Step>(); val E = com.blazebaal.venice.ui.Events
+            fun one(n: String, cam: Int, job: String?, voice: Boolean, text: String, col: Int) { var k = 0; q += Step("scritte-$n", 150f, { k = 0; Settings.tutorial = false; Controls.cameraMode = cam; if (job != null) GameState.jobRequest = job }) {
+                if (t < (if (job != null) 14f else 4f) || GameState.black > .05f || GameState.jobBlack > .05f) return@Step false
+                if (k == 0) { k = 1; E.post(text, col, "", cooldownMs = 0, life = 9000L); if (voice) E.post("Attento alle onde, per favore!", E.INFO, "Signora Lucia", cooldownMs = 0, life = 9000L, speech = true); return@Step false }
+                if (++k == 6) shot("scritte-$n"); k > 24 } }
+            one("fuori", 0, null, false, "RETROMARCIA", E.GOOD); one("voce", 0, null, true, "SCIA BIANCA LUNGA", E.WATER); one("timone", 2, null, false, "SCIA BIANCA LUNGA", E.WATER); one("taxi", 0, "taxi", true, "URTO CON UNA BARCA ORMEGGIATA", E.WARN); one("polizia", 0, "polizia", true, "RETROMARCIA", E.GOOD); return q }
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()
