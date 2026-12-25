@@ -46,16 +46,18 @@ def topa(m, lay):
     return dict(hull=h, lid=(h, sa, sb), cover=lambda q: cover(q, h, .04, .80, .20), grime=.35)
 
 # ---------------------------------------------------------------- rowing boats of the lagoon
-def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.35, 1), (.45, -1)), rake=(.18, .55), rocker=(.12, .26), draft=.10, mid=.47, full=2.0, blunt=1., aftp=1.7, seats=((.05, .20),), chine=.70, wood_=C, trim=OAK, ferro=False, regatta=False, oars=2, flare=.03, rk=2.2, sternpost=False, cv=True):
+def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.35, 1), (.45, -1)), rake=(.18, .55), rocker=(.12, .26), draft=.10, mid=.47, full=2.0, blunt=1., aftp=1.7, seats=((.05, .20),), chine=.70, wood_=C, trim=OAK, ferro=False, regatta=False, oars=2, flare=.03, rk=2.2, sternpost=False, cv=True, rdx=.22, rdy=.55):
     h = Hull(L, B, sheer, draft=draft, stern=stern, mid=mid, full=full, blunt=blunt, aft=aftp, chine=chine, flare=flare, rocker=rocker, rake=rake, th=.022, chine_up=(.12, .35), rk=rk)
     h.skin(m, A, strake=B_, strakek=.88, line=.03, ns=seg(24, 11 if L > 8 else 9)); h.inside(m, zf, wood_, aft, bow, floor=wood_, ribs=wood_, rib=.34); 
     h.deck(m, bow, 1., A if regatta else trim, camber=.04, ends='0', n=seg(9, 3)); h.wall(m, bow, zf, h.top(bow) - .01, trim, face=-1); h.deck(m, 0, aft, A if regatta else trim, camber=.03, ends='1', n=seg(6, 2)); h.wall(m, aft, zf, h.top(aft) - .01, trim, face=1)
     h.rail(m, trim, w=.045, up=.014, down=.035, out=.018); h.strip(m, trim, z=.085, w=.022, t=.014, n=seg(18, 6))
     x0 = h.x(aft, 1.); x1 = h.x(bow, 1.); floorboards(m, h, x0 + .25, x1 - .2, zf, h.at(.5, zf, .02)[1] * .72, 4, t=.014)
     for x, z in seats: thwart(m, h, x, zf + z, .19, .024, trim); lay.seat(x, .0, zf + z, zf, 0.)
-    for x, sd in forc: q = h.pt(h.s_of(x), 1., side=sd); forcola(m, (q[0], q[1] - sd * .035, q[2] + .10), .0 if sd > 0 else 0., .95); 
+    forc = [(x, -sd) for x, sd in forc]          # (whoever rows astern has his forcola to starboard)
+    for x, sd in forc: q = h.pt(h.s_of(x), 1., side=sd); forcola(m, (q[0], q[1] - sd * .035, q[2] + .10), .0, .95)
+    q = h.pt(h.s_of(forc[0][0]), 1., side=-1); lay.row((q[0], q[1] + .035, q[2] + .10), .95, zf + .015, rdy, rdx)
     if oars:
-        for i in range(oars): y = (.36 + .09 * i) * B / 1.4; oar(m, (x0 + .5, -y, zf + .06 + .22), (min(x1 + .9, x0 + 4.2), -y * .8, h.top(.8) * .9 + .04), .7)
+        for i in range(oars): y = (.47 - .09 * i) * B / 1.4; oar(m, (x0 + .5, y, zf + .06 + .22), (min(x1 + .9, x0 + 4.2), y * .8, h.top(.8) * .9 + .04), .7)
     p = h.pt(1., 1.); 
     if not kit.LOD: ring(m, h.pt(1., .75) + v(.015, 0, 0), .03, 'y'); coil(m, (h.x(min(.9, bow + .08), 1.), 0, h.zd(.9, 0) + 0), .10)
     xh = forc[0][0] - .15; lay.helm('stand', (xh, -.12 * forc[0][1], zf + .015)); lay.oar()
@@ -63,7 +65,7 @@ def rower(m, lay, L, B, sheer, stern, zf=.06, bow=.80, aft=.12, forc=((-.35, 1),
     for sd in (1, -1): lay.board(0, sd * h.half(.5), h.top(.5))
     return h, dict(lid=(h, aft, bow), grime=.12 if regatta else .3, hull=h, cover=(lambda q: cover(q, h, .05, .9, .12)) if cv else None)
 @boat('sandolo')
-def sandolo(m, lay): return rower(m, lay, 6.9, 1.32, (.42, .30, .56), .30, seats=((1.15, .19), (-1.25, .19)))[1]
+def sandolo(m, lay): return rower(m, lay, 6.9, 1.32, (.42, .30, .56), .30, seats=((1.15, .19), (-1.25, .19)), oars=1)[1]
 @boat('sciopon')
 def sciopon(m, lay): return rower(m, lay, 5.4, 1.20, (.36, .27, .46), .22, bow=.70, aft=.14, forc=((-.35, 1),), rake=(.12, .45), oars=1, seats=((-1.1, .17),))[1]
 @boat('mascareta')
@@ -71,17 +73,17 @@ def mascareta(m, lay): return rower(m, lay, 7.0, 1.50 * .82, (.38, .29, .55), .1
 @boat('puparin')
 def puparin(m, lay): return rower(m, lay, 8.4, 1.40, (.62, .31, .62), .10, rake=(.75, .62), rocker=(.26, .28), forc=((-2.4, 1), (.9, -1)), aft=.10, seats=((-.2, .22), (1.6, .22)), aftp=2.1)[1]
 @boat('pupparino_regata')
-def puparin_r(m, lay): return rower(m, lay, 8.5, 1.24, (.66, .30, .64), .07, rake=(.85, .66), rocker=(.28, .30), regatta=True, forc=((-2.5, 1), (.9, -1)), aft=.10, seats=(), aftp=2.1)[1]
+def puparin_r(m, lay): return rower(m, lay, 8.5, 1.24, (.66, .30, .64), .07, rake=(.85, .66), rocker=(.28, .30), regatta=True, forc=((-2.5, 1), (.9, -1)), aft=.10, seats=(), aftp=2.1, oars=0)[1]
 @boat('gondolino')
-def gondolino(m, lay): return rower(m, lay, 10.5, 1.12, (.72, .28, .80), .0, rake=(1.15, 1.1), rocker=(.30, .32), regatta=True, forc=((-3.0, 1), (1.3, -1)), aft=.12, bow=.84, seats=(), aftp=1.9, mid=.5)[1]
+def gondolino(m, lay): return rower(m, lay, 10.5, 1.12, (.72, .28, .80), .0, rake=(1.15, 1.1), rocker=(.30, .32), regatta=True, forc=((-3.0, 1), (1.3, -1)), aft=.12, bow=.84, seats=(), aftp=1.9, mid=.5, oars=0, rdy=.38)[1]
 @boat('sandolo_regata')
-def sandolo_r(m, lay): return rower(m, lay, 8.6, 1.34, (.42, .30, .58), .26, regatta=True, forc=((-2.4, 1), (-.7, -1), (.6, 1), (1.9, -1)), seats=(), oars=2)[1]
+def sandolo_r(m, lay): return rower(m, lay, 8.6, 1.34, (.42, .30, .58), .26, regatta=True, forc=((-2.4, 1), (-.7, -1), (.6, 1), (1.9, -1)), seats=(), oars=0)[1]
 @boat('batela')
-def batela(m, lay): return rower(m, lay, 7.4, 1.60, (.66, .38, .74), .22, rake=(.35, .55), rocker=(.20, .28), forc=((-1.7, 1), (.8, -1)), seats=((-.4, .22), (1.6, .22)), draft=.13)[1]
+def batela(m, lay): return rower(m, lay, 7.4, 1.60, (.66, .38, .74), .22, rake=(.35, .55), rocker=(.20, .28), forc=((-1.7, 1), (.5, -1)), seats=((-.4, .22), (1.3, .22)), draft=.13, oars=0)[1]
 @boat('caorlina')
 def caorlina(m, lay): return rower(m, lay, 9.8, 2.02, (.92, .46, .92), .0, zf=.08, rake=(.62, .62), rocker=(.34, .34), forc=((-2.9, 1), (-1.5, -1), (-.2, 1), (1.1, -1), (2.3, 1)), mid=.5, aftp=2.0, full=2.0, seats=((-1.0, .26), (1.55, .26)), aft=.14, bow=.86, draft=.15, oars=3)[1]
 @boat('caorlina_regata')
-def caorlina_r(m, lay): return rower(m, lay, 10.2, 1.78, (.94, .44, .94), .0, zf=.08, rake=(.66, .66), rocker=(.34, .34), forc=((-3.3, 1), (-2.1, -1), (-.9, 1), (.3, -1), (1.5, 1), (2.7, -1)), mid=.5, aftp=2.0, seats=(), aft=.12, bow=.88, draft=.14, oars=3, regatta=True)[1]
+def caorlina_r(m, lay): return rower(m, lay, 10.2, 1.78, (.94, .44, .94), .0, zf=.08, rake=(.66, .66), rocker=(.34, .34), forc=((-3.3, 1), (-2.1, -1), (-.9, 1), (.3, -1), (1.5, 1), (2.7, -1)), mid=.5, aftp=2.0, seats=(), aft=.12, bow=.88, draft=.14, regatta=True, oars=0, rdx=.02)[1]
 @boat('gondola')
 def gondola(m, lay):
     """black, crescent shaped, leaning to starboard; the ferro at the bow, the chair and the little seats amidships"""
@@ -105,7 +107,7 @@ def gondola(m, lay):
     if not kit.LOD: m.box((.80, 0, zf + .022), (.85, .72, .012), F, .003); m.pad((1.95, 0, zf + .14), (.32, .40, .20), F, .05)
     for y in (.27, -.27): lay.seat(.04, y, zf + .43, zf, 0.)
     for y in (.33, -.33): lay.seat(1.25, y, zf + .39, zf, 0., 'chair')
-    q = h.pt(h.s_of(-2.75), 1., side=-1); forcola(m, (q[0], q[1] + .05, q[2] + .12), 0., 1.15, MAHO); oar(m, (-3.6, -.35, 1.25), (.55, -1.35, -.10), .9); xs = -3.35; zs = h.zd(h.s_of(xs), 0)
+    q = h.pt(h.s_of(-2.75), 1., side=-1); forcola(m, (q[0], q[1] + .05, q[2] + .12), 0., 1.15, MAHO); oar(m, (-2.35, .47, zf + .05), (1.75, .40, zf + .05), .9); xs = -3.05; zs = h.zd(h.s_of(xs), 0); lay.row((q[0], q[1] + .05, q[2] + .12), 1.15, zs + .03)
     if not kit.LOD: m.box((xs, 0, zs + .02), (.5, .5, .02), C, .004)
     lay.helm('stand', (xs, .02, zs + .03)); lay.oar(); lay.board(.8, h.half(.56), h.top(.56)); lay.board(.8, -h.half(.56), h.top(.56)); return dict(lid=(h, aft, bow), grime=.10, hull=h, cover=lambda q: cover(q, h, .22, .80, .10))
 @boat('kayak')
@@ -138,7 +140,7 @@ def pram(m, lay, L, B, sheer, motor=True, wood_=False, stern=.76, mast=False):
         for sd in (1, -1): y = .46 * sd; oar(m, (-L * .28, y, .33), (L * .36, y * .9, .36), .55); p = h.pt(h.s_of(.3), 1., side=sd); m.cyl(p + v(0, -sd * .01, 0), p + v(0, -sd * .01, .07), .010, ZINC, 6); m.torus(p + v(0, -sd * .01, .10), .035, .008, ZINC, 'x', 12, 5)
         floorboards(m, h, -L * .40, L * .24, zf, B * .30, 4, t=.012); bucket(m, (-L * .16, .26, zf + .015), CREAM, .10); coil(m, (L * .12, -.10, zf + .015), .09, 2); ring(m, h.pt(1., .7) + v(.01, 0, 0), .028, 'y')
     lay.board(0, h.half(.5), h.top(.5)); lay.board(0, -h.half(.5), h.top(.5))
-    if not motor: lay.oar()
+    if not motor: lay.oar(); q = h.pt(h.s_of(-.52), 1., side=-1); forcola(m, (q[0], q[1] + .035, q[2] + .10), 0., .95); lay.row((q[0], q[1] + .035, q[2] + .10), .95, zf + .015)
     d = dict(hull=h, lid=(h, .03, .97), grime=.25, cover=lambda q: cover(q, h, .01, .985, .10, over=.035))
     if motor: d['motor'] = (h.x(0, 1.) - .02, 0, sheer[0] + .02); lay.motor(d['motor'])
     return d

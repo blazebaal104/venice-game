@@ -64,12 +64,14 @@ def layout(c):
             k = cls[k][0]
         lay[c] = r
     return lay[c]
+WEAK = {c for c in cls if any(w in name(c) for w in ('WeakReference', 'SoftReference', 'PhantomReference', 'FinalizerReference', 'WeakHashMap$Entry'))}
 sizes = dict(big); path = {o: '' for o in big}; front = dict.fromkeys(big)
 for depth in range(4):
     up = {}
     def two(k, o, d):
         if k == 'i':
             for off, nm in layout(d[0]):
+                if d[0] in WEAK and names.get(nm) == 'referent': continue
                 r = U(m, d[1] + off)[0]
                 if r in front and front[r] is None: front[r] = (o, name(d[0]) + '.' + names.get(nm, '?'), d[0])
         elif k == 'a':
@@ -101,12 +103,11 @@ if want:
         elif k == 'a': out[o] = [(r, 0, d[0]) for r in struct.unpack_from('>%d%s' % (d[2], I[1]), m, d[1]) if r]; inst[o] = d[0]
         elif k == 'c': out[o] = [(r, nm, -1) for nm, r in d[3]]
     walk(three); par = dict.fromkeys(roots); cur = list(roots)
-    weak = {c for c in cls if any(w in name(c) for w in ('WeakReference', 'SoftReference', 'PhantomReference', 'FinalizerReference', 'sun.misc.Cleaner'))}
     while cur:
         nx = []
         for o in cur:
-            if inst.get(o) in weak: continue
             for r, nm, c in out.get(o, ()):
+                if c in WEAK and names.get(nm) == 'referent': continue
                 if r and r not in par: par[r] = (o, nm); nx.append(r)
         cur = nx
     for w in want:
