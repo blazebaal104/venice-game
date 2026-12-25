@@ -24,7 +24,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     // ---- hulls and kits are read, merged and welded on this worker (30-100 ms each on a phone: they stopped the game
     // whenever a new kind of boat came near); the render thread uploads one a frame. Until then the boat shows its light
     // version, which it does further away anyway
-    private class Made(val done: (Mesh?) -> Unit, val data: FloatArray?)
+    private class Made(val done: (Mesh?) -> Unit, val data: LmModel.Welded?)
     private val worker = java.util.concurrent.ThreadPoolExecutor(1, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r ->
         Thread(r, "boat-loader").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 2 } }.apply { allowCoreThreadTimeOut(true) }
     private val made = java.util.concurrent.ConcurrentLinkedQueue<Made>()
@@ -32,11 +32,20 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun ask(key: String, read: () -> FloatArray?, done: (Mesh?) -> Unit) {
         if (!asked.add(key)) return
         worker.execute {
-            val d = try { read()?.takeIf { it.isNotEmpty() }?.also { MeshIndex.prepare(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "boat $key", e); null }
+            val d = try { read()?.takeIf { it.size >= 36 }?.let { LmModel.Welded(it, true) } } catch (e: Throwable) { android.util.Log.e("Venice", "boat $key", e); null }
             made.add(Made({ asked.remove(key); done(it) }, d))
         }
     }
-    private fun uploadMade() { val m = made.poll() ?: return; m.done(m.data?.let { Mesh(it) }) }
+    private var going: Made? = null; private var half: Mesh? = null; private var sent = 0
+    /** one step a frame: the room for a mesh, or a quarter of a megabyte of it. A whole boat at once (its corners put in a row one by one, too) was a frame of its own */
+    private fun uploadMade() {
+        val m = going ?: made.poll() ?: return; val d = m.data; if (d == null) { m.done(null); return }
+        val q = half; if (q == null) { going = m; sent = 0; half = Mesh(null, d.count, d.stride, packedNormals = d.packed, tenBit = true, indexed = d.index != null, verts = d.verts); return }
+        val ix = d.index
+        if (sent < d.floats) { val n = min(65520, d.floats - sent); q.fill(d.buf, sent, n); sent += n; if (sent < d.floats) return }
+        val at = sent - d.floats; if (ix != null && at < ix.size) { val n = min(65536, ix.size - at); q.fillIndex(ix, at, n); sent += n; if (at + n < ix.size) return }
+        going = null; half = null; m.done(q)
+    }
     private val hulls = HashMap<String, Mesh?>()
     private val hullLods = HashMap<String, Mesh?>()
     private val covers = HashMap<String, Mesh?>()
@@ -317,7 +326,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun meshSoon(map: HashMap<String, Mesh?>, name: String): Mesh? {
         map[name]?.let { return it }
         if (name in missing) return null
-        ask(name, { (if (name.startsWith("hull_")) partData.remove(name) else partData[name]) ?: readPart(name) }) { m -> if (m == null) missing.add(name) else if (map[name] == null) map[name] = m else m.release() }
+        ask(name, { (if (name.startsWith("hull_")) partData.remove(name) else partData[name]?.copyOf()) ?: readPart(name) }) { m -> if (m == null) missing.add(name) else if (map[name] == null) map[name] = m else m.release() }
         return null
     }
     /** the shared meshes of a variant's hull (the names built once, not per boat per frame) */

@@ -94,6 +94,7 @@ object Reports {
                 ApplicationExitInfo.REASON_LOW_MEMORY -> if (foreground) "killed: out of memory" else continue
                 else -> continue
             }
+            if (x.reason == ApplicationExitInfo.REASON_LOW_MEMORY) lighter(ctx)
             // a freeze comes with every thread's stack: the main thread's is the one that matters
             val trace = if (x.reason != ApplicationExitInfo.REASON_ANR) "" else try {
                 x.traceInputStream?.bufferedReader()?.useLines { l -> l.dropWhile { !it.startsWith("\"main\"") }.take(30).joinToString("\n") } ?: ""
@@ -101,6 +102,14 @@ object Reports {
             save(ctx, base(ctx, "exit").put("title", title).put("body", "${stamp(x.timestamp)} · ${x.description ?: ""} · pss ${x.pss / 1024} MB · status ${x.status}\n$mem\n$trace".take(6000)))
         }
         prefs(ctx).edit().putLong("exitSeen", maxOf(newest, 0L)).apply()
+    }
+
+    /** Android closed the game while it was being played, for want of memory: on a phone with little of it the look goes back to the one it can hold,
+     *  and the player is told (a Galaxy A15 played on in Realistica at 10 fps, and was closed again and again) */
+    private fun lighter(ctx: Context) {
+        val mi = ActivityManager.MemoryInfo(); (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(mi)
+        if (!Settings.lighter(mi.totalMem / 1048576)) return
+        Settings.save(ctx); android.widget.Toast.makeText(ctx, "Al telefono mancava la memoria: grafica su Semplice. Si cambia in Impostazioni.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** at launch: anything to report? ask the first time, then do what the player chose */

@@ -51,8 +51,8 @@ class LmModel(val asset: String) {
     @Volatile var data: Welded? = null
     var partial: Mesh? = null
     /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
-    class Welded(raw: FloatArray) {
-        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
+    class Welded(raw: FloatArray, /** look for equal corners in the whole of it, not only near by (a boat's lie far apart) */ whole: Boolean = false) {
+        private val w = if (whole) MeshIndex.weld(raw, raw.size / 12, 12)?.also { q -> val s = q.src!!; for (i in 0 until q.verts) if (s[i] != i) System.arraycopy(raw, s[i] * 12, raw, i * 12, 12) } else MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
         val verts = w?.verts ?: (raw.size / 12); val index = w?.index
         private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
         val buf = CityNormals.compact(plain, 12, ten = true)!!
