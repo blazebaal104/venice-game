@@ -377,6 +377,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 val al = lv[left] * TILT; val ar = lv[right] * TILT
                 a.left = grip(a.left, hx[0], (LEVER_Y - 0.125f * sin(al)) * side, LEVER_Z + 0.125f * cos(al), 1f, 0f, -0.35f * side, 0.94f, lx, lq, 0.45f, 0.012f, Grip.Kind.PINCH)
                 a.right = grip(a.right, hx[1], (LEVER_Y - 0.125f * sin(ar)) * side, LEVER_Z + 0.125f * cos(ar), 1f, 0f, -0.35f * side, 0.94f, -lx, -lq, 0.45f, 0.012f, Grip.Kind.PINCH)
+                // he turns to them first, then reaches
+                if (abs(wrap((if (side > 0f) PI_ / 2 else -PI_ / 2) - p.yaw)) > 0.45f) { a.left = null; a.right = null }
             }
             st != null && (p.steadying || p.stoop >= stoopFor(st) - 0.25f) && (where[st] == 3 && hung[2] < quayZ + 0.9f || where[st] == 0) -> {
                 p.steadying = true; val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f; p.stoop += ((1.0f - (zz - z)) / 0.75f).coerceIn(0f, 0.95f).let { it - p.stoop } * min(1f, dt * 5f); a.bend = p.stoop

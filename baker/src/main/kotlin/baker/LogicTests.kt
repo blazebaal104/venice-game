@@ -1214,7 +1214,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         for (rescue in listOf(true, false)) for (side in listOf(1f, -1f)) for (sit in listOf(true, false)) {
             val e = if (rescue) 1.5f else 1.6f; val qz = if (rescue) 1.1f else 0.85f
             val sc = AmbulanceScene(rescue, side, e, qz, sit, 2, true); val who = "${if (rescue) "rescue" else "hand-over"} side $side"
-            check(sc.duration in 12f..42f) { "$who lasts ${sc.duration} s" }
+            check(sc.duration in 12f..43f) { "$who lasts ${sc.duration} s" }
             val was = FloatArray(16) { Float.NaN }; var t = 0f; val dt = 1f / 60f; var bz = Float.NaN; var bx = 0f; var by = 0f
             while (t < sc.duration + sc.tail) {
                 sc.at(t, t)
@@ -1309,12 +1309,12 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
                         if (!first && t > 17.3f && t < (if (cpr) 30f else 23f)) { val d = kotlin.math.hypot(kotlin.math.hypot(o[0] - was[i][j * 3], o[1] - was[i][j * 3 + 1]), o[2] - was[i][j * 3 + 2]) * 60f; if (d > fast) { fast = d; at = t; which = "${r.names[j]} of $i" } }
                         for (q in 0..2) { check(o[q].isFinite()) { "not a number at $t" }; was[i][j * 3 + q] = o[q] } }
                     for (s in 0..1) { val g = if (s == 0) who[i].act.left else who[i].act.right; if (g == null || t < 17f) { held[i][s] = 0f; continue }; held[i][s] += 1f / 60f
-                        if (cpr && t in 20f..24f) late = maxOf(late, kotlin.math.sqrt((0..2).sumOf { ((g.p[it] - b[i].hands[s][it]) * (g.p[it] - b[i].hands[s][it])).toDouble() }).toFloat()) }
+                        if (cpr && t in 20.8f..24.8f) late = maxOf(late, kotlin.math.sqrt((0..2).sumOf { ((g.p[it] - b[i].hands[s][it]) * (g.p[it] - b[i].hands[s][it])).toDouble() }).toFloat()) }
                 }
                 first = false; t += 1f / 60f
             }
             say.append("side $side cpr $cpr: fastest %.1f m/s at %.1f ($which), hands off %.0f mm; ".format(fast, at, late * 1000)); check(fast < 8f) { "a jump: $say" }; check(late < 0.07f) { "the hands don't reach: $say" }
-            check(sc.duration < (if (cpr) 50f else 42f)) { "too long: ${sc.duration}" }
+            check(sc.duration < (if (cpr) 51f else 43f)) { "too long: ${sc.duration}" }
         }
         "$say"
     }
