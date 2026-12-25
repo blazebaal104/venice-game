@@ -136,12 +136,26 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var ventilation = 0f; private set
     /** the prop's turn (radians), for the picture: with the throttle, astern the other way, freer when it ventilates */
     var propAngle = 0f; private set
+    /** an outboard on the transom (an inboard's screw is under the hull: it neither trims nor tilts) */
+    var outboard = true
+    /** the power tilt that is asked for, 0..1: past the end of the trim the same rams lift the whole motor out of the water */
+    var tilt = 0f
+    /** where the motor's leg is now (rad, core/Outboard.angle): the rams take their time */
+    var leg = Outboard.angle(0.3f, 0f); private set
+    /** the rams are working: +1 up, -1 down */ var rams = 0; private set
+    /** the transom against where it rides on average (m, + deeper): a wave under it, a hop */ private var sternAv = Float.NaN; private var sternDip = 0f
+    /** how much the leg turned up by [a] lifts the propeller (m): it goes round the tilt tube, at the top of the bracket */
+    private fun raised(a: Float) = 0.70f * sin(a) + 0.98f * (1f - cos(a))
     fun updateProp(dt: Float, throttle: Float, engineOn: Boolean, planing: Float) {
         val jm = if (hasJack) jack.coerceIn(0f, 1f) * 0.14f else 0f
-        propCover = 0.16f - 0.06f * planing - jm - 0.05f * max(trim, 0f) - (if (airborne) 1f else 0f)
-        // it bites until you can see it out of the water: from the blades' tips breaking the surface (cover 0) it
-        // ventilates, and with the hub out (10 cm) it only churns air
-        ventilation = ((0f - propCover) / 0.10f).coerceIn(0f, 1f)
+        val want = Outboard.angle((trim + 1f) / 2f, if (outboard) tilt else 0f); val gap = want - leg; val pace = if (want > Outboard.angle(1f, 0f) + 0.01f || leg > Outboard.angle(1f, 0f) + 0.01f) 0.24f else 0.5f
+        rams = if (abs(gap) < 0.004f) 0 else if (gap > 0f) 1 else -1; leg += gap.coerceIn(-pace * dt, pace * dt)
+        // under way the running hull carries the transom deeper as the trim lifts the leg: only a part of it is felt; the tilt is felt whole
+        val top = Outboard.angle(1f, 0f); val byTrim = (raised(min(leg, top)) - raised(Outboard.angle(0.5f))).coerceAtLeast(0f) * (1f - 0.78f * planing); val byTilt = if (leg > top) raised(leg) - raised(top) else 0f
+        val chop = sternDip.coerceIn(-0.6f, 0.3f) * (1f - 0.6f * planing); val ride = sign(chop) * max(0f, abs(chop) - 0.05f) + sink - loadTrim * HALF_LEN - (if (porpoise > 0.02f) porpZ * 0.7f else 0f) - (if (airborne) 1f else 0f)
+        propCover = if (outboard) 0.16f - 0.06f * planing - jm - byTrim - byTilt + ride else 0.42f + ride
+        // it draws air from a little under the surface, spins free once it is clear; the air is there at once, the bite comes back little by little
+        val air = Outboard.air(propCover, 0.05f); ventilation += (air - ventilation) * (1f - exp(-dt * (if (air > ventilation) 7f else 2.6f))); if (ventilation < 0.004f && air == 0f) ventilation = 0f else if (ventilation > 0.996f && air == 1f) ventilation = 1f
         val w = if (!engineOn) 0f else (5f + 22f * abs(throttle) * (1f + 0.8f * ventilation)) * (if (throttle < -0.02f) -1f else 1f)
         // what the eye can follow: a three-blade prop stepping near a third of a turn a frame looks still, or turning
         // backwards (it did at full throttle at 30-45 fps). At most ~26 degrees a frame: always plainly turning its way
@@ -184,10 +198,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         else if (marsh < 0.2f) entangle = (entangle - dt * (if (thr < -0.1f) 0.12f else 0.03f)).coerceAtLeast(0f)   // astern shakes it off
         // trimmed out the hull slides more in turns (less wetted surface), trimmed in it grips
         sway += (-sway * (if (inWater) 3.4f * (1f - 0.3f * max(trim, 0f)) + 0.6f * max(-trim, 0f) else 0.3f) - surge * yawRate * 0.14f) * dt
-        val authority = (abs(surge) / 5f).coerceIn(0f, 1f) * 0.95f * (1f - 0.16f * trim) + abs(thr) * 0.4f * (1f - (abs(surge) / 6f).coerceIn(0f, 1f))
+        val authority = (abs(surge) / 5f).coerceIn(0f, 1f) * 0.95f * (1f - 0.16f * trim) + abs(thr) * 0.4f * (1f - (abs(surge) / 6f).coerceIn(0f, 1f)) * bite
         val dirSign = if (surge >= -0.2f) 1f else -1f
         // turn rate drops at high speed (wide, fast arcs instead of spinning on the spot)
-        val target = if (inWater) steer * authority * dirSign * turnK * (1.0f - 0.55f * (abs(surge) / (TOP_SPEED * topK))) else yawRate
+        val grip = if (outboard) bite else 1f       // (an outboard steers with its propeller and its leg: in the air it steers nothing)
+        val target = if (inWater) steer * authority * grip * dirSign * turnK * (1.0f - 0.55f * (abs(surge) / (TOP_SPEED * topK))) else yawRate
         yawRate += (target - yawRate) * min(1f, dt * 3.0f / mass)
         heading += yawRate * dt
         val c = cos(heading); val s = sin(heading)
@@ -224,6 +239,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val draft = 0.258f   // equilibrium: k * draft = g, so the hull floats at the design waterline
         fun sub(hw: Float, zh: Float) = (hw + draft + lift - sink - zh)
         val db = sub(hb, zb); val ds = sub(hs, zs); val dp = sub(hp, zp); val dst = sub(hst, zst)
+        val deep = ds - draft; if (sternAv.isNaN()) sternAv = deep; sternAv += (deep - sternAv) * min(1f, dt * 1.1f); sternDip = deep - sternAv
         val k = 38f; val damp = 6.5f
         fun f(d: Float) = if (d > 0) min(d, 0.6f) * k else 0f
         val fb = f(db); val fs = f(ds); val fp = f(dp); val fst = f(dst)

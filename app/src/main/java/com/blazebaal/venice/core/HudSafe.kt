@@ -51,6 +51,8 @@ object HudSafe {
         fun fuelPill(): FloatArray = floatArrayOf(margin, margin + 114 * s, margin + 96 * s, margin + 138 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
         /** the cans' button: right of the pill, clear of the minimap above it */
         fun can(): FloatArray { val cx = max(fuelPill()[2], damage()[2]) + 24 * s; val cy = margin + 144 * s; return floatArrayOf(cx - 18 * s, cy - 18 * s, cx + 18 * s, cy + 18 * s) }
+        /** the propeller out of the water: under the minimap, beside the cans' button, clear of the job's cards in the middle */
+        fun propOut(): FloatArray { val x = max(can()[2] + 4 * s, margin + 142 * s); return floatArrayOf(x, margin + 116 * s, x + 84 * s, margin + 142 * s) }
         /** the damage card under the fuel */
         fun damage(): FloatArray = floatArrayOf(margin, margin + 141 * s, margin + 96 * s, margin + 173 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
 
@@ -83,7 +85,7 @@ object HudSafe {
         /** every box, moved, for the overlap tests */
         fun boxes(job: Boolean = false): Map<String, FloatArray> = mapOf(
             "speedo" to floatArrayOf(margin, margin, margin + 96 * s, margin + 96 * s),
-            "fuel" to fuelPill(), "damage" to damage(), "cans" to can(),
+            "fuel" to fuelPill(), "damage" to damage(), "cans" to can(), "prop out" to propOut(),
             "minimap" to floatArrayOf(margin + 104 * s, margin, margin + 216 * s, margin + 112 * s),
             "steering" to floatArrayOf(margin, h - margin - 86 * s, margin + 250 * s, h - margin),
             "buttons" to floatArrayOf(w - margin - 154 * s, margin, w - margin, margin + 46 * s),

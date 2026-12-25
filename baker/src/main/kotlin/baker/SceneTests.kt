@@ -11,7 +11,7 @@ import kotlin.math.hypot
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
 
 fun sceneTests(assets: File, world: WorldMap, points: List<CallPoint>, test: (String, () -> String) -> Unit) {
-    seatTests(assets, test); layoutTests(assets, test); lieTests(assets, test)
+    seatTests(assets, test); layoutTests(assets, test); outboardTests(world, test); lieTests(assets, test)
     val spots = HashMap<CallPoint, List<FloatArray>?>(); fun at(p: CallPoint) = spots.getOrPut(p) { SceneGround.find(world, p) }
     fun make(n: Int, seed: Long): List<SceneEvent> { val r = Random(seed); val d = SceneDirector(points, ::at, r); val l = ArrayList<SceneEvent>(); val s = Station.sites; for (i in 0 until n) { val q = s[i % s.size]; val e = d.next(q.x, q.y, i % 3 == 0, 1 + i % 4, (i % 10) / 10f) ?: throw Exception("no event at $i"); if (e.saga != null) d.close(e, 5); l.add(e) }; return l }
     /** plays [e] in a way of its own until it ends; true: it did */

@@ -1530,7 +1530,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
         Audio.revBlip = boat.slam
         // rising off a wave the prop comes up (load drops), slamming down it bites hard again
-        Audio.propLoad = if (boat.airborne) 0f else (1f - ((boat.vz - 0.25f) * 0.7f).coerceIn(0f, 0.85f)) * (if (boat.vz < -0.8f) 1f else 1f)
+        Audio.propLoad = if (boat.airborne) 0f else (1f - boat.ventilation) * (1f - ((boat.vz - 0.25f) * 0.7f).coerceIn(0f, 0.85f)) * (if (boat.vz < -0.8f) 1f else 1f)
         Audio.nearLand = ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f)
         Audio.waveAmp = boat.waveAmp
         Audio.tangle = boat.entangle.coerceIn(0f, 1f)
@@ -2335,7 +2335,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun driverHelm(): Helms.Helm? = if (taxiMode) null else currentHelm()
     // ---- the real dashboard of the boat you're at (core/Dashes, core/Instruments, render/DashRender)
     private val dash = DashRender()
-    private var propOutSaid = false
+    private var outT = 0f; private var beepT = 0f; private var tiltTold = false; private var ramT = 0f
     /** the boat's physics steps this frame: at most ~9 ms each. It was always 3 a frame (2.8 ms steps at 120 fps: three
      *  times the physics an S26 needed, and 1.5-3.3 ms of an S21 Ultra's frame); the logic tests run it at 16.7 ms */
     private fun physicsSteps(sdt: Float) = kotlin.math.ceil(sdt / 0.009f).toInt().coerceIn(1, 4)
@@ -2872,12 +2872,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  bracket's top (outboard units: x 0.08, z 0.45), the same angle as the starter's own motor (render: uTilt) */
     private val tiltBuf = FloatArray(16)
     private fun trimTilt(): FloatArray {
-        val a = if (taxiMode) 0f else -0.05f + Controls.trimPct / 100f * 0.4f
+        val a = if (taxiMode) 0f else boat.leg; return tiltOf(a, ownYaw()) }
+    /** your motor's steering, as the wheel is turned */ private fun ownYaw() = -(wheelAng / 1.7f).coerceIn(-1f, 1f) * Outboard.STEER
+    private fun tiltOf(a: Float, yaw: Float): FloatArray {
         val c = cos(a); val sn = sin(a); val px = 0.08f; val pz = 0.45f
         val m = tiltBuf; m.fill(0f); m[0] = c; m[2] = -sn; m[5] = 1f; m[8] = sn; m[10] = c; m[15] = 1f
         // about the pivot: x' = px + (x-px) c + (z-pz) s, z' = pz - (x-px) s + (z-pz) c
         m[12] = px - px * c - pz * sn; m[14] = pz + px * sn - pz * c
-        return m
+        if (yaw == 0f) return m
+        val cy = cos(yaw); val sy = sin(yaw); val r = Mat4.identity(); r[0] = cy; r[1] = sy; r[4] = -sy; r[5] = cy; r[12] = 0.02f - 0.02f * cy; r[13] = -0.02f * sy
+        return Mat4.mul(m, r)
     }
     /** where the prop's hub is in the world this frame (the water shows it through, render: uPropC) */
     private val propHub = FloatArray(4)
@@ -3692,9 +3696,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
                 boat.engineRunning = Controls.engineOn && !rowing && (svc != null || !Fuel.dry)
                 GameState.propVent = boat.ventilation
+                boat.outboard = !bigBoat && !rowing && ambArt == null && cargoArt == null && svc == null && (am.id == "starter" && !WorkshopCatalog.loaded || !WorkshopCatalog.loaded || !WorkshopCatalog.engineOf(am, amods).first.inboard); Controls.hasTilt = boat.outboard; if (!boat.outboard) Controls.tiltPct = 0
+                boat.tilt = Controls.tiltPct / 100f
+                // the rams of the trim and the tilt: heard while they work
+                ramT -= dt; if (boat.rams != 0 && !noHelm) { if (ramT <= 0f) { ramT = 0.42f; Audio.event(Audio.EV_RAMS, if (Controls.tiltPct > 0) 1f else 0.6f, boat.x, boat.y, boat.rams.toFloat()) } } else if (ramT < 0f) ramT = 0f
                 // the prop in the air: said once, plainly (again only after it has been back in the water a while)
-                if (boat.ventilation > 0.3f && Controls.engineOn && !propOutSaid) { propOutSaid = true; Events.post("ELICA FUORI DALL'ACQUA", Events.WARN, "abbassa il trim o il power lift", cooldownMs = 4000) }
-                else if (boat.ventilation < 0.05f) propOutSaid = false
+                outT = if (boat.ventilation > 0.55f && Controls.engineOn && boat.outboard) min(0.6f, outT + dt) else max(0f, outT - dt * (if (boat.ventilation < 0.1f) 2f else 0f)); beepT -= dt
+                if (outT > 0.25f && !GameState.propOut) { GameState.propOut = true; if (beepT <= 0f) { beepT = 3f; Audio.event(Audio.EV_BEEP, 1f); if (Controls.tiltPct > 0 && !tiltTold) { tiltTold = true; Events.post("MOTORE ALZATO", Events.WARN, "tieni premuto il trim in giù per riportare l'elica in acqua", cooldownMs = 0, life = 5000L) } } } else if (outT <= 0f) GameState.propOut = false
                 // Power saving: said once a session, it halves what the phone can do (60 Hz screen, GPU clock capped)
                 if (com.blazebaal.venice.Thermal.powerSave && !powerSaveSaid && tripTime > 4f) { powerSaveSaid = true; Events.post("RISPARMIO ENERGETICO ATTIVO", Events.WARN, "schermo a 60 Hz e grafica più lenta: disattivalo per giocare fluido", cooldownMs = 0, life = 6000L) }
                 Controls.hasLights = bigBoat && !rowing || WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
@@ -3765,7 +3773,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             catch (e: Throwable) { android.util.Log.e(JX, "fishing", e); jobFault() }
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
-            fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr else 0f, playerProp)
+            fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr * (1f - boat.ventilation) else 0f, playerProp)
 
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
@@ -4700,7 +4708,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (!exploded) {
             generic.mat4("uModel", bm)
             // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
-            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + Controls.trimPct / 100f * 0.4f, 1f)
+            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, boat.leg, 2f + ownYaw())
             val swapped = starterSwapped()
             if (swapped) { generic.mat4("uCutInv", Mat4.invert(bm)); generic.f("uCut", 2f) }
             ownRecolor(generic, !bigBoat)
@@ -5264,7 +5272,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
-        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
+        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, if (boat.outboard) Outboard.packedOf(boat.leg) else 0.12f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
         if (!n.online) { remotes.clear(); everybody.clear(); GameState.players = emptyList(); return }
         if (n.odd > oddSaid) Events.post(if (n.odd == 1) "UN GIOCATORE HA UN'ALTRA VERSIONE" else "${n.odd} GIOCATORI HANNO UN'ALTRA VERSIONE", Events.INFO, "vedono barche diverse: aggiornate il gioco", key = "odd"); oddSaid = n.odd
         n.players.sample(n.serverNow(), remotes)   // per-peer delay inside Interp
@@ -5426,6 +5434,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun uniformed(l: String) = if (l.isEmpty()) l else uniforms.getOrPut(l) { try { Look.decode(l).let { JobRules.uniforms["polizia"]?.on(it)?.encode() } ?: l } catch (e: Exception) { l } }
     private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)) =
         transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],Boat.SCALE,Boat.MESH_CX,out)
+    private val yawOf = HashMap<Int, FloatArray>()
+    /** how another player's motor is steered: read off the way their boat turns */
+    private fun remoteYaw(id: Int, s: FloatArray): Float { val q = yawOf.getOrPut(id) { floatArrayOf(s[3], 0f, boat.time) }; val dt = boat.time - q[2]; if (dt > 0.01f) { val w = (LiveBoats.wrap(s[3] - q[0]) / dt).coerceIn(-1.5f, 1.5f); val want = -(w / (0.16f + 0.05f * min(abs(s[6]), 9f))).coerceIn(-1f, 1f) * Outboard.STEER; q[1] += (want - q[1]) * min(1f, dt * 4f); q[0] = s[3]; q[2] = boat.time }; return q[1] }
     private fun drawRemotes() {
         for ((id, s) in remotes) {
             if (id in remoteExploded) continue                     // blown up: pieces and smoke, no boat
@@ -5441,7 +5452,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
-            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
+            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, Outboard.unpack(s[7]), 2f + remoteYaw(id, s))
             bodyMesh?.draw(); wheelMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()
         }
         glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
@@ -5519,7 +5530,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val cat = moored?.catalog
         if (!exploded && !rowing && shift?.auto == null) {
             val beam = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
-            decals.boat(-1,boat.x,boat.y,boat.heading,if (boat.airborne) 0f else boat.surge,
+            decals.boat(-1,boat.x,boat.y,boat.heading,if (boat.airborne || boat.ventilation > 0.85f) 0f else boat.surge,
                 playerProp,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
         }
         if (!exploded && !rowing && shift?.auto == null && abs(boat.surge)>0.65f) {
@@ -5543,10 +5554,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val taxi = q[9] < -0.5f
             val prop = if (taxi) WakeWaves.TAXI else WakeWaves.RUNABOUT
             val beam = if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
-            if (hypot(q[0]-camX,q[1]-camY)<125f) decals.boat(200000+id,q[0],q[1],q[3],q[6],
+            if (hypot(q[0]-camX,q[1]-camY)<125f && (taxi || q[7] < 1.15f)) decals.boat(200000+id,q[0],q[1],q[3],q[6],
                 prop,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
             if (abs(q[6])<0.65f || hypot(q[0]-camX,q[1]-camY)>sprayRange || !sphereVisible(q[0],q[1],2f,20f)) continue
-            decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time, prop)
+            decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, if (q[7] > 1.1f) 0f else playerColumn(q[6] * 3.6f, min(1f, q[7])), playerBow(q[6] * 3.6f, min(1f, q[7])), camX, camY, boat.time, prop)
         }
         for (i in npcPoses.indices) {
             val q = npcPoses[i]
@@ -5560,7 +5571,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (planing && dNpc < sprayRange && sphereVisible(q[0], q[1], 2f, 20f)) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
-                val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
+                val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4]) * (1f - (moored?.ride(npcIds[i])?.air ?: 0f))
                 decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.3f, f) * (1f - smoothstep(0.4f, 0.65f, f)), camX, camY, boat.time, prop)
             }
         }
