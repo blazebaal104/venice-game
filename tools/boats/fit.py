@@ -151,7 +151,7 @@ def pane(m, a, t, frame=BLACK, glass=GLASS, closed=False):
     n = len(a)
     for i in range(n - (not closed)):
         j = (i + 1) % n
-        if kit.LOD: o = nrm(np.cross(np.array(a[j], float) - a[i], np.array(t[i], float) - a[i])) * .006; m.quad(a[i] + o, a[j] + o, t[j] + o, t[i] + o, GLASSD); m.quad(np.array(a[j]), np.array(a[i]), np.array(t[i]), np.array(t[j]), GLASSD)
+        if kit.LOD: o = nrm(np.cross(np.array(a[j], float) - a[i], np.array(t[i], float) - a[i])) * .006; m.quad(a[i] + o, a[j] + o, t[j] + o, t[i] + o, GLASSD); o = o * -1; m.quad(a[j] + o, a[i] + o, t[i] + o, t[j] + o, GLASSD)
         else:
             with m.into('glass'): m.quad(a[i], a[j], t[j], t[i], glass)
     if not kit.LOD:
@@ -210,7 +210,7 @@ def tank(m, p, yaw=0., mat=RED, s=1.):
 def crate(m, p, yaw=0., mat=col(.05, .22, .50, .2), s=(.6, .4, .28), fill=None):
     with m.at(p, yaw):
         X, Y, Z = s
-        if kit.LOD: return m.box((0, 0, Z / 2), s, mat, 0, top=fill or mat)
+        if kit.LOD: return m.box((0, 0, Z / 2), s, mat, 0, top=fill or tuple(q * (.5 if i else 1) for i, q in enumerate(mat)))
         o = [(X / 2, -Y / 2), (X / 2, Y / 2), (-X / 2, Y / 2), (-X / 2, -Y / 2)]; i = [(x * .93, y * .9) for x, y in o]; m.grid([[(x, y, 0), (x, y, Z)] for x, y in o], mat, closed=True, cr=20); m.grid([[(x, y, Z), (x, y, .03)] for x, y in i], mat, closed=True, cr=20); m.grid([[(a, b, Z), (c, d, Z)] for (a, b), (c, d) in zip(o, i)], mat, closed=True, cr=20); m.poly([(x, y, .03) for x, y in i], mat)
         for z in (.35, .65): m.grid([[(x * 1.012, y * 1.02, Z * z - .012), (x * 1.012, y * 1.02, Z * z + .012)] for x, y in o], mat, closed=True, cr=20)
         if fill: r = random.Random(int(p[0] * 100 + p[1] * 37)); m.poly([(x, y, Z * .72) for x, y in i], fill); [m.pad((r.uniform(-.36, .36) * X, r.uniform(-.32, .32) * Y, Z * .74), (.12, .10, .09), fill, .035, yaw=r.uniform(0, 3)) for _ in range(9)]
@@ -218,6 +218,7 @@ def parcel(m, p, s, yaw=0., mat=PLY, tape=True):
     m.box((p[0], p[1], p[2] + s[2] / 2), s, mat, .008, yaw=yaw)
     if tape and not kit.LOD: m.box((p[0], p[1], p[2] + s[2] / 2), (s[0] * 1.004, .05, s[2] * 1.004), col(.62, .48, .30, .5), 0, yaw=yaw)
 def tyre(m, p, R=.30, axis='y'):
+    if kit.LOD: return m.cyl(np.array(p) - v(0, .08, 0), np.array(p) + v(0, .08, 0), R, RUBBER, 12)
     n = seg(16, 8); m.rev([(R * .58, -.07), (R * .86, -.09), (R, -.055), (R, .055), (R * .86, .09), (R * .58, .07), (R * .54, 0), (R * .58, -.07)] if not kit.LOD else [(R * .6, -.07), (R, -.07), (R, .07), (R * .6, .07)], RUBBER, 16, p, axis, cr=40)
 def tyres(m, h, xs, z=None, R=.30):
     for x in xs:
@@ -240,7 +241,7 @@ def net(m, p, s=(1., .7, .28), mat=col(.05, .20, .12, .05), floats=True, seed=1)
 def pot(m, p, R=.2, h=.55, mat=col(.05, .16, .10, .05)):
     """a lagoon trap: hoops and mesh"""
     for i in range(4): m.torus((p[0], p[1], p[2] + .02 + h * i / 3), R * (1 - .1 * (i % 2)), .008, ZINC, 'z', 12, 4)
-    m.rev([(R * .97, .02), (R * .88, h * .34), (R * .97, h * .67), (R * .88, h)], mat, 12, p, cr=60)
+    m.rev([(.001, .012), (R * .97, .012), (R * .88, h * .34), (R * .97, h * .67), (R * .88, h), (.001, h * .93)], mat, 12, p, cr=60)
 def enginebox(m, c, s, mat=C, top=None, vents=True, exhaust=False):
     x, y, z = c; m.box((x, y, z + s[2] / 2), s, mat, .02, top=top, skip='b')
     if kit.LOD: return

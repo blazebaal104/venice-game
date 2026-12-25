@@ -160,7 +160,7 @@ class Made:
             with self.into('glass'): self.poly([p - n * t * .5 for p in h], glass)
     def sheet(self, G, m, t=0.006, cr=60):
         """cloth: a grid of points with two sides"""
-        n = len(G); k = len(G[0]); G = [[np.array(p, float) for p in r] for r in G]; N = [[None] * k for _ in range(n)]
+        t = max(t, .03) if LOD else t; n = len(G); k = len(G[0]); G = [[np.array(p, float) for p in r] for r in G]; N = [[None] * k for _ in range(n)]
         for i in range(n):
             for j in range(k): N[i][j] = nrm(np.cross(G[min(i + 1, n - 1)][j] - G[max(i - 1, 0)][j], G[i][min(j + 1, k - 1)] - G[i][max(j - 1, 0)]))
         U = [[G[i][j] + N[i][j] * t / 2 for j in range(k)] for i in range(n)]; L = [[G[i][j] - N[i][j] * t / 2 for j in range(k)] for i in range(n)]
