@@ -30,10 +30,13 @@ object Reports {
     fun setInvited(ctx: Context) { prefs(ctx).edit().putBoolean("invited", true).apply() }
     fun setGpu(ctx: Context, name: String) { gpu = name; prefs(ctx).edit().putString("gpu", name).apply() }
 
+    /** when it happened, on the phone's own clock (the server only knows when the report reached it): "2026-12-25 18:40" */
+    fun stamp(ms: Long): String = if (ms < 1_600_000_000_000L) "date unknown" else java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(ms))
+
     fun base(ctx: Context, kind: String): JSONObject {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         val mi = ActivityManager.MemoryInfo(); (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(mi)
-        return JSONObject().put("kind", kind)
+        return JSONObject().put("kind", kind).put("at", System.currentTimeMillis())
             .put("build", if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode)
             .put("model", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.SDK_INT)
             .put("gpu", gpu.ifEmpty { prefs(ctx).getString("gpu", "") }).put("ramMb", mi.totalMem / 1048576)
@@ -59,7 +62,7 @@ object Reports {
                 val root = generateSequence(e) { it.cause }.take(10).last()
                 val where = root.stackTrace.firstOrNull { it.className.startsWith("com.blazebaal") } ?: root.stackTrace.firstOrNull()
                 val j = base(app, "crash").put("title", "${root.javaClass.simpleName} at ${where?.fileName}:${where?.lineNumber}")
-                    .put("body", "thread ${t.name} · $mem · boot ${GameState.bootStage}\n" + e.stackTraceToString().take(6000))
+                    .put("body", "${stamp(System.currentTimeMillis())} · thread ${t.name} · $mem · boot ${GameState.bootStage}\n" + e.stackTraceToString().take(6000))
                 save(app, j)
             } catch (_: Throwable) { }
             prev?.uncaughtException(t, e)
@@ -79,7 +82,7 @@ object Reports {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val seen = prefs(ctx).getLong("exitSeen", -1L); var newest = seen
         // what was using the memory shortly before (MemTrack's last snapshot of the previous run)
-        val mem = MemTrack.saved(ctx)
+        val mem = MemTrack.saved()
         for (x in am.getHistoricalProcessExitReasons(null, 0, 5)) {
             newest = maxOf(newest, x.timestamp)
             // the first launch with this code: what happened before it is an older build's business
@@ -95,7 +98,7 @@ object Reports {
             val trace = if (x.reason != ApplicationExitInfo.REASON_ANR) "" else try {
                 x.traceInputStream?.bufferedReader()?.useLines { l -> l.dropWhile { !it.startsWith("\"main\"") }.take(30).joinToString("\n") } ?: ""
             } catch (_: Exception) { "" }
-            save(ctx, base(ctx, "exit").put("title", title).put("body", "${x.description ?: ""} · pss ${x.pss / 1024} MB · status ${x.status}\n$mem\n$trace".take(6000)))
+            save(ctx, base(ctx, "exit").put("title", title).put("body", "${stamp(x.timestamp)} · ${x.description ?: ""} · pss ${x.pss / 1024} MB · status ${x.status}\n$mem\n$trace".take(6000)))
         }
         prefs(ctx).edit().putLong("exitSeen", maxOf(newest, 0L)).apply()
     }

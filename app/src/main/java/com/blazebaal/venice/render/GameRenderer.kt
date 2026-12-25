@@ -74,21 +74,24 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var genericFull: Program; private lateinit var facadeFull: Program; private lateinit var groundFull: Program; private lateinit var skyFull: Program
     // the fast walls (Shaders.WALL_*): 1 the far model, 2 after dark, 4 cut at the water (the mirror), 8 dissolving into the full shader
     private val wallP = arrayOfNulls<Program>(16)
-    private fun wallMake(i: Int): Program { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
-        return Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
-    private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program {
+    private fun wallMake(i: Int, no: MutableList<String>? = null): Program? { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
+        if (wallNo and (1 shl i) != 0) return null
+        return try { if (SelfTest.refuseFast) throw RuntimeException("walls $i: refused by the test"); Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
+            catch (e: Throwable) { wallNo = wallNo or (1 shl i); android.util.Log.e("Venice", "without walls $i", e); no?.add((e.message ?: "walls $i").take(160)); null } }
+    /** those this phone won't have (a bit each): asked for once, not every frame */ private var wallNo = 0
+    private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program? {
         val dark = litNow()
         val i = (if (far) 1 else 0) or (if (dark) 2 else 0) or (if (mirror) 4 else 0) or (if (split) 8 else 0); return wallP[i] ?: wallMake(i) }
     /** the programs already given this pass's uniforms (wallFor), and the one in use */
     private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
     /** the program for a chunk's walls: the fast one, or [old] in the industrial west (its cladding, doors and decks are only there) */
     private fun wallFor(t: GpuTile, old: Program, far: Boolean, mirror: Boolean, split: Float, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean): Program {
-        val f = fastP; val q = if (t.ox < -1400f || f == null || !Bench.on("fastwall")) old else if (old === facadeFull) f.facadeEast else if (old === f.facadeOpaque) f.facadeEastOpaque else wallProg(far, mirror, split > 0f)
+        val f = fastP; val q = if (t.ox < -1400f || f == null || !Bench.on("fastwall")) old else if (old === facadeFull) f.facadeEast else if (old === f.facadeOpaque) f.facadeEastOpaque else wallProg(far, mirror, split > 0f) ?: old
         if (q !== wallNow) { wallNow = q; q.use(); if (wallBegun.none { it === q }) { wallBegun.add(q); common(q, vp, mir, clipZ, shadows); q.f("uLodSplit", split) } }
         return q
     }
     private fun wallPass() { wallBegun.clear(); wallNow = null }
-    /** The pixel-saving programs: all of them or none (a phone may refuse one). Never `lateinit`: on the phones that went without, even
+    /** The pixel-saving programs; one a phone refuses is the old program it stands in for. Never `lateinit`: on the phones that went without, even
      *  comparing with one closed the game (build 640, Galaxy A15: `w === waterFast` in the fallback). Whoever wants one asks [fastP], which may be null.
      *  ...Opaque: without a single discard, for what can't dissolve (Shaders.opaque); East: the full walls without the west's industry; ...Day: no lamps */
     private class FastPrograms(val facadeEast: Program, val facadeEastOpaque: Program, val genericOpaque: Program, val facadeOpaque: Program, val genericLowOpaque: Program, val facadeLowOpaque: Program,
@@ -101,25 +104,33 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var fastOk = false; private var fastFrames = 0
     private fun fastPrograms() {
         val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
-        val tries = p.getInt(FAST_KEY, 0); fastFrames = 0; fastP = null; fastWhy = if (tries >= 2) "two starts in a row died early" else ""
-        if (tries < 2) try {
-            fun std(n: String, vararg d: String) = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, *d), n)
-            val f = FastPrograms(Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"), Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole"),
-                Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"), Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole"),
-                Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"), Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole"),
-                std("generic-low, day", "DAY"), std("generic-low, day, whole", "DAY", "OPAQUE"),
-                Program(Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"), Program(Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast"),
-                Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast"), Program(Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light"))
-            wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
-            if (!SelfTest.refuseFast) fastP = f else fastWhy = "refused by the test"
-        } catch (e: Throwable) { android.util.Log.e("Venice", "the fast programs are off", e); fastWhy = (e.message ?: e.javaClass.simpleName).take(600) }
-        fastOk = fastP != null
+        // only a driver that crashed counts: the player leaving, the system wanting the memory or a fault of the game's own say nothing about shaders
+        val tries = if (driverDied()) p.getInt(FAST_KEY, 0) else 0; fastFrames = 0; fastP = null; val no = ArrayList<String>()
+        if (tries >= 2) no.add("two starts in a row died in the driver")
+        else {
+            // one that is refused is replaced by the program it stands in for: the same picture, a little slower
+            fun make(old: Program, vs: String, fs: String, n: String): Program = try { if (SelfTest.refuseFast) throw RuntimeException("$n: refused by the test"); Program(vs, fs, n) }
+                catch (e: Throwable) { android.util.Log.e("Venice", "without $n", e); no.add((e.message ?: e.javaClass.simpleName).take(160)); old }
+            val low = Shaders.GENERIC_LOW_FS
+            val f = FastPrograms(make(facadeFull, Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"), make(facadeFull, Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole"),
+                make(genericFull, Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"), make(facadeFull, Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole"),
+                make(genericLow, Shaders.STD_VS, Shaders.opaque(low), "generic-low, whole"), make(facadeLow, Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole"),
+                make(genericLow, Shaders.STD_VS, Shaders.with(low, "DAY"), "generic-low, day"), make(genericLow, Shaders.STD_VS, Shaders.with(low, "DAY", "OPAQUE"), "generic-low, day, whole"),
+                make(groundLow, Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"), make(skyLow, Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast"),
+                make(waterSimple, Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast"), make(mobileComposite, Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light"))
+            wallP.fill(null); wallNo = 0; for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i, no)
+            fastP = f
+        }
+        fastOk = fastP != null; fastWhy = no.joinToString("\n")
         if (fastOk) p.edit().putInt(FAST_KEY, tries + 1).commit()          // written now: a driver that dies takes the game with it
-        Bench.fastWalls = fastOk; Bench.fastWhy = fastWhy
+        Bench.fastWalls = fastOk && wallP.any { it != null }; Bench.fastWhy = fastWhy
         // a phone that goes without is slower for good: the owner has to hear of it, with the driver's own words, once a build
-        if (!fastOk && !SelfTest.refuseFast && p.getInt("fastTold", 0) != com.blazebaal.venice.BuildConfig.VERSION_CODE) { p.edit().putInt("fastTold", com.blazebaal.venice.BuildConfig.VERSION_CODE).apply()
-            try { Reports.log(ctx, Reports.base(ctx, "exit").put("title", "fast shaders refused").put("body", fastWhy)) } catch (_: Exception) { } }
+        if (no.isNotEmpty() && !SelfTest.refuseFast && p.getInt("fastTold", 0) != com.blazebaal.venice.BuildConfig.VERSION_CODE) { p.edit().putInt("fastTold", com.blazebaal.venice.BuildConfig.VERSION_CODE).apply()
+            try { Reports.log(ctx, Reports.base(ctx, "exit").put("title", "fast shaders refused").put("body", "${no.size} refused\n$fastWhy".take(5000))) } catch (_: Exception) { } }
     }
+    /** did the last run end in a native crash? (true as well where Android can't say) */
+    private fun driverDied(): Boolean { if (android.os.Build.VERSION.SDK_INT < 30) return true
+        return try { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE } catch (_: Exception) { true } }
     private var fastWhy = ""
     /** 200 frames on the water: they work here */
     private fun fastProven() { if (fastOk && ++fastFrames == 200) fastTrusted(ctx) }
@@ -3596,6 +3607,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         fpsAcc += rawDt; fpsN++
         if (fpsAcc > 0.5f) {
             GameState.fps = fpsN / fpsAcc; fpsAcc = 0f; fpsN = 0
+            com.blazebaal.venice.MemTrack.where = "${boat.x.toInt()},${boat.y.toInt()} ${Controls.screen} ${com.blazebaal.venice.jobs.JobBook.active}${if (StationVisit.inside) " station" else ""}${if (Settings.online) " online" else ""} ${GameState.fps.toInt()} fps"
         }
         // bad weather: the fog closes in and the render distance drops with it (fewer chunks = steady FPS)
         drawDist = if (Settings.liveWeather || Weather.override > 0) min(Settings.renderDistance, Weather.renderCap()) else Settings.renderDistance

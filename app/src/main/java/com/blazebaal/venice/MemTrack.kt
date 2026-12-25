@@ -17,16 +17,24 @@ object MemTrack {
     @Volatile var last = ""; private set
     @Volatile var lastPssMb=0; private set
     private var thread: Thread? = null
+    private val born = android.os.SystemClock.elapsedRealtime()
+    @Volatile private var before = ""
+    /** what the player is doing (render/GameRenderer): place, page, job */
+    @Volatile var where = ""
 
     /** start the 15 s snapshots (once) */
     fun start(ctx: Context) {
         if (thread != null) return
         val app = ctx.applicationContext
+        // the last run's words are put aside before this run writes its own over them: an out-of-memory report used to
+        // carry the 17 MB of the launch that sent it (Galaxy A15, build 585)
+        val p = app.getSharedPreferences("reports", Context.MODE_PRIVATE)
+        before = p.getString("lastMem", "") ?: ""; p.edit().putString("lastMem", "").apply()
         thread = Thread({
             while (true) {
                 try {
                     last = snapshot()
-                    app.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putString("lastMem", last).apply()
+                    app.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putString("lastMem", "$last · $where · ${(android.os.SystemClock.elapsedRealtime() - born) / 60000} min").apply()
                     Thread.sleep(15_000)
                 } catch (_: InterruptedException) { break } catch (_: Throwable) { try { Thread.sleep(15_000) } catch (_: InterruptedException) { break } }
             }
@@ -45,6 +53,6 @@ object MemTrack {
             "code ${stat("summary.code")} · vbo ${vbo.get() shr 20} (peak ${vboPeak.get() shr 20}) MB"
     }
 
-    /** the snapshot saved before the last exit (for that exit's report) */
-    fun saved(ctx: Context): String = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE).getString("lastMem", "") ?: ""
+    /** the last snapshot of the run before this one (for the report of how it ended) */
+    fun saved(): String = before
 }
