@@ -3526,7 +3526,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     override fun onDrawFrame(gl: GL10?) {
-        if (gone || SelfTest.wipe) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
+        if (gone) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
         if (!ready) {
             // loading: the loading screen (ScreenView) covers this; one step per frame
             glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)

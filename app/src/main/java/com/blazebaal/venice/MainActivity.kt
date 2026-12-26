@@ -33,7 +33,7 @@ class MainActivity : Activity(), GameActions {
     private lateinit var screens: ScreenView
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); SelfTest.wipe = false
+        super.onCreate(savedInstanceState)
         Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
         MemTrack.start(this)           // what is using memory, every 15 s (for an out-of-memory report)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -87,6 +87,7 @@ class MainActivity : Activity(), GameActions {
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+            setEGLContextFactory(com.blazebaal.venice.render.CleanContext())
             preserveEGLContextOnPause = true
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -370,7 +371,7 @@ class MainActivity : Activity(), GameActions {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
     override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
-        super.onPause(); GameRenderer.fastTrusted(this); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; if (SelfTest.on) { glView.preserveEGLContextOnPause = !SelfTest.dropGl; if (SelfTest.wipe) glView.queueEvent { val n = IntArray(60000) { it + 1 }; android.opengl.GLES30.glDeleteBuffers(n.size, n, 0); android.opengl.GLES30.glDeleteTextures(n.size, n, 0); android.opengl.GLES30.glFinish() } }; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
+        super.onPause(); GameRenderer.fastTrusted(this); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; if (SelfTest.on) glView.preserveEGLContextOnPause = !SelfTest.dropGl; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }
