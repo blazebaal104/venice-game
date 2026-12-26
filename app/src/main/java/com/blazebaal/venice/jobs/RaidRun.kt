@@ -56,7 +56,7 @@ object RaidRun {
 
     // ---------------------------------------------------------------- a frame
     fun tick(dt: Float, boat: Boat, world: WorldMap, ctx: Context, others: List<Pair<Int, FloatArray>>) {
-        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0) }; this.ctx = ctx; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it }
+        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0) }; this.ctx = ctx.applicationContext; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it }
         if (stop == null) stop = Wire.post.on("heal/") { m -> if (m.isEvent && m.topic == "heal/" + Post.hex(Wire.me) && down) up("Un collega ti ha rimesso in piedi") }
         while (true) (back.poll() ?: break)()
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
