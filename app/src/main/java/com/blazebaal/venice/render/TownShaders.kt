@@ -54,13 +54,13 @@ void main() {
 """
     private const val FS = """
 in highp vec3 vW; in mediump vec3 vN; in mediump vec2 vUv; in mediump vec3 vTint; flat in mediump vec2 vK;
-uniform mediump sampler2DArray uSheet; uniform float uShop;
+uniform mediump sampler2D uSheet; uniform float uShop;
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
     vec3 alb = vTint; vec3 n = normalize(vN);
     if (vK.x > -0.5) {
-        vec3 c = texture(uSheet, vec3(vUv, vK.y)).rgb; if (vUv.y > 0.625 && vUv.x > 0.375 && c.g > c.r + 0.2 && c.g > 0.35) discard;
+        vec3 c = texture(uSheet, (clamp(vUv, 0.003, 0.997) + vec2(mod(vK.y, 2.0), floor(vK.y * 0.5))) * vec2(0.5, 0.2)).rgb; if (vUv.y > 0.625 && vUv.x > 0.375 && c.g > c.r + 0.2 && c.g > 0.35) discard;
         c *= c; alb = vK.x > 0.0 ? vTint * clamp(dot(c, vec3(0.3, 0.59, 0.11)) * vK.x, 0.25, 2.2) : c * vTint;
     }
     if (!gl_FrontFacing) n = -n;
@@ -68,8 +68,8 @@ void main() {
 }
 """
     fun fs(low: Boolean) = "#version 300 es\nprecision ${if (low) "mediump" else "highp"} float;\n" + (if (low) Shaders.COMMON_LOW else Shaders.COMMON) + FS.replace("LIT", if (low)
-        "o = vec4(fogLow(lightLow(alb, n, 0.92) + lampGlow(alb, vW, 0.16) * 1.3 + alb * boatRad(vW, n) * uEmisK, vW), 1.0);" else
-        "o = vec4(fog(light(alb, n, vW, 0.86, 0.92, 0.02) + lampGlow(alb, vW, 0.16) * 1.3 + alb * boatRad(vW, n), vW), 1.0);")
+        "o = vec4(fogLow(lightLow(alb, n, 0.92) + lampGlow(alb, vW, 0.16) * 1.3 + alb * boatRad(vW, n) * uEmisK + alb * vec3(1.0, 0.72, 0.42) * uShop, vW), 1.0);" else
+        "o = vec4(fog(light(alb, n, vW, 0.86, 0.92, 0.02) + lampGlow(alb, vW, 0.16) * 1.3 + alb * boatRad(vW, n) + alb * vec3(1.0, 0.72, 0.42) * uShop, vW), 1.0);")
     fun vs(vararg d: String) = VS.replaceFirst("#version 300 es\n", "#version 300 es\n" + d.joinToString("") { "#define $it\n" })
     /** what the hair on the picture is multiplied by: as it is, darker, chestnut, fairer, grey */
     val HAIR = floatArrayOf(1f, 1f, 1f, 0.45f, 0.42f, 0.42f, 1.1f, 0.62f, 0.5f, 1.6f, 1.45f, 1.2f, 1.7f, 2.1f, 2.6f)

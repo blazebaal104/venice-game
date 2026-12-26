@@ -80,3 +80,12 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - Strumenti: `tools/bench/heap.py` (chi tiene la memoria), parti `memoria`, `vita`, `senzafast` dell'autoprova, righe `TOP STALL` (file letti dal filo che disegna).
 - **Regola nuova:** un `object` non tiene mai il Context o il GameRenderer di una pagina (70-150 MB): `applicationContext`, oppure si stacca in `GameRenderer.unhook()`.
 - Da provare su un telefono vero: fps su A15/A16/A17/serie S, memoria grafica, 30 minuti di fila con 4 GB.
+
+## 26 December: life on land (branch city/life)
+- [x] The prisoner's pickup: #183, build 689 (the call was forgotten when the list of events emptied)
+- [x] The race server deployed from main (#182) for the owner
+- [x] Shops, tables, stalls, posters, benches, washing: 162 squares
+- [x] People: 10 bodies, 3 outfits, three levels of detail, Mixamo movements; about 950 about at once in the plan
+- [x] Vaporetto stops (18), goods unloaded at the market, pigeons, sound
+- [x] Checks in baker/TownTests; docs/city_life.md
+- [ ] Films by day, night and in the rain looked at; memory and size; release

@@ -18,6 +18,7 @@ import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
 import com.blazebaal.venice.ui.Screen
 import com.blazebaal.venice.core.Look
+import com.blazebaal.venice.jobs.RaceRun.Step as RS
 import com.blazebaal.venice.core.PatrolCheck.Act as PA
 import com.blazebaal.venice.core.Pursuit.Phase as PH
 import kotlin.math.*
@@ -34,6 +35,7 @@ object SelfTest {
     @Volatile var refuseFast = false
     /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
     @Volatile var dropGl = false
+    /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock = false
     /** a narrower view for a picture, degrees; 0: as it is */ @Volatile var zoom = 0f
     /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
@@ -292,12 +294,14 @@ object SelfTest {
      *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
     /** the life of the quays from a boat: by day, in the evening, at night, in the rain, at dawn; and stretches of film, five pictures a second of the people's own time */
     private fun town(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var at = 0L;
-        class Place(val n: String, val ex: Float, val ey: Float, val ez: Float, val tx: Float, val ty: Float, val tz: Float, val fov: Float = 34f); val V = Place("vin", -290f, 398f, 2.4f, -303f, 414f, 2.3f, 38f); val E = Place("erbaria", -232f, 548f, 2.4f, -262f, 545f, 2.4f, 30f); val R = Place("ponte", -262f, 428f, 2.6f, -241f, 454f, 7.0f, 40f); val M = Place("molo", 62f, -118f, 2.6f, 78f, -60f, 2.8f, 26f); val S = Place("schiavoni", 262f, -72f, 2.6f, 235f, -34f, 2.6f, 26f); val Z = Place("scalzi", -1318f, 742f, 2.6f, -1345f, 785f, 3f, 30f)
+        class Place(val n: String, val ex: Float, val ey: Float, val ez: Float, val tx: Float, val ty: Float, val tz: Float, val fov: Float = 34f); val V = Place("vin", -293f, 402f, 2.6f, -303f, 414f, 2.3f, 44f); val E = Place("erbaria", -232f, 548f, 2.4f, -262f, 545f, 2.4f, 30f); val R = Place("ponte", -262f, 428f, 2.6f, -241f, 454f, 7.0f, 40f); val M = Place("molo", 62f, -118f, 2.6f, 78f, -60f, 2.8f, 26f); val S = Place("schiavoni", 205f, -92f, 2.6f, 178f, -48f, 2.4f, 28f); val Z = Place("scalzi", -1330f, 752f, 2.6f, -1362f, 786f, 3f, 34f)
         l += Step("citta-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.applyMode(simple); Controls.screen = Screen.NONE; Settings.online = false; Bench.skip = hashSetOf("hud"); Bench.scaleLock = 1f; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
         fun look(p: Place, tag: String, hour: Float, wx: Int, film: Int) { l += Step("citta-${p.n}-$tag", 300f, { n = 0; GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx; if (wx > 0) com.blazebaal.venice.live.Weather.temperature = 7f; val w = water(p.ex, p.ey); go(w[0], w[1], atan2(p.ty - p.ey, p.tx - p.ex)); townNow = Double.NaN; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p.ex, p.ey, p.ez, p.tx, p.ty, p.tz); zoom = p.fov }) {
             if (n == 0) { if (t > 12f && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted || t > 90f) { townNow = com.blazebaal.venice.core.net.Wire.now() / 1000.0; n = 1; at = System.nanoTime() } }
             else if (System.nanoTime() - at > (if (n == 1) 1_500_000_000L else 2_600_000_000L)) { at = System.nanoTime(); if (n % 2 == 1) { shot("citta-${p.n}-$tag" + if (film > 0) "-%02d".format(n / 2) else ""); if (n == 1) Log.i(TAG, "TOP citta ${p.n} $tag: ${townSeen()}") } else townNow += 0.2; n++ }; n > 2 * max(1, film) }  }
         val B = Place("fermata", -346f, 359f, 2.4f, -333f, 343f, 2.0f, 44f); look(V, "giorno", 12.2f, 1, 12); look(B, "giorno", 12.4f, 1, 24); look(E, "mercato", 10f, 1, 12); look(R, "giorno", 13f, 1, 0); look(M, "giorno", 15f, 1, 8); look(S, "giorno", 12f, 2, 0); look(Z, "giorno", 9f, 1, 0); look(V, "sera", 19f, 1, 6); look(S, "sera", 18.5f, 1, 0); look(E, "notte", 23.6f, 1, 0); look(V, "pioggia", 15f, 3, 8); look(R, "pioggia", 16.5f, 3, 0); look(M, "alba", 5.6f, 1, 0); look(V, "nebbia", 9f, 5, 0)
+        // a vaporetto comes alongside: off and on. The real clock, a picture every second and a half
+        l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 50f; townDock = false; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-323f, 334.5f, 4.6f, -333.5f, 343f, 1.2f) }) { if (n == 0) { if (t > 15f && townDock || t > 330f) { if (!townDock) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
         l += Step("citta-fine", 10f, { townNow = Double.NaN; zoom = 0f; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {
@@ -376,6 +380,31 @@ object SelfTest {
         l += Step("insieme-fuori", 60f, { a?.stop(); b?.stop(); Settings.online = false; V.tapExit = true }) { !V.on && t > 4f }
         return l
     }
+    /** the races: the page, the mark, a lobby with five others (real links to a room on the machine that films), the grid, the start, the way, the finish; then an illegal one by night */
+    private fun races(): List<Step> {
+        val R = com.blazebaal.venice.jobs.RaceRun; val O = com.blazebaal.venice.core.net.Online; val L = com.blazebaal.venice.online.Lobby; val l = ArrayList<Step>(); var bots: List<com.blazebaal.venice.core.RaceBot> = emptyList(); val room = "p-gareaa"; var n = 0; var at0 = 0f; var ns = 0L; val names = listOf("Alvise", "Nina", "Marco", "Giulia", "Tommaso"); val hulls = listOf("adriatic", "shadow", "montauk", "topa", "albatro")
+        val o = FloatArray(3)
+        fun run() { val q = System.nanoTime(); val dt = ((q - ns) / 1e9f).coerceIn(0f, 0.4f); ns = q; bots.forEach { it.frame(dt) } }
+        /** our boat along the course at a steady pace: the emulator is too slow to be steered */
+        fun ride(pace: Float) { val v = R.view; val r = v.race?.route ?: return; val m = v.me ?: return; val u = -v.toGo; if (v.step != RS.RACE || u < 0f || m.slot < 0) return; val g = r.grid[m.slot]; val a = r.start; val d0 = (g[0] - a[0]) * cos(a[2]) + (g[1] - a[1]) * sin(a[2]); val side = (-(g[0] - a[0]) * sin(a[2]) + (g[1] - a[1]) * cos(a[2])).coerceIn(-6f, 6f); val d = d0 + pace * max(0f, u - 1.2f)
+            if (d < 0f) { o[0] = a[0] + cos(a[2]) * d; o[1] = a[1] + sin(a[2]) * d; o[2] = a[2] } else r.point(min(d, r.length + (if (r.loop) 30f else 0f)), o); boat.x = o[0] - sin(o[2]) * side; boat.y = o[1] + cos(o[2]) * side; boat.heading = o[2]; boat.surge = pace; Controls.lever = 0.6f }
+        l += Step("gare-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.nameChosen = true; Settings.playerName = "Io"; Settings.tutorial = false; Settings.damage = true; Settings.friendCode = "ABC234"; Controls.menuContext = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 15f; L.test = "ws://10.0.2.2:8787"; O.room = room; Settings.online = true
+            bots = names.indices.map { com.blazebaal.venice.core.RaceBot(names[it], L.wsUrl(room), "%016x".format(0x1111111111111111L * (it + 1)), hulls[it], 19f + it * 1.1f, room = room) } }) { run(); if (t > 110f) problem("no referee: ${GameState.x} ${O.status} ${bots.map { it.net.status }}"); R.view.ready && bots.all { it.ready } && frames > 25 }
+        l += Step("gare-segno", 90f, { n = 0; val q = com.blazebaal.venice.core.RaceRoute.of("bacino")!!.mark; go(q[0] - 24f * cos(q[2]), q[1] - 24f * sin(q[2]), q[2]) }) { run(); if (n == 0 && t > 9f && frames > 40) { n = 1; at0 = t; shot("gare-segno") }; n == 1 && t - at0 > 1f }
+        l += Step("gare-pagina", 90f, { n = 0; com.blazebaal.venice.jobs.Jobs.credit(2000f); com.blazebaal.venice.core.Fuel.setLitres(com.blazebaal.venice.core.BoatGarage.active, 60f); bots[1].client.create("bacino", true, false); bots[2].client.join(bots[1].client.races.keys.firstOrNull() ?: ""); Controls.screen = Screen.RACE }) { run(); if (n == 0 && t > 2f) { n = 1; bots[2].client.create("castello", false, false) }; if (n == 1 && t > 9f && frames > 30) { n = 2; at0 = t; if (R.view.list.none { it.lobby }) problem("no lobby is listed"); shot("gare-pagina") }; n == 2 && t - at0 > 1.5f }
+        l += Step("gare-crea", 90f, { n = 0; com.blazebaal.venice.ui.HudView.raceOpen = "castello"; Controls.screen = Screen.NONE }) { run(); if (n == 0 && frames > 3) { n = 1; Controls.screen = Screen.RACE }; if (n == 1 && t > 10f && frames > 30) { n = 2; at0 = t; shot("gare-crea") }; n == 2 && t - at0 > 1.5f }
+        l += Step("gare-invito", 60f, { n = 0; Controls.screen = Screen.NONE; bots[1].client.say("invite\tABC234") }) { run(); if (n == 0 && R.invite != null && t > 2.5f && frames > 8) { n = 1; at0 = t; shot("gare-invito") }; if (t > 50f) problem("no invitation"); if (n == 1 && t - at0 > 1.5f) { n = 2; R.accept(); Controls.screen = Screen.RACE }; n == 2 && R.view.step == RS.LOBBY }
+        l += Step("gare-attesa", 90f, { n = 0; val id = R.view.race?.id ?: ""; bots[2].client.leave(); for (i in listOf(0, 2, 3, 4)) bots[i].client.join(id); bots[0].client.ready(true); bots[3].client.ready(true) }) { run(); if (n == 0 && t > 10f && (R.view.race?.men?.size ?: 0) == 6 && frames > 25) { n = 1; at0 = t; shot("gare-attesa") }; if (t > 80f) problem("${R.view.race?.men?.size} of 6 are in"); n == 1 && t - at0 > 1.5f }
+        l += Step("gare-griglia", 120f, { n = 0; bots.forEach { it.client.ready(true) }; R.ready(true) }) { run(); val v = R.view; if (n == 0 && v.step == RS.COUNT && v.toGo < 6.5f) { n = 1; shot("gare-griglia"); if (hypot(boat.x - v.race!!.route!!.grid[v.me!!.slot][0], boat.y - v.race!!.route!!.grid[v.me!!.slot][1]) > 5f) problem("not on the grid") }; if (n == 1 && v.toGo < 2.6f) { n = 2; shot("gare-tre") }; if (n == 2 && v.toGo < 0.1f) { n = 3; at0 = t; shot("gare-via") }; if (t > 110f) problem("no start: ${v.step} ${v.toGo}"); ride(22f); n == 3 && v.toGo < -1f }
+        l += Step("gare-corsa", 240f, { n = 0; at0 = 0f }) { run(); ride(22f); val v = R.view; val d = v.me?.done ?: 0; val u = -v.toGo; if (n == 0 && u > 7f) { n = 1; shot("gare-corsa") }; if (n == 1 && u > 22f) { n = 2; Controls.cameraMode = 1; }; if (n == 2 && u > 26f) { n = 3; shot("gare-altra-vista") }; if (n == 3 && u > 32f) { n = 4; Controls.cameraMode = 2 }; if (n == 4 && u > 36f) { n = 5; shot("gare-dal-volante"); Controls.cameraMode = 0 }; val r = v.race?.route
+            if (n == 5 && r != null && d >= r.total - 1 && v.gate?.let { hypot(it[0] - boat.x, it[1] - boat.y) < 75f } == true) { n = 6; shot("gare-arrivo") }; if (u > 170f) problem("not home after ${u.toInt()} s: gate $d of ${r?.total}, ${v.me?.out}"); R.result != null || u > 170f }
+        l += Step("gare-podio", 90f, { n = 0; Controls.lever = 0f; val z = R.result; if (z == null || z.place < 1) problem("no result: ${z?.place}") }) { run(); if (n == 0 && Controls.screen == Screen.RACE && t > 9f && frames > 20) { n = 1; at0 = t; shot("gare-podio") }; if (t > 80f) problem("the podium never came"); n == 1 && t - at0 > 2f }
+        // out for a look at others racing: they go through us, the marks are up, the traffic keeps away
+        l += Step("gare-notte", 150f, { n = 0; bots.forEach { it.drop() }; bots = emptyList(); R.closeResult(); R.leave(); Controls.screen = Screen.NONE; GameState.hourOverride = 23f; at0 = 0f }) { if (n == 0 && t > 4f && DayNight() > 0.6f) { n = 1; R.practice("nottevignole") }; val v = R.view; if (n == 1 && v.step == RS.COUNT && v.toGo < 3.6f) { n = 2; shot("gare-notte") }; if (n == 2 && v.step == RS.RACE) { ride(18f); if (v.toGo < -14f) { n = 3; at0 = t; shot("gare-notte-corsa") } }; if (t > 140f) problem("no night race: $n ${v.step}"); n == 3 && t - at0 > 1f }
+        l += Step("gare-fine", 60f, { R.leave(); Settings.online = false; O.room = ""; GameState.hourOverride = 15f }) { R.view.step == RS.NONE && t > 3f }
+        return l
+    }
+    private fun DayNight() = com.blazebaal.venice.render.DayCycle.night
     /** the control room's desks, one after the other, each with a question and an answer; two other players in the room with you */
     private fun room(): List<Step> {
         val V = com.blazebaal.venice.jobs.StationVisit; val D = com.blazebaal.venice.jobs.Duty; val C = com.blazebaal.venice.render.CityCams; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var asked = ""
@@ -566,6 +595,7 @@ object SelfTest {
         if (only == "equipaggi") return aboard()
         if (only == "motore") return motor()
         if (only == "rilascio") return letGo()
+        if (only == "gare") return races()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()

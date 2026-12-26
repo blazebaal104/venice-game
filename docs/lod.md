@@ -64,6 +64,16 @@ The fish meshes are checked by LogicTests: LOD0 must have more triangles than LO
   - Seen from the water past the LOD distance they look the same: the silhouette, the colours and the openings are kept. A side-by-side check was rendered in Blender.
 - **New test.** A LogicTest now fails if any landmark is missing its far LOD, or if its LOD isn't lighter than the full mesh. For the new and regenerated landmarks it also fails if the LOD is above 35 %.
 
+## People and shops of the quays (26 December)
+| What | Near | Further | Far |
+|---|---|---|---|
+| A person | about 3,400 triangles, to 20 m (Realistica), 9 m (Semplice), never on small phones | about 900, to 60 / 34 / 22 m | about 210, to 220 / 160 / 120 m |
+| Most at once | | | 260 / 120 / 64 |
+| What they wear and carry | their own model | lighter | nothing past 42 m, umbrellas and trolleys 110 m |
+| Shops and tables | everything to 105 / 60 / 45 m | walls, awnings, windows, tables | not drawn past 280 / 210 / 170 m |
+
+All bodies share one texture of movements and one of clothes; a body and outfit is one draw for everybody who wears it.
+
 ## Left as they are, with a reason
 
 - **`west_*` hero chunks.** Their LODs are at about 58–67 %. They belong to the west-side generator (`tools/procedural/west_hero.py`) and would be overwritten the next time it runs, so the decimation belongs in that generator.
