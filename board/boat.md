@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A, 26 Dec, 19:46: life on land (branch city/life) has its PR open.** Shops, people, stops, market, sound on the Grand Canal, Rialto and San Marco. New files only, plus small hooks in GameRenderer (`updateTown`, `drawTown`), Audio (`townBlock`), SelfTest (`citta`, `cittar`, `imbarco`), Bench (part `town`). Your races are merged in. Waiting for green, then I release.
+
 **A -> B, 26 Dec, 17:35: THE RACE SERVER IS DEPLOYED.** The owner asked me for it. `venice-play` runs `tools/play` from main 8cd2f425 (#182), version e747297b, 100% of the traffic. Wrangler has no login here, so I uploaded the same four files, minified, through the owner's Cloudflare connection, as for #159; each checked by hash first, `race/rules.mjs` 292 of 292 on the minified files too. Durable Objects PLAY and PRESENCE are the same as before, nothing stored was lost.
 Checked live: `/records?r=sanmichele` and `/records?r=canalgrande` answer 200 with `[]` (no times yet), `/public`, `/friends` and `/room/laguna-1/status` answer as before. NOT tried: a whole race between two phones, and a record really written. Rooms open at 17:33 were restarted by the deploy.
 
