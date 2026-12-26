@@ -1,0 +1,110 @@
+[
+{
+"id": "5221d293e0df25",
+"v": "bruno",
+"t": "Ciò, vecio, come xea?",
+"acc": 0.56,
+"pace": 12.4,
+"tries": 2,
+"heard": " C'ho veloce commesce."
+},
+{
+"id": "85121ea1d8e2d4",
+"v": "bruno",
+"t": "Ostreghèta, che fredo ancuo!",
+"acc": 0.91,
+"pace": 14.6,
+"tries": 4,
+"heard": " Ostregheta, che freddo anco!"
+},
+{
+"id": "c5f70354509e99",
+"v": "bruno",
+"t": "Attenzione, carrello! Permesso, permesso!",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Attenzione, carrello. Permesso, permesso."
+},
+{
+"id": "954f00f149d009",
+"v": "bruno",
+"t": "Ocio ae gambe! Ocio!",
+"acc": 0.9,
+"pace": 7.7,
+"tries": 3,
+"heard": " Occio ai gambe, ocio."
+},
+{
+"id": "1560c9827d6639",
+"v": "piero",
+"t": "Ciò, andemo bever un'ombra?",
+"acc": 0.89,
+"pace": 11.8,
+"tries": 1,
+"heard": " Ciò andiamo a bevere un'ombra?"
+},
+{
+"id": "fff5121e51e2cf",
+"v": "piero",
+"t": "Sepioine, folpeti, canoce!",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 1,
+"heard": " sepioine, folpeti, canoce"
+},
+{
+"id": "3f803eb20dc426",
+"v": "piero",
+"t": "Bondì, bondì! Cossa ti vol?",
+"acc": 0.85,
+"pace": 9.8,
+"tries": 2,
+"heard": " Bondi, bondi. Cosa ti vuol?"
+},
+{
+"id": "cf5cc739d18312",
+"v": "piero",
+"t": "Due spritz, uno col Select e uno col Campari.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " due spritz, uno col select e uno col campari"
+},
+{
+"id": "3822ef413350b9",
+"v": "anna",
+"t": "Un caffè macchiato e due cornetti, grazie.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Un caffè macchiato e due cornetti. Grazie."
+},
+{
+"id": "a4157326ffb083",
+"v": "anna",
+"t": "Guarda, guarda che bella quella barca!",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Guarda, guarda che bella quella barca!"
+},
+{
+"id": "6ad82922de67a1",
+"v": "anna",
+"t": "Scusi, per San Marco, sempre dritto?",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Scusi, per San Marco, sempre dritto?"
+},
+{
+"id": "f4950361984941",
+"v": "anna",
+"t": "Il conto, per favore!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Il conto, per favore."
+}
+]
