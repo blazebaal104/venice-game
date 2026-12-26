@@ -36,8 +36,8 @@ class RaceSail(private val w: Waters) {
 
 fun raceTests(assets: File, run: (String, () -> String) -> Unit) {
     // the water these tests make is theirs: what was there before is put back for the ones that follow
-    val o = Obstacles; fun now() = listOf(o.stops, o.reserved, o.bridges, o.landmarkBridges, o.headroom, o.boats, o.moored, o.npc, o.zones)
-    fun set(l: List<List<FloatArray>>) { o.stops = l[0]; o.reserved = l[1]; o.bridges = l[2]; o.landmarkBridges = l[3]; o.headroom = l[4]; o.boats = l[5]; o.moored = l[6]; o.npc = l[7]; o.zones = l[8] }
+    val o = Obstacles; fun now() = listOf(o.stops, o.reserved, o.bridges, o.landmarkBridges, o.headroom, o.boats, o.moored, o.npc)
+    fun set(l: List<List<FloatArray>>) { o.stops = l[0]; o.reserved = l[1]; o.bridges = l[2]; o.landmarkBridges = l[3]; o.headroom = l[4]; o.boats = l[5]; o.moored = l[6]; o.npc = l[7] }
     var ours: List<List<FloatArray>>? = null
     fun test(n: String, f: () -> String) = run(n) { val was = now(); ours?.let { set(it) }; try { f() } finally { ours = now(); set(was) } }
     val routes = RaceRoute.parse(File(assets, "race/routes.txt").readLines()); val w by lazy { Waters(assets) }
