@@ -9,7 +9,7 @@ import kotlin.math.*
 import kotlin.math.hypot
 
 class RaceMaker(val w: Waters) {
-    private val planner = RoutePlanner(w.world); val notes = ArrayList<String>()
+    private val planner = RoutePlanner(w.world); val notes = ArrayList<String>(); private val marks = ArrayList<FloatArray>()
     fun left(x: Float, y: Float, h: Float, most: Float = 70f) = w.ray(x, y, -sin(h), cos(h), most)
     fun right(x: Float, y: Float, h: Float, most: Float = 70f) = w.ray(x, y, sin(h), -cos(h), most)
     private fun way(p: FloatArray, loop: Boolean, id: String): ArrayList<FloatArray> {
@@ -57,20 +57,27 @@ class RaceMaker(val w: Waters) {
         val path = o.indices.filter { keep[it] }.flatMap { listOf(o[it][0], o[it][1]) }.toFloatArray()
         // the lowest bridge it goes under
         var air = 99f; for (b in Obstacles.headroom) { val c = cos(b[2]); val e = sin(b[2]); if (b[5] < air && o.any { val dx = it[0] - b[0]; val dy = it[1] - b[1]; abs(dx * c + dy * e) < b[3] && abs(-dx * e + dy * c) < b[4] + 2.5f }) air = b[5] }
-        return RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals)
+        // where one signs up, and the people who watch: beside the course, on free water, clear of the grid and of each other
+        fun off(x: Float, y: Float): Float { var d = 1e9f; for (i in 0 until o.size - 1) { val ax = o[i][0]; val ay = o[i][1]; val ex = o[i + 1][0] - ax; val ey = o[i + 1][1] - ay; val e2 = ex * ex + ey * ey; val k = if (e2 < 1e-3f) 0f else (((x - ax) * ex + (y - ay) * ey) / e2).coerceIn(0f, 1f); d = min(d, hypot(x - ax - ex * k, y - ay - ey * k)) }; return min(d, grid!!.minOf { hypot(it[0] - x, it[1] - y) }) }
+        val taken = ArrayList<FloatArray>(); val s0 = gates[0]; val e0 = if (loop) null else gates.last()
+        var mark = floatArrayOf(s0[0], s0[1], s0[2]); var best = -1e9f; for (r in 16..90 step 3) for (a in 0 until 36) { val x = s0[0] + cos(a * .1745f) * r; val y = s0[1] + sin(a * .1745f) * r; val rm = w.room(x, y); if (rm < 2.8f) continue; val d = off(x, y); if (d < min(9f, s0[3] + 2f)) continue; if (marks.any { hypot(it[0] - x, it[1] - y) < 26f }) continue; val q = min(rm, 9f) * 1.2f + min(d, 20f) * .8f - r * .28f; if (q > best) { best = q; mark = floatArrayOf(x, y, atan2(s0[1] - y, s0[0] - x)) } }
+        if (best < -1e8f) notes.add("$id: no room for the mark"); marks.add(mark); taken.add(mark)
+        val crowd = ArrayList<FloatArray>(); for (z in listOfNotNull(s0, e0)) { val most = if (loop) 7 else 4; var n1 = 0; val rnd = java.util.Random(id.hashCode().toLong()); val spots = ArrayList<FloatArray>(); for (r in 18..75 step 4) for (a in 0 until 40) spots.add(floatArrayOf(z[0] + cos(a * .157f + r) * r, z[1] + sin(a * .157f + r) * r, r + rnd.nextFloat() * 18f)); spots.sortBy { it[2] }
+            for (q in spots) { if (n1 >= most) break; val d = off(q[0], q[1]); if (d < 14f || d > 48f) continue; if (taken.any { hypot(it[0] - q[0], it[1] - q[1]) < 11f }) continue; val h1 = atan2(z[1] - q[1], z[0] - q[0]) + (rnd.nextFloat() - .5f) * 1.6f; if (w.room(q[0], q[1]) < 5.5f) continue; val c = floatArrayOf(q[0], q[1], h1); crowd.add(c); taken.add(c); n1++ } }
+        return RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals, mark, crowd)
     }
 }
 /** the referee's copy: gates, grid, lengths, nothing else */
 fun raceJs(l: List<RaceRoute>) = buildString {
     fun n(v: Float, d: Int = 1) = "%.${d}f".format(java.util.Locale.US, v).trimEnd('0').trimEnd('.')
     append("// The races' courses as the referee knows them. Written by baker/RaceMake from tools/race/courses.txt: don't edit, run it again.\nexport const COURSES = {\n")
-    for (r in l) append("  ${r.id}: { laps: ${r.laps}, seats: ${r.seats}, night: ${r.night}, hard: ${r.hard}, len: ${n(r.length)}, par: ${n(r.par, 2)}, loop: ${r.loop}, canal: ${r.canals.isNotEmpty()}, air: ${n(r.air)},\n    gates: [${r.gates.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)},${n(it[3])}]" }}],\n    grid: [${r.grid.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)}]" }}] },\n"); append("};\n") }
+    for (r in l) append("  ${r.id}: { laps: ${r.laps}, seats: ${r.seats}, night: ${r.night}, hard: ${r.hard}, len: ${n(r.length)}, par: ${n(r.par, 2)}, loop: ${r.loop}, canal: ${r.canals.isNotEmpty()}, air: ${n(r.air)},\n    pay: [${RacePrize.fee(r.par, r.hard, r.night)},${(1..4).joinToString(",") { RacePrize.prize(r.par, r.hard, r.night, RacePrize.fee(r.par, r.hard, r.night), it, 5).toString() }},${RacePrize.prize(r.par, r.hard, r.night, 0, 1, 1)},${RacePrize.fine(r.par, r.hard)}],\n    gates: [${r.gates.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)},${n(it[3])}]" }}],\n    grid: [${r.grid.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)}]" }}] },\n"); append("};\n") }
 
 fun main(a: Array<String>) {
     val w = Waters(File(a[0])); val m = RaceMaker(w); val out = ArrayList<RaceRoute>(); val only = a.getOrNull(3)
     for (l in File(a[1]).readLines()) { if (l.isBlank() || l[0] == '#' || only != null && !l.startsWith(only)) continue
         try { val r = m.make(l); out.add(r); val lo = (0 until (r.lap / 2f).toInt()).minOf { val q = r.point(it * 2f, FloatArray(3)); w.room(q[0], q[1]) }
-            println("%-16s %-7s %d  %5.0f m x%d  gates %2d  boats %d  air %4.1f  width %4.1f  room %4.1f  canal %3.0f%%  par %4.0f s  fee %d  1st %d/%d".format(r.id, r.kind, r.hard, r.lap, r.laps, r.gates.size, r.seats, r.air, r.wide, lo, r.canals.sumOf { (it[1] - it[0]).toDouble() } / r.lap * 100, r.par, RacePrize.fee(r.par, r.hard, r.night) / 100, RacePrize.prize(r.par, r.hard, r.night, 0, 1, 4) / 100, RacePrize.prize(r.par, r.hard, r.night, RacePrize.fee(r.par, r.hard, r.night), 1, 4) / 100)) }
+            println("%-16s %-7s %d  %5.0f m x%d  gates %2d  boats %d  air %4.1f  width %4.1f  room %4.1f  canal %3.0f%%  crowd ${r.crowd.size}  par %4.0f s  fee %d  1st %d/%d".format(r.id, r.kind, r.hard, r.lap, r.laps, r.gates.size, r.seats, r.air, r.wide, lo, r.canals.sumOf { (it[1] - it[0]).toDouble() } / r.lap * 100, r.par, RacePrize.fee(r.par, r.hard, r.night) / 100, RacePrize.prize(r.par, r.hard, r.night, 0, 1, 4) / 100, RacePrize.prize(r.par, r.hard, r.night, RacePrize.fee(r.par, r.hard, r.night), 1, 4) / 100)) }
         catch (e: Exception) { println("!! ${e.message ?: e}") } }
     m.notes.forEach { println("   $it") }
     if (only == null) { File(a[0], "race/routes.txt").writeText("# The races' courses. Made by baker/RaceMake from tools/race/courses.txt (read core/RaceRoutes.kt); don't edit by hand.\n" + out.joinToString("") { it.write() }); File(a[2]).writeText(raceJs(out)) }

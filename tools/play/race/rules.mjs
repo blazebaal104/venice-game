@@ -1,5 +1,5 @@
 // The referee's rules, without a network: node tools/play/race/rules.mjs. A made-up clock, boats that go through the gates, and those who try it on.
-import { RoomCore } from "../room.js"; import { COURSES } from "../courses.js"; import { through, prize, fee } from "../race.js";
+import { RoomCore } from "../room.js"; import { COURSES } from "../courses.js"; import { through, prize, fee, fine } from "../race.js";
 let t = 1e6, bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log("FAIL " + m); } };
 class Phone {
   constructor(core, key, top, code) { this.got = []; this.core = core; this.id = core.join((b) => { if (b[0] === 25) this.got.push(new TextDecoder().decode(b.subarray(1))); }, () => {}); this.key = key; this.top = top || 140; this.code = code || ""; this.hello(); }
@@ -44,6 +44,8 @@ const R = "giudecca", C = COURSES[R];
 // 7. an illegal one: the officer beside him for six seconds has him, the other goes on and wins
 { const core = new RoomCore(() => t), a = new Phone(core, key(1), 200), b = new Phone(core, key(2), 200); a.say("new", "nottelazzaretto", 1, 0); const id = a.last("race")[1]; b.say("join", id); const { c } = begin(core, [a, b]); const p = new Phone(core, key(3), 200); p.say("duty", 1); const w = way(c, 1); sail(core, [{ p: a, w, i: 0, v: 30 }, { p: b, w, i: 0, v: 20 }], 30, null, () => p.at(b.x + 8, b.y, 0, 20)); t += 200; core.tick();
   ok(b.last("out") && b.last("out")[3] === "preso", "caught " + b.all("catch").slice(-2).join() + b.last("out") + a.last("out")); ok(+b.last("result")[4] > 0 && +b.last("result")[3] === 0, "fined, and no prize"); ok(a.last("result")[2] === "1", "the other finishes"); ok(+p.last("result")[3] > 0, "the officer has his part"); }
+// 7b. the money, cent for cent as the phones reckon it (courses.js pay: written by the game's own RacePrize)
+for (const [k, c] of Object.entries(COURSES)) { const f = fee(c.par, c.hard, c.night), mine = [f, 1, 2, 3, 4].map((p, i) => i ? prize(c.par, c.hard, c.night, f, p, 5) : f).concat([prize(c.par, c.hard, c.night, 0, 1, 1), fine(c.par, c.hard)]); ok(mine.join() === c.pay.join(), k + ": money " + mine + " / " + c.pay); }
 // 8. the gate itself
 ok(through([0, 0, 0, 5], -1, 0, 1, 0, 0) === 0.5 && through([0, 0, 0, 5], 1, 0, -1, 0, 0) < 0 && through([0, 0, 0, 5], -1, 9, 1, 9, 0) < 0, "through a gate, backwards, beside it");
 // 9. rematch

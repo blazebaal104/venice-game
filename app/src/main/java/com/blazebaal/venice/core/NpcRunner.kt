@@ -140,6 +140,7 @@ class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, p
             val unseen = d > s + 60f && o > SEE + 60f && e > 320f
             if (unseen && (d > s + 330f && o > SEE + 330f || n.jams > 1 || n.fails > 3 || d > s + 170f && o > SEE + 170f && away(n, x, y) || n.route == null && !n.planning && n.age > 4f)) { vanish(n); continue }
             if (!n.planning && (n.route == null || n.ends && n.next == null || n.jams > 2) && now > n.askT) onward(n, now, x, y) }
+        races(x, y, all)
         // ---- nobody's: the nearest player goes on with it, or after a moment whoever sees it
         for ((id, f) in far.entries.toList()) { f.at(now, pose); val d = hypot(pose[0] - x, pose[1] - y)
             if (f.lost > 0.0) { val first = all.none { hypot(it[0] - pose[0], it[1] - pose[1]) < d }; val since = now - f.lost
@@ -156,6 +157,14 @@ class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, p
         if (have < goal && (share == 1 || rnd.nextInt(share) == 0)) { spawn(now, x, y, all, hr, null); return }
         if (eyes.isNotEmpty()) { val e = eyes.minByOrNull { q -> mine.values.count { hypot(it.x - q[0], it.y - q[1]) < 300f } + far.values.count { hypot(it.x - q[0], it.y - q[1]) < 300f } }!!; if (mine.values.count { hypot(it.x - e[0], it.y - e[1]) < 300f } + far.values.count { hypot(it.x - e[0], it.y - e[1]) < 300f } < 3) spawn(now, x, y, all, hr, e) }
     }
+    private var racing: List<RaceRoute> = emptyList()
+    /** a race takes its water: whoever is on the course, or would come over it, goes another way; where nobody sees it, it is simply gone, before the start as after it */
+    private fun races(x: Float, y: Float, all: List<FloatArray>) {
+        val l = RaceWater.courses; val fresh = l !== racing; racing = l; if (l.isEmpty()) return
+        for (n in mine.values.toList()) { if (n.taken) continue; val on = RaceWater.onCourse(n.x, n.y, 15f); if (!on && !fresh) continue; val r = n.route; val cross = r != null && !RaceWater.allows(floatArrayOf(n.x, n.y) + r.copyOfRange(min(r.size - 2, n.seg * 2 + 2), r.size)); if (!on && !cross) continue
+            if (hidden(n.x, n.y, x, y, see) && all.none { !hidden(n.x, n.y, it[0], it[1], SEE) } && eyes.none { hypot(it[0] - n.x, it[1] - n.y) < 320f }) { vanish(n); continue }
+            if (cross) { n.route = null; n.next = null; n.fails = 0; n.askT = 0.0 } }
+    }
     private fun away(n: NpcBoat, x: Float, y: Float) = cos(atan2(y - n.y, x - n.x) - n.h) < .2f
 
     /** is (bx, by) out of sight of somebody at (x, y): too far, or with a good piece of the city between */
@@ -171,7 +180,7 @@ class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, p
             val d = if (eye != null) 40f + rnd.nextFloat() * 260f else if (soon) 70f + rnd.nextFloat() * (s * .8f) else 140f + rnd.nextFloat() * (s + 20f); val bx = cx + cos(a) * d; val by = cy + sin(a) * d
             if (soon) { val q = abs(Traffic.wrap(atan2(by - y, bx - x) - eyeH)); if (hypot(bx - x, by - y) < (if (q < 1f && warm < 5f) 200f else 60f)) continue } else if (!hidden(bx, by, x, y, s)) continue
             if (all.any { !hidden(bx, by, it[0], it[1], SEE) }) continue; if (eye != null && d < 210f && cos(atan2(by - cy, bx - cx) - eye[2]) > .5f) continue
-            if (!helm.roomy(bx, by, 6f) || helm.near(bx, by, 6f)) continue
+            if (!helm.roomy(bx, by, 6f) || helm.near(bx, by, 6f) || RaceWater.onCourse(bx, by, 18f)) continue
             if (mine.values.any { hypot(it.x - bx, it.y - by) < 28f } || far.values.any { hypot(it.x - bx, it.y - by) < 28f }) continue
             // to somewhere beyond the player: it comes by, now nearer now further
             val by0 = atan2(cy - by, cx - bx); var q: FloatArray? = null; for (k in 0 until 14) { val o = (rnd.nextFloat() - .5f) * 2f * min(1f, 190f / max(d, 60f)); val l = d * .6f + 160f + rnd.nextFloat() * 520f; val tx = bx + cos(by0 + o) * l; val ty = by + sin(by0 + o) * l; if (helm.roomy(tx, ty, 5f)) { q = floatArrayOf(tx, ty); break } }
@@ -188,7 +197,7 @@ class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, p
             l.add(q to .45f.pow(kinds[q.variant.base] ?: 0) * (if (wide && warm <= 0f) .3f + q.speed(200f) / 9f else 1f) * (if (PoliceFleet.isPolice(q.variant.model) && mine.values.any { PoliceFleet.isPolice(it.look.variant.model) }) 0f else 1f)) }
         var r = rnd.nextFloat() * l.sumOf { it.second.toDouble() }.toFloat(); for ((q, w) in l) { r -= w; if (r <= 0f && w > 0f) return q }; return l.firstOrNull { it.second > 0f }?.first
     }
-    private fun way(k: NpcLook, sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? = planner.routeFit(sx, sy, tx, ty, k.variant.beam + .7f, 2.1f)?.takeIf { it.size >= 4 && RoutePlanner.length(it) < 3.2f * hypot(tx - sx, ty - sy) + 400f }?.let { NpcHelm.smooth(it) }
+    private fun way(k: NpcLook, sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? = planner.routeFit(sx, sy, tx, ty, k.variant.beam + .7f, 2.1f)?.takeIf { it.size >= 4 && RoutePlanner.length(it) < 3.2f * hypot(tx - sx, ty - sy) + 400f }?.let { NpcHelm.smooth(it) }?.takeIf { RaceWater.allows(it) }
 
     /** the next place, from where its way ends (or from here): on ahead, not back where it came from */
     private fun onward(n: NpcBoat, now: Double, x: Float, y: Float) {
@@ -207,7 +216,7 @@ class NpcRunner(private val world: WorldMap, private val catalog: BoatCatalog, p
     private fun solids(x: Float, y: Float) {
         val l = ArrayList<FloatArray>(); val p = ArrayList<FloatArray>(); val r = see + 380f; fun add(q: List<FloatArray>) { for (o in q) if (abs(o[0] - x) < r && abs(o[1] - y) < r || eyes.any { e -> abs(o[0] - e[0]) < 350f && abs(o[1] - e[1]) < 350f }) l.add(o) }
         val spots = listOf(floatArrayOf(x, y)) + eyes; val done = HashSet<Long>(); for (e in spots) { val (tx, ty) = world.tileCoords(e[0], e[1]); for (j in ty - 2..ty + 2) for (i in tx - 2..tx + 2) if (done.add(i.toLong() * 100000 + j)) world.tilePiers(i, j)?.let { (b, q) -> l.addAll(b); p.addAll(q) } }
-        add(Obstacles.stops); add(Obstacles.moored); add(Obstacles.reserved); add(Obstacles.bridges); add(Obstacles.landmarkBridges); helm.solids = l; helm.piers = p
+        add(Obstacles.stops); add(RaceWater.solid); add(Obstacles.moored); add(Obstacles.reserved); add(Obstacles.bridges); add(Obstacles.landmarkBridges); helm.solids = l; helm.piers = p
     }
 
     // ---------------------------------------------------------------- for the picture

@@ -8,7 +8,8 @@ import kotlin.math.*
 class RaceRoute(val id: String, val name: String, val where: String, val blurb: String, val kind: Kind, /** 1 easy .. 5 */ val hard: Int, val laps: Int, /** boats on the grid at most */ val seats: Int,
                 /** an illegal one, by night */ val night: Boolean, /** least headroom under its bridges, m (99: none) */ val air: Float, /** least width of free water, m */ val wide: Float,
                 /** x, y, x, y ...; a circuit ends where it begins */ val path: FloatArray, /** x, y, course, half width; the first is the start (and a circuit's finish), the last one of a run the finish */ val gates: List<FloatArray>,
-                /** x, y, heading */ val grid: List<FloatArray>, /** metres along the path, from - to */ val canals: List<FloatArray>) {
+                /** x, y, heading */ val grid: List<FloatArray>, /** metres along the path, from - to */ val canals: List<FloatArray>,
+                /** where one signs up: x, y, heading */ val mark: FloatArray, /** where people watch from their boats: x, y, heading */ val crowd: List<FloatArray>) {
     enum class Kind(val label: String) { CIRCUIT("Circuito in laguna"), RUN("Lunga"), CITY("Nei canali"), SPRINT("Sprint"), ENDURANCE("Resistenza") }
     val loop = hypot(path[0] - path[path.size - 2], path[1] - path[path.size - 1]) < 0.5f
     /** metres from the start to each point of the path */
@@ -48,15 +49,16 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
         append("gates ").append(gates.joinToString(" ") { "${f(it[0])},${f(it[1])},${"%.3f".format(java.util.Locale.US, it[2])},${f(it[3])}" }).append('\n')
         append("grid ").append(grid.joinToString(" ") { "${f(it[0])},${f(it[1])},${"%.3f".format(java.util.Locale.US, it[2])}" }).append('\n')
         if (canals.isNotEmpty()) append("canals ").append(canals.joinToString(" ") { "${it[0].toInt()},${it[1].toInt()}" }).append('\n')
+        append("mark ${f(mark[0])},${f(mark[1])},${"%.2f".format(java.util.Locale.US, mark[2])}\n"); if (crowd.isNotEmpty()) append("crowd ").append(crowd.joinToString(" ") { "${f(it[0])},${f(it[1])},${"%.2f".format(java.util.Locale.US, it[2])}" }).append('\n')
     }
     companion object {
         private fun f(v: Float) = "%.1f".format(java.util.Locale.US, v)
         fun parse(lines: List<String>): List<RaceRoute> {
-            val out = ArrayList<RaceRoute>(); var h: List<String>? = null; var p = FloatArray(0); var g: List<FloatArray> = emptyList(); var s: List<FloatArray> = emptyList(); var c: List<FloatArray> = emptyList()
+            val out = ArrayList<RaceRoute>(); var h: List<String>? = null; var p = FloatArray(0); var g: List<FloatArray> = emptyList(); var s: List<FloatArray> = emptyList(); var c: List<FloatArray> = emptyList(); var k0 = FloatArray(3); var w: List<FloatArray> = emptyList()
             fun nums(l: String) = l.split(' ').filter { it.isNotEmpty() }.map { q -> q.split(',').map { it.toFloat() }.toFloatArray() }
-            fun done() { val q = h ?: return; out.add(RaceRoute(q[0], q[1], q[2], q[3], Kind.valueOf(q[4]), q[5].toInt(), q[6].toInt(), q[7].toInt(), q[8] == "1", q[9].toFloat(), q[10].toFloat(), p, g, s, c)); h = null; c = emptyList() }
+            fun done() { val q = h ?: return; out.add(RaceRoute(q[0], q[1], q[2], q[3], Kind.valueOf(q[4]), q[5].toInt(), q[6].toInt(), q[7].toInt(), q[8] == "1", q[9].toFloat(), q[10].toFloat(), p, g, s, c, k0, w)); h = null; c = emptyList(); w = emptyList() }
             for (l in lines) { if (l.isBlank() || l[0] == '#') continue; val k = l.substringBefore(' '); val v = l.substringAfter(' ')
-                when (k) { "route" -> { done(); h = v.split('|') }; "path" -> { val q = nums(v); p = FloatArray(q.size * 2) { q[it / 2][it % 2] } }; "gates" -> g = nums(v); "grid" -> s = nums(v); "canals" -> c = nums(v) } }
+                when (k) { "route" -> { done(); h = v.split('|') }; "path" -> { val q = nums(v); p = FloatArray(q.size * 2) { q[it / 2][it % 2] } }; "gates" -> g = nums(v); "grid" -> s = nums(v); "canals" -> c = nums(v); "mark" -> k0 = nums(v)[0]; "crowd" -> w = nums(v) } }
             done(); return out
         }
         /** every course of this version, in the page's order */ @Volatile var all: List<RaceRoute> = emptyList()
