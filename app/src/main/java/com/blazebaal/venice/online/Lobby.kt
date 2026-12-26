@@ -26,7 +26,8 @@ object Lobby {
     /** a room's name from an invite code, or the code back from a private room's name */
     fun roomOf(code: String) = "p-" + code.lowercase()
     fun codeOf(room: String) = if (room.startsWith("p-")) room.removePrefix("p-").uppercase() else ""
-    fun wsUrl(room: String) = "wss://$HOST/room/$room/ws"
+    /** a room elsewhere, for the filmed runs (SelfTest) */ @Volatile var test = ""
+    fun wsUrl(room: String) = if (test.isNotEmpty()) "$test/room/$room/ws" else "wss://$HOST/room/$room/ws"
 
     private fun http(path: String, post: String? = null): String {
         val c = URL(BASE + path).openConnection() as HttpURLConnection
@@ -57,6 +58,12 @@ object Lobby {
         val code = try { JSONObject(http("/create")).optString("code", "") } catch (e: Exception) { "" }
         note = if (code.isEmpty()) "Server non raggiungibile: riprova" else ""
         done(code.ifEmpty { null })
+    }
+
+    /** what became of a race of mine in a room I am not in: in the referee's own words (core/RaceClient), null: not reachable, or it still runs */
+    fun raceOf(room: String, id: String, key: String, done: (String?) -> Unit) = bg {
+        val r = try { val o = JSONObject(http("/room/$room/race/$id/$key")); if (o.optBoolean("running") || !o.has("race")) null else "result\t$id\t${o.optInt("place")}\t${o.optLong("prize")}\t${o.optLong("fine")}\t${o.optInt("ms")}\t${o.optInt("none")}" } catch (e: Exception) { null }
+        done(r)
     }
 
     /** where your friends are now */

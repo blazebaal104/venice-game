@@ -313,6 +313,7 @@ class HudView(ctx: Context) : View(ctx) {
                 when {
                     skipBox?.contains(x, y) == true && com.blazebaal.venice.jobs.Cut.on -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.Cut.skip() }
                     !stationKey.isEmpty && stationKey.contains(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.StationVisit.wantIn = true }
+                    raceHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> {}
@@ -480,7 +481,8 @@ class HudView(ctx: Context) : View(ctx) {
     /** SALTA, low on the right, over whatever takes the picture away (jobs/Cut); null: nothing to skip */
     private var skipBox: RectF? = null
     private fun skipKey(off: Float = 0f) { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s - off, lay.h - lay.margin - 40 * s, lay.w - lay.margin - off, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
-    private var awayWas = false
+    private var awayWas = false; private val raceHud = RaceHud(ink)
+    companion object { /** the page of the races is to open on this course */ @Volatile var raceOpen = "" }
     private fun drawHud(canvas: Canvas) {
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
         val overlay = Controls.screen != Screen.NONE
@@ -514,7 +516,8 @@ class HudView(ctx: Context) : View(ctx) {
         if (!GameState.serviceBoat && !away) drawFuel() else fuelR.setEmpty()
         val carried = com.blazebaal.venice.jobs.CrewRun.riding
         if (!GameState.noMotor && !away && !carried) drawRightColumn()
-        jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
+        val rv = c.save(); try { raceHud.draw(lay); if (raceHud.openOn.isNotEmpty()) { raceOpen = raceHud.openOn; raceHud.openOn = "" } } catch (e: Throwable) { android.util.Log.e("Venice", "race hud", e); com.blazebaal.venice.SelfTest.fault("race hud: $e") }; c.restoreToCount(rv)
+        if (raceHud.bottom <= 0f || com.blazebaal.venice.jobs.Banners.now() != null) jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
         val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
         val sc = c.save(); try { cargoHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "cargo hud", e); com.blazebaal.venice.jobs.CargoRun.hudFault = e }; c.restoreToCount(sc)
         policeHud.draw(lay, jobBanner.bottom); if (com.blazebaal.venice.jobs.PoliceRun.on) try { sceneHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }
@@ -790,6 +793,9 @@ class HudView(ctx: Context) : View(ctx) {
             ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 7f * s, ink.stroke)
             ink.label(p.name.take(1).uppercase(), q.x, q.y + 3f * s, 8f, Theme.INK, Paint.Align.CENTER, Theme.black)
         }
+        // the races: my course, and the marks where one signs up
+        com.blazebaal.venice.jobs.RaceRun.view.let { v -> v.race?.takeIf { it.live && v.step != com.blazebaal.venice.jobs.RaceRun.Step.DONE }?.route?.let { q -> RaceMap.draw(ink, q, s * 0.8f, v.me?.done ?: 0, false) { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) } }
+            if (v.step == com.blazebaal.venice.jobs.RaceRun.Step.NONE) for (m in com.blazebaal.venice.core.RaceRoute.all) { if (abs(m.mark[0] - GameState.x) > across || abs(m.mark[1] - GameState.y) > across || m.night && !com.blazebaal.venice.jobs.RaceRun.nightNow()) continue; val q = MapLayer.toScreen(m.mark[0], m.mark[1], GameState.x, GameState.y, pxPerM, rot); if (abs(q.x) <= r.width() / 2 && abs(q.y) <= r.height() / 2) ink.ringBadge(q.x, q.y, 7 * s, if (m.night) RaceMap.NIGHT else Color.rgb(196, 140, 20), "flag") } }
         // canal names on the water
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
@@ -843,10 +849,13 @@ class HudView(ctx: Context) : View(ctx) {
             val a = (1f - (t.dist - 300f) / 600f).coerceIn(0.35f, 1f)
             val x = t.x * width; val y = t.y * height
             val dist = if (t.dist < 1000f) "${t.dist.roundToInt()} m" else String.format("%.1f km", t.dist / 1000f)
-            val nw = ink.width(t.name, 11f); val dw = ink.width(dist, 9f)
+            val nm = if (t.place > 0) "${t.place}°  ${t.name}" else t.name
+            val nw = ink.width(nm, 11f); val dw = ink.width(dist, 9f)
             val r = RectF(x - (nw + dw) / 2 - 14 * s, y - 24 * s, x + (nw + dw) / 2 + 14 * s, y)
-            ink.glass(r, 9 * s, Color.argb((150 * a).toInt(), 10, 14, 20))
-            ink.label(t.name, r.left + 9 * s, r.top + 16 * s, 11f, Color.argb((255 * a).toInt(), 255, 255, 255), face = Theme.condensedBold)
+            ink.glass(r, 9 * s, Color.argb(((if (t.ghost) 80 else 150) * a).toInt(), 10, 14, 20))
+            ink.label(nm, r.left + 9 * s, r.top + 16 * s, 11f, if (t.place == 1) Color.argb((255 * a).toInt(), 255, 214, 60) else Color.argb(((if (t.ghost) 170 else 255) * a).toInt(), 255, 255, 255), face = Theme.condensedBold)
+            // somebody one goes through: he is racing and you aren't, or the other way round
+            if (t.ghost && t.dist < 160f) ink.label(if (com.blazebaal.venice.jobs.RaceRun.locked) "FUORI GARA" else "IN GARA", x, r.top - 4 * s, 7.5f, Color.argb(200, 255, 214, 60), Paint.Align.CENTER, spacing = 0.12f)
             ink.label(dist, r.right - 9 * s, r.top + 16 * s, 9f, Color.argb((255 * a).toInt(), 255, 199, 44), Paint.Align.RIGHT, Theme.condensed)
             if (t.wrecked) ink.label("AFFONDATO", x, r.top - 4 * s, 8f, Theme.RED, Paint.Align.CENTER, spacing = 0.15f)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((150 * a).toInt(), 10, 14, 20)

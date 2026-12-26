@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL, STATION }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL, STATION, RACE }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -127,7 +127,8 @@ object GameState {
     /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
     @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
-    class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean)
+    /** black, while a race puts the boat on its place */ @Volatile var raceBlack = 0f
+    class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean, /** in my race: his place, 0 not in it */ val place: Int = 0, /** one goes through him just now */ val ghost: Boolean = false)
     @Volatile var tags: List<Tag> = emptyList()
     /** the other players for the minimap and the map: x, y, heading, name */
     class Player(val x: Float, val y: Float, val h: Float, val name: String, /** the building they are inside of, "": out on the water */ val inside: String = "")
@@ -217,6 +218,7 @@ object GameState {
     /** the last fare, shown on the result card: fare, tip, stars, method, comment; the time it came */
     @Volatile var taxiResult: String = ""; @Volatile var taxiResultAt = 0L
     @Volatile var taxiPlayerPreset = ""
+    /** somewhere the player asked to be taken to */ fun setWaypoint(x: Float, y: Float, name: String) { wpJob = false; wpX = x; wpY = y; wpName = name; planHook?.invoke(x, y) }
     fun clearWaypoint() { wpJob = false; wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null; routeDashed = false }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null

@@ -83,6 +83,8 @@ export class RaceRoom {
         const e = r.in.get(m.key);
         if (e && !m.race && r.state !== DONE) { m.race = r.id; e.seat = id; e.goneAt = 0; e.name = m.name; if (r.state === LOBBY) { e.boat = m.boat; e.top = m.top; } }
       }
+      // another boat while he waits in a lobby: that is the one he races with
+      { const r = this.raceOf(m), e = this.entry(m); if (r && e && r.state === LOBBY) { if (r.c.air < m.air) this.quit(m); else { e.boat = m.boat; e.top = m.top; e.name = m.name; } } }
       for (const r of this.races.values()) this.send(id, this.line(r));
       if (m.race) this.tell(this.races.get(m.race));
       this.pay(m); return;
