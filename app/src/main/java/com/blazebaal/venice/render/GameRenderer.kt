@@ -215,7 +215,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Leggo la mappa di Venezia" to {
             NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
             // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
-            world = oneWorld ?: ctx.assets.open("venice.map").use { it.readBytes() }.let { b -> mapCrc = java.util.zip.CRC32().apply { update(b) }.value; WorldMap(MapData(java.io.ByteArrayInputStream(b))).also { oneWorld = it } }
+            world = oneWorld ?: MapData.shared { ctx.assets.open("venice.map") }.let { m -> mapCrc = m.crc; WorldMap(m).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
@@ -931,7 +931,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (cowl.isNotEmpty()) cowlMesh = Mesh(cowl)
         wheelMesh = if (wheel.isNotEmpty()) Mesh(wheel) else null
         engineMesh = Mesh(engineBlock())
-        bodyOrig = body; bodyData = body.copyOf()
+        bodyOrig = body; bodyData = body // the same one until the first dent (8 MB)
         bodyMesh = Mesh(bodyData!!, dynamic = true)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
@@ -1002,7 +1002,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         dents[o + 4] = depth; dents[o + 5] = (ox * 17.3f + oy * 31.1f + dentN * 5.7f) % 6.283f
         dents[o + 6] = 0.35f + depth * 4f + speed * 0.05f; dents[o + 7] = along
         if (r <= 0f) return
-        val a = bodyData ?: return
+        val a = bodyData?.let { d -> if (d === bodyOrig) d.copyOf().also { bodyData = it } else d } ?: return
         val inX = Boat.MESH_CX - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
         val ux = inX / il; val uy = inY / il
         for (ci in chunkFirst.indices) {
@@ -1369,7 +1369,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         damage.reset(); blast.clear(); zones.reset(); GameState.zones = zones.health.copyOf()
         if (svc != null) return
         val bo = bodyOrig; val bd = bodyData
-        if (bo != null && bd != null && dentedAny) { System.arraycopy(bo, 0, bd, 0, bo.size); bodyMesh?.update(bd) }
+        if (bo != null && bd != null && dentedAny) { bodyData = bo; bodyMesh?.update(bo) }
         attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false; dentN = 0
         glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
     }
