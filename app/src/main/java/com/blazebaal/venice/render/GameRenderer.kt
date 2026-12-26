@@ -1620,19 +1620,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             kmh < 18f -> 2
             kmh < 32f -> 3
             kmh < 70f -> 4
-            kmh < 110f -> 5
-            else -> 6
+            else -> 5
         }
-        val turning = kmh > 40f && abs(boat.yawRate) > 0.45f
-        val wkNow = if (turning) 7 else wk
+        val wkNow = wk
         if (wkNow == wakeKind) wakeHold = 0f else { wakeHold += dt; if (wakeHold > 0.5f) { wakeHold = 0f; wakeKind = wkNow
             when (wkNow) {
                 2 -> Events.post("SCIA CALMA", Events.WATER, "piccole onde a V dietro lo scafo", "wake", 800)
                 3 -> Events.post("ONDA DI PRUA", Events.WATER, "lo scafo spinge l'acqua: onda alta, scia larga", "wake", 800)
                 4 -> Events.post("SCIA BIANCA LUNGA", Events.WATER, "sei sul plano: la scia si allunga e si stringe", "wake", 800)
                 5 -> Events.post("SCIA STRETTA", Events.WATER, "più veloce, più sottile, più bianca", "wake", 800)
-                6 -> Events.post("SCIA A NASTRO", Events.WATER, "lo scafo sfiora l'acqua: solo il motore la tocca", "wake", 800)
-                7 -> Events.post("SCIA IN CURVA", Events.WATER, "la schiuma si sposta sul lato esterno", "wake", 800)
             } } }
         if (boat.porpoise > 0.35f) Events.post("ASSETTO TROPPO ALTO", Events.BAD, "abbassa il trim", cooldownMs = 5000)
         if (boat.impact > 0f) {
@@ -2150,7 +2146,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Dealer.phase == Dealer.Phase.OUTSIDE) {
             val d = hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY)
             // stream the hall in on the way there, free it once you've gone
-            if (d < 260f) ds.prefetch(!Settings.simple) else if (d > 400f && ds.tierLoaded >= 0) ds.release()
+            if (d < 260f) ds.prefetch(!Settings.simple) else if (d > 400f && ds.held) ds.release()
             val can = Controls.screen == Screen.NONE && !bigBoat && wreckT < 0f && respawnHold <= 0f && !exploded && !SelfTest.on && !Bench.active
             if (Dealer.watch(boat.x, boat.y, boat.heading, boat.surge, can)) { ds.prefetch(!Settings.simple); Audio.event(Audio.EV_DEPART, 0.6f) }
         } else Dealer.update(dt)
@@ -3407,7 +3403,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the water ambulance: its boat and people (render/AmbulanceArt) while its shift is on (jobs/AmbulanceRun)
     private var ambArt: AmbulanceArt? = null
     private var cargoArt: CargoArt? = null
-    private fun cargo() = cargoArt ?: CargoArt(ctx).also { cargoArt = it; val rm = com.blazebaal.venice.core.CargoRoom(world); it.clear = { x, y -> rm.clear(x, y) } }
+    private fun cargo() = cargoArt ?: CargoArt(ctx).also { cargoArt = it; if (SelfTest.on) SelfTest.cargoSeen = { cargoArt?.seen ?: "no art" }; val rm = com.blazebaal.venice.core.CargoRoom(world); it.clear = { x, y -> rm.clear(x, y) } }
     private val cargoLoad = FloatArray(3)
     /** a fault of the cargo job, wherever it happens in the frame, ends the shift and never the game */
     private inline fun cargoSafe(what: String, f: () -> Unit) {

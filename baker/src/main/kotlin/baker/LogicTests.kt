@@ -391,17 +391,16 @@ private fun Suite.define() {
         check(price in 1 until f70.price) { "trade-in: $price" }
         check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.OK && before - wallet.cts == price * 100L) { "engine charged ${before - wallet.cts}" }
         check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.NOTHING_TO_DO) { "same engine twice" }
-        // Engine unlock: failed diagnostics charge once and cause wear; successful ones affect persisted horsepower and fuel.
+        // Engine unlock: paid once, no test to pass: it always works, and changes the horsepower and the fuel for good
         val beforeUnlock = wallet.cts
-        check(shop.unlock("starter", f70.id, 1, 2, wallet) == WorkshopShop.Result.OK)
-        check(!g.modsOf("starter").unlocked && g.modsOf("starter").engineWear == 24f)
+        val beforeStats = c.stats(BoatModels.STARTER, g.modsOf("starter")); val wear = g.modsOf("starter").engineWear
+        check(shop.unlock("starter", f70.id, 1, wallet) == WorkshopShop.Result.OK)
+        check(g.modsOf("starter").unlocked && g.modsOf("starter").engineWear == wear)
         check(beforeUnlock - wallet.cts == c.unlockPrice(f70, 1) * 100L)
-        val beforeStats = c.stats(BoatModels.STARTER, g.modsOf("starter"))
-        check(shop.unlock("starter", f70.id, 1, 0, wallet) == WorkshopShop.Result.OK)
         val unlocked = g.modsOf("starter")
         check(BoatMods.decode(unlocked.encode()).unlocked && c.stats(BoatModels.STARTER, unlocked).hp > beforeStats.hp)
         check(c.stats(BoatModels.STARTER, unlocked).fuelLh > beforeStats.fuelLh)
-        check(shop.unlock("starter", f70.id, 1, 0, wallet) == WorkshopShop.Result.MAXED)
+        check(shop.unlock("starter", f70.id, 1, wallet) == WorkshopShop.Result.MAXED)
         // paint
         val pb = wallet.cts
         check(shop.buyPaint("starter", "hull", 2, wallet) { it.hullColor = 5; it.finish = 2 } == WorkshopShop.Result.OK && pb - wallet.cts == c.paintPrice(BoatModels.STARTER, "hull", 2) * 100L) { "paint price" }
@@ -1326,7 +1325,11 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         val r = java.util.Random(3); val seen = HashSet<String>()
         repeat(400) { val c = AmbCall.make(JobTrip(a, a, 500f, 800f, false), r.nextLong()); seen.add(c.symptoms); check(c.kits.size == 3 && c.kits.toSet().size == 3 && c.kit in c.kits) { "kits ${c.kits} for ${c.kit}" }
             if ("bambino" in c.symptoms) check(c.female && "Signora" in c.patient) { "a birth: ${c.patient}" } }
-        check(seen.size >= 18) { "only ${seen.size} cases" }
+        check(seen.size >= 28) { "only ${seen.size} cases" }
+        // the choice: the right one anywhere, sometimes harder, never three times running in the same place, never the same case twice
+        val at = IntArray(3); var hard = 0; var run = 0; var was = -1; var said = ""; val sh = Ambulance(world, 5L); val n = 1200
+        repeat(n) { sh.assign(JobTrip(a, a, 500f, 800f, false)); val c = sh.call!!; val i = c.kits.indexOf(c.kit); at[i]++; if (c.hard) hard++; run = if (i == was) run + 1 else 1; was = i; check(run <= 2) { "$run times running in place $i" }; check(c.symptoms != said) { "again: $said" }; said = c.symptoms }
+        check(at.all { it in n * 28 / 100..n * 39 / 100 }) { "places ${at.toList()}" }; check(hard in n * 30 / 100..n * 40 / 100) { "hard ones: $hard of $n" }
         val p = PatientState(TriageCode.RED, 5L, 0, 0); val q = PatientState(TriageCode.RED, 5L, 0, 0); q.treat(); check(q.condition > p.condition + 5f) { "the kit doesn't help" }
         repeat(600) { p.update(0.05f, 0f, 0f, 0f, 60f); q.update(0.05f, 0f, 0f, 0f, 60f) }; check(q.condition - p.condition > 7f) { "the kit doesn't last" }
         val b = p.condition; repeat(20) { p.jolt(1f, 0.05f) }; check(p.condition < b - 0.8f && p.stress > 0.3f) { "a hard stop does nothing" }

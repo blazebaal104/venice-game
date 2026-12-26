@@ -311,17 +311,15 @@ object WorkshopShop {
         for (id in mods.levels.keys.toList()) { val o = WorkshopCatalog.option(id) ?: continue; if (!WorkshopCatalog.optionFits(o, m, mods)) mods.levels.remove(id) }
         BoatGarage.setMods(boatId, mods); return Result.OK
     }
-    // A three-step abstract diagnostic game. Incorrect steps damage the fitted engine;
-    // no actual mechanical instructions are simulated.
-    fun unlock(boatId: String, expectedEngine: String, expectedCount: Int, mistakes: Int, w: BoatGarage.Wallet): Result {
+    /** the workshop takes the limit off the fitted engine: paid once, it always works */
+    fun unlock(boatId: String, expectedEngine: String, expectedCount: Int, w: BoatGarage.Wallet): Result {
         val m = BoatModels.byId(boatId) ?: return Result.NOT_FITTING
         val mods = BoatGarage.modsOf(boatId).copy()
         if (mods.engine != expectedEngine || mods.engineCount != expectedCount) return Result.NOT_FITTING
         if (mods.unlocked) return Result.MAXED
         val (e, n) = WorkshopCatalog.engineOf(m, mods)
         if (!pay(w, WorkshopCatalog.unlockPrice(e, n))) return Result.NO_MONEY
-        mods.engineWear = (mods.engineWear + mistakes.coerceIn(0, 3) * 12f).coerceIn(0f, 100f)
-        if (mistakes == 0) mods.unlocked = true
+        mods.unlocked = true
         BoatGarage.setMods(boatId, mods)
         return Result.OK
     }
