@@ -9,7 +9,7 @@ class Phone {
   last(op) { for (let i = this.got.length - 1; i >= 0; i--) if (this.got[i].startsWith(op + "\t")) return this.got[i].split("\t"); return null; }
   all(op) { return this.got.filter((s) => s.startsWith(op + "\t")).map((s) => s.split("\t")); }
 }
-const key = (i) => (i + "").padStart(16, "0");
+const key = (i) => (i + "").padEnd(16, "0");
 /** the way a boat takes through the gates: straight from one to the next, from 3 m before to 3 m past each */
 function way(c, laps) { const w = []; const tot = c.loop ? c.gates.length * laps : c.gates.length - 1; for (let k = 0; k < tot; k++) { const g = c.gates[(k + 1) % c.gates.length]; for (const d of [-4, 4]) w.push([g[0] + Math.cos(g[2]) * d, g[1] + Math.sin(g[2]) * d]); } return w; }
 function sail(core, men, speed, until, each) { // men: {p, w, i}; everybody along his own way
