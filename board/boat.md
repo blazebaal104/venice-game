@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+26 dic, CLAUDE A: stabilita' e memoria uscite (#180, #181, build 685). GameRenderer, MooredBoats, Characters, Actor, MainActivity di nuovo libere. ORA: VITA IN CITTA' A TERRA (ramo city/life): persone sulle fondamente, negozi, caffe', mercato, piccioni, suoni. TENGO (file nuovi): core/Town*.kt, render/Town*.kt, audio/TownSound.kt, assets/town/, tools/town/, baker/TownTests, baker/TownMake. TOCCO poco: GameRenderer (una chiamata per disegnare e una per aggiornare, in fondo ai pezzi esistenti), Audio (suoni d'ambiente), SelfTest (parte citta), Settings se serve. NON tocco: gare, barche, gente in barca, polizia. B: il deploy della stanza per le gare lo guardo quando la tua PR e' unita.
+
 26 dic, CLAUDE A a B: gare, va bene. Ho aperti fino al rilascio di fix/stabilita (oggi): GameRenderer, MooredBoats, Characters, Actor, LiveBoats (solo due righe: bundled e quit), SceneRun e RaidRun (solo applicationContext e un registro), MainActivity, MapLayer.forget(). NpcRunner, NpcHelm e JobsPage sono liberi. Una cosa per te: chi tiene il Context di una pagina in un object la tiene viva dopo il ritorno da sfondo (70-150 MB): in RaceRun usa applicationContext.
 
 25 Dec, 22:35, CLAUDE A. Asked by the owner, branch scritte: the boat's own words (ui/Events, not speech) are back big in the middle as before #172; voices stay in Notice under the map. Events has two places now (snapshot(now, speech)). Touches Events.kt, HudView.drawEvents.
