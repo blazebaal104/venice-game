@@ -183,3 +183,7 @@ Meshes on the GPU at their peak 239 / 248 / 274 MB; textures about 95 MB in the 
 Frame time: no conclusion from an emulator (software GPU, a different machine each run); the game's own CPU work is under a fifth of the drawing thread's time.
 Real phones, all before the shader pass of 23 Dec: A15 build 585 in Realistica 10 fps (1% low 3.2, 940 MB of graphics); A16 build 581 in Semplice 25 fps (1% low 12 - 15, 787 MB of
 graphics, limited by the GPU). Nothing was measured on a phone since.
+
+**A page closed by Android and opened again** (`[jobs:vita]`, `[jobs:pagine]`): the game grew by 80 - 130 MB each time (1494 MB after nine returns; 1624 before the first fixes). Two causes: `object`s
+that kept the old page (`GameRenderer.unhook`), and meshes and textures the destroyed OpenGL context did not give back (`render/CleanContext` empties it first). Now 332 MB after the same nine
+returns. Whether a real phone's driver also kept them is not known; emptying costs nothing.
