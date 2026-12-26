@@ -280,7 +280,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
             if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
             LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
-            live = LiveBoats(world); live.setStops(stopList)
+            live = LiveBoats(world); live.setStops(stopList); stopLay = stopList
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh") }
 
             smokeMesh = InstMesh(6, intArrayOf(3, 3), LiveBoats.MAX_SMOKE)
@@ -1878,10 +1878,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var town: Town? = null; private var townP: Array<Program>? = null; private var townLow = false; private val townWind = floatArrayOf(2.5f, 1.2f)
     val townNow get() = town
     private inline fun townSafe(what: String, f: (Town) -> Unit) { val t = town ?: return; try { f(t) } catch (e: Throwable) { android.util.Log.e("Venice", "town $what", e); SelfTest.fault("town $what: $e"); town = null } }
+    private var stopLay: List<StopLayout.Stop> = emptyList(); private var townBoats = FloatArray(64)
     private fun updateTown(dt: Float) = townSafe("update") { t -> t.level(Settings.simple, com.blazebaal.venice.MemTrack.tight > 0, if (Settings.quality <= Settings.PERFORMANCE && !Settings.simple) 0.8f else 1f)
+        t.life?.let { l -> if (l.stops == null && stopLay.isNotEmpty()) l.stops = com.blazebaal.venice.core.TownStops(l, stopLay, world)
+            var n = 0; for (b in live.visibleBoats) if (b.docked && n < 60 && hypot(b.px - camX, b.py - camY) < 160f) { val o = n * 8; if (townBoats.size < o + 8) townBoats = townBoats.copyOf(o + 64); townBoats[o] = b.berthIdx.toFloat(); townBoats[o + 1] = b.kind.ordinal.toFloat(); townBoats[o + 2] = b.px; townBoats[o + 3] = b.py; townBoats[o + 4] = b.h; townBoats[o + 5] = 1f; townBoats[o + 6] = b.stateT; n++ }; l.boats = townBoats; l.boatsN = n }
         t.life?.let { l -> l.hour = DayCycle.hour; l.raining = Weather.isRain(); l.foggy = Weather.isFog(); l.warmth = if (Settings.liveWeather || Weather.override > 0) Weather.temperature else 10f }
         val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }; townWind[0] = w[0]; townWind[1] = w[1]
-        t.update(if (SelfTest.townNow.isNaN()) com.blazebaal.venice.core.net.Wire.now() / 1000.0 else SelfTest.townNow, dt, camX, camY, seenFn, DayCycle.night, boat.x, boat.y, abs(boat.surge)); t.drawn = 0; t.calls = 0 }
+        t.update(if (SelfTest.townNow.isNaN()) com.blazebaal.venice.core.net.Wire.now() / 1000.0 else SelfTest.townNow, dt, camX, camY, seenFn, DayCycle.night, boat.x, boat.y, abs(boat.surge)); t.life?.let { l -> com.blazebaal.venice.audio.TownSound.tell(l.heard, t.birds?.rush ?: 0, t.birds?.rushX ?: 0f, t.birds?.rushY ?: 0f) }; t.drawn = 0; t.calls = 0 }
     private fun townPrograms(): Array<Program> { val low = scene?.isHdr == false; townP?.let { if (townLow == low) return it }; townLow = low; val fs = TownShaders.fs(low); return arrayOf(Program(TownShaders.vs(), fs, "town people"), Program(TownShaders.vs("FAR"), fs, "town far"), Program(TownShaders.vs("PROP"), fs, "town things carried"), Program(TownShaders.THING_VS, TownShaders.thingFs(low), "town shops"), Program(TownShaders.BIRD_VS, TownShaders.birdFs(low), "town pigeons")).also { townP = it } }
     private val townSays = { town?.let { t -> val l = t.life; "${l?.shown?.size} people, ${t.birds?.count} pigeons, ${t.drawn} triangles in ${t.calls} draws, ${t.bytes / 1024} KB of meshes" } ?: "no town" }
     private fun drawTown(vp: FloatArray, mir: FloatArray, clipZ: Float, reflection: Boolean) = townSafe("draw") { t -> if (!t.ready || !Bench.on("town")) return@townSafe; val p = townPrograms(); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val set = { q: Program -> common(q, vp, mir, clipZ, !reflection) }
@@ -4227,7 +4230,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         if (mode != 2) focusK = 0f
         val sg = if (mode == 2 && !cutShot) com.blazebaal.venice.jobs.RaidRun.sight else 0f; val sf = if (com.blazebaal.venice.jobs.RaidRun.let { it.gun?.arm == Arm.RIFLE && it.fitted(com.blazebaal.venice.jobs.RaidRun.Part.SCOPE) }) 13f else 36f
-        val proj = Mat4.perspective(Math.toRadians((camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
+        val proj = Mat4.perspective(Math.toRadians((if (SelfTest.zoom > 0f) SelfTest.zoom else camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         // the cut to the engine that goes up, and nobody's eyes
         cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.RaidRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null

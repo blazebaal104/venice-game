@@ -424,7 +424,7 @@ object Audio {
         Clip(SR, ShortArray(n) { (pcm[it] * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0))
     }
     @Volatile private var bank: Map<String, Clip> = emptyMap()
-    private fun loadBank(c: Context) { val m = HashMap<String, Clip>(); loadBank(c, "sfx.bank", m); loadBank(c, "police.bank", m); bank = m }
+    private fun loadBank(c: Context) { val m = HashMap<String, Clip>(); loadBank(c, "sfx.bank", m); loadBank(c, "police.bank", m); loadBank(c, "town/town.bank", m); bank = m }
     private fun loadBank(c: Context, file: String, m: HashMap<String, Clip>) {
         try {
             val bytes = c.assets.open(file).use { it.readBytes() }
@@ -631,6 +631,7 @@ object Audio {
         if (bow == null) {
             engIdle = loopOf("eng_idle"); bow = loopOf("bow"); hullLap = loopOf("hlap"); lap = loopOf("plap") ?: loopOf("lap"); gurgle = loopOf("bubbles")
             rainL = loopOf("rain"); windL = loopOf("wind")
+            for ((k, q) in arrayOf("talk", "cafe", "talk", "steps").withIndex()) townL[k] = loopOf(q); calls = (0 until 40).count { clip("call$it") != null }; says = (0 until 40).count { clip("say$it") != null }
         }
         val out = ShortArray(N * 2)
         val l = FloatArray(N); val r = FloatArray(N)
@@ -877,7 +878,7 @@ object Audio {
 
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
         updateBoats(master * trafficVol * (0.4f + 0.6f * engineVol))
-        moveBlock(N * dt); speechBlock()
+        moveBlock(N * dt); speechBlock(); townBlock(N * dt, amb)
 
         // bells on the hour (a few strokes), seagulls now and then; the clock only needs
         // checking once a second, not once per 512-sample block
@@ -1073,6 +1074,8 @@ object Audio {
                 val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sirenVol
                 sl += v * 0.55f; sr += v * 0.55f; send += v * (if (sirenAmb) 0.7f else 0.4f)
             }
+            // ---------------- the quays
+            if (townOn) for (q in 0..3) { val lo = townL[q] ?: continue; townGl[q] += (townTl[q] - townGl[q]) * 0.0006f; townGr[q] += (townTr[q] - townGr[q]) * 0.0006f; if (townGl[q] + townGr[q] < 1e-4f) continue; val o = townLp[q].lp(lo.next(1f), townA[q]); sl += o * townGl[q]; sr += o * townGr[q]; send += o * (townGl[q] + townGr[q]) * 0.2f }
             // ---------------- weather
             var a = 0f
             if (rain > 0.01f) {
@@ -1122,6 +1125,16 @@ object Audio {
         }
     }
 
+    private val townL = arrayOfNulls<Loop>(4); private val townGl = FloatArray(4); private val townGr = FloatArray(4); private val townTl = FloatArray(4); private val townTr = FloatArray(4); private val townA = FloatArray(4) { 1f }; private val townLp = Array(4) { OnePole() }; private var townOn = false; private var calls = 0; private var says = 0
+    /** the people on the quays, once a block: how loud and from where each of their sounds comes (audio/TownSound), and whose voice is caught */
+    private fun townBlock(dt: Float, amb: Float) {
+        val on = !menu && !room && !paused; townOn = false
+        for (k in 0..3) { if (k == TownSound.SELL) { townTl[k] = 0f; townTr[k] = 0f; continue }; val g = TownSound.ease(k, dt, on) * amb * (1f - duck * 0.5f); val p = pan(TownSound.x(k), TownSound.y(k)); val far = hypot(TownSound.x(k) - lx, TownSound.y(k) - ly); townTl[k] = g * (0.35f + 0.65f * p[0]); townTr[k] = g * (0.35f + 0.65f * p[1]); townA[k] = coef(9000f / (1f + far / 25f)); if (g > 0.001f || townGl[k] > 0.001f || townGr[k] > 0.001f) townOn = true }
+        if (!on) return
+        fun voice(n: String, k: Int, loud: Float) { val far = hypot(TownSound.x(k) - lx, TownSound.y(k) - ly); val p = pan(TownSound.x(k) + rr(-6f, 6f), TownSound.y(k) + rr(-6f, 6f)); play(clip(n), loud * ambienceVol / (1f + far * far / 700f), rr(0.94f, 1.06f), floatArrayOf(p[0], p[1], 1f), lp = 8000f / (1f + far / 30f), send = 0.5f) }
+        val c = TownSound.call(dt, calls, rnd); if (c >= 0) voice("call$c", TownSound.SELL, 0.8f); val s = TownSound.say(dt, says, rnd); if (s >= 0) voice("say$s", TownSound.TALK, 0.4f)
+        TownSound.wings()?.let { play(clip("wingsup"), 1.1f * ambienceVol, rr(0.92f, 1.1f), pan(it[0], it[1]), lp = 7000f, send = 0.3f) }
+    }
     /** one firing pulse of the recorded outboard, read at rate r, Hann-windowed over two periods */
     private fun spawnGrain(c: Clip, fire: Float) {
         val nm = c.marks.size / 2

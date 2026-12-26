@@ -55,7 +55,16 @@ class TownLife(val plan: TownPlan, /** the movements there are (tools/town/moves
             // they come and go while nobody is looking
             if (w.round == Long.MIN_VALUE || (want != w.here || w.round != day) && (d > reach * 0.95f || !seen(p.x, p.y, p.z))) { if (w.round != day) dress(w, hash(i * 13 + 5, day), p.man, 0, p.hours); w.round = day; w.here = want; if (p.what == TownPlan.SERVE) w.worn = w.worn and (CAP or SCARF) }
             if (!w.here || d > reach) continue; val s = take(); s.who = w; s.x = p.x; s.y = p.y; s.z = p.z; s.yaw = p.yaw; s.d = d; s.w = 0f; s.holds = 0; s.beat = TownPlan.HOLD; act(s, w, p.what, (now % 100000.0).toFloat(), now, 0, dt); if (d < 60f) hear(if (p.what == TownPlan.SERVE) 2 else 1, p.x, p.y, d); shown.add(s) }
+        clock = now % 100000.0; stops?.update(dt, x, y, reach, boats, boatsN, seen) { w -> take().also { it.who = w; shown.add(it) } }
         if (shown.size > most) { shown.sortBy { it.d }; while (shown.size > most) pool.add(shown.removeAt(shown.size - 1)) } }
+    /** somebody who is in no plan (core/TownStops) */
+    fun newcomer(seed: Int): Who { val w = Who(); val sd = hash(seed, 77L); dress(w, sd, u(sd, 50) < 0.48f, if (u(sd, 51) < 0.2f) TownPlan.L_BAG else 0, 0); w.here = true; return w }
+    fun gaits(m: Int) = base[m]
+    private val waiting = arrayOf("idle", "text", "phone", "bored", "look", "text", "think", "idle").map { ix(it) }.toIntArray(); private var clock = 0.0
+    fun waits(s: Shown, k: Int, wet: Boolean) { val c = if (wet) stand[1] else waiting[k % waiting.size]; s.a = c; s.fa = loop(c, s.who.seed) }
+    fun waits2(s: Shown, k: Int, w: Float) { val c = waiting[k % waiting.size]; s.b = c; s.fb = loop(c, s.who.seed); s.w = w * w * (3f - 2f * w) }
+    private fun loop(c: Int, seed: Int): Float { val f = clock / secs[c] + u(seed, 33); return (f - floor(f)).toFloat() }
+    /** the stops near by, once their boats are known */ var stops: TownStops? = null; var boats = FloatArray(0); var boatsN = 0
     private fun take() = if (pool.isEmpty()) Shown() else pool.removeAt(pool.size - 1)
     private fun hear(k: Int, x: Float, y: Float, d: Float) { val g = 1f / (1f + d * d / 90f); heard[k][0] += g; heard[k][1] += x * g; heard[k][2] += y * g }
     /** what they do while they stay: one thing after another, one flowing into the next */
