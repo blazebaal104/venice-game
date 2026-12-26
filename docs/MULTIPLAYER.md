@@ -56,3 +56,26 @@ Types and topics shared by everybody are in `Contract.kt` (`Card`, `Role`, `Crew
 enum values only at the end. Each incident has one boss (`inc/<id>/boss`, a claim); only he writes `inc/<id>`.
 The rules exist twice, `PostRoom` in Kotlin and in `tools/play/room.js`: change both, `tools/play/test/run.sh` and the logic tests `post:` check them.
 A game in the background for 12 seconds leaves the room by itself and comes back when it is opened again.
+
+## Boat races (tools/play/race.js, core/RaceClient, jobs/RaceRun, ui/RacePage + RaceHud, render/RaceScene)
+
+- **Courses.** Written by hand in `tools/race/courses.txt`; `baker/RaceMake` puts them on the real map (navigable grid, bridge heights, gates across the water, a grid,
+  the mark where one signs up, places for whoever watches) and writes `assets/race/routes.txt` for the phones and `tools/play/courses.js` for the referee. Change the
+  text, run it, commit both. The referee has his own copy: nobody can bring a course of his own. `baker/RaceTests` sails every one of them to the end with the game's physics.
+- **The referee** is in the room (`RaceRoom` in `race.js`): lobbies, the grid, the countdown, gates, laps, order, penalties, prizes, the police's catch. Text messages in tabs over
+  `P.RACE` / `P.RACE_OUT`, only to clients that said `KNOWS_RACE` in their HELLO; older versions just see boats. He judges the positions every client sends anyway: a gate counts when
+  the way from one position to the next goes through it, in order, no sooner than that boat can have come. Faster than its boat: that way counts for nothing, six times: out.
+- **Money.** The fee goes when the countdown starts, never in the lobby. The result stays with the referee until the phone says `got`; `RaceLedger` on the phone pays each race once and
+  settles it once. A race called off, or a referee who no longer knows it, gives the fee back. Results of a race in another lagoon: `GET /room/<room>/race/<id>/<key>`.
+- **Lost links.** Thirty seconds to come back, with the same place. The gates sailed through meanwhile count if the time was enough for them.
+- **Who touches whom.** Same race: solid. One in a race and one not: they go through each other (dithered, "IN GARA" over the name), and turn solid again only once clear.
+- **The water.** `RaceWater.courses` holds the courses being raced: traffic plans round them, vaporetti pull aside, closed canal stretches are emptied out of sight before the start.
+- **Others' boats.** Everybody tells the room which boat he drives (`Others.keep("hull")`); others draw it from `assets/race/<boat>.mesh` (9,000 triangles near, 1,500 far; made by
+  `tools/race/rivals.mjs`). Paint and decals from the workshop are not sent yet.
+- **Trying one alone.** `SoloReferee` says the same words on the phone itself: no server, no money.
+- **Records** live in the presence object, best ten a course: `GET /records`.
+
+**The server has to be deployed for races with others** (the phones say so and offer the courses alone until then): in `tools/play`, `npx wrangler deploy`. No new migration, no secret.
+
+Tests: `node --experimental-default-type=module tools/play/race/rules.mjs` (the referee), `tools/play/race/live.sh` (six real clients on lines with 60 to 240 ms, one falls off and comes back,
+one jumps the start, one leaves), `tools/play/test/run.sh`, the logic tests `races:`, and the filmed part `[jobs:gare]`.

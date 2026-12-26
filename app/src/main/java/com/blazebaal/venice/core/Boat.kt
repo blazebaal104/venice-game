@@ -114,7 +114,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     // collision scratch, reused every substep (180x/s): rotated hull offsets, the obstacle
     // list table, and pier-polygon bounding boxes (minX, minY, maxX, maxY per polygon)
     private val hullOff = FloatArray(HULL.size * 2)
-    private val obstacleLists = arrayOfNulls<List<FloatArray>>(8)
+    private val obstacleLists = arrayOfNulls<List<FloatArray>>(9)
     private var pierBox4 = FloatArray(64)
 
     fun speedKmh() = abs(surge) * 3.6f
@@ -352,7 +352,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val npcList = if (ghostMoving) EMPTY_BOXES else Obstacles.npc
             obstacleLists[0] = Obstacles.stops; obstacleLists[1] = pierBoxes; obstacleLists[2] = Obstacles.boats
             obstacleLists[3] = Obstacles.moored; obstacleLists[4] = npcList; obstacleLists[5] = Obstacles.bridges
-            obstacleLists[6] = Obstacles.landmarkBridges; obstacleLists[7] = others
+            obstacleLists[6] = Obstacles.landmarkBridges; obstacleLists[7] = others; obstacleLists[8] = RaceWater.solid
             for (list in obstacleLists) for (o in list!!) {
                 // oriented box: x, y, rotation, half length, half width (reject before anything else)
                 if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue

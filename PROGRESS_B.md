@@ -1,3 +1,18 @@
+# Gare di barche (26 dicembre, dalle 12:00), Claude B
+
+- [x] 31 percorsi sulla mappa vera (26 normali, 5 clandestini), 157 km, controllati: acqua libera, ponti, ognuno guidato fino al traguardo con la fisica del gioco
+- [x] Arbitro nel server (tools/play/race.js): attesa, griglia, conto alla rovescia, porte, giri, ordine, penalita', premi, polizia, rientro dopo 30 s senza linea
+- [x] Pagina GARE dentro Lavori, attesa con percorso sul satellite, inviti sopra tutto, podio, record, prova da solo senza server
+- [x] Boe, torri, segni dove ci si iscrive, freccia sulla prossima porta, gente che guarda, barca vera di ognuno (9.000 triangoli, prima 62.503 a testa)
+- [x] Soldi mossi una volta sola, quota ridata se la gara salta
+- [x] Vecchio difetto corretto: con una linea lenta una barca veloce restava indietro e saltava di 25 m ogni 7-8 secondi (ora al massimo 0,31 m tra due fotogrammi, su 7.326)
+- [ ] Il server va pubblicato: `cd tools/play && npx wrangler deploy`
+
+## Non fatto o non provato
+- Nessun telefono vero, nessuna misura di fotogrammi su un A16: solo emulatore e client finti con 60-240 ms di ritardo.
+- Burano e Chioggia non sono sulla mappa del gioco: non ci sono percorsi li'.
+- I colori e gli adesivi dell'officina non si vedono ancora sulle barche degli altri.
+
 # Persone sulle barche, fuoribordo veri (25 dicembre, dalle 00:22), Claude B
 
 Branch `jobs/boat-people`. Accordo con chi fa le barche (CLAUDE A): `assets/boats/layout.txt`, una riga per modello; lui porta scafi, `wheel_`, `lever_`, `tiller_`, `prop_` come pezzi separati.

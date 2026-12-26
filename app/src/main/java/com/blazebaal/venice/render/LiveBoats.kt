@@ -67,8 +67,10 @@ class LiveBoats(private val world: WorldMap) {
         var yawV = 0f; val drv = FleetPlan.Drive(); var far = false
         var hornCd = 0f; var hornTurnCd = 0f; var turnRate = 0f; var lastH = Float.NaN; var wakeCd = 0f; var blockT = 0f
         val trail = FloatArray(TRAIL_N * 4); var trailHead = 0; var trailCount = 0; var trailX = 0f; var trailY = 0f
-        val px get() = x + offX + slotX
-        val py get() = y + offY + slotY
+        /** round a race's course (core/RaceWater): how far off its way; and gone from water closed for one, nobody saw it go */
+        var dodX = 0f; var dodY = 0f; var shut = false
+        val px get() = x + offX + slotX + dodX
+        val py get() = y + offY + slotY + dodY
         val docked get() = state == State.DOCKED
     }
 
@@ -135,7 +137,7 @@ class LiveBoats(private val world: WorldMap) {
         simClock -= wdt
         if (simClock <= 0f) { simClock = 2f; schedule() }        // ACTV reports every 15 s: matching more often is wasted
         prev.clear(); prev.addAll(list)
-        list.clear(); for (b in boats.values) { drive(b, wdt); if (b.visible) list.add(b) }
+        list.clear(); for (b in boats.values) { drive(b, wdt); if (b.visible && !races(b, wdt)) list.add(b) }
         slots(wdt)
         for (b in list) { engine(b, wdt); trail(b, camX, camY); horns(b, dt) }
         separate(wdt)
@@ -360,6 +362,23 @@ class LiveBoats(private val world: WorldMap) {
      *  bow points, the bow swings at a limited rate of turn towards a point some way ahead on the route (further
      *  the faster it goes), and the throttle closes the gap to where the timetable wants it. It slows for traffic
      *  (other vaporetti, the player) and lines up with the pontoon before coming alongside. */
+    /** a race has its water: the vaporetti keep off its course in the open, and are not in a canal closed for it; they go and come back out of this phone's sight only. True: not there */
+    private fun races(b: Boat, dt: Float): Boolean {
+        val on = com.blazebaal.venice.core.RaceWater.courses.isNotEmpty(); if (!on && !b.shut && b.dodX == 0f && b.dodY == 0f) return false
+        val closed = on && com.blazebaal.venice.core.RaceWater.closed(b.x, b.y, 14f)
+        if (closed != b.shut && !seen(b)) b.shut = closed
+        if (b.shut) { b.dodX = 0f; b.dodY = 0f; return true }
+        var tx = 0f; var ty = 0f
+        if (on && !closed) for (r in com.blazebaal.venice.core.RaceWater.courses) { if (!r.onCourse(b.x, b.y, 24f)) continue; r.along(b.x, b.y, Float.NaN, tmp2); val off = 24f - tmp2[1]; r.point(tmp2[0], look); val a = look[2]; var sd = if (-(b.x - look[0]) * sin(a) + (b.y - look[1]) * cos(a) >= 0f) 1f else -1f
+            for (k in 0..1) { val x = b.x - sin(a) * off * sd; val y = b.y + cos(a) * off * sd; if (world.solid(x, y) < 0.2f && world.marsh(x, y) < 0.3f && world.solid(x + (x - b.x) * 0.4f, y + (y - b.y) * 0.4f) < 0.2f) { tx = -sin(a) * off * sd; ty = cos(a) * off * sd; break }; sd = -sd } }
+        val k = (dt * 0.25f).coerceAtMost(1f); b.dodX += ((tx - b.dodX) * k).coerceIn(-1.6f * dt, 1.6f * dt); b.dodY += ((ty - b.dodY) * k).coerceIn(-1.6f * dt, 1.6f * dt); if (!on && abs(b.dodX) + abs(b.dodY) < 0.05f) { b.dodX = 0f; b.dodY = 0f }
+        return false
+    }
+    /** can it be seen from here: near enough, and not a good piece of the city between */
+    private fun seen(b: Boat): Boolean {
+        val dx = b.x - camX; val dy = b.y - camY; val d = hypot(dx, dy); if (d > 640f) return false; if (d < 110f) return true
+        var land = 0f; val n = (d / 6f).toInt(); for (i in 1 until n) { val k = i.toFloat() / n; if (world.solid(camX + dx * k, camY + dy * k) > 0.6f) { land += 6f; if (land > 40f) return false } }; return true
+    }
     private fun drive(b: Boat, dt: Float) {
         val p = plan; val tr = b.trip
         if (p == null || tr == null || b.tEff.isNaN()) { b.visible = false; return }

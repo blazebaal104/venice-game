@@ -1,8 +1,9 @@
 // The multiplayer room's rules, independent of where it runs (worker.js wraps it in a Cloudflare Durable Object;
 // test/server.mjs in a plain Node server for the tests). Wire format: app/.../core/net/Protocol.kt - keep in step.
 // No template literals (the deploy may embed this file in another script).
+import { RaceRoom } from "./race.js";
 
-export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20, POST: 8, MAIL: 21, CASTED: 22, ACK: 23, ALL: 24 };
+export const P = { RACE: 9, RACE_OUT: 25, HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20, POST: 8, MAIL: 21, CASTED: 22, ACK: 23, ALL: 24 };
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
@@ -29,8 +30,8 @@ function clip(s) { const i = s.indexOf(String.fromCharCode(31)); return i < 0 ? 
 function utf(s) { const b = new TextEncoder().encode(clip(s)); const o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
 
 export class RoomCore {
-  constructor(now) {
-    this.now = now;                  // () => ms
+  constructor(now, hooks) {
+    this.now = now;                  // () => ms; hooks: what outlives the room or goes to another one (race.js)
     this.peers = new Map();          // id -> { send, close, name, state: Float32Array|null, stamp, budget, budgetAt }
     this.host = -1;
     this.npcBlob = null; this.npcFresh = false;
@@ -38,6 +39,8 @@ export class RoomCore {
     this.relayAny = false;              // an NPC room ("<room>-n"): whoever sends NPCs is relayed to everyone else
     this.npcFrom = -1;
     this.post = new PostRoom(now);
+    const self = this; this.race = new RaceRoom(now, function (id, text) { self.raceOut(id, text); }, hooks);
+    this.stateOf = function (id) { const p = self.peers.get(id); return p ? p.state : null; };
     this.out = new Map();              // traffic version * 65536 + boat -> { v, id, owner, op, stamp, f: [4], at, until }
   }
   freeId() { for (let i = 1; i < 255; i++) if (!this.peers.has(i)) return i; return -1; }
@@ -52,7 +55,7 @@ export class RoomCore {
 
   leave(id) {
     if (!this.peers.delete(id)) return;
-    this.post.leave(id);
+    this.post.leave(id); this.race.leave(id);
     this.broadcast(new Uint8Array([P.LEFT, id]));
     for (const o of this.out.values()) if (o.owner === id) this.letGo(o);
     this.tellOdd();
@@ -121,6 +124,7 @@ export class RoomCore {
           // straight on to the others, like the NPCs: waiting for the 33 ms tick added up to a tick of uneven
           // delay to every boat, on top of the send interval and the interpolation delay (the ~200 ms behind)
           this.relayState(id, t);
+          this.race.state(id, s, st);
           break;
         }
         case P.NPCS: {
@@ -166,6 +170,7 @@ export class RoomCore {
           if (on.length) this.toTraffic(p.traffic, this.notes(on), id);
           break;
         }
+        case P.RACE: { if (p.knows & 8) this.race.message(id, new TextDecoder().decode(bytes.subarray(1))); break; }
         case P.POST: { if (p.knows & 4) this.post.message(id, bytes, dv); break; }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
       }
@@ -192,6 +197,8 @@ export class RoomCore {
     for (const [, p] of this.peers) { if (!p.hello || !p.traffic) continue; let n = 0; for (const [, q] of this.peers) if (q.hello && q.traffic !== p.traffic) n++; if (n !== (p.odd || 0)) { p.odd = n; try { p.send(new Uint8Array([P.ODD, n])); } catch (e) { } } }
   }
 
+  raceOut(id, text) { const p = this.peers.get(id); if (!p) return; const b = new TextEncoder().encode(text), o = new Uint8Array(1 + b.length); o[0] = P.RACE_OUT; o.set(b, 1); try { p.send(o); } catch (e) { } }
+
   /** who is inside which building */
   insideList() {
     const parts = [new Uint8Array([P.INSIDE_OUT, 0])]; let n = 0;
@@ -210,7 +217,7 @@ export class RoomCore {
   /** every SNAP_MS: everyone's latest boat to everyone, the NPCs to everyone but the host, the names when they change */
   tick() {
     const t = this.now();
-    this.post.tick();
+    this.post.tick(); this.race.tick(this.stateOf);
     // boats go out the moment they arrive (relayState); the tick only reaps the silent and sends names
     // the silent ones are gone
     for (const [id, p] of this.peers) if (p.lastMsg && t - p.lastMsg > SILENT_MS) { try { p.close(); } catch (e) { } this.leave(id); }
