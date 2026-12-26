@@ -34,6 +34,7 @@ object SelfTest {
     @Volatile var refuseFast = false
     /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
     @Volatile var dropGl = false
+    /** the drawing thread throws away everything on the GPU before the page closes (measuring: who gives the memory back) */ @Volatile var wipe = false
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
@@ -291,14 +292,15 @@ object SelfTest {
     private fun lifecycle(): List<Step> {
         val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
         fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
-            l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
+            l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo" || how == "pulito"; wipe = how == "pulito"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
                 if (resumes > r0) { if (Controls.screen == Screen.PAUSE) Controls.screen = Screen.NONE; back++ } else if (System.nanoTime() - from > 120_000_000_000L) { problem("never came back"); return@Step true }
-                if (back == 59 && how == "nuovo") { Runtime.getRuntime().gc(); Log.i(TAG, "HEAP $n") }
+                if (back == 59 && how == "nuovo" && n != "vuoto") { Runtime.getRuntime().gc(); Log.i(TAG, "HEAP $n") }
                 if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
                 back > 60 } }
         l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }
         val ways = listOf("via", "perso", "nuovo")
         for (h in ways) away("guida", h)
+        for (h in listOf("nuovo", "nuovo", "nuovo", "pulito", "pulito", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }
         l += Step("vita-dentro", 240f, { Controls.menuContext = false; helm(0f, 0f); if (!V.enter(com.blazebaal.venice.core.Station.HQ)) problem("cannot go in: ${V.mayEnter()}") }) { V.inside && frames > 60 }
         away("stazione", "via"); away("stazione", "perso")
         l += Step("vita-fuori", 90f, { if (V.on) V.tapExit = true }) { !V.on && t > 4f }

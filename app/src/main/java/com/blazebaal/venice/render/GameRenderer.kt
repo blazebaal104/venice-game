@@ -347,6 +347,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
         Program.current = 0
+        latest = this
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
@@ -504,6 +505,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     companion object {
+        /** the page whose city is on the screen */ @Volatile private var latest: GameRenderer? = null
         private val FAST_KEY = "fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE
         /** they work here, or the player simply left the game: only starts that end in a crash count against them */
         fun fastTrusted(ctx: Context) { ctx.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putInt(FAST_KEY, 0).apply() }
@@ -3549,7 +3551,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     override fun onDrawFrame(gl: GL10?) {
-        if (gone) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
+        if (gone || SelfTest.wipe) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
         if (!ready) {
             // loading: the loading screen (ScreenView) covers this; one step per frame
             glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -5785,6 +5787,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
-    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" }; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
-    fun shutdown() { quitCity(); lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; wakeWorker?.shutdown(); wakeWorker = null; if (latest === this) unhook(); net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    /** what others keep of this page. Not when a newer page has already put its own there: Android closes the old one after the new one has started */
+    private fun unhook() { com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; com.blazebaal.venice.jobs.StationVisit.wayFree = { true }; Workshop.wayFree = { true }; Dealer.wayFree = { true }; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" } }
+    fun shutdown() { quitCity(); if (latest === this) latest = null; lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }
