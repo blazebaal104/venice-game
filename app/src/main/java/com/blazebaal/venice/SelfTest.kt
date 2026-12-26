@@ -300,7 +300,7 @@ object SelfTest {
         l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }
         val ways = listOf("via", "perso", "nuovo")
         // the same quiet page closed and opened again: with what is on the GPU left to the system, and thrown away first
-        if (pages) { for (h in listOf("nuovo", "nuovo", "nuovo", "nuovo", "pulito", "pulito", "pulito", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }; return l }
+        if (pages) { for (h in listOf("nuovo", "via", "nuovo", "via", "nuovo", "via", "pulito", "via", "pulito", "via", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }; return l }
         for (h in ways) away("guida", h)
         l += Step("vita-dentro", 240f, { Controls.menuContext = false; helm(0f, 0f); if (!V.enter(com.blazebaal.venice.core.Station.HQ)) problem("cannot go in: ${V.mayEnter()}") }) { V.inside && frames > 60 }
         away("stazione", "via"); away("stazione", "perso")
