@@ -60,6 +60,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var selX = Float.NaN; private var selY = Float.NaN; private var selName = ""
     private var lastPx = 0f; private var lastPy = 0f; private var mapGesture = false
     private var focusX = 0f; private var focusY = 0f
+    private var swallow = false; private val inviteCard = RaceInviteCard(ink); private var inviteSeen = false
     private val scaleDet = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
             focusX=d.focusX; focusY=d.focusY; return true
@@ -79,7 +80,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // progress/status lines, and touch invalidates immediately anyway.
         val tick = object : Runnable { override fun run() {
             // (also once when a page was closed from elsewhere, so it doesn't stay painted over the game)
-            if (Controls.screen != Screen.NONE || tickScreen != Screen.NONE) invalidate()
+            if (Controls.screen != Screen.NONE || tickScreen != Screen.NONE || inviteCard.on || inviteSeen) invalidate(); inviteSeen = inviteCard.on
             tickScreen = Controls.screen
             postDelayed(this, when {
                 gui.gliding || gui.pressed || pageK() < 1f || gui.moneyRolling -> 16L
@@ -128,6 +129,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
             Screen.STATION -> stationPage.back()
+            Screen.RACE -> if (!racePage.back()) { if (com.blazebaal.venice.jobs.RaceRun.result != null) com.blazebaal.venice.jobs.RaceRun.closeResult(); open(Screen.NONE) }
         }
         return true
     }
@@ -135,7 +137,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!GameState.booted) return true
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && inviteCard.on) { val k = inviteCard.down(e.x, e.y); if (k > 0) { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); if (k == 2) { jobsPage.leaveLive(); open(Screen.RACE) }; swallow = true; invalidate(); return true } }
+        if (swallow) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL || e.actionMasked == MotionEvent.ACTION_DOWN) swallow = false; if (e.actionMasked != MotionEvent.ACTION_DOWN) return true }
         if (Controls.screen == Screen.NONE) return false
+        if (Controls.screen == Screen.RACE) { if (!racePage.touch(e)) gui.touch(e); invalidate(); return true }
         if (Controls.screen == Screen.MAP) {
             fun ownGesture() {
                 if (mapGesture) return
@@ -238,10 +243,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.WORKSHOP) workshopPage.opened()
             if (sc == Screen.FUEL) fuelPage.opened()
             if (sc == Screen.STATION) stationPage.opened()
+            if (sc == Screen.RACE) { racePage.reset(); val q = HudView.raceOpen; if (q.isNotEmpty()) { racePage.openOn(q); HudView.raceOpen = "" } }
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) { jobView = 0; jobsPage.reset() }
         }
-        if (sc == Screen.NONE) return
+        if (sc == Screen.NONE) { if (inviteCard.on) { c = canvas; ink.c = canvas; inviteCard.draw(W, H, dp) }; return }
         c = canvas; ink.c = canvas
         when (sc) {
             Screen.MENU -> drawMenu()
@@ -255,6 +261,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.WORKSHOP -> { workshopPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.FUEL -> { fuelPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.STATION -> { stationPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.RACE -> { Controls.menuContext = false; racePage.draw(W, H, m, pageK()); if (Controls.screen == Screen.RACE) postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
@@ -263,7 +270,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             }
             else -> {}
         }
-        gui.endFrame()
+        inviteCard.draw(W, H, dp); gui.endFrame()
     }
 
     private val W get() = width.toFloat()
@@ -511,9 +518,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE, Theme.C_TEAL)
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
+    private val racePage by lazy { RacePage(context, ink, gui).also { p -> p.onClose = { open(Screen.NONE) }; p.onJobs = { open(Screen.JOBS) }; p.redraw = { postInvalidateOnAnimation() }
+        p.onOnline = { com.blazebaal.venice.online.Lobby.publicRoom { r -> if (r != null) post { joinRoom(r); if (!needsCharacter()) open(Screen.RACE) } } } } }
     private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
         p.onClose = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE) }
         p.onUpgrades = { d, t -> upDef = d; jobView = 1; upTrack = t; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
+        p.onRaces = { p.leaveLive(); if (needsCharacter()) { afterCharacter = { open(Screen.RACE) }; charPage.required = true; open(Screen.CHARACTER) } else open(Screen.RACE) }
         p.onProfile = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; jobView = 4; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
         p.onDiary = { jobView = 3; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() } } }
     private fun drawJobs() {
@@ -525,6 +535,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         if (jobView == 4) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawProfile(); return }
+        // waiting for a race: that is what this button is about now
+        if (com.blazebaal.venice.jobs.RaceRun.view.step != com.blazebaal.venice.jobs.RaceRun.Step.NONE) { jobsPage.leaveLive(); open(Screen.RACE); return }
         jobsPage.draw(W, H, m, pageK())
         if (Controls.screen != Screen.JOBS || jobView != 0) return
         val w = jobsPage.live; boatWin.set(w)
@@ -783,7 +795,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val taxi = GameState.taxiOn || com.blazebaal.venice.jobs.JobBook.active != null
         val items = listOf(
             Item("Mappa", "Scegli dove andare", "map", Theme.C_GREEN),
-            Item("Lavori", com.blazebaal.venice.jobs.JobBook.active?.let { a -> "In servizio: " + (com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == a }?.title ?: "Taxi d'acqua") } ?: "Sei lavori, sei barche", "jobs", Theme.C_GOLD),
+            Item(if (com.blazebaal.venice.jobs.RaceRun.view.step == com.blazebaal.venice.jobs.RaceRun.Step.NONE) "Lavori e gare" else "La tua gara", com.blazebaal.venice.jobs.JobBook.active?.let { a -> "In servizio: " + (com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == a }?.title ?: "Taxi d'acqua") } ?: "Sei lavori, sei barche", "jobs", Theme.C_GOLD),
             Item("Riporta in acqua", "Se ti sei incastrato", "water", Theme.C_TEAL),
             Item("Teletrasporto", if (taxi) "Non durante il turno" else "In un attimo altrove", "teleport", Theme.C_PURPLE),
             Item("Impostazioni", "Grafica, comandi, audio", "cog", Theme.C_BLUE),
@@ -1393,6 +1405,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
         for (st in com.blazebaal.venice.core.Fuel.stations) poi(st.berthX, st.berthYw, Theme.C_GREEN, "pump", st.name)
         for (st in com.blazebaal.venice.core.Station.sites) poi(st.x, st.y, Theme.C_BLUE, "shield", st.name)
+        // where one signs up for a race: a flag close in, a dot from far; the course of the one I am in
+        com.blazebaal.venice.jobs.RaceRun.view.let { v -> v.race?.takeIf { it.live }?.route?.let { r -> RaceMap.draw(ink, r, dp, v.me?.done ?: 0, false) { x, y -> sp(x, y) } } }
+        for (r in RaceMap.marks()) if (z > 0.16f) poi(r.mark[0], r.mark[1], if (r.night) RaceMap.NIGHT else Color.rgb(196, 140, 20), "flag", r.name) else { val q = sp(r.mark[0], r.mark[1]); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(200, 8, 22, 40); c.drawCircle(q.x, q.y, 4.4f * dp, ink.fill); ink.fill.color = RaceMap.colour(r); c.drawCircle(q.x, q.y, 3f * dp, ink.fill) }
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()
