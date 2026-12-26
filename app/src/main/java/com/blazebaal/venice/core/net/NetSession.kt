@@ -19,6 +19,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     }
 
     @Volatile var status = "offline"; private set
+    /** goes up with every welcome: after a cut one can get the same seat again (a restarted server counts from 1), and it is another link all the same */ @Volatile var links = 0; private set
     @Volatile var myId = -1; private set
     /** what the room says about boats of the traffic (called on the reading thread) */ @Volatile var onTraffic: ((List<TrafficNote>) -> Unit)? = null
     /** a new link to the room: it tells again who has which boat */ @Volatile var onLink: (() -> Unit)? = null
@@ -119,7 +120,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
         if (b.isNotEmpty() && b[0] in Post.MAIL..Post.ALL) { post?.receive(b); return }
         if (b.isNotEmpty() && b[0].toInt() == Protocol.RACE_OUT) { onRace?.invoke(String(b, 1, b.size - 1, Charsets.UTF_8)); return }
         when (val m = Protocol.read(b)) {
-            is Protocol.Msg.Welcome -> { myId = m.id; status = "online"; odd = 0; players.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0); onLink?.invoke() }
+            is Protocol.Msg.Welcome -> { links++; myId = m.id; status = "online"; odd = 0; players.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0); onLink?.invoke() }
             is Protocol.Msg.Pong -> {
                 val now = System.nanoTime() / 1e6
                 val rtt = now - m.clientMs
