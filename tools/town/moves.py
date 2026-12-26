@@ -73,7 +73,7 @@ def build(z, body):
         c = Clip(z, src, a, b, body); c.fps *= slow; c.root[:, :2] -= c.root[:, :2].mean(0) if loop else c.root[0, :2]; 
         if loop: c.close(m)
         c = c.resample(); ground(c) if feet else None; out[name] = (c, loop, None, 0.0); return c
-    cycle('walk', 'Standard Walk'); cycle('carry', 'Holding Walk'); cycle('run', 'Running'); cycle('up', 'Ascending Stairs', sz=1); cycle('down', 'Descending Stairs', sz=1)
+    cycle('walk', 'Standard Walk'); cycle('run', 'Running'); cycle('up', 'Ascending Stairs', sz=1); cycle('down', 'Descending Stairs', sz=1)
     still('idle', 'Idle', 0, 300); still('bored', 'Bored', 0, 240); still('look', 'Look Around'); still('talk', 'Talking'); still('argue', 'Standing Arguing', 0, 260); still('phone', 'Talking On A Cell Phone', 300, 480); still('text', 'Texting While Standing', 120, 300); still('think', 'Thinking')
     still('wave', 'Waving Gesture', loop=0); still('nod', 'Acknowledging', loop=0); still('hold', 'Holding Idle'); still('shrug', 'Shrugging', loop=0); still('pick', 'Picking Up', 0, 288, 0); still('dismiss', 'Dismissing Gesture', loop=0)
     still('turnl', 'Left Turn', loop=0); still('turnr', 'Right Turn', loop=0)
@@ -88,10 +88,16 @@ def build(z, body):
         k = np.clip((st - c.root[:, 2]) / max(0.05, st - c.root[sitf, 2]), 0, 1) if move else np.ones(c.n); g = c.fk()[:, [12, 20]].copy(); g[..., 2] = np.maximum(g[..., 2], body.ankle); g[..., 2] -= np.minimum(g[..., 2].min(1, keepdims=True) - body.ankle, 9); c.root[:, 2] -= dz * k; g[..., 1] += 0
         c.legs(g); s = c.root[sitf, :2].copy(); c.root[:, :2] -= s; out[name] = (c, loop, None, 0.0); return c
     seat('sitdown', 'Stand To Sit', loop=0, move=True); seat('situp', 'Sit To Stand', loop=0, move=True); seat('sit', 'Sitting Idle'); seat('sit2', 'Sitting'); seat('sitpoint', 'Sitting And Pointing')
+    # from standing into the walk and back: with how far they have come at every frame
+    for name, src in (('start', 'Female Start Walking'), ('stop', 'Female Stop Walking')):
+        c = Clip(z, src, body=body); tr = -(c.root[:, 1] - c.root[0, 1]); tr = np.maximum.accumulate(tr); c.root[:, 1] += tr; c.foot[..., 1] += tr[:, None]; e = 0 if name == 'start' else -1; c.root[:, 0] -= c.root[e, 0]; r = np.interp(np.linspace(0, c.n - 1, max(2, int(round((c.n - 1) / 30 * FPS)) + 1)), np.arange(c.n), tr); c = c.resample(); ground(c); out[name] = (c, 0, r, float(tr[-1]))
     import copy
-    def also(name, src, f): c, l, r, d = out[src]; c = copy.deepcopy(c); f(c); out[name] = (c, l, r, d)
+    def also(name, src, f):
+        c, l, r, d = out[src]; c = copy.deepcopy(c)
+        if src == 'idle' and name in ('idleu', 'idlet', 'idlep'): m = 61; c.q = c.q[:m]; c.root = c.root[:m]; c.foot = c.foot[:m]; c.close(12)
+        f(c); out[name] = (c, l, r, d)
     um = lambda c: c.arm(1, (-0.17, -0.27, -0.13), (0.35, 0.35, -1)); 
-    for a in ('walk', 'up', 'down', 'idle'): also(a + 'u', a, um)
+    for a in ('walk', 'up', 'down', 'idle', 'start', 'stop', 'turnl', 'turnr'): also(a + 'u', a, um)
     def photo(c): c.arm(1, (-0.055, -0.36, 0.09), (0.9, 0.1, -1)); c.arm(0, (0.055, -0.36, 0.09), (0.9, 0.1, -1))
     also('photo', 'idle', photo)
     def cup(at, side=1):      # a cup that goes to the mouth and back, the arm between two of its places
@@ -104,10 +110,7 @@ def build(z, body):
     def eat(c): t = np.arange(c.n) / c.fps; w = 2 * np.pi * np.round((c.n - 1) / c.fps / 3.4) / ((c.n - 1) / c.fps); u = np.clip(np.sin(w * t) * 1.3 - 0.1, 0, 1); lo = np.array((-0.10, -0.40, -0.34)); hi = np.array((-0.02, -0.19, 0.06)); c.arm(1, lo + (hi - lo) * u[:, None], (0.6, 0.2, -1)); c.arm(0, (0.17, -0.38, -0.34), (0.6, 0.2, -1))
     also('siteat', 'sit2', eat)
     def tray(c): c.arm(0, (0.24, -0.26, -0.12), (0.5, 0.3, -1))
-    also('tray', 'idle', tray); also('trayw', 'walk', tray)
+    [also(a + 't', a, tray) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr')]
     def push(c): c.arm(0, (0.20, -0.40, -0.34), (0.5, 0.3, -1)); c.arm(1, (-0.20, -0.40, -0.34), (0.5, 0.3, -1))
-    also('push', 'walk', push); also('pushup', 'up', push); also('pushdown', 'down', push); also('pushidle', 'idle', push)
-    # from standing into the walk and back: with how far they have come at every frame
-    for name, src in (('start', 'Female Start Walking'), ('stop', 'Female Stop Walking')):
-        c = Clip(z, src, body=body); tr = -(c.root[:, 1] - c.root[0, 1]); tr = np.maximum.accumulate(tr); c.root[:, 1] += tr; c.foot[..., 1] += tr[:, None]; e = 0 if name == 'start' else -1; c.root[:, 0] -= c.root[e, 0]; r = np.interp(np.linspace(0, c.n - 1, max(2, int(round((c.n - 1) / 30 * FPS)) + 1)), np.arange(c.n), tr); c = c.resample(); ground(c); out[name] = (c, 0, r, float(tr[-1]))
+    [also(a + 'p', a, push) for a in ('idle', 'walk', 'up', 'down', 'start', 'stop', 'turnl', 'turnr')]
     return out

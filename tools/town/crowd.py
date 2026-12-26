@@ -2,7 +2,7 @@
 movements of moves.py as one table of bones both skeletons read from. Writes assets/town/people.bin and people.etc. Usage: python3 crowd.py CLIPS.npz ASSETS
 people.bin (deflated, little endian): 'TWN1', i32 joints, frames per skeleton, clips; per clip: 12s name, i32 first, frames, loop, f32 seconds, metres[2 skeletons], then for the clips that travel or turn that way per frame (i32 how many, f32...);
 the bones: per skeleton, frame, joint: f16 x 8 (turn wxyz, place xyz, 0) as the vertex shader wants them: p' = turn * p + place. Then i32 bodies; per body 8s name, i32 skeleton, f32 head's top; per body, outfit (3), level (2): i32 vertices, indices, the
-vertices (20 bytes: i16 x3 place / 8192 m, i16 kind of surface, i8 x3 normal, u8 even shade, u16 x2 uv, u8 x2 joints, u8 weight of the first, u8 0), u16 indices; then the same for the far figure: per skeleton, outfit."""
+vertices (20 bytes: i16 x3 place / 8192 m, i16 kind of surface, i8 x3 normal, u8 even shade, u16 x2 uv, u8 x2 joints, u8 weight of the first, u8 0), u16 indices; then the same for the far figure: per skeleton, outfit. Then i32 things carried or worn; per thing 16s name, i32 bone (-1: with the feet), i32 1: hangs straight down from that bone, f32[3] of each skeleton: from where; then for each skeleton i32 vertices, indices, vertices (16 bytes: i16 x4 place / 8192, i8 x4 normal, u8 x4 colour, the last 0: grey, takes the wearer's), indices."""
 import bpy, sys, os, struct, zlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'textures'))
 import moves as M, chr_read
@@ -151,6 +151,41 @@ def pack(me, im, plain=False):
     for k in range(7): mean[k] = np.median(px[kd == k]) if (kd == k).any() else 0.3
     v = np.zeros(len(co), np.dtype([('p', '<i2', 3), ('k', '<i2'), ('n', 'i1', 3), ('s', 'u1'), ('uv', '<u2', 2), ('j', 'u1', 2), ('w', 'u1'), ('x', 'u1')])); v['p'] = np.round(np.clip(co, -3.9, 3.9) * 8192); v['k'] = kd; v['n'] = np.round(nr * 127); v['s'] = np.clip(np.round(np.sqrt(np.maximum(mean[kd], 0.004)) * 255), 8, 255); v['uv'] = np.round(np.clip(uv, 0, 1) * 65535); v['s'] = 0 if plain else v['s']; v['j'] = j; v['w'] = w0
     return struct.pack('<2i', len(v), t.size) + v.tobytes() + t.astype('<u2').tobytes() + (b'\0\0' if t.size % 2 else b'')
+class Prop:
+    """something carried or worn: plain coloured triangles about a bone, in the place where the body stands at rest"""
+    def __init__(s): s.v = []; s.t = []; s.up = None
+    def poly(s, P, c, tint=0):
+        P = np.asarray(P, float); n = np.cross(P[1] - P[0], P[2] - P[0]); n /= max(1e-9, np.linalg.norm(n)); b = len(s.v); s.v += [(p, n, c, tint) for p in P]; s.t += [(b, b + i, b + i + 1) for i in range(1, len(P) - 1)]
+    def ring(s, rows, c, n=8, tint=0, cap=True):
+        """[(centre, rx, ry)] upwards along z"""
+        g = [[(o[0] + rx * math.cos(2 * math.pi * i / n), o[1] + ry * math.sin(2 * math.pi * i / n), o[2]) for i in range(n)] for o, rx, ry in rows]
+        for a, b in zip(g, g[1:]): [s.poly([a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]], c, tint) for i in range(n)]
+        cap and s.poly(g[-1], c, tint)
+    def box(s, x0, y0, z0, x1, y1, z1, c, tint=0):
+        A = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]; [s.poly([A[i] for i in f], c, tint) for f in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0))]
+    def rod(s, a, b, r, c, n=5):
+        a, b = np.array(a, float), np.array(b, float); d = norm(b - a); u = norm(np.cross(d, [0.3, 0.9, 0.2])); w = np.cross(d, u); g = [[p + (u * math.cos(2 * math.pi * i / n) + w * math.sin(2 * math.pi * i / n)) * r for i in range(n)] for p in (a, b)]; [s.poly([g[0][i], g[0][(i + 1) % n], g[1][(i + 1) % n], g[1][i]], c) for i in range(n)]
+    def bytes(s):
+        v = np.zeros(len(s.v), np.dtype([('p', '<i2', 4), ('n', 'i1', 4), ('c', 'u1', 4)])); v['p'][:, :3] = np.round(np.array([a[0] for a in s.v]) * 8192); v['n'][:, :3] = np.round(np.array([a[1] for a in s.v]) * 127); v['c'][:, :3] = np.round(np.array([a[2] for a in s.v]) * 255); v['c'][:, 3] = [0 if a[3] else 255 for a in s.v]; t = np.array(s.t, '<u2').ravel(); return struct.pack('<2i', len(v), len(t)) + v.tobytes() + t.tobytes() + (b'\0\0' if len(t) % 2 else b'')
+import math
+def props(rest, clips):
+    """name -> (bone, -1: goes with the feet, Prop)"""
+    o = {}; mid = (rest[7] + rest[15]) / 2; B = {n: i for i, n in enumerate(M.J)}; IRON = (.10, .10, .11); WOOD = (.40, .27, .16)
+    def hang(name, side): c = clips[name][0]; h = B[side + ' Hand']; q = c.q[len(c.q) // 2, h]; return h, (lambda v: M.qr(M.qc(q), np.asarray(v, float)) + rest[h])        # what hangs straight down from a hand at rest in that clip
+    p = Prop(); h = mid + [-.17, -.27, -.13]; top = h + [.05, .05, 1.02]; p.rod(h - [0, 0, .06], top, .009, IRON); n = 8; R = .56; rim = [top + [R * math.cos(2 * math.pi * i / n), R * math.sin(2 * math.pi * i / n), -.21] for i in range(n)]; in_ = [top + [R * .55 * math.cos(2 * math.pi * i / n), R * .55 * math.sin(2 * math.pi * i / n), -.05] for i in range(n)]
+    for i in range(n): j = (i + 1) % n; f = (.5, .5, .5) if i % 2 else (.46, .46, .46); p.poly([rim[i], rim[j], in_[j], in_[i]], f, 1); p.poly([in_[i], in_[j], top], f, 1)
+    o['ombrello'] = (3, p)
+    p = Prop(); c = rest[5]; p.ring([(c + [0, -.004, .118], .090, .108), (c + [0, -.006, .150], .092, .110), (c + [0, -.008, .185], .078, .095), (c + [0, -.004, .225], .040, .048)], (.5, .5, .5), 9, 1); p.ring([(c + [0, -.004, .222], .024, .024), (c + [0, -.004, .25], .026, .026), (c + [0, -.004, .268], .012, .012)], (.62, .62, .62), 6, 1); o['berretto'] = (5, p)
+    p = Prop(); c = rest[5]; p.ring([(c + [0, -.012, .115], .150, .175), (c + [0, -.012, .125], .150, .175)], (.42, .42, .42), 12, 1); p.ring([(c + [0, -.012, .12], .088, .106), (c + [0, -.010, .215], .080, .096), (c + [0, -.008, .235], .062, .075)], (.5, .5, .5), 10, 1); o['cappello'] = (5, p)
+    p = Prop(); c = rest[4]; p.ring([(c + [0, -.015, -.012], .098, .100), (c + [0, -.022, .030], .104, .108), (c + [0, -.024, .075], .088, .094)], (.5, .5, .5), 9, 1, False); p.box(.01, c[1] - .165, c[2] - .32, .075, c[1] - .138, c[2] + .0, (.46, .46, .46), 1); o['sciarpa'] = (4, p)
+    p = Prop(); c = mid; y = rest[3][1] + .13; p.box(-.15, y, c[2] - .40, .15, y + .16, c[2] + .06, (.5, .5, .5), 1); p.box(-.11, y + .16, c[2] - .36, .11, y + .21, c[2] - .12, (.40, .40, .40), 1); [p.box(e - .022, c[1] - .15, c[2] - .30, e + .022, y, c[2] + .075, (.36, .36, .36), 1) for e in (-.105, .105)]; o['zaino'] = (3, p)
+    j, g = hang('walk', 'L'); p = Prop(); g = lambda v: np.asarray(v, float); q = [[g((x, y, zz)) for x, y in ((-.05, -.15), (.05, -.15), (.05, .15), (-.05, .15))] for zz in (-.48, -.18)]; [p.poly([q[0][i], q[0][(i + 1) % 4], q[1][(i + 1) % 4], q[1][i]], (.5, .5, .5) if i % 2 else (.44, .44, .44), 1) for i in range(4)]; p.poly([q[1][i] for i in range(4)], (.2, .2, .2), 1); [p.rod(g((0, e, -.18)), g((0, 0, -.08)), .006, WOOD) for e in (-.09, .09)]; o['borsa'] = (j, p); p.up = rest[j]
+    p = Prop(); c = mid + [.24, -.28, -.09]; p.ring([(c, .17, .17), (c + [0, 0, .015], .18, .18)], (.62, .63, .65), 12); [p.ring([(c + [a, b, .015], .028, .028), (c + [a, b, .10], .034, .034)], (.95, .94, .90) if a < 0 else (.80, .36, .12), 6) for a, b in ((-.07, .05), (.07, -.03), (.0, -.10))]; o['vassoio'] = (3, p)
+    p = Prop(); y = -.52
+    for e in (-.21, .21): p.rod((e, y, .20), (e, y + .06, 1.06), .015, (.72, .16, .12)); p.rod((e, y + .06, 1.06), (e, y + .15, 1.08), .015, IRON); p.rod((e * 1.2 - .022, y - .02, .12), (e * 1.2 + .022, y - .02, .12), .12, (.07, .07, .07), 10); [p.poly([(e * 1.2 + k, y - .02 + .12 * math.cos(a) * (1 if k > 0 else -1), .12 + .12 * math.sin(a)) for a in np.arange(10) * math.pi / 5], (.30, .30, .31)) for k in (-.023, .023)]
+    p.box(-.24, y - .40, .20, .24, y + .02, .23, (.30, .30, .32)); [p.box(-.23, y - .39, .23 + .27 * i, .23, y - .02, .48 + .27 * i, [(.62, .48, .30), (.72, .60, .42), (.36, .50, .58)][i]) for i in range(3)]; o['carrello'] = (-1, p)
+    j, g = hang('drink', 'R'); p = Prop(); q = [[g((.0 + r * math.cos(a), -.035 + r * math.sin(a), zz)) for a in np.arange(6) * math.pi / 3] for r, zz in ((.020, -.05), (.034, .05))]; [p.poly([q[0][i], q[0][(i + 1) % 6], q[1][(i + 1) % 6], q[1][i]], (.86, .40, .10)) for i in range(6)]; p.poly(q[1], (.95, .60, .25)); o['bicchiere'] = (j, p)
+    j, g = hang('photo', 'R'); p = Prop(); q = [g(v) for v in ((-.0, -.05, -.02), (.15, -.05, -.02), (.15, -.05, .065), (.0, -.05, .065))]; p.poly(q, (.06, .06, .07)); p.poly(q[::-1], (.35, .42, .50)); o['telefono'] = (j, p); return o
 if __name__ == '__main__':
     z = np.load(CLIPS); sheets = []; bodies = b''; meshes = b''; rests = {}; tot = np.zeros((3, 3), int); tris = [0, 0]
     for name in BODIES:
@@ -170,7 +205,8 @@ if __name__ == '__main__':
         c, l, r, d = clips[0][n]; c1 = clips[1][n]; head += struct.pack('<12s3i3f', n.encode(), at, c.n, l, (c.n - 1) / c.fps, d, c1[3]); head += struct.pack('<i', 0) if r is None else struct.pack('<i', c.n) + np.asarray(r, '<f4').tobytes() + np.asarray(c1[2], '<f4').tobytes(); at += c.n
         for g in (0, 1):
             k = clips[g][n][0]; p = k.fk(); t = p - M.qr(k.q, np.broadcast_to(k.B.rest, p.shape)); q = k.q; rows[g].append(np.concatenate([q, t, np.zeros(t.shape[:2] + (1,))], -1).astype('<f2'))
-    out = b'TWN1' + struct.pack('<3i', M.N, at, len(names)) + head + b''.join(np.concatenate(r).tobytes() for r in rows) + struct.pack('<i', len(BODIES)) + bodies + meshes + far
+    pr = [props(rests[g], clips[i]) for i, g in enumerate('fm')]; tail = struct.pack('<i', len(pr[0])) + b''.join(struct.pack('<16s2i6f', n.encode(), pr[0][n][0], int(pr[0][n][1].up is not None), *(list(pr[0][n][1].up) + list(pr[1][n][1].up) if pr[0][n][1].up is not None else [0.] * 6)) + pr[0][n][1].bytes() + pr[1][n][1].bytes() for n in pr[0])
+    out = b'TWN1' + struct.pack('<3i', M.N, at, len(names)) + head + b''.join(np.concatenate(r).tobytes() for r in rows) + struct.pack('<i', len(BODIES)) + bodies + meshes + far + tail
     os.makedirs(f'{ASSETS}/town', exist_ok=True); open(f'{ASSETS}/town/people.bin', 'wb').write(zlib.compress(out, 9)); print('##', at, 'frames', len(out), '->', os.path.getsize(f'{ASSETS}/town/people.bin'), 'vertices', tot.tolist(), 'triangles', tris)
     import etc2, io
     with open(f'{ASSETS}/town/people.etc', 'wb') as o:
