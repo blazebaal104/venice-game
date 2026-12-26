@@ -64,7 +64,7 @@ class RaceMaker(val w: Waters) {
 fun raceJs(l: List<RaceRoute>) = buildString {
     fun n(v: Float, d: Int = 1) = "%.${d}f".format(java.util.Locale.US, v).trimEnd('0').trimEnd('.')
     append("// The races' courses as the referee knows them. Written by baker/RaceMake from tools/race/courses.txt: don't edit, run it again.\nexport const COURSES = {\n")
-    for (r in l) append("  ${r.id}: { laps: ${r.laps}, seats: ${r.seats}, night: ${r.night}, hard: ${r.hard}, len: ${n(r.length)}, par: ${n(r.par, 2)}, loop: ${r.loop}, air: ${n(r.air)},\n    gates: [${r.gates.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)},${n(it[3])}]" }}],\n    grid: [${r.grid.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)}]" }}] },\n"); append("};\n") }
+    for (r in l) append("  ${r.id}: { laps: ${r.laps}, seats: ${r.seats}, night: ${r.night}, hard: ${r.hard}, len: ${n(r.length)}, par: ${n(r.par, 2)}, loop: ${r.loop}, canal: ${r.canals.isNotEmpty()}, air: ${n(r.air)},\n    gates: [${r.gates.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)},${n(it[3])}]" }}],\n    grid: [${r.grid.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)}]" }}] },\n"); append("};\n") }
 
 fun main(a: Array<String>) {
     val w = Waters(File(a[0])); val m = RaceMaker(w); val out = ArrayList<RaceRoute>(); val only = a.getOrNull(3)

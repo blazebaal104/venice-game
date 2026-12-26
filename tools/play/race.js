@@ -1,0 +1,252 @@
+// The races' referee: lobbies, the grid, the countdown, who passed which gate and when, the order at the finish, what it pays, the police's catch.
+// One of these in every room (room.js calls it); it knows the courses by itself (courses.js) and sees every boat's STATE as it comes, so a phone can
+// neither bring its own gates nor say it won. The game's end is core/net/RaceWire.kt + jobs/RaceRun.kt. The money rules are core/RaceRoutes.kt RacePrize's.
+//
+// The wire: Protocol.RACE (9, from a phone) and RACE_OUT (25, to those whose HELLO says KNOWS_RACE): one byte, then utf-8 text, fields between tabs.
+//  from a phone                                         to the phones
+//   me key code name boat air top   who I am             hi version
+//   new route paid private          a lobby of mine      race ...            everything about one race (see tell)
+//   join race / leave / ready 0|1   (leave: any time)    gone race           it isn't there any more
+//   again race                      the same once more   pass race slot k ms a boat went through its k-th gate, ms after the start
+//   invite code                     a friend here        pos race slot:done:left ...   four times a second
+//   back                            to my last gate      place x y h ms      be there; ms: the penalty so far
+//   duty 0|1                        an officer           miss k              that was not your next gate
+//   ask race                        what became of it?   out race slot why   (off: gave up, gone, cheat, late, caught)
+//   got race                        paid, forget it      catch race slot k   how nearly an officer has him, 0..1
+//   rec route                       the best times       result race place prize fine ms void  what it is worth to you: once, until "got"
+//                                                        invited race route name paid / rec route name|boat|ms ... / no why
+// No template literals (the deploy may embed this file in another script).
+import { COURSES } from "./courses.js";
+
+export const VERSION = 1;
+const LOBBY = 0, COUNT = 1, RACE = 2, DONE = 3;
+export const GRID_MS = 10000;          // on the grid for so long before the start
+const CLEAR_MS = 26000, OPEN_MS = 14000;   // from "everybody is ready" to the start: longer where a canal has to be cleared first
+const WAIT_MS = 75000;                 // with two or more in it a lobby waits no longer than this for whoever isn't ready
+const FALSE_MS = 5000, BACK_MS = 5000; // the penalties: a false start, back to the last gate
+const GONE_MS = 30000;                 // cut off in a race: so long to come back
+const KEEP_MS = 3600000;               // results wait so long for a phone that wasn't there
+const LINGER_MS = 90000;               // the podium
+const CATCH_M = 15, CATCH_S = 6;
+const PACE = 69.4;
+
+// ---- the money (cents): the same as RacePrize
+function round50(c) { return Math.max(500, Math.floor(c / 500 + 0.5) * 500); }
+function hardK(h) { return 0.85 + 0.15 * h; }
+export function fee(par, hard, night) { return round50(par * PACE * hardK(hard) * (night ? 0.9 : 0.6)); }
+export function prize(par, hard, night, fee, place, n) {
+  if (place < 1 || place > n) return 0;
+  const crowd = n <= 1 ? 0.35 : Math.min(1, 0.62 + 0.095 * n), share = place === 1 ? 1.5 : place === 2 ? 1.05 : place === 3 ? 0.75 : 0.4;
+  const cut = n === 1 ? [1] : n === 2 ? [0.7, 0.3] : [0.5, 0.3, 0.2];
+  return round50(par * PACE * hardK(hard) * crowd * share * (night ? 1.5 : 1)) + (fee > 0 && place <= cut.length ? Math.floor(fee * n * cut[place - 1] / 100 + 1e-6) * 100 : 0);
+}
+export function fine(par, hard) { return round50(par * PACE * hardK(hard) * 0.8); }
+
+function clean(s, n) { return String(s || "").replace(/[\t\n\r|:]/g, " ").slice(0, n); }
+function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+function newId() { let s = ""; for (let i = 0; i < 8; i++) s += "abcdefghjkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 31)]; return s; }
+
+/** does the way from (ax, ay) to (bx, by) go through gate g, forwards? the share of the way at which it does, or -1 */
+export function through(g, ax, ay, bx, by, more) {
+  const c = Math.cos(g[2]), s = Math.sin(g[2]), a = (ax - g[0]) * c + (ay - g[1]) * s, b = (bx - g[0]) * c + (by - g[1]) * s;
+  if (!(a < 0 && b >= 0)) return -1;
+  const f = a / (a - b), x = ax + (bx - ax) * f - g[0], y = ay + (by - ay) * f - g[1];
+  return Math.abs(-x * s + y * c) <= g[3] + more ? f : -1;
+}
+
+export class RaceRoom {
+  /** send(peer, text); hooks.record(route, entry), hooks.records(route, cb) are the worker's (best times that outlive the room) */
+  constructor(now, send, hooks) { this.now = now; this.send = send; this.hooks = hooks || {}; this.men = new Map(); this.races = new Map(); this.owed = new Map(); this.best = new Map(); this.posAt = 0; }
+
+  // ---- who is here
+  man(id) { return this.men.get(id); }
+  byKey(key) { for (const m of this.men.values()) if (m.key === key) return m; return null; }
+  all(text) { for (const m of this.men.values()) this.send(m.id, text); }
+  raceOf(m) { return m && m.race ? this.races.get(m.race) || null : null; }
+  entry(m) { const r = this.raceOf(m); return r ? r.in.get(m.key) || null : null; }
+
+  leave(id) {
+    const m = this.men.get(id); if (!m) return; this.men.delete(id);
+    const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e) return;
+    if (r.state === LOBBY) this.drop(r, m.key); else { e.goneAt = this.now(); e.seat = 0; e.last = null; this.tell(r); }
+  }
+
+  message(id, text) {
+    const f = text.split("\t"), op = f[0]; let m = this.men.get(id);
+    if (op === "me") {
+      if (!/^[0-9a-f]{16}$/.test(f[1] || "")) return;
+      const was = this.byKey(f[1]); if (was && was.id !== id) this.leave(was.id);
+      if (m && m.key !== f[1]) this.leave(id);
+      m = this.men.get(id) || { id: id, race: "", duty: false }; m.key = f[1]; m.code = /^[A-Z2-9]{6}$/.test(f[2] || "") ? f[2] : ""; m.name = clean(f[3], 24) || "Giocatore"; m.boat = clean(f[4], 24); m.air = +f[5] || 1.5; m.top = Math.min(270, Math.max(20, +f[6] || 140));
+      this.men.set(id, m); this.send(id, "hi\t" + VERSION);
+      for (const r of this.races.values()) {
+        const e = r.in.get(m.key);
+        if (e && !m.race && r.state !== DONE) { m.race = r.id; e.seat = id; e.goneAt = 0; e.name = m.name; if (r.state === LOBBY) { e.boat = m.boat; e.top = m.top; } }
+      }
+      for (const r of this.races.values()) this.send(id, this.line(r));
+      if (m.race) this.tell(this.races.get(m.race));
+      this.pay(m); return;
+    }
+    if (!m) return;
+    if (op === "new") this.open(m, f[1], f[2] === "1", f[3] === "1", 0);
+    else if (op === "join") this.join(m, f[1]);
+    else if (op === "leave") this.quit(m);
+    else if (op === "ready") { const r = this.raceOf(m), e = this.entry(m); if (r && e && r.state === LOBBY) { e.ready = f[1] === "1"; this.check(r); this.tell(r); } }
+    else if (op === "again") { const r = this.races.get(f[1]); if (r && r.state === DONE) { const q = r.next && this.races.get(r.next); if (q && q.state === LOBBY) this.join(m, q.id); else { this.open(m, r.route, r.fee > 0, r.priv, r.n); if (m.race !== r.id) r.next = m.race; } } }
+    else if (op === "invite") this.invite(m, f[1]);
+    else if (op === "back") this.back(m);
+    else if (op === "duty") { m.duty = f[1] === "1"; }
+    else if (op === "ask") { const o = (this.owed.get(m.key) || []).some(function (x) { return x.race === f[1]; }), r = this.races.get(f[1]); if (o) this.pay(m); else if (!r || !r.in.has(m.key)) this.send(id, "result\t" + clean(f[1], 12) + "\t0\t0\t0\t0\t1"); }
+    else if (op === "got") { const l = this.owed.get(m.key); if (l) { const k = l.filter(function (x) { return x.race !== f[1]; }); if (k.length) this.owed.set(m.key, k); else this.owed.delete(m.key); } }
+    else if (op === "rec") this.records(id, f[1]);
+  }
+
+  // ---- lobbies
+  open(m, route, paid, priv, rounds) {
+    const c = Object.prototype.hasOwnProperty.call(COURSES, route) ? COURSES[route] : null; if (!c) return this.no(m, "percorso");
+    const old = this.raceOf(m); if (old && (old.state === COUNT || old.state === RACE)) return this.no(m, "in gara"); if (old) this.quit(m);
+    let mine = 0; for (const r of this.races.values()) if (r.state !== DONE) { if (r.route === route) mine++; }
+    if (this.races.size > 24) return this.no(m, "troppe");
+    if (mine > 0) for (const r of this.races.values()) if (r.route === route && (r.state === COUNT || r.state === RACE)) return this.no(m, "occupato");
+    if (c.air < m.air) return this.no(m, "ponti");
+    const r = { id: newId(), route: route, c: c, fee: paid || c.night ? fee(c.par, c.hard, c.night) : 0, priv: priv, state: LOBBY, host: m.key, in: new Map(), asked: new Set([m.code]), made: this.now(), twoAt: 0, startAt: 0, n: 0, next: "", doneAt: 0, firstAt: 0 };
+    this.races.set(r.id, r); this.join(m, r.id);
+  }
+  no(m, why) { this.send(m.id, "no\t" + why); }
+  join(m, id) {
+    const r = this.races.get(id); if (!r) return this.no(m, "finita");
+    if (r.in.has(m.key) && r.state !== DONE) { m.race = id; this.tell(r); return; }
+    if (r.state !== LOBBY) return this.no(m, "partita"); if (r.in.size >= r.c.seats) return this.no(m, "piena"); if (r.priv && r.host !== m.key && !r.asked.has(m.code)) return this.no(m, "invito"); if (r.c.air < m.air) return this.no(m, "ponti");
+    const old = this.raceOf(m); if (old && (old.state === COUNT || old.state === RACE)) return this.no(m, "in gara"); if (old) this.quit(m);
+    r.in.set(m.key, { key: m.key, seat: m.id, name: m.name, boat: m.boat, top: m.top, ready: false, slot: -1, k: 0, ms: 0, pen: 0, out: "", end: 0, place: 0, goneAt: 0, last: null, strikes: 0, held: 0, left: 0, falseStart: false, missAt: 0 });
+    m.race = id; if (r.in.size === 2) r.twoAt = this.now(); this.tell(r);
+  }
+  invite(m, code) {
+    const r = this.raceOf(m); if (!r || r.state !== LOBBY || !/^[A-Z2-9]{6}$/.test(code || "")) return; r.asked.add(code); let here = false;
+    for (const q of this.men.values()) if (q.code === code) { here = true; if (q.race !== r.id) this.send(q.id, "invited\t" + r.id + "\t" + r.route + "\t" + m.name + "\t" + r.fee); }
+    if (!here && this.hooks.away) this.hooks.away(code, m, r);
+  }
+  /** out of a race by his own will: before the start for nothing, after it he has given up */
+  quit(m) {
+    const r = this.raceOf(m); m.race = ""; if (!r) return; const e = r.in.get(m.key); if (!e) return;
+    if (r.state === LOBBY) this.drop(r, m.key); else if (r.state === COUNT || r.state === RACE) { if (!e.end && !e.out) this.off(r, e, "ritirato"); e.seat = 0; this.tell(r); }
+  }
+  drop(r, key) { r.in.delete(key); if (r.in.size < 2) r.twoAt = 0; if (r.in.size === 0) { this.races.delete(r.id); this.all("gone\t" + r.id); return; } if (r.host === key) r.host = r.in.keys().next().value; this.check(r); this.tell(r); }
+  /** is everybody ready, or has it waited long enough? */
+  check(r) {
+    if (r.state !== LOBBY || r.in.size === 0) return; const t = this.now(), l = [...r.in.values()];
+    if (!l.every(function (e) { return e.ready; }) && !(r.twoAt && t - r.twoAt > WAIT_MS && l.some(function (e) { return e.ready; }))) return;
+    // the grid: drawn, so that nobody has pole for ever; in a rematch whoever came last starts first
+    r.state = COUNT; r.startAt = t + (r.c.canal ? CLEAR_MS : OPEN_MS); r.n = r.in.size; const o = l.map(function (e) { return [Math.random(), e]; }).sort(function (a, b) { return a[0] - b[0]; }); o.forEach(function (x, i) { x[1].slot = i; });
+    this.tell(r);
+  }
+
+  // ---- what everybody is told
+  line(r) {
+    const o = ["race", r.id, r.route, r.fee, r.priv ? 1 : 0, r.state, Math.round(r.startAt), r.n || r.in.size, Math.round(r.twoAt ? r.twoAt + WAIT_MS : 0), r.next, r.in.has(r.host) ? r.in.get(r.host).seat : 0];
+    for (const e of r.in.values()) o.push([e.seat, e.name, e.boat, Math.round(e.top), e.ready ? 1 : 0, e.slot, e.k, Math.round(e.ms), e.pen, e.out || "-", Math.round(e.end), e.place, e.key.slice(0, 6)].join("|"));
+    return o.join("\t");
+  }
+  tell(r) { this.all(this.line(r)); }
+
+  // ---- the race
+  /** every STATE as it comes in: st is when the boat was there */
+  state(id, s, st) {
+    const m = this.men.get(id); if (!m || !m.race) return; const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e || e.out || e.end || (r.state !== COUNT && r.state !== RACE)) return;
+    const t = this.now(); st = Math.min(t + 60, Math.max(t - 1500, st)); const p = e.last, x = s[0], y = s[1]; if (p && st <= p.t) return;
+    const q = { x: x, y: y, t: st, h: s[3], v: s[6] };
+    if (r.state === COUNT || st < r.startAt) {
+      // on the grid: whoever is well ahead of his place before the start has jumped it
+      const g = r.c.grid[e.slot]; if (g && e.onGrid) { const d = (x - g[0]) * Math.cos(g[2]) + (y - g[1]) * Math.sin(g[2]); if (d > 3 && d < 60 && !e.falseStart) { e.falseStart = true; e.pen += FALSE_MS; this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tfalsa partenza"); } }
+      if (g && Math.hypot(x - g[0], y - g[1]) < 6) e.onGrid = true; e.last = q; return;
+    }
+    if (!p) { e.last = q; return; }
+    const dt = (st - p.t) / 1000, d = Math.hypot(x - p.x, y - p.y), most = Math.min(75, e.top / 3.6 * 1.25 + 5);
+    // faster than the boat can: that way counts for nothing, and done again and again it is a cheat's
+    if (d > most * dt + 9) { e.last = q; if (t > (e.placedAt || 0) + 3000) { e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); } return; }
+    // (small steps too: the way made in the last seconds, all together)
+    e.way = (e.way || 0) + d; if (!e.wayAt) e.wayAt = p.t; if (st - e.wayAt > 4000) { if (e.way > most * (st - e.wayAt) / 1000 + 14) { e.strikes++; if (e.strikes >= 6) { this.off(r, e, "squalificato"); return; } } else if (e.strikes > 0 && Math.random() < 0.5) e.strikes--; e.way = 0; e.wayAt = st; }
+    e.last = q;
+    const c = r.c, total = c.loop ? c.gates.length * c.laps : c.gates.length - 1, G = c.gates.length;
+    // more than one in a step when a phone was silent for a moment
+    for (let turn = 0; turn < 3; turn++) {
+      const g = c.gates[(e.k + 1) % G], f = through(g, p.x, p.y, x, y, 2.5); if (f < 0) break; const ms = Math.max(0, p.t + (st - p.t) * f - r.startAt), was = c.gates[e.k % G];
+      // sooner than his boat can have come from the last one: he didn't sail it
+      if (ms - e.ms < Math.hypot(g[0] - was[0], g[1] - was[1]) / most * 850) { e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); return; }
+      e.k++; e.ms = ms; this.all("pass\t" + r.id + "\t" + e.slot + "\t" + e.k + "\t" + Math.round(e.ms));
+      if (e.k >= total) { this.finish(r, e); return; }
+    }
+    if (t - e.missAt > 4000) for (let j = 2; j <= 3; j++) if (e.k + j <= total) { const g = c.gates[(e.k + j) % G]; if (through(g, p.x, p.y, x, y, 2.5) >= 0) { e.missAt = t; this.send(id, "miss\t" + (e.k + 1)); break; } }
+    const g = c.gates[(e.k + 1) % G]; e.left = Math.hypot(g[0] - x, g[1] - y);
+  }
+  finish(r, e) { e.end = e.ms + e.pen; if (!r.firstAt) r.firstAt = this.now(); this.tell(r); this.over(r); }
+  off(r, e, why) { e.out = why; this.all("out\t" + r.id + "\t" + e.slot + "\t" + why); this.over(r); }
+  /** back to the last gate he passed (the grid's place before the first), standing still, for five seconds */
+  back(m) {
+    const r = this.raceOf(m), e = this.entry(m), t = this.now(); if (!r || !e || e.end || e.out) return;
+    if (r.state === COUNT || t < r.startAt) { const g = r.c.grid[e.slot]; if (g) { e.last = null; this.send(m.id, ["place", g[0], g[1], g[2], e.pen].join("\t")); } return; }
+    if (r.state !== RACE || t < (e.placedAt || 0) + 2500) return;
+    e.pen += BACK_MS; e.placedAt = t; e.last = null; e.way = 0; e.wayAt = 0; const G = r.c.gates.length, g = e.k === 0 ? r.c.grid[e.slot] : r.c.gates[e.k % G];
+    // (a little past the gate, so that it isn't passed again; two who come back together stand side by side)
+    let side = 0; if (e.k > 0 && g[3] > 4.5) side = (e.slot % 3 - 1) * Math.min(5, g[3] - 2.5); const c = Math.cos(g[2]), s = Math.sin(g[2]), on = e.k > 0 ? 3 : 0;
+    this.send(m.id, ["place", (g[0] + c * on - s * side).toFixed(2), (g[1] + s * on + c * side).toFixed(2), g[2], e.pen].join("\t")); this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tripresa dalla porta");
+  }
+  /** nobody left on the water? then it is over */
+  over(r) {
+    if (r.state !== RACE && r.state !== COUNT) return; const l = [...r.in.values()]; if (l.some(function (e) { return !e.end && !e.out; })) return;
+    const f = l.filter(function (e) { return e.end > 0; }).sort(function (a, b) { return a.end - b.end || a.slot - b.slot; }); f.forEach(function (e, i) { e.place = i + 1; }); r.state = DONE; r.doneAt = this.now();
+    for (const e of l) {
+      const fined = e.out === "preso" ? fine(r.c.par, r.c.hard) : 0;
+      this.owe(e.key, { race: r.id, place: e.place, prize: e.place ? prize(r.c.par, r.c.hard, r.c.night, r.fee, e.place, r.n) : 0, fine: fined, ms: Math.round(e.end), none: 0, at: this.now() });
+      if (e.place) this.keep(r.route, { name: e.name, boat: e.boat, ms: Math.round(e.end), key: e.key.slice(0, 6) });
+    }
+    this.tell(r);
+  }
+  /** called off: everybody has his fee back */
+  callOff(r) { for (const e of r.in.values()) { this.owe(e.key, { race: r.id, place: 0, prize: 0, fine: 0, ms: 0, none: 1, at: this.now() }); const m = this.byKey(e.key); if (m && m.race === r.id) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); }
+  owe(key, o) { const l = this.owed.get(key) || []; l.push(o); this.owed.set(key, l.slice(-8)); const m = this.byKey(key); if (m) this.pay(m); }
+  pay(m) { for (const o of this.owed.get(m.key) || []) this.send(m.id, ["result", o.race, o.place, o.prize, o.fine, o.ms, o.none].join("\t")); }
+  /** for a phone that is in another room now: what became of its race here (worker.js) */
+  what(id, key) { const o = (this.owed.get(key) || []).find(function (x) { return x.race === id; }); if (o) return o; const r = this.races.get(id); return r && r.in.has(key) ? { running: true } : { race: id, none: 1 }; }
+
+  // ---- the best times
+  keep(route, e) { const l = (this.best.get(route) || []).filter(function (x) { return x.key !== e.key || x.ms < e.ms; }); if (!l.some(function (x) { return x.key === e.key; })) l.push(e); l.sort(function (a, b) { return a.ms - b.ms; }); this.best.set(route, l.slice(0, 10)); if (this.hooks.record) this.hooks.record(route, e); }
+  records(id, route) {
+    if (!Object.prototype.hasOwnProperty.call(COURSES, route)) return; const self = this, say = function (l) { self.send(id, "rec\t" + route + l.slice(0, 10).map(function (x) { return "\t" + [clean(x.name, 24), clean(x.boat, 24), x.ms | 0].join("|"); }).join("")); };
+    if (this.hooks.records) this.hooks.records(route, say); else say(this.best.get(route) || []);
+  }
+
+  // ---- a few times a second
+  tick(stateOf) {
+    const t = this.now();
+    for (const r of [...this.races.values()]) {
+      if (r.state === LOBBY) { this.check(r); if (r.state === LOBBY && t - r.made > 900000) { for (const e of r.in.values()) { const m = this.byKey(e.key); if (m) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); } }
+      if (r.state === COUNT) {
+        if ([...r.in.values()].every(function (e) { return e.out || e.goneAt; })) { this.callOff(r); continue; }
+        if (t >= r.startAt) { r.state = RACE; this.tell(r); }
+      }
+      if (r.state === RACE) {
+        for (const e of r.in.values()) if (!e.end && !e.out && e.goneAt && t - e.goneAt > GONE_MS) this.off(r, e, "scollegato");
+        const late = r.firstAt ? t - r.firstAt > Math.max(45000, (r.firstAt - r.startAt) * 0.4) : t - r.startAt > r.c.par * 5000 + 180000;
+        if (late) for (const e of r.in.values()) if (!e.end && !e.out) this.off(r, e, "fuori tempo");
+        if (r.c.night && r.state === RACE) this.patrol(r, stateOf, t);
+      }
+      if (r.state === DONE && t - r.doneAt > LINGER_MS) { for (const e of r.in.values()) { const m = this.byKey(e.key); if (m && m.race === r.id) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); }
+    }
+    if (t - this.posAt > 240) {
+      const dt = this.posAt ? Math.min(1, (t - this.posAt) / 1000) : 0; this.posAt = t; void dt;
+      for (const r of this.races.values()) if (r.state === RACE) { let s = "pos\t" + r.id; for (const e of r.in.values()) if (e.slot >= 0) s += "\t" + e.slot + ":" + e.k + ":" + Math.round(e.left); this.all(s); }
+      for (const [k, l] of this.owed) { const q = l.filter(function (o) { return t - o.at < KEEP_MS; }); if (q.length !== l.length) { if (q.length) this.owed.set(k, q); else this.owed.delete(k); } }
+    }
+  }
+  /** an illegal one: an officer who stays close to a boat for six seconds has it */
+  patrol(r, stateOf, t) {
+    const dt = r.copAt ? Math.min(0.5, (t - r.copAt) / 1000) : 0; r.copAt = t; const cops = []; for (const m of this.men.values()) if (m.duty && !(m.race === r.id)) { const s = stateOf(m.id); if (s) cops.push([m, s]); }
+    for (const e of [...r.in.values()]) {
+      if (e.end || e.out || !e.last || t - e.last.t > 2500) continue; let by = null; for (const [m, s] of cops) if (Math.hypot(s[0] - e.last.x, s[1] - e.last.y) < CATCH_M) by = m;
+      const was = e.held; e.held = Math.max(0, Math.min(1, e.held + (by ? dt / CATCH_S : -dt / 4)));
+      if (Math.floor(was * 10) !== Math.floor(e.held * 10)) this.all("catch\t" + r.id + "\t" + e.slot + "\t" + e.held.toFixed(2));
+      if (e.held >= 1) { this.off(r, e, "preso"); this.owe(by.key, { race: r.id + "-" + e.slot, place: 0, prize: Math.floor(fine(r.c.par, r.c.hard) / 200) * 100, fine: 0, ms: 0, none: 0, at: t }); if (r.state === DONE) return; }
+    }
+  }
+}
