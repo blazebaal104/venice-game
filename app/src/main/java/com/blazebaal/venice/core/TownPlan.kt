@@ -39,13 +39,14 @@ class TownPlan(input: InputStream) {
     /** how somebody stands at one moment; the two movements and how much of the second (names in [CLIPS]) */
     class Pose { var x = 0f; var y = 0f; var z = 0f; var yaw = 0f; var a = 0; var fa = 0f; var b = 0; var fb = 0f; var w = 0f; /** the halt they are at, -1 under way */ var halt = -1; /** seconds into it */ var since = 0f; var beat = 0; val o = FloatArray(5) }
     /** somebody who is there as long as the place is open: behind a stall, at a table */ class Post(val x: Float, val y: Float, val z: Float, val yaw: Float, val what: Int, val man: Boolean, val rank: Float, val hours: Int, val table: Int)
-    val posts: Array<Post>
+    val posts: Array<Post>; /** pigeons: x y z, how wide */ val flocks: Array<FloatArray>
     val period: Float; val runs: Array<Run>; val ways: Array<Way>
     init { val d = DataInputStream(java.util.zip.InflaterInputStream(input).buffered(1 shl 16)); require(d.readInt() == MAGIC) { "not a town plan" }; period = d.readFloat()
         ways = Array(d.readInt()) { val n = d.readUnsignedByte(); val dr = d.readUnsignedByte(); val x = FloatArray(n); val y = FloatArray(n); val z = FloatArray(n); val g = ByteArray(n); for (i in 0 until n) { x[i] = d.readUnsignedShort() / 24f + X0; y[i] = d.readUnsignedShort() / 24f + Y0; z[i] = d.readUnsignedShort() / 2048f; g[i] = d.readByte() }; Way(x, y, z, g, dr) }
         runs = Array(d.readInt()) { id -> val w = ways[d.readUnsignedShort()]; val off = d.readByte() / 64f; val t0 = d.readUnsignedShort() / 100f; val pace = d.readUnsignedByte() / 160f; val f = d.readUnsignedByte(); val rank = d.readUnsignedByte() / 256f; val hours = d.readUnsignedByte(); val gr = d.readUnsignedShort()
             Run(id, w, off, t0, pace, f and 1 != 0, rank, hours, gr, f shr 4, Array((f shr 1) and 7) { val s = d.readUnsignedShort() / 100f; val secs = d.readUnsignedShort() / 100f; val yaw = d.readShort() / 10000f; val k = d.readUnsignedByte(); if (k in SITS) Halt(s, secs, yaw, k, d.readUnsignedShort() / 24f + X0, d.readUnsignedShort() / 24f + Y0, d.readUnsignedShort() / 2048f) else Halt(s, secs, yaw, k, 0f, 0f, 0f) }) }
-        posts = Array(d.readInt()) { val x = d.readUnsignedShort() / 24f + X0; val y = d.readUnsignedShort() / 24f + Y0; Post(x, y, d.readUnsignedShort() / 2048f, d.readShort() / 10000f, d.readUnsignedByte(), d.readBoolean(), d.readUnsignedByte() / 256f, d.readUnsignedByte(), d.readUnsignedShort()) } }
+        posts = Array(d.readInt()) { val x = d.readUnsignedShort() / 24f + X0; val y = d.readUnsignedShort() / 24f + Y0; Post(x, y, d.readUnsignedShort() / 2048f, d.readShort() / 10000f, d.readUnsignedByte(), d.readBoolean(), d.readUnsignedByte() / 256f, d.readUnsignedByte(), d.readUnsignedShort()) }
+        flocks = Array(d.readInt()) { floatArrayOf(d.readUnsignedShort() / 24f + X0, d.readUnsignedShort() / 24f + Y0, d.readUnsignedShort() / 2048f, d.readUnsignedByte() / 20f) } }
 
     /** which round of theirs is on at [now] (seconds since ever), and how far into it: null when they are not about */
     fun round(r: Run, now: Double): Long { val q = now - r.t0; return floor(q / period).toLong() }

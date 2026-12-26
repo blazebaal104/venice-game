@@ -34,6 +34,7 @@ object SelfTest {
     @Volatile var refuseFast = false
     /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
     @Volatile var dropGl = false
+    /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
@@ -288,6 +289,16 @@ object SelfTest {
     }
     /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
      *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
+    /** the life of the quays from a boat: by day, in the evening, at night, in the rain, at dawn; and stretches of film, five pictures a second of the people's own time */
+    private fun town(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var at = 0L;
+        class Place(val n: String, val ex: Float, val ey: Float, val ez: Float, val tx: Float, val ty: Float, val tz: Float); val V = Place("vin", -288f, 396f, 2.3f, -312f, 422f, 2.4f); val E = Place("erbaria", -224f, 536f, 2.3f, -262f, 532f, 2.2f); val R = Place("ponte", -272f, 417f, 2.4f, -241f, 454f, 6.5f); val M = Place("molo", 62f, -124f, 2.4f, 70f, -70f, 3.2f); val S = Place("schiavoni", 268f, -66f, 2.4f, 258f, -20f, 3f); val Z = Place("scalzi", -1296f, 742f, 2.4f, -1330f, 775f, 3f)
+        l += Step("citta-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.applyMode(simple); Controls.screen = Screen.NONE; Settings.online = false; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
+        fun look(p: Place, tag: String, hour: Float, wx: Int, film: Int) { l += Step("citta-${p.n}-$tag", 300f, { n = 0; GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx; if (wx > 0) com.blazebaal.venice.live.Weather.temperature = 7f; val w = water(p.ex, p.ey); go(w[0], w[1], atan2(p.ty - p.ey, p.tx - p.ex)); townNow = Double.NaN; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p.ex, p.ey, p.ez, p.tx, p.ty, p.tz) }) {
+            if (n == 0) { if (t > 12f && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted || t > 90f) { townNow = com.blazebaal.venice.core.net.Wire.now() / 1000.0; n = 1; at = System.nanoTime() } }
+            else if (System.nanoTime() - at > (if (n == 1) 1_500_000_000L else 2_600_000_000L)) { at = System.nanoTime(); if (n % 2 == 1) { shot("citta-${p.n}-$tag" + if (film > 0) "-%02d".format(n / 2) else ""); if (n == 1) Log.i(TAG, "TOP citta ${p.n} $tag: ${townSeen()}") } else townNow += 0.2; n++ }; n > 2 * max(1, film) }  }
+        look(V, "giorno", 12.2f, 1, 12); look(E, "mercato", 10f, 1, 12); look(R, "giorno", 13f, 1, 0); look(M, "giorno", 15f, 1, 8); look(S, "giorno", 12f, 2, 0); look(Z, "giorno", 9f, 1, 0); look(V, "sera", 19f, 1, 6); look(S, "sera", 18.5f, 1, 0); look(E, "notte", 23.6f, 1, 0); look(V, "pioggia", 15f, 3, 8); look(R, "pioggia", 16.5f, 3, 0); look(M, "alba", 5.6f, 1, 0); look(V, "nebbia", 9f, 5, 0)
+        l += Step("citta-fine", 10f, { townNow = Double.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
+    @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
         fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
@@ -542,6 +553,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "vita") return lifecycle()
+        if (only == "citta" || only == "cittar") return town(only == "citta")
         if (only == "pagine") return lifecycle(true)
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()

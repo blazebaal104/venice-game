@@ -1,5 +1,5 @@
 """Where the shops, the tables, the stalls and the small things of the quays go, on the ground tools/town/ground.c found, and what they are made of.
-Usage: python3 place.py DIR ASSETS -> ASSETS/town/things.bin (the meshes, in squares of 64 m), DIR/places.txt (for plan.cpp: what stands in the way, seats, doors, sellers, buyers) """
+Usage: python3 place.py DIR ASSETS -> ASSETS/town/things.bin (the meshes, in squares of 64 m, each deflated: its large things first, then what is only drawn close by), DIR/places.txt (for plan.cpp: what stands in the way, seats, doors, sellers, buyers) """
 import sys, os, struct, math, zlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import art
 D, ASSETS = sys.argv[-2:]; NX, NY = 8560, 6400; X0, Y0 = -1500.0, -520.0
@@ -21,14 +21,14 @@ def take(x, y, c, s, hl, hw):
 out = []
 PLAIN, PICTURE, ROOM, LIGHT, CLOTH = range(5); ALWAYS, DRY, OPEN, WET = range(4); SHOP, CAFE, MARKET, NONE = range(4)
 class Pen:
-    def __init__(s): s.v = {}; s.show = ALWAYS; s.cat = NONE; s.f = np.eye(3); s.o = np.zeros(3)
+    def __init__(s): s.v = {}; s.show = ALWAYS; s.cat = NONE; s.fine = False; s.f = np.eye(3); s.o = np.zeros(3)
     def at(s, x, y, zz, c=1.0, n=0.0): s.f = np.array([[c, n, 0], [-n, c, 0], [0, 0, 1.0]]); s.o = np.array([x, y, zz]); return s
     def poly(s, P, col, kind=PLAIN, uv=None, par=0):
         W = np.asarray(P, float) @ s.f + s.o; n = np.cross(W[1] - W[0], W[2] - W[0]); l = np.linalg.norm(n); 
         if l < 1e-9: return
-        n /= l; k = (int(math.floor(s.o[0] / 64)), int(math.floor(s.o[1] / 64))); L = s.v.setdefault(k, ([], [])); b = len(L[0]); uv = uv or [(0, 0)] * len(P)
+        n /= l; k = (int(math.floor(s.o[0] / 64)), int(math.floor(s.o[1] / 64))); L = s.v.setdefault(k, ([], [], [])); b = len(L[0]); uv = uv or [(0, 0)] * len(P)
         for p, q in zip(W, uv): L[0].append((p, n, q, tuple(np.clip(np.asarray(col, float), 0, 1)), kind | s.show << 3 | s.cat << 5, par))
-        for i in range(1, len(P) - 1): L[1].extend((b, b + i, b + i + 1))
+        for i in range(1, len(P) - 1): L[2 if s.fine else 1].extend((b, b + i, b + i + 1))
     def box(s, x0, y0, z0, x1, y1, z1, col, kind=PLAIN, skip=''):
         x0, x1 = min(x0, x1), max(x0, x1); y0, y1 = min(y0, y1), max(y0, y1); A = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
         for n, f in (('f', (0, 1, 5, 4)), ('r', (1, 2, 6, 5)), ('b', (2, 3, 7, 6)), ('l', (3, 0, 4, 7)), ('t', (4, 5, 6, 7)), ('d', (3, 2, 1, 0))):
@@ -43,6 +43,7 @@ IRON = (.10, .11, .12); WOOD = (.36, .24, .15); DARK = (.16, .11, .08); STONE = 
 CLOTHS = [(.62, .14, .12), (.14, .30, .20), (.80, .76, .66), (.16, .22, .38), (.70, .50, .20)]
 # ---- the front of a shop: a frame before the wall with rooms behind its panes. x along the wall, -y out to the street
 def front(x, y, c, s, zz, w, kind, sign, col, cat, awn, awn2, door=1):
+    P.fine = False
     P.at(x, y, zz, c, s); P.cat = cat; P.show = ALWAYS; h = w / 2; d = 0.24; f = 0.09
     P.box(-h, -d, 0, h, 0, 0.42, np.array(col) * .8, skip='bd'); P.box(-h, -d, 2.42, h, 0, 3.06, col, skip='bd'); P.box(-h - .06, -d - .10, 3.02, h + .06, 0, 3.14, np.array(col) * 1.15, skip='bd')
     cuts = [-h] + ([-h + (w - 1.0) / 2, -h + (w - 1.0) / 2 + 1.0] if w > 3.2 else [h - 1.0]) + [h]; dr = 1 if len(cuts) > 3 else len(cuts) - 2
@@ -62,36 +63,45 @@ def front(x, y, c, s, zz, w, kind, sign, col, cat, awn, awn2, door=1):
         for e in (-h, h): P.poly([(e, -t, 2.42), (e, -d, 2.98), (e, -d, 2.42)], awn)
     P.cat = NONE; out.append('door %.2f %.2f %.4f %.4f %d %s' % (x + (cuts[dr] + cuts[dr + 1]) / 2 * c, y + (cuts[dr] + cuts[dr + 1]) / 2 * s, s, -c, cat, art.SIGNS[sign][0].split()[0]))
 def chair(x, y, a, col):
+    P.fine = True
     c, s = math.cos(a), math.sin(a); O, F = P.o.copy(), P.f.copy(); P.o = O + np.array([x, y, 0]) @ F; P.f = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]]) @ F      # it faces +x
     P.box(-.21, -.21, .42, .21, .21, .46, col); P.box(-.23, -.20, .46, -.19, .20, .88, col)
     for a1 in (-.18, .18):
         for b1 in (-.18, .18): P.box(a1 - .015, b1 - .015, 0, a1 + .015, b1 + .015, .42, IRON, skip='td')
     P.o, P.f = O, F
 def table(x, y, zz, c, s, seats, cloth, chairs, cat, tid, eat):
+    P.fine = True
     P.at(x, y, zz, c, s); P.cat = cat; P.show = ALWAYS; P.tube(0, 0, 0, .70, .035, .035, IRON, 6, False); P.tube(0, 0, 0, .03, .24, .22, IRON, 8); P.tube(0, 0, .70, .735, .34, .34, cloth, 12)
     for i in range(seats): a = math.pi * 2 * i / seats + (math.pi / 2 if seats == 2 else .5); q = SEAT; chair(math.cos(a) * q, math.sin(a) * q, a + math.pi, chairs); lx, ly = math.cos(a) * q, math.sin(a) * q; w = math.atan2(s, c) + a + math.pi; out.append('seat %.2f %.2f %.2f %.3f %d %d %d' % (x + lx * c - ly * s, y + lx * s + ly * c, zz, w, cat, tid, eat))
     P.show = DRY
     for i in range(seats): a = math.pi * 2 * i / seats + (math.pi / 2 if seats == 2 else .5); q = .20; P.tube(math.cos(a) * q, math.sin(a) * q, .735, .80, .03, .04, (.93, .92, .88), 6); eat and P.tube(math.cos(a + .6) * q, math.sin(a + .6) * q, .735, .75, .09, .10, (.95, .94, .90), 8)
     P.tube(0, 0, .735, .82, .025, .025, (.75, .25, .12), 5); P.show = ALWAYS; P.cat = NONE
 def parasol(x, y, zz, c, s, r, col, cat):
+    P.fine = False
     P.at(x, y, zz, c, s); P.tube(0, 0, 0, 2.55, .03, .03, WOOD, 6, False); P.tube(0, 0, 0, .09, .27, .25, (.3, .3, .3), 8); q = [(-r, -r), (r, -r), (r, r), (-r, r)]
     for i in range(4): a, b = q[i], q[(i + 1) % 4]; P.poly([(a[0], a[1], 2.15), (b[0], b[1], 2.15), (0, 0, 2.62)], np.array(col) * (.94 if i % 2 else 1), CLOTH); P.poly([(b[0], b[1], 2.15), (a[0], a[1], 2.15), (0, 0, 2.62)], np.array(col) * .55, CLOTH); P.poly([(a[0], a[1], 1.97), (b[0], b[1], 1.97), (b[0], b[1], 2.15), (a[0], a[1], 2.15)], col, CLOTH, par=70)
 def planter(x, y, zz, c, s, l=.5, which=None):
+    P.fine = True
     P.at(x, y, zz, c, s); P.box(-l, -.17, 0, l, .17, .42, (.52, .30, .20), skip='d'); k = art.TILES.index(which or ('gerani' if R.random() < .4 else 'ciclamini'))
     for (a, b, e) in ((-l, l, .17),): P.pic([(a, -e - .04, .40), (b, -e - .04, .40), (b * .9, 0, .78), (a * .9, 0, .78)], 'tile', k); P.pic([(b, e + .04, .40), (a, e + .04, .40), (a * .9, 0, .78), (b * .9, 0, .78)], 'tile', k)
 def lamp_heat(x, y, zz):
+    P.fine = False
     P.at(x, y, zz); P.cat = CAFE; P.tube(0, 0, 0, .6, .2, .16, (.55, .56, .58), 8); P.tube(0, 0, .6, 1.95, .03, .03, (.6, .6, .62), 6, False); P.tube(0, 0, 1.95, 2.12, .10, .10, (1., .42, .12), 8, kind=LIGHT); P.tube(0, 0, 2.12, 2.22, .42, .05, (.66, .67, .69), 10); P.cat = NONE
 def board(x, y, zz, c, s):
+    P.fine = True
     P.at(x, y, zz, c, s); P.cat = CAFE; P.show = OPEN; k = art.TILES.index('menu'); P.pic([(-.3, -.22, 0.05), (.3, -.22, 0.05), (.3, 0, .95), (-.3, 0, .95)], 'tile', k); P.pic([(.3, .22, 0.05), (-.3, .22, 0.05), (-.3, 0, .95), (.3, 0, .95)], 'tile', k); P.show = ALWAYS; P.cat = NONE
 def bench(x, y, zz, c, s):
+    P.fine = True
     P.at(x, y, zz, c, s); [P.box(-.85, -.22 + .15 * i, .42, .85, -.11 + .15 * i, .46, WOOD) for i in range(3)]; [P.box(-.85, .21, .56 + .14 * i, .85, .25, .66 + .14 * i, WOOD) for i in range(2)]; [P.box(e - .03, -.2, 0, e + .03, .24, .42 if k == 0 else .84, IRON) for e in (-.7, .7) for k in (0,)]; [P.box(e - .03, .2, .4, e + .03, .24, .84, IRON) for e in (-.7, .7)]
     for e in (-.45, .45): a = math.atan2(s, c) - math.pi / 2; out.append('seat %.2f %.2f %.2f %.3f %d %d %d' % (x + e * c, y + e * s, zz, a, 3, 9000 + len(out), 2))
-def bin_(x, y, zz): P.at(x, y, zz); P.tube(0, 0, .08, .80, .19, .23, (.16, .22, .18), 8); P.tube(0, 0, .80, .84, .25, .25, (.12, .16, .13), 8)
+def bin_(x, y, zz): P.fine = True; P.at(x, y, zz); P.tube(0, 0, .08, .80, .19, .23, (.16, .22, .18), 8); P.tube(0, 0, .80, .84, .25, .25, (.12, .16, .13), 8)
 def crates(x, y, zz, c, s, n=5):
+    P.fine = True
     P.at(x, y, zz, c, s); hh = [0, 0]
     for i in range(n): k = i % 2; q = R.normal(0, .03); P.box(-.62 + k * .64 + q, -.2 + q, hh[k], -.04 + k * .64 + q, .2 + q, hh[k] + .27, [(.62, .48, .30), (.30, .42, .50), (.72, .70, .64)][(i // 2) % 3], skip='d'); hh[k] += .28
 def stall(x, y, zz, c, s, k, w=2.8):
     """customers on the -y side"""
+    P.fine = False
     P.at(x, y, zz, c, s); P.cat = MARKET; h = w / 2; P.box(-h, -.55, .62, h, .55, .72, WOOD, skip='d'); [P.box(a - .03, b - .03, 0, a + .03, b + .03, 2.35 if b > 0 else 2.15, IRON, skip='td') for a in (-h + .05, h - .05) for b in (-.55, .55)]; P.poly([(-h, -.56, .1), (h, -.56, .1), (h, -.56, .70), (-h, -.56, .70)], CLOTHS[k % 5], CLOTH, par=20)
     P.show = OPEN; n = 5; goods = [('arance', 'mele', 'insalata', 'radicchio', 'pomodori'), ('insalata', 'pomodori', 'radicchio', 'arance', 'mele'), ('pesce',) * 5, ('gerani', 'ciclamini', 'gerani', 'ciclamini', 'gerani')][k % 4]
     for i in range(n):
@@ -102,11 +112,13 @@ def stall(x, y, zz, c, s, k, w=2.8):
     P.cat = NONE; g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c); yaw = math.atan2(s, c)
     out.append('seller %.2f %.2f %.2f %.3f %d' % (*g(R.uniform(-.6, .6), 1.0), zz, yaw - math.pi / 2, k % 4))
     for e in (-.85, .05, .9): out.append('buyer %.2f %.2f %.2f %.3f' % (*g(e, -1.05), zz, yaw + math.pi / 2))
-def poster(x, y, zz, c, s): P.at(x, y, zz, c, s); P.box(-.40, -.05, 1.15, .40, 0, 2.15, (.30, .30, .30), skip='b'); P.pic([(-.36, -.055, 1.19), (.36, -.055, 1.19), (.36, -.055, 2.11), (-.36, -.055, 2.11)], 'tile', 1 + R.integers(0, 3))
+def poster(x, y, zz, c, s): P.fine = False; P.at(x, y, zz, c, s); P.box(-.40, -.05, 1.15, .40, 0, 2.15, (.30, .30, .30), skip='b'); P.pic([(-.36, -.055, 1.19), (.36, -.055, 1.19), (.36, -.055, 2.11), (-.36, -.055, 2.11)], 'tile', 1 + R.integers(0, 3))
 def edicola(x, y, zz, c, s):
+    P.fine = False
     P.at(x, y, zz, c, s); P.cat = SHOP; g = (.12, .26, .22); P.box(-1.5, -.9, 0, 1.5, .9, .75, g, skip='d'); P.box(-1.5, -.86, .75, 1.5, .9, 2.35, np.array(g) * .8, skip='d'); P.box(-1.75, -1.35, 2.35, 1.75, 1.1, 2.50, g); k = art.TILES.index('giornali'); [P.pic([(-1.45 + 1.0 * i, -.92, .80), (-.52 + 1.0 * i, -.92, .80), (-.52 + 1.0 * i, -.88, 2.2), (-1.45 + 1.0 * i, -.88, 2.2)], 'tile', k) for i in (0, 2)]
     P.poly([(-.5, -.88, .95), (.5, -.88, .95), (.5, -.88, 2.2), (-.5, -.88, 2.2)], (1 / 255., 1 / 8., 1.25 / 4), ROOM, [(0, 0), (1, 0), (1, 1), (0, 1)]); P.box(-.6, -1.2, 2.28, .6, -1.1, 2.34, (1., .85, .6), LIGHT); P.cat = NONE; yaw = math.atan2(s, c); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.55 * s, y + e * s - 1.55 * c, zz, yaw + math.pi / 2)) for e in (-.6, .5)]
 def washing(a, b, za, zb):
+    P.fine = False
     L = math.hypot(b[0] - a[0], b[1] - a[1]); c, s = (b[0] - a[0]) / L, (b[1] - a[1]) / L; P.at(a[0], a[1], 0, c, s); sag = lambda t: za + (zb - za) * t - .28 * 4 * t * (1 - t); n = 8
     for i in range(n): t0, t1 = i / n, (i + 1) / n; P.box(t0 * L, -.008, min(sag(t0), sag(t1)) - .008, t1 * L, .008, max(sag(t0), sag(t1)) + .008, (.8, .8, .78), skip='lrd')
     x = .5; P.show = DRY
@@ -222,8 +234,8 @@ for a, b, L in edges:
         while d < 9 and not house[ij(x + nx * d, y + ny * d)]: d += .25
         if 2.4 < d < 8.2 and all(math.hypot(x - p, y - q) > 7 for p, q in lines): h = 5.6 + R.random() * 3; washing((x + nx * .1, y + ny * .1), (x + nx * (d - .15), y + ny * (d - .15)), h, h + R.normal(0, .2)); lines.append((x, y)); nw += 1
 print(f'{fronts} fronts, {tables} tables, {ns} stalls, {np_} posters, {nb} benches, {nc} crates, {ne} news-stands, {nw} washing lines')
-B = b''; tv = ti = 0
-for (cx, cy), (V, I) in sorted(P.v.items()):
+B = b''; H = b''; tv = ti = tb = 0
+for (cx, cy), (V, I, J) in sorted(P.v.items()):
     q = np.zeros(len(V), np.dtype([('p', '<i2', 3), ('par', 'u1'), ('k', 'u1'), ('n', 'i1', 3), ('x', 'u1'), ('uv', '<u2', 2), ('c', 'u1', 4)])); q['p'] = np.round((np.array([v[0] for v in V]) - [cx * 64, cy * 64, 0]) * 256); q['n'] = np.round(np.array([v[1] for v in V]) * 127); q['uv'] = np.round(np.array([v[2] for v in V]) * 65535); q['c'][:, :3] = np.round(np.array([v[3] for v in V]) * 255); q['k'] = [v[4] for v in V]; q['par'] = [v[5] for v in V]
-    u, inv = np.unique(q, return_inverse=True); I = inv.ravel()[np.array(I)]; assert len(u) < 65536; B += struct.pack('<4i', cx, cy, len(u), len(I)) + u.tobytes() + I.astype('<u2').tobytes() + (b'\0\0' if len(I) % 2 else b''); tv += len(u); ti += len(I)
-open(ASSETS + '/town/things.bin', 'wb').write(zlib.compress(b'TTH1' + struct.pack('<i', len(P.v)) + B, 9)); open(D + '/places.txt', 'w').write('\n'.join(out)); print(len(P.v), 'squares', tv, 'vertices', ti // 3, 'triangles', os.path.getsize(ASSETS + '/town/things.bin'), 'bytes')
+    u, inv = np.unique(q, return_inverse=True); K = inv.ravel()[np.array(I + J, int)]; assert len(u) < 65536; z1 = max(v[0][2] for v in V); b = zlib.compress(u.tobytes() + K.astype('<u2').tobytes(), 9); H += struct.pack('<6if', cx, cy, len(u), len(I), len(K), len(b), z1); B += b; tv += len(u); ti += len(K); tb += len(I)
+open(ASSETS + '/town/things.bin', 'wb').write(b'TTH2' + struct.pack('<i', len(P.v)) + H + B); open(D + '/places.txt', 'w').write('\n'.join(out)); print(len(P.v), 'squares', tv, 'vertices', ti // 3, 'triangles', tb // 3, 'of them large', os.path.getsize(ASSETS + '/town/things.bin'), 'bytes')

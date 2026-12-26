@@ -118,4 +118,34 @@ void main() {
     fun thingFs(low: Boolean) = "#version 300 es\nprecision ${if (low) "mediump" else "highp"} float;\n" + (if (low) Shaders.COMMON_LOW else Shaders.COMMON) + THING_FS.replace("LAMPK", if (low) "uEmisK" else "1.0").replace("LIT", if (low)
         "o = vec4(fogLow(lightLow(alb, n, 0.9) + own + lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) * uEmisK, vW), 1.0);" else
         "o = vec4(fog(light(alb, n, vW, 0.8, 0.9, 0.03) + own + lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n), vW), 1.0);")
+
+    /** a pigeon: walking with its head going, pecking, or in the air */
+    const val BIRD_VS = """#version 300 es
+precision highp float;
+layout(location=0) in vec4 aPos; layout(location=1) in vec4 iAt; layout(location=2) in vec4 iHow;
+uniform mat4 uVP; uniform float uClock; out highp vec3 vW; out float vPart; out float vSpan;
+void main() {
+    vec3 p = aPos.xyz; float part = aPos.w; float span = abs(p.y); float sg = p.y < 0.0 ? -1.0 : 1.0; float open = iHow.y;
+    if (part > 0.5 && part < 1.5) { float a = sin(iHow.x) * 0.95 * open; vec3 w = vec3(p.x, sg * (0.03 + (span - 0.03) * cos(a)), p.z + (span - 0.03) * sin(a)); vec3 f = vec3(p.x - (span - 0.03) * 0.55 + 0.01, sg * (0.045 + (span - 0.03) * 0.03), p.z - 0.012); p = mix(f, w, open); }
+    if (part > 1.5 && part < 3.5) { float bob = open < 0.5 ? 0.018 * sin(uClock * 15.0 + iHow.x * 3.0) * (1.0 - iHow.w) : 0.0; p.x += bob; float a = iHow.w * 1.25; vec2 q = p.xz - vec2(0.06, 0.03); p.xz = vec2(0.06, 0.03) + vec2(q.x * cos(a) + q.y * sin(a), -q.x * sin(a) + q.y * cos(a)); }
+    float cb = cos(iHow.z), sb = sin(iHow.z); p = vec3(p.x, p.y * cb - p.z * sb, p.y * sb + p.z * cb); if (part > 3.5 && open > 0.5) p.z = 0.0; p.z += 0.115;
+    float c = cos(iAt.w), s = sin(iAt.w); vW = iAt.xyz + vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); vPart = part; vSpan = span; gl_Position = uVP * vec4(vW, 1.0);
+}
+"""
+    private const val BIRD_FS = """
+in highp vec3 vW; in float vPart; in float vSpan; out vec4 o;
+void main() {
+    vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uCam - vW) < 0.0) n = -n;
+    vec3 alb = vPart < 0.5 ? vec3(0.17, 0.19, 0.22) : vPart < 1.5 ? (vSpan > 0.22 ? vec3(0.05, 0.05, 0.06) : vec3(0.27, 0.29, 0.32)) : vPart < 2.5 ? vec3(0.07, 0.10, 0.10) : vPart < 3.5 ? vec3(0.25, 0.22, 0.20) : vec3(0.36, 0.10, 0.08);
+    LIT
+}
+"""
+    fun birdFs(low: Boolean) = "#version 300 es\nprecision highp float;\n" + (if (low) Shaders.COMMON_LOW else Shaders.COMMON) + BIRD_FS.replace("LIT", if (low) "o = vec4(fogLow(lightLow(alb, n, 1.0), vW), 1.0);" else "o = vec4(fog(alb * (uSkyAmb * 1.1 + uSunCol * max(dot(n, uSunDir), 0.0)), vW), 1.0);")
+    /** its triangles: x forward, z up; the fourth number: 0 body and tail, 1 wings, 2 head and neck, 3 bill, 4 legs */
+    fun pigeon(): FloatArray { val v = ArrayList<Float>(); fun t(a: FloatArray, b: FloatArray, c: FloatArray, k: Float) { for (p in arrayOf(a, b, c)) { v.add(p[0]); v.add(p[1]); v.add(p[2]); v.add(k) } }; fun p(x: Float, y: Float, z: Float) = floatArrayOf(x, y, z)
+        fun spindle(x0: Float, z0: Float, x1: Float, z1: Float, xm: Float, zm: Float, r: Float, k: Float, h: Float = 1f) { val n = 6; val a = p(x0, 0f, z0); val b = p(x1, 0f, z1); val g = Array(n) { val q = it * 6.2832f / n; p(xm, r * kotlin.math.cos(q), zm + r * h * kotlin.math.sin(q)) }; for (i in 0 until n) { t(a, g[(i + 1) % n], g[i], k); t(b, g[i], g[(i + 1) % n], k) } }
+        spindle(0.10f, 0.02f, -0.13f, 0.005f, 0.0f, 0.0f, 0.052f, 0f); t(p(-0.10f, 0.02f, 0.01f), p(-0.205f, 0.032f, -0.005f), p(-0.205f, -0.032f, -0.005f), 0f); t(p(-0.10f, 0.02f, 0.01f), p(-0.205f, -0.032f, -0.005f), p(-0.10f, -0.02f, 0.01f), 0f)
+        spindle(0.055f, 0.0f, 0.105f, 0.10f, 0.082f, 0.05f, 0.024f, 2f); spindle(0.085f, 0.09f, 0.135f, 0.092f, 0.108f, 0.095f, 0.020f, 2f); t(p(0.128f, 0.007f, 0.094f), p(0.158f, 0f, 0.086f), p(0.128f, -0.007f, 0.090f), 3f)
+        for (s in floatArrayOf(1f, -1f)) { t(p(0.05f, 0.03f * s, 0.03f), p(0.055f, 0.17f * s, 0.03f), p(-0.055f, 0.03f * s, 0.025f), 1f); t(p(-0.055f, 0.03f * s, 0.025f), p(0.055f, 0.17f * s, 0.03f), p(-0.045f, 0.18f * s, 0.025f), 1f); t(p(0.055f, 0.17f * s, 0.03f), p(-0.03f, 0.31f * s, 0.025f), p(-0.045f, 0.18f * s, 0.025f), 1f); t(p(0.0f, 0.018f * s, -0.045f), p(0.006f, 0.022f * s, -0.045f), p(0.006f, 0.022f * s, -0.115f), 4f); t(p(0.006f, 0.022f * s, -0.113f), p(0.034f, 0.010f * s, -0.114f), p(0.034f, 0.034f * s, -0.114f), 4f) }
+        return v.toFloatArray() }
 }
