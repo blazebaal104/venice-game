@@ -88,9 +88,10 @@ object SceneRun {
     /** once a frame, on the water and in a station. [free]: no chase, no stop, no big call; [afloat]: you are in your boat */
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context, afloat: Boolean, free: Boolean) {
         val on = PoliceRun.on || Duty.on; if (director == null && (on || Others.all("evs").isNotEmpty())) setup(w, c); val rd = Duty.air()
-        if (!PoliceRun.on && mine != null) leave(mine!!); if (book.isEmpty()) { calls.clear(); if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; ashore(dt, boat, w); share(dt); return }
+        if (!PoliceRun.on && mine != null) leave(mine!!); calls(dt, boat, w) /* also when the event is closed and forgotten: whoever waits in handcuffs is still fetched */
+        if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; ashore(dt, boat, w); share(dt); return }
         rd?.pace = 1f + 0.55f * (officers() - 1)
-        calls(dt, boat, w); val dead = ArrayList<String>()
+        val dead = ArrayList<String>()
         for (q in book.values) { val e = q.e; val i = q.incident; val d = hypot(e.at.cx - boat.x, e.at.cy - boat.y); q.near = d < SceneEvent.FAR
             // it stands on your radio's list, wherever it was made
             if (rd != null && !e.ended) { if (i == null || i !in rd.incidents) q.incident = rd.incidents.firstOrNull { it.scene === e } ?: rd.join(e) }
