@@ -165,10 +165,17 @@ export class RaceRoom {
       if (g && Math.hypot(x - g[0], y - g[1]) < 6) e.onGrid = true; e.last = q; return;
     }
     if (!p && e.away && st - e.away.t < GONE_MS + 5000) { const a = e.away; e.away = null; e.last = q; if (a.t < r.startAt) a.t = r.startAt; if (this.bridge(r, e, a, x, y, st, Math.min(75, e.top / 3.6 * 1.25 + 5))) return; if (!e.last) return; const g = r.c.gates[(e.k + 1) % r.c.gates.length]; e.left = Math.hypot(g[0] - x, g[1] - y); return; }
-    if (!p) { e.last = q; return; }
+    if (!p) { e.last = q; e.raw = q; return; }
     const dt = (st - p.t) / 1000, d = Math.hypot(x - p.x, y - p.y), most = Math.min(75, e.top / 3.6 * 1.25 + 5);
     // faster than the boat can: that way counts for nothing, and done again and again it is a cheat's
-    if (d > most * dt + 9) { e.last = q; if (t > (e.placedAt || 0) + 3000) { e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); } return; }
+    // (a jump no stutter explains is one at once)
+    const w = e.raw || p, leap = Math.hypot(x - w.x, y - w.y) > most * (st - w.t) / 1000 + 120 && st - w.t < 5000; e.raw = q; if (leap && t > (e.placedAt || 0) + 3000) { e.strikes++; if (e.strikes >= 6) { this.off(r, e, "squalificato"); return; } }
+    // (measured from the last place that was believed: a phone that stuttered is believed again a moment later, and no gate is lost; a cheat never is)
+    if (d > most * dt + 9) {
+      if (!e.fastAt) e.fastAt = st; if (st - e.fastAt > 900 && t > (e.placedAt || 0) + 3000) { e.fastAt = st; e.strikes++; if (e.strikes >= 6) { this.off(r, e, "squalificato"); return; } }
+      if (dt > 8) { e.last = q; e.fastAt = 0; } return;
+    }
+    e.fastAt = 0;
     if (dt > 1.2) { e.last = q; if (this.bridge(r, e, p, x, y, st, most)) return; }
     // (small steps too: the way made in the last seconds, all together)
     e.way = (e.way || 0) + d; if (!e.wayAt) e.wayAt = p.t; if (st - e.wayAt > 4000) { if (e.way > most * (st - e.wayAt) / 1000 + 14) { e.strikes++; if (e.strikes >= 6) { this.off(r, e, "squalificato"); return; } } else if (e.strikes > 0 && Math.random() < 0.5) e.strikes--; e.way = 0; e.wayAt = st; }
@@ -178,7 +185,7 @@ export class RaceRoom {
     for (let turn = 0; turn < 3; turn++) {
       const g = c.gates[(e.k + 1) % G], f = through(g, p.x, p.y, x, y, 2.5); if (f < 0) break; const ms = Math.max(0, p.t + (st - p.t) * f - r.startAt), was = c.gates[e.k % G];
       // sooner than his boat can have come from the last one: he didn't sail it
-      if (ms - e.ms < Math.hypot(g[0] - was[0], g[1] - was[1]) / most * 850) { e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); return; }
+      if (ms - e.ms < Math.hypot(g[0] - was[0], g[1] - was[1]) / most * 850) { e.last = p; if (!e.soonAt || st - e.soonAt > 900) { e.soonAt = st; e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); } return; }
       e.k++; e.ms = ms; this.all("pass\t" + r.id + "\t" + e.slot + "\t" + e.k + "\t" + Math.round(e.ms));
       if (e.k >= total) { this.finish(r, e); return; }
     }
@@ -204,7 +211,7 @@ export class RaceRoom {
     const r = this.raceOf(m), e = this.entry(m), t = this.now(); if (!r || !e || e.end || e.out) return;
     if (r.state === COUNT || t < r.startAt) { const g = r.c.grid[e.slot]; if (g) { e.last = null; this.send(m.id, ["place", g[0], g[1], g[2], e.pen].join("\t")); } return; }
     if (r.state !== RACE || t < (e.placedAt || 0) + 2500) return;
-    e.pen += BACK_MS; e.placedAt = t; e.last = null; e.way = 0; e.wayAt = 0; const G = r.c.gates.length, g = e.k === 0 ? r.c.grid[e.slot] : r.c.gates[e.k % G];
+    e.pen += BACK_MS; e.placedAt = t; e.last = null; e.raw = null; e.way = 0; e.wayAt = 0; const G = r.c.gates.length, g = e.k === 0 ? r.c.grid[e.slot] : r.c.gates[e.k % G];
     // (a little past the gate, so that it isn't passed again; two who come back together stand side by side)
     let side = 0; if (e.k > 0 && g[3] > 4.5) side = (e.slot % 3 - 1) * Math.min(5, g[3] - 2.5); const c = Math.cos(g[2]), s = Math.sin(g[2]), on = e.k > 0 ? 3 : 0;
     this.send(m.id, ["place", (g[0] + c * on - s * side).toFixed(2), (g[1] + s * on + c * side).toFixed(2), g[2], e.pen].join("\t")); this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tripresa dalla porta");
