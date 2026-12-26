@@ -146,6 +146,8 @@ class DealerScene(private val ctx: Context) {
         interior = null; glassM = null; turntable = null; shafts = null; outboard = null; starter = null; outside = null; npc = null
         for (h in hulls.values) h.release(); hulls = emptyMap()
     }
+    /** something of it is in memory, on the GPU or read and waiting (passing by the gate read 60 MB that nobody ever freed) */
+    val held get() = tier >= 0 || loaded != null
     /** frees everything (GL thread): far from Sant'Elena, or the GL context going */
     fun release() {
         releaseMeshes(); loaded?.feed?.drop(); loaded = null; tier = -1

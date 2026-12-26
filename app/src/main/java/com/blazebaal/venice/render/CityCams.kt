@@ -126,7 +126,7 @@ void main() {
     private val tags = HashMap<String, FloatArray>()
     /** a name in green, drawn once: texture, width, height */
     private fun tag(n: String): FloatArray = tags.getOrPut(n) { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); textSize = 30f; color = android.graphics.Color.rgb(40, 255, 90) }; val s = n.take(18); val w = p.measureText(s).toInt() + 14; val b = Bitmap.createBitmap(w, 38, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(android.graphics.Color.argb(150, 0, 14, 4)); c.drawText(s, 7f, 29f, p)
-        val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); for (q in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) glTexParameteri(GL_TEXTURE_2D, q, GL_LINEAR); for (q in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, q, GL_CLAMP_TO_EDGE); b.recycle(); floatArrayOf(t[0].toFloat(), w.toFloat(), 38f) }
+        val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); bitmapTex(GL_TEXTURE_2D, 0, b, 0); for (q in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) glTexParameteri(GL_TEXTURE_2D, q, GL_LINEAR); for (q in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, q, GL_CLAMP_TO_EDGE); b.recycle(); floatArrayOf(t[0].toFloat(), w.toFloat(), 38f) }
     private val boxes = FloatArray(32); private val heat = FloatArray(16); private val HOT = 2000000
     /** camera [i] through its monitor into x0 y0 x1 y1 (0..1, from the lower left) of the bound target, which is [tw] x [th] */
     private fun monitor(i: Int, x0: Float, y0: Float, x1: Float, y1: Float, tw: Float, th: Float, night: Float) {
@@ -138,7 +138,7 @@ void main() {
     }
     private var ink = 0; private var inkW = 0
     /** the writing of the wall, from its painter */
-    fun writing(b: Bitmap) { if (ink != 0 && inkW == b.width) { glBindTexture(GL_TEXTURE_2D, ink); android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); return }; val t = IntArray(1); glGenTextures(1, t, 0); ink = t[0]; inkW = b.width; glBindTexture(GL_TEXTURE_2D, ink); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); for (q in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) glTexParameteri(GL_TEXTURE_2D, q, GL_LINEAR); for (q in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, q, GL_CLAMP_TO_EDGE) }
+    fun writing(b: Bitmap) { if (ink != 0 && inkW == b.width) { glBindTexture(GL_TEXTURE_2D, ink); android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); return }; val t = IntArray(1); glGenTextures(1, t, 0); ink = t[0]; inkW = b.width; glBindTexture(GL_TEXTURE_2D, ink); bitmapTex(GL_TEXTURE_2D, 0, b, 0); for (q in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) glTexParameteri(GL_TEXTURE_2D, q, GL_LINEAR); for (q in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, q, GL_CLAMP_TO_EDGE) }
     /** the large one in the writing that is up now: the pictures lie as that says */ var laid = 0; private var drawn = -1
     /** the wall as a picture for the room's screens: painted again only when one of the six has changed. Its texture */
     fun wallTex(night: Float): Int {

@@ -33,7 +33,7 @@ class MainActivity : Activity(), GameActions {
     private lateinit var screens: ScreenView
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); SelfTest.wipe = false
         Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
         MemTrack.start(this)           // what is using memory, every 15 s (for an out-of-memory report)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -78,7 +78,7 @@ class MainActivity : Activity(), GameActions {
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
         // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
         if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        Controls.screen = Screen.MENU
+        Controls.screen = if (GameRenderer.back != null) Screen.PAUSE else Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
         // The renderer may auto-tune after this activity is created.
@@ -117,6 +117,7 @@ class MainActivity : Activity(), GameActions {
         var benchBootT = 0L; var benchApplied = false
         h.post(object : Runnable {
             override fun run() {
+                if (isDestroyed) return           // (it went on for ever behind the next page, and kept this one with its whole city)
                 // the game's own window surface at a capped resolution ("Semplice": 720 lines): the final full-screen
                 // pass then touches a third of the pixels, and the display hardware scales it up for free (the HUD
                 // and menus are separate views and stay sharp)
@@ -369,11 +370,16 @@ class MainActivity : Activity(), GameActions {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
     override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
-        super.onPause(); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
+        super.onPause(); GameRenderer.fastTrusted(this); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; if (SelfTest.on) { glView.preserveEGLContextOnPause = !SelfTest.dropGl; if (SelfTest.wipe) glView.queueEvent { val n = IntArray(60000) { it + 1 }; android.opengl.GLES30.glDeleteBuffers(n.size, n, 0); android.opengl.GLES30.glDeleteTextures(n.size, n, 0); android.opengl.GLES30.glFinish() } }; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }
-    override fun onDestroy() { renderer.shutdown(); super.onDestroy() }
+    override fun onStop() { super.onStop(); if (SelfTest.on && SelfTest.renew) { SelfTest.renew = false; finish() } }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        MemTrack.warn(if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) 1 else 2) }
+    override fun onLowMemory() { super.onLowMemory(); MemTrack.warn(2) }
+    override fun onDestroy() { com.blazebaal.venice.ui.MapLayer.forget(); renderer.shutdown(); super.onDestroy() }
 
     // keyboard (W/A/S/D or arrows) for playing with a keyboard connected to the phone
     private fun key(code: Int, down: Boolean): Boolean {

@@ -59,7 +59,7 @@ class MenuScene(ctx: Context) {
                 val bmp = ctx.assets.open("menu/ground.jpg").use { android.graphics.BitmapFactory.decodeStream(it)!! }
                 val t = IntArray(1); glGenTextures(1, t, 0); groundTex = t[0]
                 glBindTexture(GL_TEXTURE_2D, groundTex)
-                android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+                bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
                 glGenerateMipmap(GL_TEXTURE_2D)
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)

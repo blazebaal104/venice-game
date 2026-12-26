@@ -160,3 +160,26 @@ each of these saves there.
 **If a driver refuses them** the old programs are used (`GameRenderer.fastPrograms`; also after two starts in a row that died within 200 frames; `fastPrograms` in the report).
 
 Memory: eleven model sheets are now ETC2 on the GPU (22 MB -> 2.8 MB each), and at low texture quality the big sheets start at their second level.
+
+## 26 Dec: memory on a small phone (emulator with 3.6 GB, "Semplice")
+
+Total memory (PSS, MB) at each stop of `[jobs:memoria]`, a 45 minute tour with both stations, the workshop, the dealer and six jobs. Graphics memory is NOT in these
+numbers (the emulator does not report it).
+
+| stop | build 667, before the boats (#176) | build 672, after them | now |
+|---|---|---|---|
+| start | 382 | 435 | 370 |
+| Rialto | 555 | 581 | 475 |
+| Burano | 414 | 403 | 249 |
+| control room, police HQ | 656 | 667 | 611 |
+| after the shops | 610 | 624 | 482 |
+| taxi | 595 | 643 | 459 |
+| fishing | 514 | 545 | 391 |
+| ferry | 654 | 686 | 529 |
+| police | 734 | 758 | 570 |
+| **peak** | **734** | **758** | **611** |
+
+Meshes on the GPU at their peak 239 / 248 / 274 MB; textures about 95 MB in the city, 160 - 205 MB in a station. The boats of #176 cost some 7 MB of meshes and 4.6 MB of APK.
+Frame time: no conclusion from an emulator (software GPU, a different machine each run); the game's own CPU work is under a fifth of the drawing thread's time.
+Real phones, all before the shader pass of 23 Dec: A15 build 585 in Realistica 10 fps (1% low 3.2, 940 MB of graphics); A16 build 581 in Semplice 25 fps (1% low 12 - 15, 787 MB of
+graphics, limited by the GPU). Nothing was measured on a phone since.

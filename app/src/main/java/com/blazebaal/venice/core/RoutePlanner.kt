@@ -135,18 +135,17 @@ class RoutePlanner(private val world: WorldMap) {
      *  (vaporetto pontoons, piers): the NPC boats plan round them */
     // the search's arrays, kept between plans: a sat-nav replanning every few seconds no longer churns tens of MB of
     // garbage through the heap while the city's tiles are being meshed (that was the OutOfMemoryError in the self-test)
-    private var cap = 0
-    private var bWater = BooleanArray(0); private var bClear = ShortArray(0); private var bQ = IntArray(0); private var bComp = ByteArray(0)
-    private var bG = FloatArray(0); private var bFrom = IntArray(0); private var bClosed = BooleanArray(0); private var bHk = IntArray(0); private var bHf = FloatArray(0)
-    private fun ensure(n: Int) {
-        if (n <= cap) return
-        cap = n
-        bWater = BooleanArray(n); bClear = ShortArray(n); bQ = IntArray(n); bComp = ByteArray(n)
-        bG = FloatArray(n); bFrom = IntArray(n); bClosed = BooleanArray(n); bHk = IntArray(n * 2); bHf = FloatArray(n * 2)
-    }
+    // One set for all the planners there are (the traffic's, the sat-nav's, the police's, the ambulance's...): each kept its own,
+    // 33 bytes a cell, up to 40 MB apiece on a phone that has 500 in all. Two at work at the same time: the second makes its own and lets it go
+    private var room: Room? = null
+    private val bWater get() = room!!.water; private val bClear get() = room!!.clear; private val bQ get() = room!!.q; private val bComp get() = room!!.comp
+    private val bG get() = room!!.g; private val bFrom get() = room!!.from; private val bClosed get() = room!!.closed; private val bHk get() = room!!.hk; private val bHf get() = room!!.hf
+    private fun ensure(n: Int) { val r = PlanRoom.take(); room = if (r != null && r.cap >= n) r else Room(if (n <= PlanRoom.KEEP) min(PlanRoom.KEEP, n + n / 4) else n) }
 
     @Synchronized
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f, maxCells: Int = 1150, strict: Boolean = false): FloatArray? {
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f, maxCells: Int = 1150, strict: Boolean = false): FloatArray? =
+        try { search(sx, sy, tx, ty, coarse, blocked, margin, narrow, maxCells, strict) } finally { room?.let { PlanRoom.give(it) }; room = null }
+    private fun search(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float, blocked: List<FloatArray>, margin: Float, narrow: Float, maxCells: Int, strict: Boolean): FloatArray? {
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
         val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin
@@ -344,4 +343,19 @@ class RoutePlanner(private val world: WorldMap) {
             hypot(trimmed[trimmed.size - 2] - tx, trimmed[trimmed.size - 1] - ty) <= 120f
         return if (nearEnds && landOf(trimmed) <= 30f) trimmed else null
     }
+}
+
+internal class Room(val cap: Int) {
+    val water = BooleanArray(cap); val clear = ShortArray(cap); val q = IntArray(cap); val comp = ByteArray(cap)
+    val g = FloatArray(cap); val from = IntArray(cap); val closed = BooleanArray(cap); val hk = IntArray(cap * 2); val hf = FloatArray(cap * 2)
+}
+/** the room the planners search in (see RoutePlanner) */
+object PlanRoom {
+    private val spare = java.util.concurrent.atomic.AtomicReference<Room?>()
+    internal fun take(): Room? = spare.getAndSet(null)
+    internal fun give(r: Room) { if (r.cap <= KEEP) { val o = spare.getAndSet(r); if (o != null && o.cap > r.cap) spare.set(o) } }
+    /** short of memory: not even that one is kept (the next plan makes it again) */
+    fun forget() { spare.set(null) }
+    /** cells kept between plans, for the test */ internal val kept get() = spare.get()?.cap ?: 0
+    /** a bigger one than this is made for the trip that needs it and let go (30 MB for one trip to Chioggia, kept for good) */ const val KEEP = 700_000
 }

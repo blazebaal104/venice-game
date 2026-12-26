@@ -15,6 +15,9 @@ class Lay:
     def wheel(s, p, R, tilt): s.add('wheel', *p, R, tilt)
     def tiller(s, a, b): s.add('tiller', *a, *b)
     def oar(s): s.add('oar', 1)
+    def row(s, q, k, floor, dy=.55, dx=.22):
+        """whoever rows, on his feet: the floor under him and the mouth of the forcola (its foot at q, size k) his oar turns in. Without it the boat never leaves its mooring"""
+        px, py, pz = q[0] + .12 * k, q[1], q[2] + .19 * k; s.add('row', px - dx, py + dy, floor, px, py, pz)
     def lever(s, p): s.add('lever', *p)
     def horn(s, p): s.add('horn', *p)
     def seat(s, x, y, z, zf, yaw=0., kind='bench'): s.add('seat', x, y, z, zf, yaw, kind)

@@ -122,13 +122,15 @@ object MapLayer {
     private var westMoverShadow: Path? = null
 
 
+    /** the page that was to be redrawn is closed */
+    fun forget() { invalidate = null }
     fun load(ctx: Context, onReady: () -> Unit) {
         Satellite.dir = java.io.File(ctx.cacheDir, "sat").also { it.mkdirs() }
         if (ready) { onReady(); return }
         pool.execute { MapRaster.load(ctx); invalidate?.invoke() }
         pool.execute {
             try {
-                if (map == null) map = ctx.assets.open("venice.map").use { MapData(it) }
+                if (map == null) map = MapData.shared { ctx.assets.open("venice.map") }
                 val m = map!!
                 GameState.minX = m.minX; GameState.minY = m.minY
                 stops = try {

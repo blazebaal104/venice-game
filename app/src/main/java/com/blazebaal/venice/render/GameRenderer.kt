@@ -41,31 +41,6 @@ class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Floa
     fun pick(wantFar: Boolean): Mesh? = if (wantFar) farMesh ?: nearMesh else nearMesh ?: farMesh
 }
 
-/** One landmark model streamed by distance: decoded on a background thread, uploaded on the GL thread (one a frame),
- *  released when the camera is far. All of them resident cost ~200 MB of GPU memory (the full Piazza, Ducale,
- *  Rialto, Tronchetto... and their far versions) - what got the 4 GB phones killed for memory. */
-class LmModel(val asset: String) {
-    var mesh: Mesh? = null
-    /** 0 not loaded, 1 being decoded, 2 decoded (data waiting for the upload) */
-    @Volatile var state = 0
-    @Volatile var data: Welded? = null
-    var partial: Mesh? = null
-    /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
-    class Welded(raw: FloatArray) {
-        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
-        val verts = w?.verts ?: (raw.size / 12); val index = w?.index
-        private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
-        val buf = CityNormals.compact(plain, 12, ten = true)!!
-        val packed = buf !== plain
-        val stride = if (packed) 10 else 12
-        val floats = verts * stride; val count = index?.size ?: verts
-    }
-    var uploadedFloats = 0
-    /** bumped when released while decoding: that decode is thrown away */
-    @Volatile var gen = 0
-    @Volatile var retryAtNs=0L
-}
-
 class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var world: WorldMap
     lateinit var streamer: TileStreamer; private set
@@ -74,56 +49,75 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var genericFull: Program; private lateinit var facadeFull: Program; private lateinit var groundFull: Program; private lateinit var skyFull: Program
     // the fast walls (Shaders.WALL_*): 1 the far model, 2 after dark, 4 cut at the water (the mirror), 8 dissolving into the full shader
     private val wallP = arrayOfNulls<Program>(16)
-    private fun wallMake(i: Int): Program { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
-        return Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
-    private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program {
+    private fun wallMake(i: Int, no: MutableList<String>? = null): Program? { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
+        if (wallNo and (1 shl i) != 0) return null
+        return try { if (SelfTest.refuseFast) throw RuntimeException("walls $i: refused by the test"); Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
+            catch (e: Throwable) { wallNo = wallNo or (1 shl i); android.util.Log.e("Venice", "without walls $i", e); no?.add((e.message ?: "walls $i").take(160)); null } }
+    /** those this phone won't have (a bit each): asked for once, not every frame */ private var wallNo = 0
+    private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program? {
         val dark = litNow()
         val i = (if (far) 1 else 0) or (if (dark) 2 else 0) or (if (mirror) 4 else 0) or (if (split) 8 else 0); return wallP[i] ?: wallMake(i) }
     /** the programs already given this pass's uniforms (wallFor), and the one in use */
     private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
     /** the program for a chunk's walls: the fast one, or [old] in the industrial west (its cladding, doors and decks are only there) */
     private fun wallFor(t: GpuTile, old: Program, far: Boolean, mirror: Boolean, split: Float, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean): Program {
-        val q = if (t.ox < -1400f || !fastOk || !Bench.on("fastwall")) old else if (old === facadeFull) facadeEast else if (old === facadeOpaque) facadeEastOpaque else wallProg(far, mirror, split > 0f)
+        val f = fastP; val q = if (t.ox < -1400f || f == null || !Bench.on("fastwall")) old else if (old === facadeFull) f.facadeEast else if (old === f.facadeOpaque) f.facadeEastOpaque else wallProg(far, mirror, split > 0f) ?: old
         if (q !== wallNow) { wallNow = q; q.use(); if (wallBegun.none { it === q }) { wallBegun.add(q); common(q, vp, mir, clipZ, shadows); q.f("uLodSplit", split) } }
         return q
     }
     private fun wallPass() { wallBegun.clear(); wallNow = null }
-    /** the same programs without a single discard, for what can't dissolve (Shaders.opaque) */
-    private lateinit var facadeEast: Program; private lateinit var facadeEastOpaque: Program          // the full walls without the west's industry
-    private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
+    /** The pixel-saving programs; one a phone refuses is the old program it stands in for. Never `lateinit`: on the phones that went without, even
+     *  comparing with one closed the game (build 640, Galaxy A15: `w === waterFast` in the fallback). Whoever wants one asks [fastP], which may be null.
+     *  ...Opaque: without a single discard, for what can't dissolve (Shaders.opaque); East: the full walls without the west's industry; ...Day: no lamps */
+    private class FastPrograms(val facadeEast: Program, val facadeEastOpaque: Program, val genericOpaque: Program, val facadeOpaque: Program, val genericLowOpaque: Program, val facadeLowOpaque: Program,
+                               val genericLowDay: Program, val genericLowDayOpaque: Program, val groundLowDay: Program, val skyFast: Program, val waterFast: Program, val mobileLdr: Program)
+    private var fastP: FastPrograms? = null
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
     private var fast = false; private var day = false
     /** the pixel-saving programs can be trusted on this phone. They draw the same picture as the ones they stand in for: if a
      *  driver won't compile one, or the game died twice in a row within its first frames with them on (this build), the old ones are used */
     private var fastOk = false; private var fastFrames = 0
     private fun fastPrograms() {
-        val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE); val key = "fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE
-        val tries = p.getInt(key, 0); fastFrames = 0
-        fastOk = tries < 2 && try {
-                facadeEast = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"); facadeEastOpaque = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole")
-                genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
-                genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
-                genericLowDay = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY"), "generic-low, day"); genericLowDayOpaque = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY", "OPAQUE"), "generic-low, day, whole")
-                groundLowDay = Program(Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"); skyFast = Program(Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast")
-                wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
-                waterFast = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast"); mobileLdr = Program(Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light")
-                true
-        } catch (e: Throwable) { android.util.Log.e("Venice", "the fast programs are off", e); false }
-        if (fastOk) p.edit().putInt(key, tries + 1).commit()          // written now: a driver that dies takes the game with it
-        Bench.fastWalls = fastOk
+        val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
+        // only a driver that crashed counts: the player leaving, the system wanting the memory or a fault of the game's own say nothing about shaders
+        val tries = if (driverDied()) p.getInt(FAST_KEY, 0) else 0; fastFrames = 0; fastP = null; val no = ArrayList<String>()
+        if (tries >= 2) no.add("two starts in a row died in the driver")
+        else {
+            // one that is refused is replaced by the program it stands in for: the same picture, a little slower
+            fun make(old: Program, vs: String, fs: String, n: String): Program = try { if (SelfTest.refuseFast) throw RuntimeException("$n: refused by the test"); Program(vs, fs, n) }
+                catch (e: Throwable) { android.util.Log.e("Venice", "without $n", e); no.add((e.message ?: e.javaClass.simpleName).take(160)); old }
+            val low = Shaders.GENERIC_LOW_FS
+            val f = FastPrograms(make(facadeFull, Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"), make(facadeFull, Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole"),
+                make(genericFull, Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"), make(facadeFull, Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole"),
+                make(genericLow, Shaders.STD_VS, Shaders.opaque(low), "generic-low, whole"), make(facadeLow, Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole"),
+                make(genericLow, Shaders.STD_VS, Shaders.with(low, "DAY"), "generic-low, day"), make(genericLow, Shaders.STD_VS, Shaders.with(low, "DAY", "OPAQUE"), "generic-low, day, whole"),
+                make(groundLow, Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"), make(skyLow, Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast"),
+                make(waterSimple, Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast"), make(mobileComposite, Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light"))
+            wallP.fill(null); wallNo = 0; for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i, no)
+            fastP = f
+        }
+        fastOk = fastP != null; fastWhy = no.joinToString("\n")
+        if (fastOk) p.edit().putInt(FAST_KEY, tries + 1).commit()          // written now: a driver that dies takes the game with it
+        Bench.fastWalls = fastOk && wallP.any { it != null }; Bench.fastWhy = fastWhy
+        // a phone that goes without is slower for good: the owner has to hear of it, with the driver's own words, once a build
+        if (no.isNotEmpty() && !SelfTest.refuseFast && p.getInt("fastTold", 0) != com.blazebaal.venice.BuildConfig.VERSION_CODE) { p.edit().putInt("fastTold", com.blazebaal.venice.BuildConfig.VERSION_CODE).apply()
+            try { Reports.log(ctx, Reports.base(ctx, "exit").put("title", "fast shaders refused").put("body", "${no.size} refused\n$fastWhy".take(5000))) } catch (_: Exception) { } }
     }
+    /** did the last run end in a native crash? (true as well where Android can't say) */
+    private fun driverDied(): Boolean { if (android.os.Build.VERSION.SDK_INT < 30) return true
+        return try { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE } catch (_: Exception) { true } }
+    private var fastWhy = ""
     /** 200 frames on the water: they work here */
-    private fun fastProven() { if (fastOk && ++fastFrames == 200) ctx.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putInt("fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE, 0).apply() }
-    private lateinit var genericLowDay: Program; private lateinit var genericLowDayOpaque: Program; private lateinit var groundLowDay: Program; private lateinit var skyFast: Program; private lateinit var waterFast: Program; private lateinit var mobileLdr: Program
+    private fun fastProven() { if (fastOk && ++fastFrames == 200) fastTrusted(ctx) }
     /** any lamp, lit window or searchlight on */
     private fun litNow() = lampLit > 0f || winLit > 0f || headP[3] > 0f || head2P[3] > 0f || blGlowP[3] > 0f
     /** the programs this frame draws with: the full set, or the cheap one in "Semplice" */
     private fun selectPrograms() {
         val low = Settings.simple
         // by day the light look has no lamps to work out (Shaders, DAY); the pixel-saving sky, water and final picture go with it
-        fast = low && fastOk && Bench.on("fastpix"); day = fast && !litNow()
-        generic = if (low) (if (day) genericLowDay else genericLow) else genericFull; facade = if (low) facadeLow else facadeFull
-        ground = if (low) (if (day) groundLowDay else groundLow) else groundFull; sky = if (low) (if (fast) skyFast else skyLow) else skyFull
+        val F = fastP; fast = low && F != null && Bench.on("fastpix"); day = fast && !litNow()
+        generic = if (low) (if (day) F!!.genericLowDay else genericLow) else genericFull; facade = if (low) facadeLow else facadeFull
+        ground = if (low) (if (day) F!!.groundLowDay else groundLow) else groundFull; sky = if (low) (if (fast) F!!.skyFast else skyLow) else skyFull
     }
     private lateinit var water: Program; private lateinit var sky: Program; private lateinit var depth: Program
     private lateinit var sprayP: Program
@@ -192,23 +186,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // peaks with several big things decoded at once). Effects that fail to build are switched off, never fatal.
     private var bootStep = 0
     private var mapEdits = MapEdits()
-    private var mapBytes: ByteArray? = null
     private val boot: List<Pair<String, () -> Unit>> = listOf(
         "Leggo la mappa di Venezia" to {
             NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
-            val bytes = ctx.assets.open("venice.map").use { it.readBytes() }
-            world = WorldMap(MapData(java.io.ByteArrayInputStream(bytes)))
+            // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
+            world = oneWorld ?: MapData.shared { ctx.assets.open("venice.map") }.let { m -> mapCrc = m.crc; WorldMap(m).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
             GameState.minX = map.minX; GameState.minY = map.minY; GameState.lat0 = map.lat0; GameState.lon0 = map.lon0
             try { com.blazebaal.venice.jobs.FishingRun.load(ctx.assets, map.lat0, map.lon0, ctx) } catch (e: Exception) { android.util.Log.e("Venice", "fishing data", e) }
-            mapBytes = bytes
         },
         "Preparo la cache dei quartieri" to {
             // meshed tiles are cached on the phone; the key changes with the map data and with every app build
-            val crc = java.util.zip.CRC32().apply { update(mapBytes!!) }.value; mapBytes = null
+            val crc = mapCrc
             // the key no longer has the app build in it: an update keeps the phone's cache unless the mesher changed
             // (and most tiles come pre-baked in the APK anyway)
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
@@ -307,19 +299,35 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         },
         "Metto in acqua" to {
-            boat = Boat(SPAWN_X, SPAWN_Y, SPAWN_H)
+            boat = back?.let { Boat(it[0], it[1], it[2]) } ?: Boat(SPAWN_X, SPAWN_Y, SPAWN_H); back = null
+            // a shift the old page had begun: its boat, its people and its fares went with that page
+            if (com.blazebaal.venice.jobs.JobBook.active != null) { try { endJob() } catch (e: Throwable) { android.util.Log.e("Venice", "old shift", e); com.blazebaal.venice.jobs.JobBook.active = null }; Events.post("TURNO FINITO", Events.INFO, "Il telefono aveva chiuso il gioco nello sfondo") }
             Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box()
             findWater()
             camX = boat.x - 9f; camY = boat.y; camZ = 3.2f
         },
     )
 
+    /** this renderer has had its context */ private var used = false; /** and lost it */ @Volatile private var gone = false
+    /** Android took the GL context away while the game was in the background (short of memory). Some two hundred meshes, textures and programs
+     *  went with it; one forgotten name drew from nothing and closed the game 20 s after coming back. So nothing is mended here: the
+     *  page is made again with a new renderer, and the boat is put back where it was */
+    private fun goneContext() {
+        if (gone) return
+        gone = true; if (ready) back = floatArrayOf(boat.x, boat.y, boat.heading)
+        ready = false; GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
+        quitCity(); android.util.Log.w("Venice", "the GL context went: a new page"); (ctx as? android.app.Activity)?.let { a -> a.runOnUiThread { a.recreate() } }
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
         Program.current = 0
+        latest = this
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
-        ready = false; bootStep = 0; routesThread = null
+        if (used) { goneContext(); return }
+        used = true; ready = false; bootStep = 0; routesThread = null
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
@@ -404,6 +412,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
     private val landmarkInFlight=java.util.concurrent.atomic.AtomicInteger()
+    /** how near a palace or a bridge is drawn in full: past it the light model, an eighth of it (by the Rialto it alone was a third of the picture) */
+    private fun fullLandmark() = if (!Settings.simple) 200f else if (com.blazebaal.venice.MemTrack.small) 70f else 110f
     private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
         var uploaded = false
         // At most one bounded transfer and at most one newly decoded model held at a time.
@@ -470,9 +480,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     companion object {
+        /** the page whose city is on the screen */ @Volatile private var latest: GameRenderer? = null
+        private val FAST_KEY = "fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE
+        /** they work here, or the player simply left the game: only starts that end in a crash count against them */
+        fun fastTrusted(ctx: Context) { ctx.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putInt(FAST_KEY, 0).apply() }
         /** the menu flyover: past this the landmarks are drawn with their light model. The camera orbits ~1 km out:
          *  the light models are all it ever needs (no 150 MB of detailed models loaded for the title screen) */
         const val MENU_FAR_AT = -10000f
+        @Volatile private var oneWorld: WorldMap? = null; private var mapCrc = 0L
+        /** where the boat was when the last page lost its GL context (x, y, heading) */ @Volatile var back: FloatArray? = null
         const val ROUTES = "Le rotte dei vaporetti"
         /** the multiplayer room (tools/play, deployed as the venice-play worker) */
         const val ONLINE_URL = "wss://venice-play.perlospam696.workers.dev/room/venezia/ws"
@@ -499,7 +515,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
-        android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
@@ -514,11 +530,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return loadAtlasBitmap(asset)
     }
 
-    private fun loadAtlasBitmap(asset: String): Int = try {
+    private fun loadAtlasBitmap(asset: String): Int = try { SelfTest.stall(asset)
         val bmp = ctx.assets.open(asset).use { android.graphics.BitmapFactory.decodeStream(it)!! }
         val t = IntArray(1); glGenTextures(1, t, 0)
         glBindTexture(GL_TEXTURE_2D, t[0])
-        android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
@@ -890,7 +906,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (cowl.isNotEmpty()) cowlMesh = Mesh(cowl)
         wheelMesh = if (wheel.isNotEmpty()) Mesh(wheel) else null
         engineMesh = Mesh(engineBlock())
-        bodyOrig = body; bodyData = body.copyOf()
+        bodyOrig = body; bodyData = body // the same one until the first dent (8 MB)
         bodyMesh = Mesh(bodyData!!, dynamic = true)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
@@ -961,7 +977,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         dents[o + 4] = depth; dents[o + 5] = (ox * 17.3f + oy * 31.1f + dentN * 5.7f) % 6.283f
         dents[o + 6] = 0.35f + depth * 4f + speed * 0.05f; dents[o + 7] = along
         if (r <= 0f) return
-        val a = bodyData ?: return
+        val a = bodyData?.let { d -> if (d === bodyOrig) d.copyOf().also { bodyData = it } else d } ?: return
         val inX = Boat.MESH_CX - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
         val ux = inX / il; val uy = inY / il
         for (ci in chunkFirst.indices) {
@@ -1328,7 +1344,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         damage.reset(); blast.clear(); zones.reset(); GameState.zones = zones.health.copyOf()
         if (svc != null) return
         val bo = bodyOrig; val bd = bodyData
-        if (bo != null && bd != null && dentedAny) { System.arraycopy(bo, 0, bd, 0, bo.size); bodyMesh?.update(bd) }
+        if (bo != null && bd != null && dentedAny) { bodyData = bo; bodyMesh?.update(bo) }
         attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false; dentN = 0
         glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
     }
@@ -2109,7 +2125,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Dealer.phase == Dealer.Phase.OUTSIDE) {
             val d = hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY)
             // stream the hall in on the way there, free it once you've gone
-            if (d < 260f) ds.prefetch(!Settings.simple) else if (d > 400f && ds.tierLoaded >= 0) ds.release()
+            if (d < 260f) ds.prefetch(!Settings.simple) else if (d > 400f && ds.held) ds.release()
             val can = Controls.screen == Screen.NONE && !bigBoat && wreckT < 0f && respawnHold <= 0f && !exploded && !SelfTest.on && !Bench.active
             if (Dealer.watch(boat.x, boat.y, boat.heading, boat.surge, can)) { ds.prefetch(!Settings.simple); Audio.event(Audio.EV_DEPART, 0.6f) }
         } else Dealer.update(dt)
@@ -2811,17 +2827,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
-    @Volatile private var starterOwnData: FloatArray? = null; @Volatile private var starterOwnAsked = false
+    @Volatile private var starterOwn: com.blazebaal.venice.core.BoatDress.Shape? = null; @Volatile private var starterOwnAsked = false
     private fun ownLookUpdate() {
         val m = BoatGarage.activeModel()
         // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
         val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
-        val data = ownHull?.data ?: starterOwnData
+        val data = ownHull?.data; val own = starterOwn
         // (inflating the 9 MB of it here held the first frames up)
-        if (data == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwnData = d } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
-        if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
+        if (data == null && own == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwn = com.blazebaal.venice.core.BoatDress.Shape(d, Boat.SCALE) } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
+        if (data != null) ownLook.update(m.id, mods, data, 1f, Controls.lightsOn || Workshop.inside()) else if (own != null) ownLook.update(m.id, mods, own, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
         var i = 0
@@ -3366,7 +3382,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the water ambulance: its boat and people (render/AmbulanceArt) while its shift is on (jobs/AmbulanceRun)
     private var ambArt: AmbulanceArt? = null
     private var cargoArt: CargoArt? = null
-    private fun cargo() = cargoArt ?: CargoArt(ctx).also { cargoArt = it; val rm = com.blazebaal.venice.core.CargoRoom(world); it.clear = { x, y -> rm.clear(x, y) } }
+    private fun cargo() = cargoArt ?: CargoArt(ctx).also { cargoArt = it; if (SelfTest.on) SelfTest.cargoSeen = { cargoArt?.seen ?: "no art" }; val rm = com.blazebaal.venice.core.CargoRoom(world); it.clear = { x, y -> rm.clear(x, y) } }
     private val cargoLoad = FloatArray(3)
     /** a fault of the cargo job, wherever it happens in the frame, ends the shift and never the game */
     private inline fun cargoSafe(what: String, f: () -> Unit) {
@@ -3510,6 +3526,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     override fun onDrawFrame(gl: GL10?) {
+        if (gone || SelfTest.wipe) { glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); return }
         if (!ready) {
             // loading: the loading screen (ScreenView) covers this; one step per frame
             glClearColor(0.05f, 0.03f, 0.08f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -3581,6 +3598,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         fpsAcc += rawDt; fpsN++
         if (fpsAcc > 0.5f) {
             GameState.fps = fpsN / fpsAcc; fpsAcc = 0f; fpsN = 0
+            com.blazebaal.venice.MemTrack.where = "${boat.x.toInt()},${boat.y.toInt()} ${Controls.screen} ${com.blazebaal.venice.jobs.JobBook.active}${if (StationVisit.inside) " station" else ""}${if (Settings.online) " online" else ""} ${GameState.fps.toInt()} fps"
         }
         // bad weather: the fog closes in and the render distance drops with it (fewer chunks = steady FPS)
         drawDist = if (Settings.liveWeather || Weather.override > 0) min(Settings.renderDistance, Weather.renderCap()) else Settings.renderDistance
@@ -4208,7 +4226,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
-        if (camShot >= 0) streamLandmarks(boat.x, boat.y, if (Settings.simple) 110f else 200f, 400f) else streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
+        if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(camX, camY, fullLandmark(), drawDist)
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         if (camShot < 0) { streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
@@ -4406,7 +4424,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             skyTri?.draw(); glEnable(GL_DEPTH_TEST); return
         }
         val plain = fast && !sc.isHdr && !Settings.bloom && wreckT < 0f && focusK <= 0f && !(police.on && (Scope.outside || police.grab || police.snap != 0))
-        val compP = if (plain && Bench.on("mobilePost")) mobileLdr else if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
+        val compP = if (plain && Bench.on("mobilePost") && fastP != null) fastP!!.mobileLdr else if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
@@ -4540,12 +4558,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.sec(9)
         if (!reflection && Bench.on("ground")) {
             for (pass in 0..1) {
-                val gp = if (pass == 0 && camShot < 0) ground else (if (day) groundLowDay else groundLow)
+                val gp = if (pass == 0 && camShot < 0) ground else (fastP?.groundLowDay?.takeIf { day } ?: groundLow)
                 if (pass == 1 && gp === ground) break
                 var started = false
                 for (t in visible) {
                     if (t.maskTex == 0) continue
-                    if (pass == 0 && !t.full && ground !== groundLow && ground !== groundLowDay) continue
+                    if (pass == 0 && !t.full && ground !== groundLow && ground !== fastP?.groundLowDay) continue
                     if (pass == 1 && t.full) continue
                     if (!started) { started = true; gp.use(); common(gp, vp, mir, clipZ); gp.i("uMask", 0); gp.i("uClass", 1) }
                     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
@@ -4565,7 +4583,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // whole: this pass neither mirrors nor cuts at the water, so what is not in the band between the two facade
         // shaders is drawn by the programs without discard
         val whole = !reflection && clipZ < -999f && fastOk && Bench.on("opaque")
-        val nearF = if (!whole) facade else if (facade === facadeLow) facadeLowOpaque else facadeOpaque
+        val nearF = if (!whole) facade else if (facade === facadeLow) fastP!!.facadeLowOpaque else fastP!!.facadeOpaque
         if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (band in 0..1) {
             if (split <= 0f && band == 1 || band == 0 && !whole && split > 0f) continue
@@ -4586,7 +4604,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (split > 0f && Bench.on("facade")) for (band in 0..1) {
             if (band == 1 && !whole) continue
             // 0: the band where the two dissolve into each other (or everything beyond the split); 1: all that lies beyond the band
-            val p = if (band == 0) facadeLow else facadeLowOpaque
+            val p = if (band == 0) facadeLow else fastP?.facadeLowOpaque ?: facadeLow
             wallPass()
             for (t in visible) {
                 val m = t.facade ?: continue
@@ -4600,7 +4618,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         facadeLow.use(); facadeLow.f("uLodSplit", 0f)
         // the far chunks: plain prisms with the cheap facade shader
         run {
-            val p = if (whole) facadeLowOpaque else facadeLow; wallPass(); if (!reflection) Bench.cat(3)
+            val p = fastP?.facadeLowOpaque?.takeIf { whole } ?: facadeLow; wallPass(); if (!reflection) Bench.cat(3)
             for (t in visible) {
                 if (t.full) continue
                 val m = t.lod ?: continue
@@ -4613,7 +4631,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.f("uFadeDist", 0f)
         val leanMirror = reflection && Settings.quality <= Settings.BALANCED && Bench.on("mirrorDetail")
         val genDist = if (leanMirror) 75f else if (reflection) 140f else maxDist
-        val gen = if (!whole) generic else if (generic === genericLowDay) genericLowDayOpaque else if (generic === genericLow) genericLowOpaque else genericOpaque
+        val gen = if (!whole) generic else fastP!!.let { f -> if (generic === f.genericLowDay) f.genericLowDayOpaque else if (generic === genericLow) f.genericLowOpaque else f.genericOpaque }
         if (whole) { gen.use(); common(gen, vp, mir, clipZ, true); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (t in visible) {
             if (!t.full || !tileInRange(t,genDist) || !Bench.on("generic")) continue
@@ -4647,7 +4665,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val lmDist = if (reflection) 200f else maxDist + 60f
         // too small on screen to matter: skipped; far away: the light version
         val minSize = if (Settings.simple) 0.012f else 0.006f
-        val farAt = if (Settings.simple) 110f else 200f
+        val farAt = fullLandmark()
         var lastAtlas = -1
         if (whole) { gen.use(); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (l in landmarks) {
@@ -4954,9 +4972,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // Keep the entire height field in the fine grid, including when the camera turns.
         val cx = floor((if (camShot >= 0) camX else boat.x) / 4f)*4f; val cy = floor((if (camShot >= 0) camY else boat.y) / 4f)*4f
         if (Settings.simple) {
-            val hh = com.blazebaal.venice.jobs.HeliOps.heli; val w = if (day && subP[3] <= 0f && (hh == null || hh.z > 75f)) waterFast else waterSimple
+            val hh = com.blazebaal.venice.jobs.HeliOps.heli; val wf = fastP?.waterFast; val w = if (day && wf != null && subP[3] <= 0f && (hh == null || hh.z > 75f)) wf else waterSimple
             w.use(); common(w, vp, ident, -1000f, false)
-            if (w === waterFast) { val k = lowK()          // one colour for the whole sheet (WATER_FLAT_FS worked them out per pixel)
+            if (w === wf) { val k = lowK()          // one colour for the whole sheet (WATER_FLAT_FS worked them out per pixel)
                 fun one(n: String, r: Float, g: Float, b: Float) = w.vec3(n, r * r * (skyAmb[0] * 1.05f + sunCol[0] * 0.20f) * k, g * g * (skyAmb[1] * 1.05f + sunCol[1] * 0.20f) * k, b * b * (skyAmb[2] * 1.05f + sunCol[2] * 0.20f) * k)
                 one("uDeep", 0.07f, 0.19f, 0.25f); one("uShallow", 0.12f, 0.29f, 0.33f); one("uFoam", 1f, 1f, 1f)
                 w.vec3("uSkyR", (fogCol[0] * 0.55f + zenith[0] * 0.45f) * k, (fogCol[1] * 0.55f + zenith[1] * 0.45f) * k, (fogCol[2] * 0.55f + zenith[2] * 0.45f) * k) }
@@ -5743,5 +5761,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.cullSnapshot= floatArrayOf(camX,camY,yaw,half,atan(tan(half)*cullPadding))+tiles
     }
 
-    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
+    /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; wakeWorker?.shutdown(); wakeWorker = null; if (latest === this) unhook(); net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    /** what others keep of this page. Not when a newer page has already put its own there: Android closes the old one after the new one has started */
+    private fun unhook() { com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; com.blazebaal.venice.jobs.StationVisit.wayFree = { true }; Workshop.wayFree = { true }; Dealer.wayFree = { true }; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" } }
+    fun shutdown() { quitCity(); if (latest === this) latest = null; lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }

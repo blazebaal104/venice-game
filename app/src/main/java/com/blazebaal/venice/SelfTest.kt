@@ -30,6 +30,12 @@ object SelfTest {
     @Volatile var background = false
     /** times the game came back from the background (MainActivity.onResume) */
     @Volatile var resumes = 0
+    /** play as on a phone whose driver won't have the pixel-saving programs (GameRenderer.fastPrograms) */
+    @Volatile var refuseFast = false
+    /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
+    @Volatile var dropGl = false
+    /** the drawing thread throws away everything on the GPU before the page closes (measuring: who gives the memory back) */ @Volatile var wipe = false
+    /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
     @Volatile var shots = ""
@@ -42,6 +48,11 @@ object SelfTest {
     /** a fault caught somewhere in the game that the test has to hear about */
     fun fault(m: String) { if (on) problem(m) else Log.e(TAG, m) }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
+
+    @Volatile var cargoSeen: () -> String = { "" }
+    private val slowLoads = HashSet<String>()
+    /** a file read by the drawing thread while playing: on a slow phone that is a frame that sticks (a line each in the log) */
+    fun stall(asset: String) { if (on && GameState.booted && Thread.currentThread().name.startsWith("GLThread") && slowLoads.add(asset)) Log.i(TAG, "TOP STALL $stepName: $asset") }
 
     /** an OpenGL error so far? (while loading and in the menu, where the script isn't running yet) */
     fun gl(what: String, detail: String) {
@@ -243,6 +254,65 @@ object SelfTest {
     }
     /** every job: its card, its upgrades, the change of shift, its base and boat, the banner at each step, the map with the
      *  way, the top speed on the speedometer (stock and fully upgraded), and your own boat back as it was */
+    /** where the memory goes: the whole city twice over, then every place with models of its own and every job, then the start again.
+     *  At each: what Android counts, the vertex buffers, the textures (MEM lines in the log). What the second round has more than the first is a leak. */
+    private fun memoryTour(): List<Step> {
+        val l = ArrayList<Step>(); var top = 0
+        fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
+            l += Step("mem-$n", limit, { from = System.nanoTime(); f0 = 0; gc = 0; enter() }) {
+                if (!ready()) return@Step t > limit - 3f && true.also { problem("never ready") }
+                if (gc == 0) { Runtime.getRuntime().gc(); gc = 1; at = frames }; if (frames < at + 6) return@Step false
+                if (n.endsWith("inizio")) Log.i(TAG, "HEAP $n")
+                val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexBook.json()
+                Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
+                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
+                true } }
+        l += Step("pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f }) { frames > 25 && !GameState.loading }
+        val tour = listOf("rialto" to (45.43800 to 12.33570), "bacino" to (45.43170 to 12.34050), "arsenale" to (45.43300 to 12.35200), "giudecca" to (45.42700 to 12.32900), "tronchetto" to (45.44100 to 12.30300), "cannaregio" to (45.44600 to 12.32700),
+            "murano" to (45.45600 to 12.35300), "burano" to (45.48400 to 12.41700), "lido" to (45.41700 to 12.36900), "chioggia" to (45.22000 to 12.28000), "marghera" to (45.45500 to 12.26500), "sanmarco" to (45.43280 to 12.33400))
+        for (r in 1..2) { mem("$r-inizio") { go(SPAWN_X, SPAWN_Y, 0.7f) }
+            for ((n, q) in if (r == 1) tour else tour.take(5)) mem("$r-$n") { val a = at(q.first, q.second); val w = water(a[0], a[1]); go(w[0], w[1], 0.6f); helm(0f, 0f) } }
+        val V = com.blazebaal.venice.jobs.StationVisit; val S = com.blazebaal.venice.core.Station
+        for ((i, s) in listOf(S.HQ, S.SAN_MARCO).withIndex()) {
+            var in0 = -1f; mem("stazione-$i", { if (V.inside && in0 < 0f) in0 = t; in0 >= 0f && t - in0 > 10f && frames > 40 }, 240f) { in0 = -1f; Controls.menuContext = false; if (!V.enter(s)) problem("cannot go in: ${V.mayEnter()}") }
+            mem("sala-$i", { t > 25f && frames > 60 }) { V.goRoom = "operativa" }
+            l += Step("stazione-$i-fuori", 60f, { V.tapExit = true }) { !V.on && t > 4f } }
+        mem("officina", { t > 12f && frames > 60 }) { val s = com.blazebaal.venice.core.Workshop.SITES[0]; val w = water(s.x, s.y); go(w[0], w[1], 0f) }        // (beside it: the test may not go in by itself, but the yard's models are here)
+        mem("concessionario", { t > 12f && frames > 60 }) { val w = water(com.blazebaal.venice.core.Dealer.zoneX, com.blazebaal.venice.core.Dealer.zoneY); go(w[0], w[1], 0f) }
+        mem("dopo-negozi") { Controls.screen = Screen.NONE; go(SPAWN_X, SPAWN_Y, 0.7f) }
+        for (id in listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci")) { var went = false
+            mem("lavoro-$id", { if (GameState.jobBlack > 0.5f) went = true; went && com.blazebaal.venice.jobs.JobBook.active == id && GameState.black < 0.1f && t > 20f && frames > 40 }, 180f) { went = false; GameState.jobRequest = id } }
+        l += Step("fine-turno", 60f, { GameState.jobRequest = "-" }) { t > 12f }
+        mem("3-inizio") { go(SPAWN_X, SPAWN_Y, 0.7f) }
+        l += Step("mem-fine", 5f, { Log.i(TAG, "TOP MEM peak $top MB") }) { true }
+        return l
+    }
+    /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
+     *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
+    private fun lifecycle(pages: Boolean = false): List<Step> {
+        val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
+        fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
+            l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo" || how == "pulito"; wipe = how == "pulito"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
+                if (resumes > r0) { if (Controls.screen == Screen.PAUSE) Controls.screen = Screen.NONE; back++ } else if (System.nanoTime() - from > 120_000_000_000L) { problem("never came back"); return@Step true }
+                if (back == 59 && how == "nuovo" && n != "vuoto") { Runtime.getRuntime().gc(); Log.i(TAG, "HEAP $n") }
+                if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE: $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
+                back > 60 } }
+        l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }
+        val ways = listOf("via", "perso", "nuovo")
+        // the same quiet page closed and opened again: with what is on the GPU left to the system, and thrown away first
+        if (pages) { for (h in listOf("nuovo", "nuovo", "nuovo", "nuovo", "pulito", "pulito", "pulito", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }; return l }
+        for (h in ways) away("guida", h)
+        l += Step("vita-dentro", 240f, { Controls.menuContext = false; helm(0f, 0f); if (!V.enter(com.blazebaal.venice.core.Station.HQ)) problem("cannot go in: ${V.mayEnter()}") }) { V.inside && frames > 60 }
+        away("stazione", "via"); away("stazione", "perso")
+        l += Step("vita-fuori", 90f, { if (V.on) V.tapExit = true }) { !V.on && t > 4f }
+        for (id in listOf("polizia", "merci")) { l += Step("vita-$id", 180f, { GameState.jobRequest = id }) { com.blazebaal.venice.jobs.JobBook.active == id && GameState.black < 0.1f && t > 15f }; for (h in ways) away(id, h) }
+        l += Step("vita-fine-turno", 60f, { GameState.jobRequest = "-" }) { t > 8f }
+        l += Step("vita-rete", 120f, { com.blazebaal.venice.core.net.Online.room = "p-v" + java.lang.Long.toString(System.nanoTime() % 60466176L, 36).padStart(5, '0'); Settings.online = true }) { com.blazebaal.venice.core.net.Online.players > 0 && t > 8f }
+        for (h in ways) { away("rete", h); l += Step("vita-rete-$h-di-nuovo", 120f) { com.blazebaal.venice.core.net.Online.players > 0 && t > 5f } }
+        l += Step("vita-fine", 20f, { Settings.online = false; go(SPAWN_X, SPAWN_Y, 0.7f) }) { t > 8f }
+        return l
+    }
+    private fun count(name: String): Int { val a = arrayOfNulls<Thread>(Thread.activeCount() + 40); val n = Thread.enumerate(a); return (0 until n).count { a[it]?.name == name && a[it]?.isAlive == true } }
     /** the control rooms' walls and the city's cameras on them: by day, by night, one alone, two players in view and one behind the houses */
     private fun cameras(): List<Step> {
         val V = com.blazebaal.venice.jobs.StationVisit; val C = com.blazebaal.venice.render.CityCams; val S = com.blazebaal.venice.core.Station; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var t1 = 0L; var k0 = 0
@@ -338,7 +408,7 @@ object SelfTest {
                 if (t > 290f) problem("never back at the wheel: ${g?.step} ${R.lead?.c?.step} ${e.log}"); n == 0 && todo.isEmpty() && t - at0 > 4f && g == null || t > 292f }
             // who was arrested leaves with somebody, and the others walk home
             if (i == 1) l += Step("$tag-trasporto", 260f, { at0 = 0f; side = 0 }) { val e = q!!.e; val c = e.culprits.first(); val j = com.blazebaal.venice.jobs.RaidRun.tows?.job(R.fetchId(e, c)); val w = j?.ways?.firstOrNull(); val at = e.at; com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(at.x + at.nx * 9f - at.ny * 5f, at.y + at.ny * 9f + at.nx * 5f, 4.2f, at.x, at.y, 1.2f)
-                if (w == null) { if (t > 90f) problem("nobody came for them"); t > 92f } else { val u = w.time(com.blazebaal.venice.core.net.Wire.now()); val o = FloatArray(4); w.pose(0, u, o); com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(o[0] + at.nx * 8f - at.ny * 4f, o[1] + at.ny * 8f + at.nx * 4f, 3.8f, o[0] - at.nx * 1.5f, o[1] - at.ny * 1.5f, 1.2f); if (u > w.there - 4f && t - at0 > 2.4f && side < 34) { at0 = t; shot("$tag-trasporto-${side++}") }; if (u > w.pulls + 8f || t > 250f) com.blazebaal.venice.jobs.RaidRun.watch = null; u > w.pulls + 8f || t > 250f } }
+                if (w == null) { if (side == 0 && t > 20f) { side = 1; go(at.cx + at.nx * 14f - at.ny * 26f, at.cy + at.ny * 14f + at.nx * 26f, atan2(at.nx, -at.ny)) } /* your own launch may be in the only place there is */; if (t > 90f) problem("nobody came for them at ${e.place}"); t > 92f } else { val u = w.time(com.blazebaal.venice.core.net.Wire.now()); val o = FloatArray(4); w.pose(0, u, o); com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(o[0] + at.nx * 8f - at.ny * 4f, o[1] + at.ny * 8f + at.nx * 4f, 3.8f, o[0] - at.nx * 1.5f, o[1] - at.ny * 1.5f, 1.2f); if (u > w.there - 4f && t - at0 > 2.4f && side < 34) { at0 = t; shot("$tag-trasporto-${side++}") }; if (u > w.pulls + 8f || t > 250f) com.blazebaal.venice.jobs.RaidRun.watch = null; u > w.pulls + 8f || t > 250f } }
         }
         l += Step("eventi-fine", 60f, { GameState.jobRequest = "-" }) { t > 6f }
         return l
@@ -471,6 +541,9 @@ object SelfTest {
         return l
     }
     private fun jobs(only: String): List<Step> {
+        if (only == "memoria") return memoryTour()
+        if (only == "vita") return lifecycle()
+        if (only == "pagine") return lifecycle(true)
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()
@@ -524,7 +597,7 @@ object SelfTest {
                     Controls.trimPct = 50
                     if (GameState.speedKmh > top + 0.3f) { top = GameState.speedKmh; still = 0f } else still += dt
                     val end = (still > 9f && t > 14f) || t > 60f
-                    if (end) { Log.i(TAG, "TOP $id level $lv: %.0f km/h on the speedometer".format(top)); shot("velocita-$id-$lv"); helm(0f, 0f) }
+                    if (end) { Log.i(TAG, "TOP $id level $lv: %.0f km/h on the speedometer".format(top)); Log.i(TAG, "TOP boat $id $lv: ${cargoSeen()}"); shot("velocita-$id-$lv"); helm(0f, 0f) }
                     end
                 }
             }

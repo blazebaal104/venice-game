@@ -57,7 +57,7 @@ class WakeWorker(private val world: WorldMap?) {
      *  the caller keeps its debt and asks again next frame. */
     fun submit(bx: Float, by: Float, steps: Int, debts: FloatArray, add: (Sources) -> Unit): Boolean {
         synchronized(lock) {
-            if (hasJob || busy) return false
+            if (hasJob || busy) return false; WakeWaves.snapshotReads = true // an older page that closes late turns it off
             pending.bx = bx; pending.by = by
             pending.steps = steps.coerceIn(1, MAX_STEPS)
             for (i in 0 until pending.steps) pending.debts[i] = debts[i]
