@@ -35,6 +35,9 @@ object SelfTest {
     @Volatile var refuseFast = false
     /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
     @Volatile var dropGl = false
+    /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock: FloatArray? = null
+    /** a narrower view for a picture, degrees; 0: as it is */ @Volatile var zoom = 0f
+    /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
@@ -289,6 +292,21 @@ object SelfTest {
     }
     /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
      *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
+    /** the life of the quays from a boat: by day, in the evening, at night, in the rain, at dawn; and stretches of film, five pictures a second of the people's own time */
+    private fun town(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var mark = 0; var at = 0L;
+        class Place(val n: String, val ex: Float, val ey: Float, val ez: Float, val tx: Float, val ty: Float, val tz: Float, val fov: Float = 34f); val V = Place("vin", -293f, 402f, 2.6f, -303f, 414f, 2.3f, 44f); val E = Place("erbaria", -232f, 548f, 2.4f, -262f, 545f, 2.4f, 30f); val R = Place("ponte", -290f, 402f, 2.8f, -243f, 453f, 8.0f, 24f); val M = Place("molo", 62f, -118f, 2.6f, 78f, -60f, 2.8f, 26f); val S = Place("schiavoni", 205f, -92f, 2.6f, 178f, -48f, 2.4f, 28f); val Z = Place("scalzi", -1330f, 752f, 2.6f, -1362f, 786f, 3f, 34f)
+        l += Step("citta-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.applyMode(simple); Controls.screen = Screen.NONE; Settings.online = false; Bench.skip = hashSetOf("hud"); Bench.scaleLock = 1f; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
+        fun look(p: Place, tag: String, hour: Float, wx: Int, film: Int) { l += Step("citta-${p.n}-$tag", 300f, { n = 0; GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx; if (wx > 0) com.blazebaal.venice.live.Weather.temperature = 7f; val w = water(p.ex, p.ey); go(w[0], w[1], atan2(p.ty - p.ey, p.tx - p.ex)); townNow = Double.NaN; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p.ex, p.ey, p.ez, p.tx, p.ty, p.tz); zoom = p.fov }) {
+            if (n == 0) { if (t > 12f && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted || t > 90f) { townNow = com.blazebaal.venice.core.net.Wire.now() / 1000.0; n = 1; at = System.nanoTime() } }
+            else if (System.nanoTime() - at > (if (n == 1) 1_500_000_000L else 2_600_000_000L)) { at = System.nanoTime(); if (n % 2 == 1) { shot("citta-${p.n}-$tag" + if (film > 0) "-%02d".format(n / 2) else ""); if (n == 1) Log.i(TAG, "TOP citta ${p.n} $tag: ${townSeen()}") } else townNow += 0.2; n++ }; n > 2 * max(1, film) }  }
+        val B = Place("fermata", -346f, 359f, 2.4f, -333f, 343f, 2.0f, 44f); look(V, "giorno", 12.2f, 1, 12); look(B, "giorno", 12.4f, 1, 24); look(E, "mercato", 10f, 1, 12); look(R, "giorno", 13f, 1, 0); look(M, "giorno", 15f, 1, 8); look(S, "giorno", 12f, 2, 0); look(Z, "giorno", 9f, 1, 0); look(V, "sera", 19f, 1, 6); look(S, "sera", 18.5f, 1, 0); look(E, "notte", 23.6f, 1, 0); look(V, "pioggia", 15f, 3, 8); look(R, "pioggia", 16.5f, 3, 0); look(M, "alba", 5.6f, 1, 0); look(V, "nebbia", 9f, 5, 0)
+        // what it costs: the same view with and without the life of the quays, turn by turn on the same machine
+        for (p in listOf(V, M)) { val got = FloatArray(8); l += Step("citta-costo-${p.n}", 260f, { n = -1; at = 0L; got.fill(0f); GameState.hourOverride = 12.2f; com.blazebaal.venice.live.Weather.override = 1; townNow = Double.NaN; zoom = 0f; val w = water(p.ex, p.ey); go(w[0], w[1], 0f); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p.ex, p.ey, p.ez, p.tx, p.ty, p.tz) }) {
+            if (n < 0) { if (t > 25f) { n = 0; at = System.nanoTime(); mark = frames; Bench.skip = hashSetOf("hud") } } else if (System.nanoTime() - at > 11_000_000_000L) { got[n] = (System.nanoTime() - at) / 1e6f / max(1, frames - mark); n++; Bench.skip = if (n % 2 == 1) hashSetOf("hud", "town") else hashSetOf("hud"); at = System.nanoTime(); mark = frames; if (n == 8) Log.i(TAG, "TOP citta costo ${p.n}: with ${"%.0f %.0f %.0f %.0f".format(got[0], got[2], got[4], got[6])} ms a frame, without ${"%.0f %.0f %.0f %.0f".format(got[1], got[3], got[5], got[7])}; ${townSeen()}") }; n >= 8 } }
+        // a vaporetto comes alongside: off and on. The real clock, a picture every second and a half
+        l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 62f; townDock = null; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-305f, 365f, 6f, -290f, 385f, 1.1f) }) { if (n == 0) { val dk = townDock; if (dk != null) com.blazebaal.venice.core.FuelBoats.view = dk; if (dk != null || t > 330f) { if (dk == null) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
+        l += Step("citta-fine", 10f, { townNow = Double.NaN; zoom = 0f; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
+    @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
         fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
@@ -568,6 +586,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "vita") return lifecycle()
+        if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()

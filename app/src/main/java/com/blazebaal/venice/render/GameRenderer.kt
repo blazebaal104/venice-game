@@ -273,14 +273,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 for (ws in Workshop.SITES) for (d in floatArrayOf(-6f, -22f)) { k[o] = ws.wx(d, 0f); k[o + 1] = ws.wy(d, 0f); k[o + 2] = 16f; o += 3 } }
         } catch (e: Exception) { android.util.Log.e("Venice", "taxi points", e) } },
         "Le barene" to { grassP = Program(Shaders.GRASS_VS, Shaders.GRASS_FS, "grass"); grass = MarshGrass(world) },
-        "I gabbiani" to { try { gullP = Program(Shaders.GULL_VS, Shaders.GULL_FS, "gulls"); gulls = Gulls(world) } catch (e: Throwable) { android.util.Log.e("Venice", "gulls", e); gullP = null; gulls = null } },
+        "I gabbiani" to { try { gullP = Program(Shaders.GULL_VS, Shaders.GULL_FS, "gulls"); gulls = Gulls(world) } catch (e: Throwable) { android.util.Log.e("Venice", "gulls", e); gullP = null; gulls = null }; SelfTest.townSeen = townSays; try { town = Town(ctx, com.blazebaal.venice.MemTrack.small) } catch (e: Throwable) { android.util.Log.e("Venice", "town", e); town = null } },
         "La flotta ACTV" to {
             Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box(); LiveBoats.cacheDir = ctx.filesDir
             // the vaporetti plan round the moored boats too (same placement as render/MooredBoats, tile by tile)
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
             if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
             LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
-            live = LiveBoats(world); live.setStops(stopList)
+            live = LiveBoats(world); live.setStops(stopList); stopLay = stopList
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh") }
 
             smokeMesh = InstMesh(6, intArrayOf(3, 3), LiveBoats.MAX_SMOKE)
@@ -1875,6 +1875,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
     private lateinit var dimP: Program; private lateinit var stageP: Program; private lateinit var copyP: Program; private lateinit var waterSimple: Program
     private lateinit var grassP: Program; private lateinit var grass: MarshGrass
+    // ---- the life of the quays (render/Town): anything that goes wrong in it takes it away, never the game
+    private var town: Town? = null; private var townP: Array<Program>? = null; private var townLow = false; private val townWind = floatArrayOf(2.5f, 1.2f)
+    val townNow get() = town
+    private inline fun townSafe(what: String, f: (Town) -> Unit) { val t = town ?: return; try { f(t) } catch (e: Throwable) { android.util.Log.e("Venice", "town $what", e); SelfTest.fault("town $what: $e"); town = null } }
+    private var stopLay: List<StopLayout.Stop> = emptyList(); private var townBoats = FloatArray(64)
+    /** a phone that is late even at its lowest resolution shows fewer people, down to a third; they come back slowly when it has time again */
+    private var townEase = 1f
+    private fun updateTown(dt: Float) = townSafe("update") { t -> val low = scale <= Settings.minShare() + 0.02f; if (SelfTest.townNow.isNaN() && !Bench.active) townEase = (townEase + (if (scaler.late && low) -0.07f else if (!scaler.late) 0.02f else 0f) * dt).coerceIn(0.33f, 1f)
+        t.level(Settings.simple, com.blazebaal.venice.MemTrack.tight > 0, (if (Settings.quality <= Settings.PERFORMANCE && !Settings.simple) 0.8f else 1f) * townEase)
+        t.life?.let { l -> if (l.stops == null && stopLay.isNotEmpty()) l.stops = com.blazebaal.venice.core.TownStops(l, stopLay, world)
+            var n = 0; for (b in live.visibleBoats) if (b.docked && n < 60 && hypot(b.px - camX, b.py - camY) < 160f) { val o = n * 8; if (townBoats.size < o + 8) townBoats = townBoats.copyOf(o + 64); townBoats[o] = b.berthIdx.toFloat(); townBoats[o + 1] = b.kind.ordinal.toFloat(); townBoats[o + 2] = b.px; townBoats[o + 3] = b.py; townBoats[o + 4] = b.h; townBoats[o + 5] = 1f; townBoats[o + 6] = b.stateT; n++; if (SelfTest.zoom == 62f && SelfTest.townDock == null && b.stateT < 1.5f && t.life?.stops?.has(b.berthIdx) == true) stopLay.getOrNull(b.berthIdx)?.let { s -> val c = cos(s.rot); val e = sin(s.rot); val g = com.blazebaal.venice.core.TownStops.gate(s.len); fun p(x: Float, y: Float, z: Float) = floatArrayOf(s.x + c * x - e * y, s.y + e * x + c * y, z)
+                SelfTest.townDock = p(g + 0.3f, 7.4f, 3.0f) + p(g - 1.4f, -2.6f, 1.1f) } }; l.boats = townBoats; l.boatsN = n }
+        t.life?.let { l -> l.hour = DayCycle.hour; l.raining = Weather.isRain(); l.foggy = Weather.isFog(); l.warmth = if (Settings.liveWeather || Weather.override > 0) Weather.temperature else 10f }
+        val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }; townWind[0] = w[0]; townWind[1] = w[1]
+        t.update(if (SelfTest.townNow.isNaN()) com.blazebaal.venice.core.net.Wire.now() / 1000.0 else SelfTest.townNow, dt, camX, camY, seenFn, DayCycle.night, boat.x, boat.y, abs(boat.surge)); t.life?.let { l -> com.blazebaal.venice.audio.TownSound.tell(l.heard, t.birds?.rush ?: 0, t.birds?.rushX ?: 0f, t.birds?.rushY ?: 0f) }; t.drawn = 0; t.calls = 0 }
+    private fun townPrograms(): Array<Program> { val low = scene?.isHdr == false; townP?.let { if (townLow == low) return it }; townLow = low; val fs = TownShaders.fs(low); return arrayOf(Program(TownShaders.vs(), fs, "town people"), Program(TownShaders.vs("FAR"), fs, "town far"), Program(TownShaders.vs("PROP"), fs, "town things carried"), Program(TownShaders.THING_VS, TownShaders.thingFs(low), "town shops"), Program(TownShaders.BIRD_VS, TownShaders.birdFs(low), "town pigeons")).also { townP = it } }
+    private val townSays = { town?.let { t -> val l = t.life; "${l?.shown?.size} people, ${t.birds?.count} pigeons, ${t.drawn} triangles in ${t.calls} draws, ${t.bytes / 1024} KB of meshes" } ?: "no town" }
+    private fun drawTown(vp: FloatArray, mir: FloatArray, clipZ: Float, reflection: Boolean) = townSafe("draw") { t -> if (!t.ready || !Bench.on("town")) return@townSafe; val p = townPrograms(); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val set = { q: Program -> common(q, vp, mir, clipZ, !reflection) }
+        t.things(p[3], set, camX, camY, townWind[0], townWind[1], boat.time, DayCycle.night, if (reflection) 120f else t.wide, if (reflection) 0f else t.detail) { x, y, top -> frustum.sphere(x, y, top * 0.5f, 46f + top * 0.4f) }
+        if (!reflection || !Settings.simple) t.people(p, set, seenFn, if (reflection) 70f else 999f); if (!reflection) t.pigeons(p[4], set); glActiveTexture(GL_TEXTURE0) }
     private var gullP: Program? = null; private var gulls: Gulls? = null
     private var towT = 0f; private var weedWarned = false
 
@@ -3871,6 +3891,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
         }
+        updateTown(dt)
         if (!paused) { Bench.sec(19); advanceWakes(sdt); Bench.sec(0); watchEvents(sdt) }
         moored?.taxiPhysics = if (taxiMode && shift?.auto == null || svc != null) boat else null
         if (!through) feedAudio(paused)
@@ -4218,7 +4239,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         if (mode != 2) focusK = 0f
         val sg = if (mode == 2 && !cutShot) com.blazebaal.venice.jobs.RaidRun.sight else 0f; val sf = if (com.blazebaal.venice.jobs.RaidRun.let { it.gun?.arm == Arm.RIFLE && it.fitted(com.blazebaal.venice.jobs.RaidRun.Part.SCOPE) }) 13f else 36f
-        val proj = Mat4.perspective(Math.toRadians((camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
+        val proj = Mat4.perspective(Math.toRadians((if (SelfTest.zoom > 0f) SelfTest.zoom else camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         // the cut to the engine that goes up, and nobody's eyes
         cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.RaidRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
@@ -4274,7 +4295,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val rl = r
             if (Bench.on("refl") && (!reflValid || (if (reprojection) refreshMirror else camMove > 0.5f || turn > 0.02f || reflAge >= 2))) {
                 rl.bind(); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-                drawFacadeMirror(vp, min(140f, drawDist))
+                drawFacadeMirror(vp, min(140f, drawDist)); drawTown(vp, mirror, -0.05f, true)
                 drawSky(vp, true)
                 rl.dropDepth()
                 vp.copyInto(cachedMirrorVP); mirrorTime = now; reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
@@ -4284,6 +4305,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(Settings.reflectionDistance(), drawDist), bm, true)
+            if (Settings.reflections && Bench.on("refl")) drawTown(vp, mirror, -0.05f, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
             vp.copyInto(cachedMirrorVP); mirrorTime = now; reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
@@ -4381,6 +4403,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(3)
         if (Bench.on("grass")) drawGrass(vp)
         if (Bench.on("gulls")) drawGulls(vp)
+        drawTown(vp, ident, -1000f, false)
         Bench.sec(14)
         drawSky(vp, false)
         Bench.sec(if (Settings.simple) 15 else 4)
@@ -5799,6 +5822,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
     private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; wakeWorker?.shutdown(); wakeWorker = null; if (latest === this) unhook(); net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
     /** what others keep of this page. Not when a newer page has already put its own there: Android closes the old one after the new one has started */
-    private fun unhook() { com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; com.blazebaal.venice.jobs.StationVisit.wayFree = { true }; Workshop.wayFree = { true }; Dealer.wayFree = { true }; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" } }
-    fun shutdown() { quitCity(); if (latest === this) latest = null; lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
+    private fun unhook() { com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; com.blazebaal.venice.jobs.StationVisit.wayFree = { true }; Workshop.wayFree = { true }; Dealer.wayFree = { true }; SelfTest.townSeen = { "" }; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" } }
+    fun shutdown() { quitCity(); town?.forget(); town = null; if (latest === this) latest = null; lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }

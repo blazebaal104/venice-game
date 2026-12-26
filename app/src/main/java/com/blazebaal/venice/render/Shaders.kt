@@ -5,7 +5,7 @@ package com.blazebaal.venice.render
 import com.blazebaal.venice.core.Waves
 
 object Shaders {
-    private val COMMON = """
+    internal val COMMON = """
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uFogCol; uniform vec3 uSkyZenith;
 uniform float uFogDens; uniform vec3 uCam; uniform float uTime;
 uniform float uFogStart; uniform float uFogEnd;     // render distance: fog is total at uFogEnd, where chunks unload
@@ -178,7 +178,7 @@ vec3 fog(vec3 c, vec3 wpos) {
     // ================================================================== LOW-END SHADERS ("Semplice", and the far chunks)
     // Same inputs and uniform names as the full shaders, a fraction of the work: plain sun + sky light (no GGX, no
     // shadow map, no normal maps), at most one texture read, half-precision maths wherever positions aren't involved.
-    private val COMMON_LOW = """
+    internal val COMMON_LOW = """
 uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb; uniform mediump vec3 uFogCol; uniform mediump vec3 uSkyZenith;
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
 uniform highp float uFogStart; uniform highp float uFogEnd;

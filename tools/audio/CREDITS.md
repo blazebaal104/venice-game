@@ -95,3 +95,7 @@ Nobody's real voice. Each was designed from a description in words with **Qwen3-
 same for every line with **Qwen3-TTS 1.7B Base** (Apache License 2.0), run on GitHub's machines (branches `voices/lab`, `voices/make`; the dry
 recordings are on `voices/out`). Every take was checked by a speech recogniser (Whisper small, MIT) and spoken again when it wasn't clear. Radio,
 loudhailer and rotor are added here (scipy). The lines are our own.
+
+## The quays (`assets/town/town.bank`, made by tools/audio/town_bank.py)
+- **cafe, steps, wingsup:** made with ElevenLabs text-to-sound, 26 December 2026 ([elevenlabs.io](https://elevenlabs.io)). Free plan: not for commercial use, the name must be given.
+- **talk, call0.., say0..:** the game's own synthetic Italian voices (Qwen3-TTS, Apache 2.0), as in `assets/jobs/voices.ogg`; nobody's real voice was copied.
