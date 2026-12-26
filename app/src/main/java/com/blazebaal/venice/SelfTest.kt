@@ -48,6 +48,7 @@ object SelfTest {
     fun fault(m: String) { if (on) problem(m) else Log.e(TAG, m) }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
+    @Volatile var cargoSeen: () -> String = { "" }
     private val slowLoads = HashSet<String>()
     /** a file read by the drawing thread while playing: on a slow phone that is a frame that sticks (a line each in the log) */
     fun stall(asset: String) { if (on && GameState.booted && Thread.currentThread().name.startsWith("GLThread") && slowLoads.add(asset)) Log.i(TAG, "TOP STALL $stepName: $asset") }
@@ -592,7 +593,7 @@ object SelfTest {
                     Controls.trimPct = 50
                     if (GameState.speedKmh > top + 0.3f) { top = GameState.speedKmh; still = 0f } else still += dt
                     val end = (still > 9f && t > 14f) || t > 60f
-                    if (end) { Log.i(TAG, "TOP $id level $lv: %.0f km/h on the speedometer".format(top)); shot("velocita-$id-$lv"); helm(0f, 0f) }
+                    if (end) { Log.i(TAG, "TOP $id level $lv: %.0f km/h on the speedometer".format(top)); Log.i(TAG, "TOP boat $id $lv: ${cargoSeen()}"); shot("velocita-$id-$lv"); helm(0f, 0f) }
                     end
                 }
             }
