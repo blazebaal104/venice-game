@@ -88,4 +88,4 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - [x] People: 10 bodies, 3 outfits, three levels of detail, Mixamo movements; about 950 about at once in the plan
 - [x] Vaporetto stops (18), goods unloaded at the market, pigeons, sound
 - [x] Checks in baker/TownTests; docs/city_life.md
-- [ ] Films by day, night and in the rain looked at; memory and size; release
+- [x] Films by day, night and in the rain looked at, boarding seen; memory tour +10 MB on average, peak 641 (621); 13.6 MB of files

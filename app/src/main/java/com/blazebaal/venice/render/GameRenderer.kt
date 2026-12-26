@@ -1880,7 +1880,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     val townNow get() = town
     private inline fun townSafe(what: String, f: (Town) -> Unit) { val t = town ?: return; try { f(t) } catch (e: Throwable) { android.util.Log.e("Venice", "town $what", e); SelfTest.fault("town $what: $e"); town = null } }
     private var stopLay: List<StopLayout.Stop> = emptyList(); private var townBoats = FloatArray(64)
-    private fun updateTown(dt: Float) = townSafe("update") { t -> t.level(Settings.simple, com.blazebaal.venice.MemTrack.tight > 0, if (Settings.quality <= Settings.PERFORMANCE && !Settings.simple) 0.8f else 1f)
+    /** a phone that is late even at its lowest resolution shows fewer people, down to a third; they come back slowly when it has time again */
+    private var townEase = 1f
+    private fun updateTown(dt: Float) = townSafe("update") { t -> val low = scale <= Settings.minShare() + 0.02f; if (SelfTest.townNow.isNaN() && !Bench.active) townEase = (townEase + (if (scaler.late && low) -0.07f else if (!scaler.late) 0.02f else 0f) * dt).coerceIn(0.33f, 1f)
+        t.level(Settings.simple, com.blazebaal.venice.MemTrack.tight > 0, (if (Settings.quality <= Settings.PERFORMANCE && !Settings.simple) 0.8f else 1f) * townEase)
         t.life?.let { l -> if (l.stops == null && stopLay.isNotEmpty()) l.stops = com.blazebaal.venice.core.TownStops(l, stopLay, world)
             var n = 0; for (b in live.visibleBoats) if (b.docked && n < 60 && hypot(b.px - camX, b.py - camY) < 160f) { val o = n * 8; if (townBoats.size < o + 8) townBoats = townBoats.copyOf(o + 64); townBoats[o] = b.berthIdx.toFloat(); townBoats[o + 1] = b.kind.ordinal.toFloat(); townBoats[o + 2] = b.px; townBoats[o + 3] = b.py; townBoats[o + 4] = b.h; townBoats[o + 5] = 1f; townBoats[o + 6] = b.stateT; n++; if (SelfTest.zoom == 62f && SelfTest.townDock == null && b.stateT < 1.5f && t.life?.stops?.has(b.berthIdx) == true) stopLay.getOrNull(b.berthIdx)?.let { s -> val c = cos(s.rot); val e = sin(s.rot); val g = com.blazebaal.venice.core.TownStops.gate(s.len); fun p(x: Float, y: Float, z: Float) = floatArrayOf(s.x + c * x - e * y, s.y + e * x + c * y, z)
                 SelfTest.townDock = p(g + 0.3f, 7.4f, 3.0f) + p(g - 1.4f, -2.6f, 1.1f) } }; l.boats = townBoats; l.boatsN = n }
