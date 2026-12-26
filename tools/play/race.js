@@ -70,7 +70,7 @@ export class RaceRoom {
     const m = this.men.get(id); if (!m) return; this.men.delete(id);
     const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e) return;
     // (in a lobby too: a phone that loses its line for a moment finds its place again)
-    if (r.state === LOBBY) { e.goneAt = this.now(); this.tell(r); } else { e.goneAt = this.now(); e.seat = 0; e.away = r.state === RACE ? e.last : null; e.last = null; this.tell(r); }
+    if (r.state === LOBBY) { e.goneAt = this.now(); this.tell(r); } else { e.goneAt = this.now(); e.seat = 0; e.away = e.last; e.last = null; this.tell(r); }
   }
 
   message(id, text) {
@@ -164,7 +164,7 @@ export class RaceRoom {
       const g = r.c.grid[e.slot]; if (g && e.onGrid) { const d = (x - g[0]) * Math.cos(g[2]) + (y - g[1]) * Math.sin(g[2]); if (d > 3 && d < 60 && !e.falseStart) { e.falseStart = true; e.pen += FALSE_MS; this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tfalsa partenza"); } }
       if (g && Math.hypot(x - g[0], y - g[1]) < 6) e.onGrid = true; e.last = q; return;
     }
-    if (!p && e.away && st - e.away.t < GONE_MS + 5000) { const a = e.away; e.away = null; e.last = q; if (this.bridge(r, e, a, x, y, st, Math.min(75, e.top / 3.6 * 1.25 + 5))) return; if (!e.last) return; const g = r.c.gates[(e.k + 1) % r.c.gates.length]; e.left = Math.hypot(g[0] - x, g[1] - y); return; }
+    if (!p && e.away && st - e.away.t < GONE_MS + 5000) { const a = e.away; e.away = null; e.last = q; if (a.t < r.startAt) a.t = r.startAt; if (this.bridge(r, e, a, x, y, st, Math.min(75, e.top / 3.6 * 1.25 + 5))) return; if (!e.last) return; const g = r.c.gates[(e.k + 1) % r.c.gates.length]; e.left = Math.hypot(g[0] - x, g[1] - y); return; }
     if (!p) { e.last = q; return; }
     const dt = (st - p.t) / 1000, d = Math.hypot(x - p.x, y - p.y), most = Math.min(75, e.top / 3.6 * 1.25 + 5);
     // faster than the boat can: that way counts for nothing, and done again and again it is a cheat's
