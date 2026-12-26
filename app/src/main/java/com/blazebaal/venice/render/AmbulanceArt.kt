@@ -56,7 +56,7 @@ class AmbulanceArt(private val ctx: Context) {
         broken?.let { throw IllegalStateException("ambulance art", it) }
         if (!reflection) uploads = 0
         if (!texture()) return
-        bm.copyInto(frame); quayFrame()
+        bm.copyInto(frame); quayFrame(); android.opengl.GLES30.glUniform1f(p.loc("uDither"), 0f); p.f("uFadeDist", 0f); p.f("uCut", 0f)
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, atlas); p.i("uAtlas", 6)
         val d = sqrt((camX - bm[12]).pow(2) + (camY - bm[13]).pow(2) + (camZ - bm[14]).pow(2)); val l = lod(d, reflection, simple); val s = scene
         part(p, "hull", l, frame); part(p, "engine$engine", l, frame)

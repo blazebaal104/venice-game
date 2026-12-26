@@ -327,7 +327,8 @@ object Etc {
     @JvmField var halveBig = false
     class Data(val w: Int, val h: Int, val levels: List<ByteBuffer>)
     fun read(ctx: android.content.Context, asset: String): Data? = try {
-        java.io.DataInputStream(ctx.assets.open(asset).buffered(1 shl 16)).use { d ->
+        val s = ctx.assets.open(asset); com.blazebaal.venice.SelfTest.stall(asset)
+        java.io.DataInputStream(s.buffered(1 shl 16)).use { d ->
             val magic = ByteArray(4); d.readFully(magic)
             if (String(magic) != "ETC2") null else {
                 val w = d.readInt(); val h = d.readInt(); val n = d.readInt()

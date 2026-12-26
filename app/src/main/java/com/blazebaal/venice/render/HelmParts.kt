@@ -186,7 +186,7 @@ class HelmParts {
             glBindTexture(GL_TEXTURE_2D, tex)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0)
+            bitmapTex(GL_TEXTURE_2D, 0, bmp, 0)
         } else { glBindTexture(GL_TEXTURE_2D, tex); GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, bmp) }
     }
 

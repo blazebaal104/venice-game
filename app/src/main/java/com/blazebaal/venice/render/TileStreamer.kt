@@ -82,7 +82,7 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
         mesh(veg,STRIDE,vegCells); mesh(lod,FSTRIDE,null)
         front?.vertices?.let { a -> var i=0; while(i+2<a.size) { include(a[i],a[i+1],a[i+2]); i+=STRIDE } }
     }
-    val streams = arrayOf(Stream(fac,FSTRIDE,baked?.get(0)), Stream(gen,STRIDE,baked?.get(1)), Stream(det,STRIDE,baked?.get(2)),
+    /** each let go as soon as it is on the GPU */ val streams = arrayOf<Stream?>(Stream(fac,FSTRIDE,baked?.get(0)), Stream(gen,STRIDE,baked?.get(1)), Stream(det,STRIDE,baked?.get(2)),
         Stream(veg,STRIDE,baked?.get(3)), Stream(lod,FSTRIDE), Stream(front?.vertices?.let { FloatBuffer.wrap(it) },STRIDE))
     // Pack warm lamp pools into the existing ground lookup on the worker.
     val packedMask = if (detOnly) null else t.hard?.let { hard ->
@@ -255,7 +255,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
         val t = world.tile(tx, ty) ?: return null
         cache?.baked(tx, ty, 1 shl 2)?.let { return Built(t, false, null, null, null, null, null, true, null, it.meshes[2]?.cells, detOk = true, detOnly = true, baked = it.meshes) }
         val c = cache?.read(tx, ty, 1 shl 2)
-        val buf = if (c != null) c[3] as FloatBuffer? else direct(meshers.get()!!.build(t, false).detail)
+        val buf = if (c != null) c[3] as FloatBuffer? else direct(meshers.get()!!.let { q -> q.build(t, false).detail.also { q.trim() } })
         val d = SubCells.split(buf)
         return Built(t, false, null, null, d?.first ?: buf, null, null, true, null, d?.second, detOk = true, detOnly = true)
     }
@@ -280,7 +280,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
             return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second, front,
                 detOk = withDetail)
         }
-        val m = meshers.get()!!.build(t, minimal)
+        val m = meshers.get()!!.let { q -> q.build(t, minimal).also { q.trim() } }
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
         val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))
@@ -472,7 +472,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
 
         /** one piece of the current mesh part (2..6): true when that mesh is complete */
         private fun piece(originalStride: Int, layout: IntArray): Boolean {
-            val stream = b.streams[part-2]
+            val stream = b.streams[part-2] ?: return true
             val buf = stream.data
             val stride = if (stream.packed) originalStride-2 else originalStride
             if (buf == null || buf.capacity() < stride) return true
@@ -494,7 +494,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
                 if (curDone < total + ix.size) return false
             }
             when (part) { 2 -> fac = m; 3 -> gen = m; 4 -> det = m; 5 -> veg = m; 6 -> lod = m; 7 -> frontage = m }
-            cur = null
+            cur = null; b.streams[part-2] = null
             return true
         }
 

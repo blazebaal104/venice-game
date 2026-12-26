@@ -18,8 +18,8 @@ class BoatLook {
     val recolor = BoatDress.Recolor()
     /** the outboards' recolour (cowl -> the brand's colour, the modelled "115" hidden) */
     val cowlFrom = FloatArray(24); val cowlTo = FloatArray(24); var cowlN = 0; private set
-    private var key = ""; private var keyMods = 0L; private var keyHull: FloatArray? = null; private var keyLights = false
-    private var shape: BoatDress.Shape? = null; private var shapeOf: FloatArray? = null
+    private var key = ""; private var keyMods = 0L; private var keyHull: Any? = null; private var keyLights = false
+    private var shape: BoatDress.Shape? = null; private var shapeOf: Any? = null
     /** the hull's fitted shape (model units), for the workshop's slings */
     val hullShape get() = shape
     /** the engines: count, scale, hp label */
@@ -31,14 +31,17 @@ class BoatLook {
 
     /** rebuilds when the boat or its fitting changed (GL thread; a few ms) */
     /** [lightsOn]: the HUD's switch - lit lenses, the LED glow; off: dark lenses, no glow */
-    fun update(boatId: String, mods: BoatMods, hull: FloatArray, unit: Float, lightsOn: Boolean = true) {
+    fun update(boatId: String, mods: BoatMods, hull: FloatArray, unit: Float, lightsOn: Boolean = true) = update(boatId, mods, hull as Any, unit, lightsOn)
+    /** the same from a hull measured before: its numbers (25 MB for the starter) needn't stay */
+    fun update(boatId: String, mods: BoatMods, hull: BoatDress.Shape, lightsOn: Boolean) = update(boatId, mods, hull as Any, hull.unit, lightsOn)
+    private fun update(boatId: String, mods: BoatMods, hull: Any, unit: Float, lightsOn: Boolean) {
         if (!WorkshopCatalog.loaded) return
         // (it was a string with the engine's wear in it, made every frame: besides the garbage, at full throttle the wear
         // moved it every few seconds and the whole look - fittings, decal sheet - was built again each time)
         val k = mods.lookKey()
         if (boatId == key && k == keyMods && hull === keyHull && lightsOn == keyLights) return
         key = boatId; keyMods = k; keyHull = hull; keyLights = lightsOn
-        val sh = if (shapeOf === hull && shape != null) shape!! else BoatDress.Shape(hull, unit).also { shape = it; shapeOf = hull }
+        val sh = if (shapeOf === hull && shape != null) shape!! else (hull as? BoatDress.Shape ?: BoatDress.Shape(hull as FloatArray, unit)).also { shape = it; shapeOf = hull }
         BoatDress.recolor(boatId, mods, recolor)
         val m = BoatModels.byId(boatId) ?: BoatModels.STARTER
         val (e, n) = WorkshopCatalog.engineOf(m, mods)
@@ -168,7 +171,7 @@ class BoatLook {
         }
         if (tex == 0) { val t = IntArray(1); glGenTextures(1, t, 0); tex = t[0] }
         glBindTexture(GL_TEXTURE_2D, tex)
-        GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        bitmapTex(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)

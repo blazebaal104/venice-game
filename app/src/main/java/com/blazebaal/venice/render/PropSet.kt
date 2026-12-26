@@ -32,7 +32,7 @@ class PropSet(private val ctx: Context, private val dir: String, private val pic
     companion object {
         private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "props").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
         fun texture(b: android.graphics.Bitmap): Int {
-            val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D)
+            val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); bitmapTex(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t[0]
         }

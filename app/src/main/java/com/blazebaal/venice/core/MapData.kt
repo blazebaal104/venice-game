@@ -63,10 +63,10 @@ class MapData(input: InputStream) {
     val minX: Float; val minY: Float
     val tilesX: Int; val tilesY: Int
     private val dir = HashMap<Int, IntArray>()
-    private val blob: ByteArray
+    private val blob: ByteArray; /** of the whole file */ val crc: Long
 
     init {
-        val all = input.readBytes()
+        val all = input.readBytes(); crc = java.util.zip.CRC32().apply { update(all) }.value
         val d = DataInputStream(ByteArrayInputStream(all))
         require(d.readInt() == 0x564D4150) { "not a VMAP file" }
         require(d.readInt() == 1)
@@ -77,6 +77,11 @@ class MapData(input: InputStream) {
         for (i in 0 until n) { val tx = d.readInt(); val ty = d.readInt(); val off = d.readInt(); val len = d.readInt(); dir[ty * tilesX + tx] = intArrayOf(off, len) }
         val headerLen = 4 * 2 + 8 * 2 + 4 * 2 + 4 * 3 + 4 + n * 16
         blob = all.copyOfRange(headerLen, all.size)
+    }
+
+    companion object {
+        private var one: MapData? = null
+        /** the city's map, read once: the game and the map on the screen look into the same one */ @Synchronized fun shared(open: () -> InputStream): MapData = one ?: open().use { MapData(it) }.also { one = it }
     }
 
     fun hasTile(tx: Int, ty: Int) = tx in 0 until tilesX && ty in 0 until tilesY && dir.containsKey(ty * tilesX + tx)

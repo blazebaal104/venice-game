@@ -1,1 +1,1 @@
-pupparino_regata max=2 helm=stand,-2.65,-0.12,0.075,0 oar=1 stand=0.75,0.1,0.075,0 board=0,0.618,0.304 board=0,-0.618,0.304
+pupparino_regata max=2 row=-2.606,0.137,0.075,-2.386,-0.413,0.675 helm=stand,-2.65,0.12,0.075,0 oar=1 stand=0.75,-0.1,0.075,0 board=0,0.618,0.304 board=0,-0.618,0.304

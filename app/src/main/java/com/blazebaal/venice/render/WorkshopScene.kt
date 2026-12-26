@@ -21,10 +21,11 @@ class WorkshopScene(private val ctx: Context) {
         fun v(k: String) = kv[k]
     }
     private class Loaded(val id: String, val hi: Boolean, val interior: FloatArray, val glass: FloatArray?, val shafts: FloatArray?, val layout: Layout,
-                         val hull: HullModel?, val starter: FloatArray?, val outboard: FloatArray?) {
+                         val hull: HullModel?, val starter: FloatArray?, val outboard: FloatArray?, /** the sheet of its pictures */ val sheet: Etc.Data?) {
         val feed = MeshFeed(listOf(interior, glass, shafts, outboard, hull?.data, hull?.glass, starter))
     }
 
+    private fun sheetOf(hi: Boolean) = if (hi) "workshop/ws_atlas.etc" else "workshop/ws_atlas_lo.etc"
     @Volatile private var loaded: Loaded? = null
     @Volatile private var loading: String? = null
     var siteId: String? = null; private set
@@ -103,7 +104,7 @@ class WorkshopScene(private val ctx: Context) {
                 val m = BoatGarage.activeModel()
                 val hm = if (m.id == "starter") null else HullModel.load(ctx, m.mesh)
                 val st = if (m.id == "starter") readMeshFloats(ctx, "boat.mesh")?.also { stretchStarter(it) } else null
-                loaded = Loaded(site, hi, inter, gl, sh, Layout(kv, lift, name), hm, st, readMeshFloats(ctx, "dealer/outboard.mesh"))
+                loaded = Loaded(site, hi, inter, gl, sh, Layout(kv, lift, name), hm, st, readMeshFloats(ctx, "dealer/outboard.mesh"), if (atlas == 0 || atlasHi != (if (hi) 1 else 0)) Etc.read(ctx, sheetOf(hi)) else null)
             } catch (e: Throwable) { android.util.Log.e("Venice", "workshop load", e) }
             finally { loading = null }
         }.apply { name = "workshop-load"; priority = Thread.MIN_PRIORITY + 1 }.start()
@@ -134,7 +135,7 @@ class WorkshopScene(private val ctx: Context) {
         layout = l.layout; siteId = l.id; tier = if (l.hi) 1 else 0; boatId = BoatGarage.active
         if (atlas == 0 || atlasHi != tier) {
             if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0)
-            atlas = Etc.load2D(ctx, if (l.hi) "workshop/ws_atlas.etc" else "workshop/ws_atlas_lo.etc", repeat = false, aniso = if (l.hi) 4f else 1f); atlasHi = tier
+            atlas = (l.sheet ?: Etc.read(ctx, sheetOf(l.hi)))?.let { Etc.upload(it, repeat = false, aniso = if (l.hi) 4f else 1f) } ?: 0; atlasHi = tier
         }
         Workshop.inDoorX = l.layout.f("door_x", -10f); Workshop.inBerthX = l.layout.v("berth")?.get(0) ?: 0f
         Workshop.boatLen = l.hull?.length ?: BoatModels.STARTER.lengthM

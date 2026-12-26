@@ -79,6 +79,7 @@ class CargoArt(private val ctx: Context) {
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, q.tex); p.i("uAtlas", 6); return true
     }
     private val paint get() = if (hullLv >= 5) "boat_2" else if (hullLv >= 3) "boat_1" else "boat_0"
+    /** what the last picture of the boat was made of, for the self-test */ var seen = ""
     fun warm() { for (n in listOf("hull", "shelter", "engine_a", "cranea_base", "cranea_boom")) mesh("${n}_0") }
 
     // ------------------------------------------------------------------ drawing
@@ -92,11 +93,13 @@ class CargoArt(private val ctx: Context) {
     private fun lod(d: Float, simple: Boolean) = if (d < (if (simple) 12f else 24f)) 0 else if (d < 50f) 1 else if (d < 110f) 2 else 3
 
     fun draw(p: Program, bm: FloatArray, camX: Float, camY: Float, camZ: Float, time: Float, reflection: Boolean, simple: Boolean) {
+        if (!reflection && com.blazebaal.venice.SelfTest.on) seen = "at %.1f %.1f %.2f w %.1f, camera %.1f %.1f %.1f, job %b, broken %s, paint %d, hull %s, meshes %d".format(bm[12], bm[13], bm[14], bm[15], camX, camY, camZ, job != null, broken, pics[paint]?.tex ?: -1, meshes.keys.filter { it.startsWith("hull") }, meshes.size)
         if (bm[15] == 0f) return
         broken?.let { throw IllegalStateException("cargo art", it) }
         if (!reflection) uploads = 0
         bm.copyInto(frame); val j = job ?: return
         val d = sqrt((camX - bm[12]).pow(2) + (camY - bm[13]).pow(2) + (camZ - bm[14]).pow(2)); val l = if (reflection) 3 else lod(d, simple)
+        glUniform1f(p.loc("uDither"), 0f); p.f("uFadeDist", 0f); p.f("uCut", 0f)      // (what fades in the city left the boat half drawn, or not at all)
         if (bind(paint, p)) {
             part(p, "hull", l, frame); part(p, "shelter", l, frame); part(p, if (engine >= 4) "engine_c" else if (engine >= 2) "engine_b" else "engine_a", l, frame)
             if (hullLv >= 1) part(p, "fenders", l, frame); if (hullLv >= 2) part(p, "steel_belt", l, frame)

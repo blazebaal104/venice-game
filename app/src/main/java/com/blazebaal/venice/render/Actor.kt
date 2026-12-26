@@ -71,18 +71,20 @@ class Actor(private val ctx: Context) {
         if (gate.want(askedKey, l)) { val c = ctx; loading = worker.submit<Loaded> { load(c, l) } }
     }
 
+    /** the next one, on their way to the GPU a piece a frame; whoever was there before stays till then */
+    private var coming: Loaded? = null; private var comingM: ChrModel? = null
     private fun poll() {
+        coming?.let { d -> val m = comingM ?: ChrModel(d.data, true).also { comingM = it }; if (!m.step()) return
+            model?.release(); model = m; coming = null; comingM = null
+            for (i in m.parts.indices) d.far[i]?.let { m.parts[i].setFar(it) }
+            m.applyFace(look.faceWeights()); body = d.body; posed = false
+            gate.finished(true)?.let { (_, q) -> ask(q) }; return }
         val f = loading ?: return
         if (!f.isDone) return
         loading = null
         val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "actor load", e); null }
-        if (d != null) {
-            model?.release(); val m = ChrModel(d.data); model = m
-            for (i in m.parts.indices) d.far[i]?.let { m.parts[i].setFar(it) }
-            m.applyFace(look.faceWeights())
-            body = d.body; posed = false
-        }
-        gate.finished(d != null)?.let { (_, q) -> ask(q) }
+        if (d != null) { coming = d; return }
+        gate.finished(false)?.let { (_, q) -> ask(q) }
     }
 
     /** [frame]: column-major matrix of the frame the act is in (a boat's playerModel, or identity) */
@@ -153,13 +155,13 @@ class Actor(private val ctx: Context) {
 
     /** nobody any more (GL thread); want() brings somebody back */
     fun release() {
-        loading?.cancel(false); loading = null; gate.reset(); model?.release(); model = null; body = null; posed = false; eye[0] = Float.NaN; code = ""; asked = null
+        loading?.cancel(false); loading = null; coming = null; comingM?.release(); comingM = null; gate.reset(); model?.release(); model = null; body = null; posed = false; eye[0] = Float.NaN; code = ""; asked = null
         if (boneTex != 0) { glDeleteTextures(1, intArrayOf(boneTex), 0); boneTex = 0 }
         owed = 0f; skipped = 0; dist = 0f
     }
     fun shutdown() = release()
     /** the GL context is gone, and everything in it: forget it */
-    fun dropContext() { loading?.cancel(false); loading = null; gate.reset(); model = null; body = null; posed = false; boneTex = 0; eye[0] = Float.NaN; code = ""; asked = null }
+    fun dropContext() { loading?.cancel(false); loading = null; coming = null; comingM = null; gate.reset(); model = null; body = null; posed = false; boneTex = 0; eye[0] = Float.NaN; code = ""; asked = null }
 
     companion object {
         /** one loader and one shader program for all the actors */
@@ -181,7 +183,7 @@ class Actor(private val ctx: Context) {
             return BodyPose(rig).also { it.phase = (l.preset.hashCode() and 1023) * 0.01f }
         }
         private fun load(ctx: Context, l: Look): Loaded {
-            val d = ChrData.loadLook(ctx, l, true); val b = bodyOf(d, l)
+            val d = ChrData.loadLook(ctx, l, true); val b = bodyOf(d, l); d.clips.clear()            // (the idle of the character page: megabytes a person nobody here plays)
             val far = Array(d.parts.size) { i ->
                 val p = d.parts[i]
                 if (p.nIdx < 1500) null else {

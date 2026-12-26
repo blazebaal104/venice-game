@@ -53,7 +53,7 @@ object Duty {
 
     private var world: WorldMap? = null
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context) {
-        ctx = c; world = w; if (!wired) { wired = true; Others.on("order") { _, b -> val p = String(b).split('\u001f'); if (p.size == 2 && p[1].toIntOrNull() == Others.me) SceneRun.order(p[0]) }; Others.on("falco") { _, b -> if (b.size == 12) { val q = java.nio.ByteBuffer.wrap(b); falco = floatArrayOf(q.float, q.float, q.float); falcoT = System.currentTimeMillis() } }
+        ctx = c.applicationContext; world = w; if (!wired) { wired = true; Others.on("order") { _, b -> val p = String(b).split('\u001f'); if (p.size == 2 && p[1].toIntOrNull() == Others.me) SceneRun.order(p[0]) }; Others.on("falco") { _, b -> if (b.size == 12) { val q = java.nio.ByteBuffer.wrap(b); falco = floatArrayOf(q.float, q.float, q.float); falcoT = System.currentTimeMillis() } }
             Others.on("warn") { from, b -> SceneRun.warned(String(b), StationWatch.names[from] ?: "La centrale") }; Others.on("mark") { from, b -> val p = String(b).split('\u001f'); if (p.size == 3) mark(p[0].toFloatOrNull() ?: 0f, p[1].toFloatOrNull() ?: 0f, p[2], StationWatch.names[from] ?: "La centrale") } }
         if (desk != Desk.FALCO && falco != null && System.currentTimeMillis() - falcoT > 4000L) falco = null
         val d = desk ?: return; val s = shift ?: return; if (StationVisit.phase != StationVisit.Phase.IN) return; if (StationVisit.you.seat !== seat) { leave(); return }

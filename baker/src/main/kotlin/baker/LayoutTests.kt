@@ -18,6 +18,11 @@ fun layoutTests(assets: File, test: (String, () -> String) -> Unit) {
         for ((n, l) in lay) { need2(l.max in 1..1 + l.seats.size) { "$n: max ${l.max} of ${l.seats.size} seats" }; val b = BoatLayout.read(listOf(BoatLayout.write(l)))[n]!!; need2(BoatLayout.write(b) == BoatLayout.write(l)) { "$n doesn't read back" }
             val all = listOf(l.helm) + l.seats; for (i in all.indices) for (j in 0 until i) need2(hypot(all[i].x - all[j].x, all[i].y - all[j].y) > 0.5f) { "$n: places $j and $i are one on top of the other" } }
         "${lay.size} models, ${lay.values.sumOf { it.max }} places, ${kinds.size} ways to be steered" }
+    test("layout: every kind of boat the traffic uses can be steered or rowed by somebody (gondolas and sandoli stayed at their moorings after the boats were made again)") {
+        val r = chk.cat.variants.filter { !it.covered && it.base in NpcBoats.SPEED }.groupBy { it.model }; val lost = r.filter { (_, l) -> l.none { v -> lay[v.model]?.let { NpcBoats.steers(v, it) } == true } }.keys - setOf("kayak", "vela_laguna")      // (paddled, sailed: nobody in the game can yet)
+        val rowed = r.filter { (_, l) -> l.any { v -> lay[v.model]?.let { it.row != null && NpcBoats.steers(v, it) } == true } }.keys
+        for (n in listOf("gondola", "sandolo", "mascareta", "sciopon", "barca_remi")) if (n !in rowed) throw Exception("nobody rows a $n: $rowed"); if (lost.isNotEmpty()) throw Exception("never leave their mooring: $lost"); "${r.size} kinds, rowed: ${rowed.joinToString(" ")}"
+    }
     test("layout: everybody sits on their seat with the feet on the floor and nothing through anything, whoever they are") {
         val bodies = listOf("mhp_bruce", "mhp_jorge", "mhp_aoi", "mhp_ada", "mhp_walter", "mhp_bo"); val bad = java.util.TreeMap<String, Int>(); var n = 0; val list = kinds.distinctBy { v -> v.model + v.parts.any { it.name == "console" } }
         for (v in list) for (b in bodies) { val l = lay[v.model]!!; n += l.max; for (i in 1 until l.max) for (e in chk.check(v, l, listOf(b), only = i)) bad.merge("${v.model} $e", 1, Int::plus) }
