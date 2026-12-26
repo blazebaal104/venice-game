@@ -436,6 +436,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
     private val landmarkInFlight=java.util.concurrent.atomic.AtomicInteger()
+    /** how near a palace or a bridge is drawn in full: past it the light model, an eighth of it (by the Rialto it alone was a third of the picture) */
+    private fun fullLandmark() = if (!Settings.simple) 200f else if (com.blazebaal.venice.MemTrack.small) 70f else 110f
     private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
         var uploaded = false
         // At most one bounded transfer and at most one newly decoded model held at a time.
@@ -4247,7 +4249,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
-        if (camShot >= 0) streamLandmarks(boat.x, boat.y, if (Settings.simple) 110f else 200f, 400f) else streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
+        if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(camX, camY, fullLandmark(), drawDist)
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         if (camShot < 0) { streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
@@ -4686,7 +4688,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val lmDist = if (reflection) 200f else maxDist + 60f
         // too small on screen to matter: skipped; far away: the light version
         val minSize = if (Settings.simple) 0.012f else 0.006f
-        val farAt = if (Settings.simple) 110f else 200f
+        val farAt = fullLandmark()
         var lastAtlas = -1
         if (whole) { gen.use(); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (l in landmarks) {
@@ -5783,6 +5785,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** the city's own threads stop: a new context or a new page builds the city again, and the old one went on planning boats behind it with all its memory */
-    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; SelfTest.boats = null; SelfTest.traffic = null; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
+    private fun quitCity() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); npcBoats?.stop(); npcBoats = null; com.blazebaal.venice.jobs.FishingRun.solid = null; com.blazebaal.venice.jobs.StationRun.variantOf = null; com.blazebaal.venice.jobs.CrewRun.shift = null; LiveBoats.bundled = null; SelfTest.boats = null; SelfTest.traffic = null; SelfTest.cargoSeen = { "" }; net?.let { n -> Thread { try { n.stop() } catch (_: Throwable) { } }.start() }; net = null; netRoom = "" }
     fun shutdown() { quitCity(); lmPool.shutdown(); navExec.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }

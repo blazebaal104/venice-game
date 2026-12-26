@@ -64,7 +64,7 @@ def layout(c):
             k = cls[k][0]
         lay[c] = r
     return lay[c]
-WEAK = {c for c in cls if any(w in name(c) for w in ('WeakReference', 'SoftReference', 'PhantomReference', 'FinalizerReference', 'WeakHashMap$Entry'))}
+WEAK = {c for c in cls if any(w in name(c) for w in ('WeakReference', 'SoftReference', 'PhantomReference', 'FinalizerReference', 'WeakHashMap$Entry', 'sun.misc.Cleaner'))}
 sizes = dict(big); path = {o: '' for o in big}; front = dict.fromkeys(big)
 for depth in range(4):
     up = {}
