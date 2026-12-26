@@ -37,7 +37,7 @@ object RaceRun {
     private const val GRID_S = 10f; private const val FREE_S = 3f
 
     private val inbox = java.util.concurrent.ConcurrentLinkedQueue<String>(); private val asks = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
-    private var client: RaceClient? = null; private var solo: SoloReferee? = null; private var ctx: Context? = null; private var link = ""; private var net: NetSession? = null; private var said = ""; private var duty = false; private var onGrid = ""; private var beep = 99; private var wasStep = Step.NONE; private var join = ""; private var joinAt = 0L; private var fadeT = 9f; private var alerted = HashSet<String>(); @Volatile var overAt = 0L; private set; private var recAsked = HashMap<String, Long>(); private var before: FloatArray? = null
+    private var client: RaceClient? = null; private var solo: SoloReferee? = null; private var ctx: Context? = null; private var link = ""; private var lostAt = 0L; private var net: NetSession? = null; private var said = ""; private var duty = false; private var onGrid = ""; private var beep = 99; private var wasStep = Step.NONE; private var join = ""; private var joinAt = 0L; private var fadeT = 9f; private var alerted = HashSet<String>(); @Volatile var overAt = 0L; private set; private var recAsked = HashMap<String, Long>(); private var before: FloatArray? = null
     /** GL thread or the pages' */ fun ask(f: () -> Unit) { asks.add(f) }
     /** the network's thread */ fun hear(t: String) { inbox.add(t) }
 
@@ -50,7 +50,7 @@ object RaceRun {
     fun ready(on: Boolean) = ask { client?.ready(on) }
     fun leave() = ask { result = null; ended = null; client?.leave(); solo?.let { it.hear("leave"); solo = null }; pump(); join = "" }
     fun again() = ask { result = null; val r = ended; ended = null; if (solo != null || r?.id?.startsWith("solo") == true) { solo = null; client?.let { it.races.keys.removeAll { k -> k.startsWith("solo") } }; r?.let { start(it.routeId) } } else r?.let { client?.say?.invoke("again\t${it.id}") } }
-    fun closeResult() { result = null; ended = null }
+    /** the podium has been seen: out of that race (nothing of it is left to come) */ fun closeResult() { result = null; ended = null; ask { val r = client?.race; if (r != null && (r.over || (client?.me?.end ?: 0) > 0 || client?.me?.out?.isNotEmpty() == true)) client?.leave() } }
     fun invite(code: String) = ask { client?.say?.invoke("invite\t$code") }
     fun back() = ask { client?.say?.invoke("back"); stuck = 0f }
     fun records(route: String) = ask { val t = System.currentTimeMillis(); if (t - (recAsked[route] ?: 0L) > 20_000L) { recAsked[route] = t; client?.say?.invoke("rec\t$route") } }
@@ -66,7 +66,7 @@ object RaceRun {
     fun air(id: String) = when (id) { "keylargo" -> 2.9f; "selemar" -> 2.05f; "asmarine" -> 2.0f; else -> 1.7f }
     fun fits(r: RaceRoute?) = r != null && r.air >= air(BoatGarage.active)
     /** what stands in the way of a race now, "" nothing */
-    fun obstacle(): String = when { GameState.taxiOn || JobBook.active != null -> "Finisci prima il turno"; StationVisit.on -> "Esci prima dalla stazione"; Workshop.scripted() || Dealer.scripted() || Fuel.Stop.scripted() -> "Esci prima da qui"; GameState.wrecked -> "Aspetta di essere di nuovo in acqua"; CrewRun.riding -> "Scendi prima dalla barca del collega"; else -> "" }
+    fun obstacle(): String = when { GameState.taxiOn || JobBook.active != null -> "Finisci prima il turno"; StationVisit.on -> "Esci prima dalla stazione"; Workshop.scripted() || Dealer.scripted() || Fuel.Stop.scripted() -> "Esci prima da qui"; GameState.wrecked -> "Aspetta di essere di nuovo in acqua"; Fuel.dry -> "Prima fai benzina: il serbatoio è vuoto"; CrewRun.riding -> "Scendi prima dalla barca del collega"; else -> "" }
     private fun may(route: String, alone: Boolean = false): Boolean { val r = RaceRoute.of(route) ?: return false; val o = obstacle(); if (o.isNotEmpty()) { Events.post(o.uppercase(), Events.WARN, "poi si corre", cooldownMs = 1500); return false }; if (!fits(r)) { no("ponti"); return false }; if (r.night && !nightNow()) { Events.post("SOLO DI NOTTE", Events.WARN, "si corre dalle 20 alle 6", cooldownMs = 1500); return false }; if (!alone && client?.ready != true) { Events.post("GARE NON DISPONIBILI", Events.WARN, if (Settings.online) "il server si sta aggiornando: puoi provare i percorsi da solo" else "entra online per correre con gli altri", cooldownMs = 1500); return false }; return true }
     private fun no(why: String) { Events.post(when (why) { "soldi" -> "NON HAI ABBASTANZA SOLDI"; "ponti" -> "LA TUA BARCA NON PASSA SOTTO I PONTI"; "piena" -> "GARA AL COMPLETO"; "partita" -> "GARA GIÀ PARTITA"; "invito" -> "GARA SU INVITO"; "occupato" -> "QUI SI STA GIÀ CORRENDO"; "finita" -> "LA GARA NON C'È PIÙ"; "in gara" -> "SEI GIÀ IN GARA"; else -> "NON SI PUÒ, ORA" }, Events.WARN, when (why) { "occupato" -> "scegli un altro percorso, o aspetta che finiscano"; "ponti" -> "per questo percorso ne serve una più bassa"; "partita" -> "puoi seguirla dall'acqua"; else -> "" }, cooldownMs = 1200) }
 
@@ -85,7 +85,9 @@ object RaceRun {
         if (client == null) begin(c); val cl = client ?: return; net = n; val now = System.currentTimeMillis()
         // ---- the link: who I am, on every new one; again with another boat
         val on = n?.online == true; val l = if (on) "${System.identityHashCode(n)}/${n!!.myId}" else ""
-        if (l != link) { link = l; said = ""; duty = false; if (l.isEmpty()) { cl.lost(); if (solo == null) { cl.races.keys.removeAll { !it.startsWith("solo") } } } }
+        if (l != link) { link = l; said = ""; duty = false; if (l.isEmpty()) { cl.lost(); lostAt = now; cl.races.keys.removeAll { !it.startsWith("solo") && it != cl.mine } } }
+        // half a minute without a link: the referee has given up on us, and so do we
+        if (l.isEmpty() && lostAt != 0L && now - lostAt > 34_000L) { lostAt = 0L; if (cl.race != null && solo == null && !cl.mine.startsWith("solo")) { cl.races.clear(); cl.leave(); Events.post("GARA PERSA", Events.WARN, "il collegamento non è tornato in tempo", cooldownMs = 0, life = 6000L) } }
         val who = if (on) "${Settings.playerName}|${BoatGarage.active}|${top()}" else ""
         if (on && who != said && !(cl.ready && locked)) { val first = said.isEmpty(); said = who; if (first) { val s = solo; cl.hello(Online.room, Settings.friendCode, Settings.playerName.ifBlank { "Marinaio" }, BoatGarage.active, air(BoatGarage.active), top()); if (s != null) solo = null } else n!!.race("me\t${cl.key}\t${Settings.friendCode}\t${Settings.playerName.ifBlank { "Marinaio" }}\t${BoatGarage.active}\t${air(BoatGarage.active)}\t${top()}") }
         while (true) (asks.poll() ?: break)(); pump(); elsewhere(now)

@@ -68,7 +68,7 @@ export class RaceRoom {
   leave(id) {
     const m = this.men.get(id); if (!m) return; this.men.delete(id);
     const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e) return;
-    if (r.state === LOBBY) this.drop(r, m.key); else { e.goneAt = this.now(); e.seat = 0; e.last = null; this.tell(r); }
+    if (r.state === LOBBY) this.drop(r, m.key); else { e.goneAt = this.now(); e.seat = 0; e.away = r.state === RACE ? e.last : null; e.last = null; this.tell(r); }
   }
 
   message(id, text) {
@@ -162,10 +162,12 @@ export class RaceRoom {
       const g = r.c.grid[e.slot]; if (g && e.onGrid) { const d = (x - g[0]) * Math.cos(g[2]) + (y - g[1]) * Math.sin(g[2]); if (d > 3 && d < 60 && !e.falseStart) { e.falseStart = true; e.pen += FALSE_MS; this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tfalsa partenza"); } }
       if (g && Math.hypot(x - g[0], y - g[1]) < 6) e.onGrid = true; e.last = q; return;
     }
+    if (!p && e.away && st - e.away.t < GONE_MS + 5000) { const a = e.away; e.away = null; e.last = q; if (this.bridge(r, e, a, x, y, st, Math.min(75, e.top / 3.6 * 1.25 + 5))) return; if (!e.last) return; const g = r.c.gates[(e.k + 1) % r.c.gates.length]; e.left = Math.hypot(g[0] - x, g[1] - y); return; }
     if (!p) { e.last = q; return; }
     const dt = (st - p.t) / 1000, d = Math.hypot(x - p.x, y - p.y), most = Math.min(75, e.top / 3.6 * 1.25 + 5);
     // faster than the boat can: that way counts for nothing, and done again and again it is a cheat's
     if (d > most * dt + 9) { e.last = q; if (t > (e.placedAt || 0) + 3000) { e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); } return; }
+    if (dt > 1.2) { e.last = q; if (this.bridge(r, e, p, x, y, st, most)) return; }
     // (small steps too: the way made in the last seconds, all together)
     e.way = (e.way || 0) + d; if (!e.wayAt) e.wayAt = p.t; if (st - e.wayAt > 4000) { if (e.way > most * (st - e.wayAt) / 1000 + 14) { e.strikes++; if (e.strikes >= 6) { this.off(r, e, "squalificato"); return; } } else if (e.strikes > 0 && Math.random() < 0.5) e.strikes--; e.way = 0; e.wayAt = st; }
     e.last = q;
@@ -180,6 +182,18 @@ export class RaceRoom {
     }
     if (t - e.missAt > 4000) for (let j = 2; j <= 3; j++) if (e.k + j <= total) { const g = c.gates[(e.k + j) % G]; if (through(g, p.x, p.y, x, y, 2.5) >= 0) { e.missAt = t; this.send(id, "miss\t" + (e.k + 1)); break; } }
     const g = c.gates[(e.k + 1) % G]; e.left = Math.hypot(g[0] - x, g[1] - y);
+  }
+  /** his phone was silent for a while and he sailed on: the gates he can have passed meanwhile, at a speed his boat has, count as passed. True: he is home */
+  bridge(r, e, p, x, y, st, most) {
+    const c = r.c, G = c.gates.length, total = c.loop ? G * c.laps : G - 1, dt = st - p.t; let d = 0, ax = p.x, ay = p.y, best = 0, whole = 0; const at = [];
+    for (let j = 1; j <= 6 && e.k + j <= total; j++) {
+      const g = c.gates[(e.k + j) % G]; d += Math.hypot(g[0] - ax, g[1] - ay); ax = g[0]; ay = g[1]; at.push(d); const rest = Math.hypot(x - ax, y - ay); if (d + rest > most * dt / 1000 + 9) break;
+      // past this gate, on the way to the next
+      const past = (x - g[0]) * Math.cos(g[2]) + (y - g[1]) * Math.sin(g[2]) >= 0; if (e.k + j === total) { if (past && rest < 90) { best = j; whole = d + rest; } break; }
+      const n = c.gates[(e.k + j + 1) % G], leg = Math.hypot(n[0] - g[0], n[1] - g[1]), next = Math.hypot(n[0] - x, n[1] - y); if (rest + next < leg * 1.35 + 30 && (past || rest > 60)) { best = j; whole = d + rest; }
+    }
+    for (let j = 1; j <= best; j++) { e.k++; e.ms = Math.max(e.ms, p.t + dt * at[j - 1] / Math.max(1, whole) - r.startAt); this.all("pass\t" + r.id + "\t" + e.slot + "\t" + e.k + "\t" + Math.round(e.ms)); }
+    if (e.k >= total) { this.finish(r, e); return true; } return false;
   }
   finish(r, e) { e.end = e.ms + e.pen; if (!r.firstAt) r.firstAt = this.now(); this.tell(r); this.over(r); }
   off(r, e, why) { e.out = why; this.all("out\t" + r.id + "\t" + e.slot + "\t" + why); this.over(r); }

@@ -164,6 +164,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
 /** Snapshot interpolation: per entity id, the last few timed samples; sample(t) blends the two around t (angles at
  *  index 2 or 3, see angleAt, the short way round), holds the newest a little past it, then drops stale ones. */
 class Interp(private val fixedLen: Int) {
+    /** the fastest boat of the dealer's, tuned: m/s */ private val TOP = 65f
     private class E {
         val t = DoubleArray(8); val v = arrayOfNulls<FloatArray>(8); var n = 0; var head = 0; var lastSeen = 0.0
         // how this peer actually sends: stamp interval and arrival lag, mean and spread (players only)
@@ -195,7 +196,7 @@ class Interp(private val fixedLen: Int) {
             val p = e.v[(e.head + 7) % 8]!!; val dtMs = t - e.t[(e.head + 7) % 8]
             if (extrapolate && v.size > 1) {
                 // a jump no boat can make (a teleport, a respawn, a wreck reset): start over from here, never glide across
-                if (hypot((v[0] - p[0]).toDouble(), (v[1] - p[1]).toDouble()) > 40.0 + 45.0 * dtMs / 1000.0) { e.n = 0; e.head = 0; e.drawn = false }
+                if (hypot((v[0] - p[0]).toDouble(), (v[1] - p[1]).toDouble()) > 40.0 + TOP * dtMs / 1000.0) { e.n = 0; e.head = 0; e.drawn = false }
             }
             if (smooth && dtMs in 1.0..1000.0) {
                 // this peer's rhythm: a Galaxy A17 at 15 fps sends every ~66 ms and in bursts when a frame
@@ -229,7 +230,7 @@ class Interp(private val fixedLen: Int) {
             out[0] = (v[0] - pv[0]) / sdt; out[1] = (v[1] - pv[1]) / sdt
         } else if (v.size > speedAt) { out[0] = cos(v[angleAt]) * v[speedAt]; out[1] = sin(v[angleAt]) * v[speedAt] }
         else { out[0] = 0f; out[1] = 0f }
-        val sp = hypot(out[0], out[1]); if (sp > 45f) { out[0] *= 45f / sp; out[1] *= 45f / sp }
+        val sp = hypot(out[0], out[1]); if (sp > TOP) { out[0] *= TOP / sp; out[1] *= TOP / sp }
     }
 
     /** every entity as it was at time t: out gets (id, values). With smooth on, t is serverNow and each
@@ -276,7 +277,7 @@ class Interp(private val fixedLen: Int) {
                             wsum += w; w *= 0.55f
                         }
                         vx /= wsum; vy /= wsum; yaw = (yaw / wsum).coerceIn(-0.9f, 0.9f)
-                        val sp = hypot(vx, vy); if (sp > 45f) { vx *= 45f / sp; vy *= 45f / sp }
+                        val sp = hypot(vx, vy); if (sp > TOP) { vx *= TOP / sp; vy *= TOP / sp }
                         val cap = if (smooth) 150.0 else 300.0
                         val dt = (min(age, cap) / 1000.0).toFloat()
                         // decayed travel: full speed now, easing off, so a late sample finds us close, not past him
@@ -331,13 +332,16 @@ class Interp(private val fixedLen: Int) {
                     e.dvx = cos(r[3]) * r[6]; e.dvy = sin(r[3]) * r[6]; e.dYaw = 0f
                 } else {
                     val omega = 15f
+                    // how fast he said he was going, not the guess that dies down while his next word is awaited: on a slow line that one held the drawn boat back
+                    // until it was 25 m behind and jumped (seen with six in a race, 26 Dec 2026)
+                    val going = e.v[(e.head + 7) % 8]!![6]
                     var left = frameDt
                     while (left > 0f) {
                         val h = min(left, 1f / 120f); left -= h
-                        val ax = omega * omega * (r[0] - e.dx) - 2f * omega * (e.dvx - cos(r[3]) * r[6])
-                        val ay = omega * omega * (r[1] - e.dy) - 2f * omega * (e.dvy - sin(r[3]) * r[6])
+                        val ax = omega * omega * (r[0] - e.dx) - 2f * omega * (e.dvx - cos(r[3]) * going)
+                        val ay = omega * omega * (r[1] - e.dy) - 2f * omega * (e.dvy - sin(r[3]) * going)
                         e.dvx += ax * h; e.dvy += ay * h
-                        val dsp = hypot(e.dvx, e.dvy); val cap = max(abs(r[6]) * 1.35f, abs(r[6]) + 6f).coerceAtMost(46f)
+                        val dsp = hypot(e.dvx, e.dvy); val cap = max(abs(going) * 1.35f, abs(going) + 6f).coerceAtMost(TOP * 1.15f)
                         if (dsp > cap) { e.dvx *= cap / dsp; e.dvy *= cap / dsp }
                         e.dx += e.dvx * h; e.dy += e.dvy * h
                         val dh = wrap(r[3] - e.dh)
@@ -348,7 +352,7 @@ class Interp(private val fixedLen: Int) {
                     r[0] = e.dx; r[1] = e.dy; r[3] = e.dh
                     // collision/wake read speed from the drawn motion, not the raw sample, so the shove and
                     // the wake stay attached to the hull you see
-                    r[6] = (e.dvx * cos(e.dh) + e.dvy * sin(e.dh)).coerceIn(-8f, 45f)
+                    r[6] = (e.dvx * cos(e.dh) + e.dvy * sin(e.dh)).coerceIn(-8f, TOP)
                 }
                 e.dAt = t; e.drawn = true
             }

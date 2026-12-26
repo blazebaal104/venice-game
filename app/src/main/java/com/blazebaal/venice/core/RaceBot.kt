@@ -8,14 +8,14 @@ import kotlin.math.*
 class RaceBot(val name: String, private val url: String, val key: String, val boat: String, /** m/s */ val pace: Float, private val top: Int = 210, private val room: String = "laguna-1") {
     var cents = 5_000_000L; private val wallet = object : RaceLedger.Wallet { override fun cents() = cents; override fun take(c: Long): Boolean { if (cents < c) return false; cents -= c; return true }; override fun give(c: Long) { cents += c }; override fun fine(c: Long) { cents -= min(c, cents) } }
     val ledger = RaceLedger(null, wallet) { }; private val said = java.util.concurrent.ConcurrentLinkedQueue<String>(); var net = make(); private set; val client = RaceClient(key, ledger) { net.race(it) }
-    var x = 0f; var y = 0f; var h = 0f; var v = 0f; private var s = 0f; private var side = 0f; private var greeted: NetSession? = null; private var last = 0.0; private var on = ""; /** goes before it is time */ var hasty = false; /** stands still */ var still = false; /** leaves this gate out */ var skip = -1; var missed = 0; val results = ArrayList<RaceResult>()
+    var x = 0f; var y = 0f; var h = 0f; var v = 0f; private var s = 0f; private var side = 0f; private var greeted = ""; private var last = 0.0; private var on = ""; /** goes before it is time */ var hasty = false; /** stands still */ var still = false; /** leaves this gate out */ var skip = -1; var missed = 0; val results = ArrayList<RaceResult>()
     private fun make() = NetSession(url, name).also { it.onRace = { t -> said.add(t) }; it.start() }
     fun drop() { net.stop(); client.lost() }; fun again() { net = make() }
     val ready get() = client.ready
     fun place(px: Float, py: Float, ph: Float) { x = px; y = py; h = ph; v = 0f }
     /** as often as one likes; [dt] s */
     fun frame(dt: Float) {
-        if (net.online && greeted !== net) { greeted = net; client.hello(room, "", name, boat, 1.7f, top) }; while (true) client.hear(said.poll() ?: break); client.passed.clear(); client.news.clear(); while (client.results.isNotEmpty()) results.add(client.results.removeFirst()); if (client.missed > 0) { client.missed = 0; missed++ }
+        val link = "${System.identityHashCode(net)}/${net.myId}"; if (net.online && greeted != link) { greeted = link; client.hello(room, "", name, boat, 1.7f, top) }; while (true) client.hear(said.poll() ?: break); client.passed.clear(); client.news.clear(); while (client.results.isNotEmpty()) results.add(client.results.removeFirst()); if (client.missed > 0) { client.missed = 0; missed++ }
         val r = client.race; val me = client.me; val q = r?.route; val now = net.serverNow()
         if (r != null && me != null && q != null && r.live && me.slot >= 0) {
             val g = q.grid[min(me.slot, q.grid.size - 1)]; val a = q.start
@@ -27,9 +27,9 @@ class RaceBot(val name: String, private val url: String, val key: String, val bo
     }
     private val o = FloatArray(3)
     private fun run(q: RaceRoute, me: Racer) {
-        if (!q.loop && s > q.lap + 60f) { v = 0f; s = q.lap + 60f }; val a = q.start; val e = q.finish
+        if (!q.loop && s > q.lap + 60f) { v = 0f; s = q.lap + 60f }; val a = q.start
         if (s < 0f) { x = a[0] + cos(a[2]) * s - sin(a[2]) * side; y = a[1] + sin(a[2]) * s + cos(a[2]) * side; h = a[2] }
-        else if (!q.loop && s > q.lap) { val d = s - q.lap; x = e[0] + cos(e[2]) * d; y = e[1] + sin(e[2]) * d; h = e[2] }
+        else if (!q.loop && s > q.lap) { val d = s - q.lap; q.point(q.lap, o); x = o[0] + cos(o[2]) * d - sin(o[2]) * side; y = o[1] + sin(o[2]) * d + cos(o[2]) * side; h = o[2] }
         else { q.point(s, o); val w = side.coerceIn(-6f, 6f); var out = 0f; if (skip >= 0 && me.done == skip) { val g = q.gate(skip); if (hypot(g[0] - o[0], g[1] - o[1]) < 60f) out = g[3] + 14f }; x = o[0] - sin(o[2]) * (w + out); y = o[1] + cos(o[2]) * (w + out); h = o[2] }
     }
 }

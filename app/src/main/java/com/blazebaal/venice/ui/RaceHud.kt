@@ -16,6 +16,7 @@ class RaceHud(private val ink: Ink) {
         // home: a look at the water, then the podium
         if (RaceRun.result != null && RaceRun.ended != null && now - RaceRun.overAt > 2600L && Controls.screen == Screen.NONE) { Controls.screen = Screen.RACE; return }
         if (v.step == RaceRun.Step.COUNT || v.step == RaceRun.Step.RACE) { if (r != null) bar(c, lay, v, r, now); return }
+        if (v.step == RaceRun.Step.DONE && r != null && v.race!!.live) { val n = v.race.men.count { it.racing }; one(lay, if ((v.me?.end ?: 0) > 0) "ARRIVATO: ${v.place}° IN ${RaceMap.time(v.me!!.end)}" else "SEI FUORI GARA", if (n == 1) "manca ancora una barca" else "mancano ancora $n barche", RaceMap.colour(r)); return }
         if (v.step == RaceRun.Step.LOBBY && r != null) { val q = v.race!!; one(lay, "GARA IN ATTESA", r.name + " · " + q.men.size + (if (q.men.size == 1) " barca" else " barche"), RaceMap.colour(r)); return }
         // a mark close by: one drives up to it, slowly, and its page opens; from a little farther a tap does it
         if (com.blazebaal.venice.jobs.JobBook.active != null || GameState.taxiOn || GameState.wrecked) return
