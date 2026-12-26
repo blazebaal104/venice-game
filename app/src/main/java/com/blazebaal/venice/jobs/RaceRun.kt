@@ -103,7 +103,7 @@ object RaceRun {
         val step = when { r == null || me == null -> Step.NONE; r.lobby -> Step.LOBBY; r.over || !me.racing && r.live -> if (me.racing || r.over || me.end > 0 || me.out.isNotEmpty()) (if (r.over) Step.DONE else Step.DONE) else Step.NONE; r.counting && clock < r.startAt -> Step.COUNT; else -> Step.RACE }
         val toGo = if (r != null && r.live) ((r.startAt - clock) / 1000.0).toFloat() else 0f
         // a job begun, a door gone through: out of the lobby
-        if (step == Step.LOBBY && obstacle().isNotEmpty()) { cl.leave(); Events.post("SEI USCITO DALLA GARA", Events.INFO, "", cooldownMs = 0) }
+        if (step == Step.LOBBY && obstacle().isNotEmpty()) { cl.leave(); Events.post("SEI USCITO DALLA GARA", Events.INFO, obstacle().replaceFirstChar { it.lowercase() }, cooldownMs = 0) }
         // ---- the water the races have
         val live = cl.races.values.filter { it.live }.mapNotNull { it.route }.distinct(); if (live != RaceWater.courses) RaceWater.courses = live
         // ---- the grid

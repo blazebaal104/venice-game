@@ -59,7 +59,9 @@ class RaceScene(private val ctx: Context) {
                     one(p, if (r.night) (if (s == 0) "p_drum_l" else "p_drum_r") else if (s == 0) "p_buoy_l" else "p_buoy_r", dd, reflection, put(x + ex * 0.5f, y + ey * 0.5f, sin(ph) * amp * 0.8f - sink * 2.6f, g[2], sin(ph * 0.8f) * amp * 0.5f - py * 0.35f, cos(ph * 0.7f) * amp * 0.5f + px * 0.35f)) } } }
         // which way now: an arrow over my next gate, and a paler one over the one after (nobody else sees them)
         if (!reflection && (v.step == RaceRun.Step.RACE || v.step == RaceRun.Step.COUNT && v.toGo < 10.5f)) for (i in 0..1) { val g = (if (i == 0) v.gate else v.after) ?: continue; val d = hypot(g[0] - cx, g[1] - cy); if (d > 650f || !visible(g[0], g[1], 12f)) continue
-            val k = (1.5f + d / 90f).coerceAtMost(5f) * (if (i == 0) 1f else 0.62f); val a = put(g[0], g[1], (if (i == 0) 7.6f else 7.2f) + k * 0.4f + 0.25f * sin(t * 3f), g[2]); for (j in 0..10) if (j % 4 != 3) a[j] *= k; if (i == 1) glUniform1f(p.loc("uDither"), 0.5f); part(if (d > 200f) "p_arrow_far" else "p_arrow").let { q -> p.mat4("uModel", a); q?.draw() }; glUniform1f(p.loc("uDither"), 0f) }
+            val k = (1.5f + d / 90f).coerceAtMost(5f) * (if (i == 0) 1f else 0.62f); val a = put(g[0], g[1], (if (i == 0) 7.6f else 7.2f) + k * 0.4f + 0.25f * sin(t * 3f), g[2])
+            // raised at the front, so that from the water one sees its face: ahead is up
+            val co = cos(g[2]); val si = sin(g[2]); a[0] = co * 0.5f; a[1] = si * 0.5f; a[2] = 0.866f; a[4] = -si; a[5] = co; a[6] = 0f; a[8] = -co * 0.866f; a[9] = -si * 0.866f; a[10] = 0.5f; for (j in 0..10) if (j % 4 != 3) a[j] *= k; if (i == 1) glUniform1f(p.loc("uDither"), 0.5f); part(if (d > 200f) "p_arrow_far" else "p_arrow").let { q -> p.mat4("uModel", a); q?.draw() }; glUniform1f(p.loc("uDither"), 0f) }
         end(p)
     }
     /** two towers and what hangs between them */

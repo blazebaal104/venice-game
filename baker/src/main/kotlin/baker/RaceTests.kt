@@ -35,8 +35,11 @@ class RaceSail(private val w: Waters) {
 }
 
 fun raceTests(assets: File, run: (String, () -> String) -> Unit) {
-    // (what the pilots had around them is not left to the tests that follow)
-    fun test(n: String, f: () -> String) = run(n) { val m = Obstacles.moored; val q = Obstacles.npc; val b = Obstacles.boats; try { f() } finally { Obstacles.moored = m; Obstacles.npc = q; Obstacles.boats = b } }
+    // the water these tests make is theirs: what was there before is put back for the ones that follow
+    val o = Obstacles; fun now() = listOf(o.stops, o.reserved, o.bridges, o.landmarkBridges, o.headroom, o.boats, o.moored, o.npc, o.zones)
+    fun set(l: List<List<FloatArray>>) { o.stops = l[0]; o.reserved = l[1]; o.bridges = l[2]; o.landmarkBridges = l[3]; o.headroom = l[4]; o.boats = l[5]; o.moored = l[6]; o.npc = l[7]; o.zones = l[8] }
+    var ours: List<List<FloatArray>>? = null
+    fun test(n: String, f: () -> String) = run(n) { val was = now(); ours?.let { set(it) }; try { f() } finally { ours = now(); set(was) } }
     val routes = RaceRoute.parse(File(assets, "race/routes.txt").readLines()); val w by lazy { Waters(assets) }
     test("races: the courses are what was made for them, twenty at least, of every kind") {
         ck(routes.size >= 20) { "${routes.size} courses" }; ck(routes.map { it.id }.toSet().size == routes.size) { "two of the same name" }; for (k in RaceRoute.Kind.values()) ck(routes.count { it.kind == k && !it.night } >= 2) { "few of ${k.label}" }; ck(routes.count { it.night } >= 4) { "few by night" }; ck(routes.map { it.hard }.toSet().size == 5) { "not every difficulty" }
