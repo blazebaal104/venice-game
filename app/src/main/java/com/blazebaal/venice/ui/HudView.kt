@@ -854,11 +854,11 @@ class HudView(ctx: Context) : View(ctx) {
             val nw = ink.width(nm, 11f); val dw = ink.width(dist, 9f)
             val r = RectF(x - (nw + dw) / 2 - 14 * s, y - 24 * s, x + (nw + dw) / 2 + 14 * s, y)
             // boats lying together (a grid): one name above the other, the nearest where it belongs
-            var up = 0; while (up < 6 && tagBoxes.any { RectF.intersects(it, r) }) { r.offset(0f, -26 * s); up++ }; if (up == 6 && t.dist > 120f) continue; tagBoxes.add(RectF(r))
+            var up = 0; while (up < 6 && tagBoxes.any { RectF.intersects(it, r) }) { r.offset(0f, -26 * s); up++ }; if (up == 6 && t.dist > 120f || r.left < mapRect().right && r.top < mapRect().bottom + 30 * s) continue; tagBoxes.add(RectF(r))
             ink.glass(r, 9 * s, Color.argb(((if (t.ghost) 80 else 150) * a).toInt(), 10, 14, 20))
             ink.label(nm, r.left + 9 * s, r.top + 16 * s, 11f, if (t.place == 1) Color.argb((255 * a).toInt(), 255, 214, 60) else Color.argb(((if (t.ghost) 170 else 255) * a).toInt(), 255, 255, 255), face = Theme.condensedBold)
             // somebody one goes through: he is racing and you aren't, or the other way round
-            if (t.ghost && t.dist < 160f) ink.label(if (com.blazebaal.venice.jobs.RaceRun.locked) "FUORI GARA" else "IN GARA", x, r.top - 4 * s, 7.5f, Color.argb(200, 255, 214, 60), Paint.Align.CENTER, spacing = 0.12f)
+            if (t.ghost && t.place == 0 && t.dist < 160f) ink.label(if (com.blazebaal.venice.jobs.RaceRun.locked) "FUORI GARA" else "IN GARA", x, r.top - 4 * s, 7.5f, Color.argb(200, 255, 214, 60), Paint.Align.CENTER, spacing = 0.12f)
             ink.label(dist, r.right - 9 * s, r.top + 16 * s, 9f, Color.argb((255 * a).toInt(), 255, 199, 44), Paint.Align.RIGHT, Theme.condensed)
             if (t.wrecked) ink.label("AFFONDATO", x, r.top - 4 * s, 8f, Theme.RED, Paint.Align.CENTER, spacing = 0.15f)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((150 * a).toInt(), 10, 14, 20)

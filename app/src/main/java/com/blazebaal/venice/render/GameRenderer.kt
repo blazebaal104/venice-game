@@ -5298,7 +5298,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val races = RaceScene(ctx); private var raceBad = false; private val through1 = HashSet<Int>(); private var hulls: Map<Int, String> = emptyMap(); private var hullT = 9f; private val raceNear = ArrayList<FloatArray>()
     private inline fun raceSafe(what: String, f: () -> Unit) { if (!raceBad) try { f() } catch (e: Throwable) { android.util.Log.e("Venice", "race $what", e); SelfTest.fault("race $what: ${e.javaClass.simpleName} ${e.message}"); raceBad = true; resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glBindVertexArray(0) } }
     private fun raceNo() = Events.post("SEI IN GARA", Events.WARN, "prima arriva in fondo, o ritirati", cooldownMs = 2500)
-    private fun hullOf(id: Int): String = hulls[id] ?: "starter"
+    private fun hullOf(id: Int): String = hulls[id] ?: com.blazebaal.venice.jobs.RaceRun.boatOf(id).takeIf { RaceScene.known(it) } ?: "starter"
     /** a boat one goes through (in a race when we aren't, or the other way round) turns solid only once it is clear of ours */
     private fun touches(id: Int, s: FloatArray): Boolean { if (!com.blazebaal.venice.jobs.RaceRun.solid(id)) { through1.add(id); return false }; if (id in through1) { if (hypot(s[0] - boat.x, s[1] - boat.y) < 9f) return false; through1.remove(id) }; return true }
     private fun raceTick(dt: Float, paused: Boolean) {
