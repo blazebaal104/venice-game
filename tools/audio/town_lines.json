@@ -1,0 +1,218 @@
+[
+{
+"id": "f4815cd1c0be41",
+"voice": "sospetto_forte",
+"text": "Pesce fresco! Pesce fresco di laguna!",
+"call": true
+},
+{
+"id": "4d4fa27a78be77",
+"voice": "sospetto_forte",
+"text": "Moeche! Ghe xe e moeche vive!",
+"call": true
+},
+{
+"id": "a13f871d8f5aa6",
+"voice": "sospetto_forte",
+"text": "Branzino, orata! Tutto di stamattina!",
+"call": true
+},
+{
+"id": "2acde3e456a4fb",
+"voice": "sospetto_forte",
+"text": "Vongole, cozze, dai che xe bone!",
+"call": true
+},
+{
+"id": "677a3777e8e2ac",
+"voice": "collega_forte",
+"text": "Radicchio di Treviso! Due euro, due euro!",
+"call": true
+},
+{
+"id": "74f14d1ce3da04",
+"voice": "collega_forte",
+"text": "Arance, mandarini, clementine!",
+"call": true
+},
+{
+"id": "b319716a3fd465",
+"voice": "collega_forte",
+"text": "Venga, signora, venga! Assaggi, assaggi!",
+"call": true
+},
+{
+"id": "efb1fd09ea964e",
+"voice": "collega_forte",
+"text": "Dai che stasera se sera! Tuto a metà!",
+"call": true
+},
+{
+"id": "6ed04c3bc7e458",
+"voice": "signora",
+"text": "Castraùre! Carciofi violetti di Sant'Erasmo!",
+"call": true
+},
+{
+"id": "0dca68668d735d",
+"voice": "signora",
+"text": "Cossa ghe dago, siora?",
+"call": true
+},
+{
+"id": "93672a80283f72",
+"voice": "signora",
+"text": "Un chilo di pomodori, ecco qua, quattro euro.",
+"call": true
+},
+{
+"id": "1bc3786f8c1056",
+"voice": "signora",
+"text": "Belle le zucche, guardi che belle!",
+"call": true
+},
+{
+"id": "5221d293e0df25",
+"voice": "bruno",
+"text": "Ciò, vecio, come xea?",
+"call": false
+},
+{
+"id": "85121ea1d8e2d4",
+"voice": "bruno",
+"text": "Ostreghèta, che fredo ancuo!",
+"call": false
+},
+{
+"id": "c5f70354509e99",
+"voice": "bruno",
+"text": "Attenzione, carrello! Permesso, permesso!",
+"call": true
+},
+{
+"id": "954f00f149d009",
+"voice": "bruno",
+"text": "Ocio ae gambe! Ocio!",
+"call": true
+},
+{
+"id": "1560c9827d6639",
+"voice": "piero",
+"text": "Ciò, andemo bever un'ombra?",
+"call": false
+},
+{
+"id": "fff5121e51e2cf",
+"voice": "piero",
+"text": "Sepioine, folpeti, canoce!",
+"call": true
+},
+{
+"id": "3f803eb20dc426",
+"voice": "piero",
+"text": "Bondì, bondì! Cossa ti vol?",
+"call": false
+},
+{
+"id": "cf5cc739d18312",
+"voice": "piero",
+"text": "Due spritz, uno col Select e uno col Campari.",
+"call": false
+},
+{
+"id": "3822ef413350b9",
+"voice": "anna",
+"text": "Un caffè macchiato e due cornetti, grazie.",
+"call": false
+},
+{
+"id": "a4157326ffb083",
+"voice": "anna",
+"text": "Guarda, guarda che bella quella barca!",
+"call": false
+},
+{
+"id": "6ad82922de67a1",
+"voice": "anna",
+"text": "Scusi, per San Marco, sempre dritto?",
+"call": false
+},
+{
+"id": "f4950361984941",
+"voice": "anna",
+"text": "Il conto, per favore!",
+"call": false
+},
+{
+"id": "1f3557ef060d82",
+"voice": "marco",
+"text": "Ecco a voi, due cicchetti e un prosecco.",
+"call": false
+},
+{
+"id": "6bb93fa41a8c1c",
+"voice": "marco",
+"text": "Aspetta, fammi fare una foto col ponte dietro!",
+"call": false
+},
+{
+"id": "7315e6b6ee308d",
+"voice": "marco",
+"text": "Ma dai! Non ci credo!",
+"call": false
+},
+{
+"id": "e5ffc0ae5090a3",
+"voice": "marco",
+"text": "Allora ci vediamo alle sette al solito posto.",
+"call": false
+},
+{
+"id": "2ee5ad8a3c124b",
+"voice": "elena",
+"text": "Ciao! Buone feste! Come stai?",
+"call": false
+},
+{
+"id": "e6079d8b4d1849",
+"voice": "elena",
+"text": "Sì sì, ti chiamo dopo, sono a Rialto.",
+"call": false
+},
+{
+"id": "db119285e71b02",
+"voice": "elena",
+"text": "Che freddo, entriamo a prendere qualcosa?",
+"call": false
+},
+{
+"id": "04a4d5e8e1f53d",
+"voice": "elena",
+"text": "Attento al gradino, eh.",
+"call": false
+},
+{
+"id": "ba94d8847aa8f1",
+"voice": "luca",
+"text": "Desidera? Subito, arrivo!",
+"call": false
+},
+{
+"id": "7f0597afc59c2a",
+"voice": "luca",
+"text": "Il vaporetto passa tra due minuti.",
+"call": false
+},
+{
+"id": "a582c5b62773da",
+"voice": "luca",
+"text": "Permesso, scusate, permesso.",
+"call": false
+},
+{
+"id": "027a4defa8235f",
+"voice": "luca",
+"text": "Buon Natale, eh! Saluta tutti a casa!",
+"call": false
+}
+]
