@@ -1264,7 +1264,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         } else if (blackIn > 0f) blackIn = max(0f, blackIn - rdt * 1.25f)
         // a stale "keep the start loaded" (left to the menu mid-crash...) must never pin tiles for good
-        if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null && !StationVisit.on && StationVisit.black() <= 0f) streamer.hold = null
+        if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null && com.blazebaal.venice.jobs.RaceRun.ahead == null && !StationVisit.on && StationVisit.black() <= 0f) streamer.hold = null
         GameState.wrecked = wreckT >= 0f || respawnHold > 0f || blackIn > 0.4f
         blastFlash = max(0f, blastFlash - rdt * 1.8f)
         if (wreckT < 0f) return
@@ -5303,7 +5303,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun touches(id: Int, s: FloatArray): Boolean { if (!com.blazebaal.venice.jobs.RaceRun.solid(id)) { through1.add(id); return false }; if (id in through1) { if (hypot(s[0] - boat.x, s[1] - boat.y) < 9f) return false; through1.remove(id) }; return true }
     private fun raceTick(dt: Float, paused: Boolean) {
         hullT += dt; if (hullT > 0.7f) { hullT = 0f; Others.keep("hull", BoatGarage.active.toByteArray()); hulls = Others.all("hull").mapValues { String(it.value).take(16) }.filterValues { RaceScene.known(it) } }
-        raceSafe("tick") { com.blazebaal.venice.jobs.RaceRun.tick(dt, boat, net, ctx); GameState.raceBlack = com.blazebaal.venice.jobs.RaceRun.black
+        raceSafe("tick") { com.blazebaal.venice.jobs.RaceRun.tick(dt, boat, net, ctx); GameState.raceBlack = com.blazebaal.venice.jobs.RaceRun.black; com.blazebaal.venice.jobs.RaceRun.ahead?.let { h -> if (streamer.hold == null && wreckT < 0f) streamer.hold = h }      // (the city round the grid, before one is put there)
             raceNear.clear(); raceNear.add(floatArrayOf(boat.x, boat.y)); for ((_, s) in remotes) if (hypot(s[0] - camX, s[1] - camY) < 120f) raceNear.add(s)
             races.update(if (paused) 0f else dt, camX, camY, boat.time, boat.waveAmp, DayCycle.night, raceNear) }
     }

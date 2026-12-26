@@ -25,6 +25,7 @@ const CLEAR_MS = 26000, OPEN_MS = 14000;   // from "everybody is ready" to the s
 const WAIT_MS = 75000;                 // with two or more in it a lobby waits no longer than this for whoever isn't ready
 const FALSE_MS = 5000, BACK_MS = 5000; // the penalties: a false start, back to the last gate
 const GONE_MS = 30000;                 // cut off in a race: so long to come back
+const LOBBY_GONE_MS = 15000;           // cut off in a lobby
 const KEEP_MS = 3600000;               // results wait so long for a phone that wasn't there
 const LINGER_MS = 90000;               // the podium
 const CATCH_M = 15, CATCH_S = 6;
@@ -68,7 +69,8 @@ export class RaceRoom {
   leave(id) {
     const m = this.men.get(id); if (!m) return; this.men.delete(id);
     const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e) return;
-    if (r.state === LOBBY) this.drop(r, m.key); else { e.goneAt = this.now(); e.seat = 0; e.away = r.state === RACE ? e.last : null; e.last = null; this.tell(r); }
+    // (in a lobby too: a phone that loses its line for a moment finds its place again)
+    if (r.state === LOBBY) { e.goneAt = this.now(); this.tell(r); } else { e.goneAt = this.now(); e.seat = 0; e.away = r.state === RACE ? e.last : null; e.last = null; this.tell(r); }
   }
 
   message(id, text) {
@@ -136,7 +138,7 @@ export class RaceRoom {
   drop(r, key) { r.in.delete(key); if (r.in.size < 2) r.twoAt = 0; if (r.in.size === 0) { this.races.delete(r.id); this.all("gone\t" + r.id); return; } if (r.host === key) r.host = r.in.keys().next().value; this.check(r); this.tell(r); }
   /** is everybody ready, or has it waited long enough? */
   check(r) {
-    if (r.state !== LOBBY || r.in.size === 0) return; const t = this.now(), l = [...r.in.values()];
+    if (r.state !== LOBBY || r.in.size === 0) return; const t = this.now(), l = [...r.in.values()]; if (l.some(function (e) { return e.goneAt; })) return;
     if (!l.every(function (e) { return e.ready; }) && !(r.twoAt && t - r.twoAt > WAIT_MS && l.some(function (e) { return e.ready; }))) return;
     // the grid: drawn, so that nobody has pole for ever; in a rematch whoever came last starts first
     r.state = COUNT; r.startAt = t + (r.c.canal ? CLEAR_MS : OPEN_MS); r.n = r.in.size; const o = l.map(function (e) { return [Math.random(), e]; }).sort(function (a, b) { return a[0] - b[0]; }); o.forEach(function (x, i) { x[1].slot = i; });
@@ -236,6 +238,8 @@ export class RaceRoom {
   tick(stateOf) {
     const t = this.now();
     for (const r of [...this.races.values()]) {
+      if (r.state === LOBBY) for (const e of [...r.in.values()]) if (e.goneAt && t - e.goneAt > LOBBY_GONE_MS && this.races.has(r.id)) this.drop(r, e.key);
+      if (!this.races.has(r.id)) continue;
       if (r.state === LOBBY) { this.check(r); if (r.state === LOBBY && t - r.made > 900000) { for (const e of r.in.values()) { const m = this.byKey(e.key); if (m) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); } }
       if (r.state === COUNT) {
         if ([...r.in.values()].every(function (e) { return e.out || e.goneAt; })) { this.callOff(r); continue; }

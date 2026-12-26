@@ -34,7 +34,9 @@ class RaceSail(private val w: Waters) {
     }
 }
 
-fun raceTests(assets: File, test: (String, () -> String) -> Unit) {
+fun raceTests(assets: File, run: (String, () -> String) -> Unit) {
+    // (what the pilots had around them is not left to the tests that follow)
+    fun test(n: String, f: () -> String) = run(n) { val m = Obstacles.moored; val q = Obstacles.npc; val b = Obstacles.boats; try { f() } finally { Obstacles.moored = m; Obstacles.npc = q; Obstacles.boats = b } }
     val routes = RaceRoute.parse(File(assets, "race/routes.txt").readLines()); val w by lazy { Waters(assets) }
     test("races: the courses are what was made for them, twenty at least, of every kind") {
         ck(routes.size >= 20) { "${routes.size} courses" }; ck(routes.map { it.id }.toSet().size == routes.size) { "two of the same name" }; for (k in RaceRoute.Kind.values()) ck(routes.count { it.kind == k && !it.night } >= 2) { "few of ${k.label}" }; ck(routes.count { it.night } >= 4) { "few by night" }; ck(routes.map { it.hard }.toSet().size == 5) { "not every difficulty" }

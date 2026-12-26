@@ -27,6 +27,7 @@ object RaceRun {
     /** my best on each course (ms), kept on the phone; the best of everybody, as the server knows them */ private val mineBest = HashMap<String, Int>(); @Volatile var record = false; private set
     fun best(route: String): Int = synchronized(mineBest) { mineBest[route] ?: 0 }
     @Volatile var board: Map<String, List<Triple<String, String, Int>>> = emptyMap(); private set
+    /** the grid I am about to be put on: x, y */ @Volatile var ahead: FloatArray? = null; private set
     /** the boat is held where the race has put it (no helm) */ @Volatile var held = false; private set
     /** on the grid or racing: no jobs, no doors, no teleport */ val locked get() = view.step == Step.COUNT && view.toGo < GRID_S + 0.5f || view.step == Step.RACE
     val racing get() = view.step == Step.RACE
@@ -106,6 +107,7 @@ object RaceRun {
         // ---- the water the races have
         val live = cl.races.values.filter { it.live }.mapNotNull { it.route }.distinct(); if (live != RaceWater.courses) RaceWater.courses = live
         // ---- the grid
+        ahead = if (step == Step.COUNT && route != null && toGo in GRID_S..GRID_S + 14f) ahead ?: floatArrayOf(route.start[0], route.start[1]) else null
         if (step == Step.COUNT && route != null && toGo < GRID_S && me!!.slot >= 0) { val g = route.grid[min(me.slot, route.grid.size - 1)]
             if (onGrid != r.id) { onGrid = r.id; before = floatArrayOf(boat.x, boat.y, boat.heading); moved = floatArrayOf(g[0], g[1], g[2]); fadeT = 0f; beep = 99; GameState.clearWaypoint(); invite = null; alerted.add(r.id) }
             held = toGo > FREE_S; if (held && moved == null) { boat.x += (g[0] - boat.x) * min(1f, dt * 3f); boat.y += (g[1] - boat.y) * min(1f, dt * 3f); boat.heading = g[2]; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f }

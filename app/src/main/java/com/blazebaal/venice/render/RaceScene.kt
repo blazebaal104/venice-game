@@ -16,16 +16,17 @@ class RaceScene(private val ctx: Context) {
     /** a model, asked for the first time one wants it; null until it is there */
     private fun part(n: String): Mesh? { used[n] = clock; if (n in parts) return parts[n]; parts[n] = null; val g = gen
         worker.execute { try { val d = readMeshFloats(ctx, "race/$n.mesh"); if (d != null) { MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } } } catch (e: Throwable) { android.util.Log.e("Venice", "race $n", e) } }; return null }
-    private val m = FloatArray(16); private val up = HashMap<String, Float>(); private var t = 0f; private var amp = 0f; private var night = 0f
+    private var realAt = 0L; private val m = FloatArray(16); private val up = HashMap<String, Float>(); private var t = 0f; private var amp = 0f; private var night = 0f
     /** the buoy a boat has just gone over leans away and comes back: by gate and side */ private class Push(var x: Float = 0f, var y: Float = 0f, var vx: Float = 0f, var vy: Float = 0f); private val pushed = HashMap<Int, Push>()
     /** anything of ours within sight */ var near = false; private set
     private fun shown(r: RaceRoute) = !r.night || night > 0.3f
 
     /** once a frame. [boats]: x, y of everybody near, for the buoys they brush */
     fun update(dt: Float, x: Float, y: Float, time: Float, wave: Float, dark: Float, boats: List<FloatArray>) {
-        made.poll()?.invoke(); t = time; amp = wave; night = dark; clock += dt
+        var up4 = 0; while (up4++ < 4) (made.poll() ?: break)(); t = time; amp = wave; night = dark; clock += dt
         // they come up out of the water when a race is called, and go down when it is over
-        for (r in RaceRoute.all) { val on = r in RaceWater.courses; val v = up[r.id] ?: 0f; val w = (v + (if (on) dt / 3.5f else -dt / 5f)).coerceIn(0f, 1f); if (w > 0f) up[r.id] = w else if (v > 0f) { up.remove(r.id); pushed.clear() } }
+        val n0 = System.nanoTime(); val real = ((n0 - realAt) / 1e9f).coerceIn(0f, 0.5f); realAt = n0        // (by the clock of the race, however slow the phone)
+        for (r in RaceRoute.all) { val on = r in RaceWater.courses; val v = up[r.id] ?: 0f; val w = (v + (if (on) real / 3.5f else -real / 5f)).coerceIn(0f, 1f); if (w > 0f) up[r.id] = w else if (v > 0f) { up.remove(r.id); pushed.clear() } }
         near = up.isNotEmpty() || RaceRoute.all.any { shown(it) && hypot(it.mark[0] - x, it.mark[1] - y) < MARK }
         for ((_, p) in pushed) { p.vx += (-p.x * 9f - p.vx * 2.2f) * dt; p.vy += (-p.y * 9f - p.vy * 2.2f) * dt; p.x += p.vx * dt; p.y += p.vy * dt }
         if (up.isNotEmpty()) for (r in RaceWater.courses) for (k in r.gates.indices) { val g = r.gates[k]; if (hypot(g[0] - x, g[1] - y) > 120f || big(r, k)) continue

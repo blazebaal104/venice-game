@@ -69,10 +69,10 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
             MotionEvent.ACTION_UP -> if (!moved) { val q = MotionEvent.obtain(e); q.action = MotionEvent.ACTION_DOWN; gui.touch(q); q.recycle(); gui.touch(e) } }
         return true
     }
-    private fun fit(r: RaceRoute, b: RectF, top: Float) { val w = max(120f, r.box[2] - r.box[0]); val h = max(120f, r.box[3] - r.box[1]); ms = min((b.width() - 54 * dp) / w, (b.height() - top - (if (b.height() < 190 * dp) 30 else 50) * dp) / h).coerceIn(0.03f * dp, 4f * dp); mx = (r.box[0] + r.box[2]) / 2; my = (r.box[1] + r.box[3]) / 2 + (top - 8 * dp) / 2 / ms; own = false }
+    private fun fit(r: RaceRoute, b: RectF, top: Float) { val w = max(120f, r.box[2] - r.box[0]); val h = max(120f, r.box[3] - r.box[1]); ms = min((b.width() - 54 * dp) / w, (b.height() - top - (if (b.height() < 190 * dp) 20 else 50) * dp) / h).coerceIn(0.03f * dp, 4f * dp); mx = (r.box[0] + r.box[2]) / 2; my = (r.box[1] + r.box[3]) / 2 + (top - 8 * dp) / 2 / ms; own = false }
     /** the course on the satellite: [men]: who is racing on it now */
     private fun map(b: RectF, r: RaceRoute, live: RaceInfo?) {
-        val u = dp; box.set(b); val low = b.height() < 190 * dp; val top = (if (low) 32 else 42) * dp; if (mapOf_ != r.id + b.width().toInt()) { mapOf_ = r.id + b.width().toInt(); fit(r, b, top); fly = 0f }
+        val u = dp; box.set(b); val low = b.height() < 190 * dp; val top = (if (low) 46 else 42) * dp; if (mapOf_ != r.id + b.width().toInt()) { mapOf_ = r.id + b.width().toInt(); fit(r, b, top); fly = 0f }
         val sv = c.save(); val clip = Path(); clip.addRoundRect(b, 16 * dp, 16 * dp, Path.Direction.CW); c.clipPath(clip); ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER; c.drawRect(b, ink.fill); c.translate(b.centerX(), b.centerY())
         MapLayer.draw(ink, mx, my, ms, 0f, b.width() / 2 / ms, b.height() / 2 / ms) { redraw() }; fun sp(x: Float, y: Float) = MapLayer.toScreen(x, y, mx, my, ms, 0f)
         RaceMap.draw(ink, r, if (low) u * 0.85f else u, -1, true, ::sp)
@@ -85,7 +85,7 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
         boat(sp(GameState.x, GameState.y), GameState.heading, Theme.YELLOW, if (live?.live == true) "Tu" else "")
         c.restoreToCount(sv)
         // the navigator's bar, saying what it will say there
-        var k = 1; while (k < r.gates.size && alongOf(r, k) < at + 2f) k++; val fin = k >= r.gates.size || !r.loop && k == r.gates.size - 1; val g = if (k >= r.gates.size) r.finish else r.gates[k]; val t = RaceMap.turn(g, hx, hy, hh)
+        var k = 1; while (k < r.gates.size && alongOf(r, k) < at + 2f) k++; val fin = k >= r.gates.size || !r.loop && k == r.gates.size - 1; val g = if (k >= r.gates.size) r.finish else r.gates[k]; val t = if (at >= r.lap - 1f) Triple("traguardo", 0f, 0f) else RaceMap.turn(g, hx, hy, hh)
         val bar = RectF(b.left + 8 * dp, b.top + 8 * dp, b.right - 8 * dp, b.top + (if (low) 30 else 42) * dp); ink.glass(bar, (if (low) 9 else 12) * dp, Color.argb(220, 10, 26, 46)); arrow(bar.left + (if (low) 16 else 20) * dp, bar.centerY(), t.third, RaceMap.colour(r), if (low) 0.62f else 0.9f)
         val name = if (fin) "Arrivo" else "Porta $k di ${r.gates.size - (if (r.loop) 1 else 2)}"
         if (low) { ink.label(name, bar.left + 30 * dp, bar.centerY() + 4 * dp, 11f, Theme.TEXT, face = Theme.black); ink.label(t.first, bar.left + 40 * dp + ink.width(name, 11f, Theme.black), bar.centerY() + 4 * dp, 10f, Theme.TEXT_DIM) } else { ink.label(name, bar.left + 40 * dp, bar.top + 14.5f * dp, 11.5f, Theme.TEXT, face = Theme.black); ink.label(t.first, bar.left + 40 * dp, bar.bottom - 6 * dp, 10f, Theme.TEXT_DIM) }; ink.label(RaceMap.len(t.second), bar.right - 12 * dp, bar.centerY() + 5 * dp, 14f, RaceMap.colour(r), Paint.Align.RIGHT, Theme.black)
