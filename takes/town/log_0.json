@@ -1,0 +1,110 @@
+[
+{
+"id": "f4815cd1c0be41",
+"v": "sospetto_forte",
+"t": "Pesce fresco! Pesce fresco di laguna!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " pesce fresco! pesce fresco di laguna!"
+},
+{
+"id": "4d4fa27a78be77",
+"v": "sospetto_forte",
+"t": "Moeche! Ghe xe e moeche vive!",
+"acc": 0.9,
+"pace": 10.3,
+"tries": 2,
+"heard": " Moche! Ghezee, Moche vive!"
+},
+{
+"id": "a13f871d8f5aa6",
+"v": "sospetto_forte",
+"t": "Branzino, orata! Tutto di stamattina!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Branzino orata! Tutto di stamattina!"
+},
+{
+"id": "2acde3e456a4fb",
+"v": "sospetto_forte",
+"t": "Vongole, cozze, dai che xe bone!",
+"acc": 0.89,
+"pace": 15.2,
+"tries": 4,
+"heard": " Vongole c**ze, dai che c**e buone!"
+},
+{
+"id": "677a3777e8e2ac",
+"v": "collega_forte",
+"t": "Radicchio di Treviso! Due euro, due euro!",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 2,
+"heard": " Radicchio di Treviso!  Due euro!  Due euro!"
+},
+{
+"id": "74f14d1ce3da04",
+"v": "collega_forte",
+"t": "Arance, mandarini, clementine!",
+"acc": 0.94,
+"pace": 12.6,
+"tries": 1,
+"heard": " Arans, mandarini, Clementine!"
+},
+{
+"id": "b319716a3fd465",
+"v": "collega_forte",
+"t": "Venga, signora, venga! Assaggi, assaggi!",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Venga signora, venga! Assaggi, assaggi!"
+},
+{
+"id": "efb1fd09ea964e",
+"v": "collega_forte",
+"t": "Dai che stasera se sera! Tuto a metà!",
+"acc": 0.95,
+"pace": 15.5,
+"tries": 1,
+"heard": " Dei che sta sera se sera, tutto a metà!"
+},
+{
+"id": "6ed04c3bc7e458",
+"v": "signora",
+"t": "Castraùre! Carciofi violetti di Sant'Erasmo!",
+"acc": 0.97,
+"pace": 12.0,
+"tries": 1,
+"heard": " Castraure, carciofi violetti di Sant'Erasmo"
+},
+{
+"id": "0dca68668d735d",
+"v": "signora",
+"t": "Cossa ghe dago, siora?",
+"acc": 0.86,
+"pace": 15.9,
+"tries": 1,
+"heard": " Cosa che dà a Gossi ora?"
+},
+{
+"id": "93672a80283f72",
+"v": "signora",
+"t": "Un chilo di pomodori, ecco qua, quattro euro.",
+"acc": 0.7,
+"pace": 16.5,
+"tries": 1,
+"heard": " 1 kg di pomodori, ecco qua, 4 euro."
+},
+{
+"id": "1bc3786f8c1056",
+"v": "signora",
+"t": "Belle le zucche, guardi che belle!",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Belle lezucche, guardi che belle!"
+}
+]
