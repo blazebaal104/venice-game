@@ -88,9 +88,10 @@ object SceneRun {
     /** once a frame, on the water and in a station. [free]: no chase, no stop, no big call; [afloat]: you are in your boat */
     fun tick(dt: Float, boat: Boat, w: WorldMap, c: Context, afloat: Boolean, free: Boolean) {
         val on = PoliceRun.on || Duty.on; if (director == null && (on || Others.all("evs").isNotEmpty())) setup(w, c); val rd = Duty.air()
-        if (!PoliceRun.on && mine != null) leave(mine!!); if (book.isEmpty()) { calls.clear(); if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; ashore(dt, boat, w); share(dt); return }
+        if (!PoliceRun.on && mine != null) leave(mine!!); calls(dt, boat, w) /* also when the event is closed and forgotten: whoever waits in handcuffs is still fetched */
+        if (book.isEmpty()) { if (all.isNotEmpty()) all = emptyList(); open = false; offer = false; ashore(dt, boat, w); share(dt); return }
         rd?.pace = 1f + 0.55f * (officers() - 1)
-        calls(dt, boat, w); val dead = ArrayList<String>()
+        val dead = ArrayList<String>()
         for (q in book.values) { val e = q.e; val i = q.incident; val d = hypot(e.at.cx - boat.x, e.at.cy - boat.y); q.near = d < SceneEvent.FAR
             // it stands on your radio's list, wherever it was made
             if (rd != null && !e.ended) { if (i == null || i !in rd.incidents) q.incident = rd.incidents.firstOrNull { it.scene === e } ?: rd.join(e) }
@@ -215,11 +216,13 @@ object SceneRun {
     private class Call(val q: Entry, val p: SceneEvent.Person) { var t = 0f; var busy = false; var sent = false; var tries = 0 }
     private val calls = ArrayList<Call>(); /** journeys whose prisoner is drawn by the launch's own scene now (render/RaidScene) */ val fetched: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     fun fetchId(e: SceneEvent, p: SceneEvent.Person) = 700_000_000 + Math.floorMod(e.id.hashCode() * 31 + p.n, 99_999_999)
+    /** how the last one asked for went, for the log and the self-test */ @Volatile var word = ""; private set
+    private fun heard(s: String) { word = s; android.util.Log.i("Venice", s) }
     private fun call(q: Entry, p: SceneEvent.Person) { if (calls.none { it.p === p }) calls.add(Call(q, p)) }
     private fun calls(dt: Float, boat: Boat, w: WorldMap) {
         for (c in calls) { if (c.busy || c.sent) continue; c.t -= dt; if (c.t > 0f) continue; c.t = 6f; c.tries++; val e = c.q.e; val pv = paving(e.at) ?: continue; val boats = ArrayList<FloatArray>(); boats.add(floatArrayOf(boat.x, boat.y, boat.heading, 4.8f)); e.boat?.let { boats.add(floatArrayOf(it[0], it[1], it[2], 3.6f)) }; for (s in StationWatch.sailing) if (hypot(s[1] - e.at.x, s[2] - e.at.y) < 40f) boats.add(floatArrayOf(s[1], s[2], s[3], 4.8f))
-            val o = bodies(c.q).filter { hypot(it[0] - c.p.x, it[1] - c.p.y) > 0.2f }; val b = GoAshore.berth(w, pv, e.at, boat.heading, o, boats, 45) ?: GoAshore.berth(w, pv, e.at, boat.heading + PI.toFloat(), o, boats, 45); if (b == null) { android.util.Log.w("Venice", "collect at ${e.place}: no berth, try ${c.tries}"); if (c.tries == 1) PoliceRun.radio?.tell(PatrolRadio.ROOM, "Lì davanti non c'è posto: la pattuglia attracca appena ve ne andate."); continue }
-            c.busy = true; RaidRun.collect(fetchId(e, c.p), (c.p.seed and 0x3fffffff).toInt(), looks[c.p.seed] ?: "", Fetch.pack(b, c.p.x, c.p.y, c.p.z, cuffYaw[c.p.seed] ?: c.p.yaw, o), w) { ok -> c.busy = false; c.sent = ok; android.util.Log.w("Venice", "collect ${c.p.name} at ${e.place}: $ok ${if (ok) "" else RaidRun.tows?.why}, try ${c.tries}") } }
+            val o = bodies(c.q).filter { hypot(it[0] - c.p.x, it[1] - c.p.y) > 0.2f }; val b = GoAshore.berth(w, pv, e.at, boat.heading, o, boats, 45) ?: GoAshore.berth(w, pv, e.at, boat.heading + PI.toFloat(), o, boats, 45); if (b == null) { heard("collect at ${e.place}: no berth, try ${c.tries}"); if (c.tries == 1) PoliceRun.radio?.tell(PatrolRadio.ROOM, "Lì davanti non c'è posto: la pattuglia attracca appena ve ne andate."); continue }
+            c.busy = true; RaidRun.collect(fetchId(e, c.p), (c.p.seed and 0x3fffffff).toInt(), looks[c.p.seed] ?: "", Fetch.pack(b, c.p.x, c.p.y, c.p.z, cuffYaw[c.p.seed] ?: c.p.yaw, o), w) { ok -> c.busy = false; c.sent = ok; heard("collect ${c.p.name} at ${e.place}: $ok ${if (ok) "" else RaidRun.tows?.why}, try ${c.tries}") } }
         calls.removeAll { it.sent && it.q.clear || it.tries >= 15 && !it.busy && it.q.e.id !in book } // nobody can come here, and everybody has gone: stop looking for a way
     }
     /** how somebody of an event looks (render/SceneArt), which way they stood when the cuffs closed */ val looks: MutableMap<Long, String> = java.util.concurrent.ConcurrentHashMap(); val cuffYaw = java.util.concurrent.ConcurrentHashMap<Long, Float>()
