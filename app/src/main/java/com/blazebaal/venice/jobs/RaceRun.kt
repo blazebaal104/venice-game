@@ -18,8 +18,8 @@ object RaceRun {
     enum class Step { NONE, LOBBY, COUNT, RACE, DONE }
     /** everything there is to show, once a frame */
     class View(val step: Step, val race: RaceInfo?, val me: Racer?, val order: List<Racer>, /** 1.. */ val place: Int, val lap: Int, /** seconds to the start (below 0: since) */ val toGo: Float, /** my time so far, penalties in it, s */ val time: Float,
-               /** the one ahead, the one behind: name and seconds, NaN not known */ val ahead: Pair<String, Float>?, val behind: Pair<String, Float>?, /** x, y, course, half width of my next gate, null none */ val gate: FloatArray?, val after: FloatArray?, val solo: Boolean, /** the open races here */ val list: List<RaceInfo>, /** the referee is there */ val ready: Boolean)
-    private val empty = View(Step.NONE, null, null, emptyList(), 0, 0, 0f, 0f, null, null, null, null, false, emptyList(), false)
+               /** the one ahead, the one behind: name and seconds, NaN not known */ val ahead: Pair<String, Float>?, val behind: Pair<String, Float>?, /** x, y, course, half width of my next gate, null none */ val gate: FloatArray?, val after: FloatArray?, val solo: Boolean, /** the open races here */ val list: List<RaceInfo>, /** the referee is there */ val ready: Boolean, /** there is a link to the room */ val linked: Boolean)
+    private val empty = View(Step.NONE, null, null, emptyList(), 0, 0, 0f, 0f, null, null, null, null, false, emptyList(), false, false)
     @Volatile var view = empty; private set
     @Volatile var invite: RaceInvite? = null; private set; @Volatile var inviteAt = 0L; private set
     /** how it ended, for the podium; the race as it was then */ @Volatile var result: RaceResult? = null; private set; @Volatile var ended: RaceInfo? = null; private set
@@ -38,7 +38,7 @@ object RaceRun {
     private const val GRID_S = 10f; private const val FREE_S = 3f
 
     private val inbox = java.util.concurrent.ConcurrentLinkedQueue<String>(); private val asks = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
-    private var client: RaceClient? = null; private var solo: SoloReferee? = null; private var ctx: Context? = null; private var link = ""; private var lostAt = 0L; private var net: NetSession? = null; private var said = ""; private var duty = false; private var onGrid = ""; private var beep = 99; private var wasStep = Step.NONE; private var join = ""; private var joinAt = 0L; private var fadeT = 9f; private var alerted = HashSet<String>(); @Volatile var overAt = 0L; private set; private var recAsked = HashMap<String, Long>(); private var before: FloatArray? = null
+    private var client: RaceClient? = null; private var solo: SoloReferee? = null; private var ctx: Context? = null; private var link = ""; private var lostAt = 0L; private var linkAt = 0L; private var net: NetSession? = null; private var said = ""; private var duty = false; private var onGrid = ""; private var beep = 99; private var wasStep = Step.NONE; private var join = ""; private var joinAt = 0L; private var fadeT = 9f; private var alerted = HashSet<String>(); @Volatile var overAt = 0L; private set; private var recAsked = HashMap<String, Long>(); private var before: FloatArray? = null
     /** GL thread or the pages' */ fun ask(f: () -> Unit) { asks.add(f) }
     /** the network's thread */ fun hear(t: String) { inbox.add(t) }
 
@@ -85,8 +85,8 @@ object RaceRun {
     fun tick(dt: Float, boat: Boat, n: NetSession?, c: Context) {
         if (client == null) begin(c); val cl = client ?: return; net = n; val now = System.currentTimeMillis()
         // ---- the link: who I am, on every new one; again with another boat
-        val on = n?.online == true; val l = if (on) "${System.identityHashCode(n)}/${n!!.myId}" else ""
-        if (l != link) { link = l; said = ""; duty = false; if (l.isEmpty()) { cl.lost(); lostAt = now; cl.races.keys.removeAll { !it.startsWith("solo") && it != cl.mine } } }
+        val on = n?.online == true; val l = if (on) "${System.identityHashCode(n)}/${n!!.links}" else ""
+        if (l != link) { link = l; linkAt = now; said = ""; duty = false; if (l.isEmpty()) { cl.lost(); lostAt = now; cl.races.keys.removeAll { !it.startsWith("solo") && it != cl.mine } } }
         // half a minute without a link: the referee has given up on us, and so do we
         if (l.isEmpty() && lostAt != 0L && now - lostAt > 34_000L) { lostAt = 0L; if (cl.race != null && solo == null && !cl.mine.startsWith("solo")) { cl.races.clear(); cl.leave(); Events.post("GARA PERSA", Events.WARN, "il collegamento non è tornato in tempo", cooldownMs = 0, life = 6000L) } }
         val who = if (on) "${Settings.playerName}|${BoatGarage.active}|${top()}" else ""
@@ -137,7 +137,7 @@ object RaceRun {
         fun near(i: Int, sign: Float): Pair<String, Float>? { val o = order.getOrNull(i) ?: return null; if (o.out.isNotEmpty()) return null; val g = if (sign > 0) cl.gap(o, me!!) else cl.gap(me!!, o); return o.name to g }
         val left = route?.takeIf { me != null && me.racing && r!!.live && me.done < it.total }
         view = View(step, r, me, order, at, if (route != null && me != null) min(route.laps, me.done / (if (route.loop) route.gates.size else 9999) + 1) else 0, toGo, if (go) max(0f, -toGo) + me!!.pen / 1000f else (me?.end ?: 0) / 1000f, if (go && at > 1) near(at - 2, 1f) else null, if (go && at > 0) near(at, -1f) else null,
-            left?.gate(me!!.done), if (left != null && me!!.done + 1 < left.total) left.gate(me.done + 1) else null, solo != null || r?.id?.startsWith("solo") == true, cl.races.values.filter { !it.id.startsWith("solo") }.toList(), cl.ready)
+            left?.gate(me!!.done), if (left != null && me!!.done + 1 < left.total) left.gate(me.done + 1) else null, solo != null || r?.id?.startsWith("solo") == true, cl.races.values.filter { !it.id.startsWith("solo") }.toList(), cl.ready, on && now - linkAt > 4000L)
         wasStep = step
     }
     /** a race of mine is in a room I am no longer in: what became of it is asked there, now and then */
