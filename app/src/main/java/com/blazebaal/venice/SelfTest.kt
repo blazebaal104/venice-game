@@ -35,7 +35,7 @@ object SelfTest {
     @Volatile var refuseFast = false
     /** the next time the game goes to the background its GL context goes too, as when the phone needs the memory (MainActivity.onPause) */
     @Volatile var dropGl = false
-    /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock = false
+    /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock: FloatArray? = null
     /** a narrower view for a picture, degrees; 0: as it is */ @Volatile var zoom = 0f
     /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
@@ -301,7 +301,7 @@ object SelfTest {
             else if (System.nanoTime() - at > (if (n == 1) 1_500_000_000L else 2_600_000_000L)) { at = System.nanoTime(); if (n % 2 == 1) { shot("citta-${p.n}-$tag" + if (film > 0) "-%02d".format(n / 2) else ""); if (n == 1) Log.i(TAG, "TOP citta ${p.n} $tag: ${townSeen()}") } else townNow += 0.2; n++ }; n > 2 * max(1, film) }  }
         val B = Place("fermata", -346f, 359f, 2.4f, -333f, 343f, 2.0f, 44f); look(V, "giorno", 12.2f, 1, 12); look(B, "giorno", 12.4f, 1, 24); look(E, "mercato", 10f, 1, 12); look(R, "giorno", 13f, 1, 0); look(M, "giorno", 15f, 1, 8); look(S, "giorno", 12f, 2, 0); look(Z, "giorno", 9f, 1, 0); look(V, "sera", 19f, 1, 6); look(S, "sera", 18.5f, 1, 0); look(E, "notte", 23.6f, 1, 0); look(V, "pioggia", 15f, 3, 8); look(R, "pioggia", 16.5f, 3, 0); look(M, "alba", 5.6f, 1, 0); look(V, "nebbia", 9f, 5, 0)
         // a vaporetto comes alongside: off and on. The real clock, a picture every second and a half
-        l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 62f; townDock = false; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-332.6f, 335.2f, 3.0f, -336.3f, 344f, 1.1f) }) { if (n == 0) { if (t > 15f && townDock || t > 330f) { if (!townDock) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
+        l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 62f; townDock = null; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-305f, 365f, 6f, -290f, 385f, 1.1f) }) { if (n == 0) { val dk = townDock; if (dk != null) com.blazebaal.venice.core.FuelBoats.view = dk; if (dk != null || t > 330f) { if (dk == null) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
         l += Step("citta-fine", 10f, { townNow = Double.NaN; zoom = 0f; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {
