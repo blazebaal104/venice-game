@@ -123,8 +123,8 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
         val bh = 48 * dp; val g = 9 * dp
         if (!v.ready) { // alone, or with a server that knows no races yet
             val on = Settings.online && Online.room.isNotEmpty()
-            words(if (on) "Le gare con gli altri non sono ancora attive su questo server" else "Per correre con gli altri entra nella laguna", L.left, L.top + 2 * dp, L.width(), 38 * dp, 15f, 11f, Theme.TEXT, Theme.black)
-            words(if (on) "Appena viene aggiornato le trovi qui. Intanto puoi provare tutti i percorsi da solo, contro il cronometro." else "Intanto puoi provare tutti i percorsi da solo, contro il cronometro: il tempo resta tuo.", L.left, L.top + 42 * dp, L.width(), 40 * dp, 12f, 9f, Theme.TEXT_DIM)
+            words(if (on && !v.linked) "Mi collego alla laguna..." else if (on) "Le gare con gli altri non sono ancora attive su questo server" else "Per correre con gli altri entra nella laguna", L.left, L.top + 2 * dp, L.width(), 38 * dp, 15f, 11f, Theme.TEXT, Theme.black)
+            words(if (on && !v.linked) "Le gare aperte arrivano appena sei dentro. Intanto puoi provare un percorso da solo." else if (on) "Appena viene aggiornato le trovi qui. Intanto puoi provare tutti i percorsi da solo, contro il cronometro." else "Intanto puoi provare tutti i percorsi da solo, contro il cronometro: il tempo resta tuo.", L.left, L.top + 42 * dp, L.width(), 40 * dp, 12f, 9f, Theme.TEXT_DIM)
             if (!on && gui.button(RectF(L.left, L.top + 88 * dp, L.right, L.top + 88 * dp + bh), "GIOCA ONLINE", 1, "globe")) { onOnline(); return }
             val y = L.top + 88 * dp + (if (on) 0f else bh + g); if (gui.button(RectF(L.left, y, L.right, y + bh), "PROVA UN PERCORSO", if (on) 1 else 0, "flag")) { make = true; scroll = 0f; pick = near().id; return }
             map(R, RaceRoute.of(chosen) ?: near(), null); return }

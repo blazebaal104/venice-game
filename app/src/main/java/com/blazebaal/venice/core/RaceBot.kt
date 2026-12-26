@@ -15,7 +15,7 @@ class RaceBot(val name: String, private val url: String, val key: String, val bo
     fun place(px: Float, py: Float, ph: Float) { x = px; y = py; h = ph; v = 0f }
     /** as often as one likes; [dt] s */
     fun frame(dt: Float) {
-        val link = "${System.identityHashCode(net)}/${net.myId}"; if (net.online && greeted != link) { greeted = link; client.hello(room, "", name, boat, 1.7f, top) }; while (true) client.hear(said.poll() ?: break); client.passed.clear(); client.news.clear(); while (client.results.isNotEmpty()) results.add(client.results.removeFirst()); if (client.missed > 0) { client.missed = 0; missed++ }
+        val link = "${System.identityHashCode(net)}/${net.links}"; if (net.online && greeted != link) { greeted = link; client.hello(room, "", name, boat, 1.7f, top) }; while (true) client.hear(said.poll() ?: break); client.passed.clear(); client.news.clear(); while (client.results.isNotEmpty()) results.add(client.results.removeFirst()); if (client.missed > 0) { client.missed = 0; missed++ }
         val r = client.race; val me = client.me; val q = r?.route; val now = net.serverNow()
         if (r != null && me != null && q != null && r.live && me.slot >= 0) {
             val g = q.grid[min(me.slot, q.grid.size - 1)]; val a = q.start
