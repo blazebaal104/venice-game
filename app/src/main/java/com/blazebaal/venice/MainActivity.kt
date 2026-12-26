@@ -117,6 +117,7 @@ class MainActivity : Activity(), GameActions {
         var benchBootT = 0L; var benchApplied = false
         h.post(object : Runnable {
             override fun run() {
+                if (isDestroyed) return           // (it went on for ever behind the next page, and kept this one with its whole city)
                 // the game's own window surface at a capped resolution ("Semplice": 720 lines): the final full-screen
                 // pass then touches a third of the pixels, and the display hardware scales it up for free (the HUD
                 // and menus are separate views and stay sharp)
@@ -378,7 +379,7 @@ class MainActivity : Activity(), GameActions {
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
         MemTrack.warn(if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) 1 else 2) }
     override fun onLowMemory() { super.onLowMemory(); MemTrack.warn(2) }
-    override fun onDestroy() { renderer.shutdown(); super.onDestroy() }
+    override fun onDestroy() { com.blazebaal.venice.ui.MapLayer.forget(); renderer.shutdown(); super.onDestroy() }
 
     // keyboard (W/A/S/D or arrows) for playing with a keyboard connected to the phone
     private fun key(code: Int, down: Boolean): Boolean {

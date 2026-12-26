@@ -10,7 +10,7 @@ import kotlin.math.*
 const val STRIDE = 12
 
 /** floats a builder may keep between one tile and the next */
-private const val KEEP = 1_200_000
+private const val KEEP = 400_000
 
 class MeshBuilder(private val initial: Int = 4096) {
     /** one enormous district is no reason to keep room for it for good (60 MB of a phone's 500) */
