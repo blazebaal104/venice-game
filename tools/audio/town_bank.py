@@ -31,5 +31,9 @@ for j, L in enumerate(json.load(open(here + '/town_lines.json'))):
     if L['id'] not in tree: print('missing', L); continue
     v = take(L['id']); v = hp(v, 170); v = room(np.concatenate([v, np.zeros(int(SR * .25))]), .45, .28); out[('call' if L['call'] else 'say') + str(sum(q.startswith('call' if L['call'] else 'say') for q in out))] = rms(v, .12)
 b = b'SFX1' + struct.pack('<H', len(out))
-for q, v in out.items(): v = np.clip(v, -.98, .98); b += bytes([len(q)]) + q.encode() + struct.pack('<iii', SR, len(v), 0) + (v * 32767).astype('<i2').tobytes(); print(q, round(len(v) / SR, 1), 's', round(float(np.abs(v).max()), 2))
+from scipy.signal import resample_poly
+for q, v in out.items():
+    sr = SR
+    if q[:3] in ('cal', 'say'): v = resample_poly(v, 3, 4); sr = 12000   # heard from afar
+    v = np.clip(v, -.98, .98); b += bytes([len(q)]) + q.encode() + struct.pack('<iii', sr, len(v), 0) + (v * 32767).astype('<i2').tobytes(); print(q, round(len(v) / sr, 1), 's', round(float(np.abs(v).max()), 2))
 open(ASSETS + '/town/town.bank', 'wb').write(b); print(len(b))
