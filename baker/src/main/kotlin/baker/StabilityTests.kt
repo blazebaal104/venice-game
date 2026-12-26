@@ -28,6 +28,12 @@ fun stabilityTests(assets: File, world: com.blazebaal.venice.core.WorldMap, test
         need(gr.substringAfter("override fun onSurfaceCreated").substringBefore("GameState.bootProgress = 0f").contains("quitCity()")) { "a new context doesn't stop the old city" }
         need(gr.substringAfter("fun shutdown()").lineSequence().first().contains("quitCity()")) { "closing the page doesn't" }; "ok"
     }
+    test("coming back: nothing that lives as long as the app keeps a closed page (its context) with its whole city") {
+        var n = 0; val bad = ArrayList<String>()
+        java.walkTopDown().filter { it.extension == "kt" }.forEach { f -> val t = f.readText(); if (!Regex("(?m)^(internal )?object ").containsMatchIn(t) || Regex("(?m)^(internal )?class \\w+\\([^)]*ctx: Context").containsMatchIn(t)) return@forEach
+            Regex("(?<![\\w.])(?:this\\.)?(ctx|appCtx) = (\\w+)(\\.applicationContext)?(?![\\w(])").findAll(t).forEach { m -> if (m.groupValues[2] != "null") { n++; if (m.groupValues[3].isEmpty()) bad += "${f.name}: ${m.value}" } } }
+        need(bad.isEmpty()) { "kept: $bad" }; need(n >= 6) { "only $n found" }; "$n contexts kept, all of them the app's"
+    }
     test("memory: the route planners search in one room between them, and the enormous one of a long trip isn't kept") {
         val a = com.blazebaal.venice.core.RoutePlanner(world); val b = com.blazebaal.venice.core.RoutePlanner(world); com.blazebaal.venice.core.PlanRoom.forget()
         // from the start to the first open water down the Grand Canal
