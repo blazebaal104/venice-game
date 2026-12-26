@@ -289,18 +289,19 @@ object SelfTest {
     }
     /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
      *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
-    private fun lifecycle(): List<Step> {
+    private fun lifecycle(pages: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
         fun away(n: String, how: String) { var r0 = 0; var back = 0; var from = 0L
             l += Step("vita-$n-$how", 200f, { Controls.screen = Screen.NONE; r0 = resumes; back = 0; dropGl = how == "perso"; renew = how == "nuovo" || how == "pulito"; wipe = how == "pulito"; from = System.nanoTime(); Log.i(TAG, "LIFE $how") }) {
                 if (resumes > r0) { if (Controls.screen == Screen.PAUSE) Controls.screen = Screen.NONE; back++ } else if (System.nanoTime() - from > 120_000_000_000L) { problem("never came back"); return@Step true }
                 if (back == 59 && how == "nuovo" && n != "vuoto") { Runtime.getRuntime().gc(); Log.i(TAG, "HEAP $n") }
-                if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
+                if (back == 60) { dropGl = false; val s = com.blazebaal.venice.MemTrack.snapshot(); Log.i(TAG, "TOP LIFE: $n $how | $s | threads ${Thread.activeCount()}: ${count("npc-runner")} runner, ${count("tile-builder")} builders"); if (count("npc-runner") > 1) problem("${count("npc-runner")} cities are running") }
                 back > 60 } }
         l += Step("vita-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; helm(0.4f, 0f) }) { frames > 40 && t > 5f }
         val ways = listOf("via", "perso", "nuovo")
+        // the same quiet page closed and opened again: with what is on the GPU left to the system, and thrown away first
+        if (pages) { for (h in listOf("nuovo", "nuovo", "nuovo", "nuovo", "pulito", "pulito", "pulito", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }; return l }
         for (h in ways) away("guida", h)
-        for (h in listOf("nuovo", "nuovo", "nuovo", "pulito", "pulito", "pulito")) { away("vuoto", h); l += Step("vita-vuoto-poi", 60f) { t > 6f } }
         l += Step("vita-dentro", 240f, { Controls.menuContext = false; helm(0f, 0f); if (!V.enter(com.blazebaal.venice.core.Station.HQ)) problem("cannot go in: ${V.mayEnter()}") }) { V.inside && frames > 60 }
         away("stazione", "via"); away("stazione", "perso")
         l += Step("vita-fuori", 90f, { if (V.on) V.tapExit = true }) { !V.on && t > 4f }
@@ -407,7 +408,7 @@ object SelfTest {
                 if (t > 290f) problem("never back at the wheel: ${g?.step} ${R.lead?.c?.step} ${e.log}"); n == 0 && todo.isEmpty() && t - at0 > 4f && g == null || t > 292f }
             // who was arrested leaves with somebody, and the others walk home
             if (i == 1) l += Step("$tag-trasporto", 260f, { at0 = 0f; side = 0 }) { val e = q!!.e; val c = e.culprits.first(); val j = com.blazebaal.venice.jobs.RaidRun.tows?.job(R.fetchId(e, c)); val w = j?.ways?.firstOrNull(); val at = e.at; com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(at.x + at.nx * 9f - at.ny * 5f, at.y + at.ny * 9f + at.nx * 5f, 4.2f, at.x, at.y, 1.2f)
-                if (w == null) { if (t > 90f) problem("nobody came for them"); t > 92f } else { val u = w.time(com.blazebaal.venice.core.net.Wire.now()); val o = FloatArray(4); w.pose(0, u, o); com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(o[0] + at.nx * 8f - at.ny * 4f, o[1] + at.ny * 8f + at.nx * 4f, 3.8f, o[0] - at.nx * 1.5f, o[1] - at.ny * 1.5f, 1.2f); if (u > w.there - 4f && t - at0 > 2.4f && side < 34) { at0 = t; shot("$tag-trasporto-${side++}") }; if (u > w.pulls + 8f || t > 250f) com.blazebaal.venice.jobs.RaidRun.watch = null; u > w.pulls + 8f || t > 250f } }
+                if (w == null) { if (side == 0 && t > 20f) { side = 1; go(at.cx + at.nx * 14f - at.ny * 26f, at.cy + at.ny * 14f + at.nx * 26f, atan2(at.nx, -at.ny)) } /* your own launch may be in the only place there is */; if (t > 90f) problem("nobody came for them at ${e.place}"); t > 92f } else { val u = w.time(com.blazebaal.venice.core.net.Wire.now()); val o = FloatArray(4); w.pose(0, u, o); com.blazebaal.venice.jobs.RaidRun.watch = floatArrayOf(o[0] + at.nx * 8f - at.ny * 4f, o[1] + at.ny * 8f + at.nx * 4f, 3.8f, o[0] - at.nx * 1.5f, o[1] - at.ny * 1.5f, 1.2f); if (u > w.there - 4f && t - at0 > 2.4f && side < 34) { at0 = t; shot("$tag-trasporto-${side++}") }; if (u > w.pulls + 8f || t > 250f) com.blazebaal.venice.jobs.RaidRun.watch = null; u > w.pulls + 8f || t > 250f } }
         }
         l += Step("eventi-fine", 60f, { GameState.jobRequest = "-" }) { t > 6f }
         return l
@@ -542,6 +543,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "vita") return lifecycle()
+        if (only == "pagine") return lifecycle(true)
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()

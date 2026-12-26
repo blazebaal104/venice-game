@@ -70,3 +70,13 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - Non rifatte: il taxi (come chiesto) e le barche della polizia.
 - `core/FarRows`: le file di barche lontane sono una sola mesh per tratto di riva (nel posto piu' affollato 125 chiamate alla GPU invece di 224).
 - Da fare: porte che si aprono; barche della polizia con interni e vetri veri; viste nel gioco solo sull'emulatore, non su un telefono.
+## 25-26 dic: stabilita' e memoria, telefoni deboli (fix/stabilita)
+- **A15, crash della build 640** (`waterFast` letto prima di esistere): succedeva quando il driver rifiutava uno shader veloce e il gioco passava a quello vecchio. Rifatto uguale (`[jobs:senzafast]`), corretto: ogni shader rifiutato viene sostituito dal suo, uno per uno.
+- **Ritorno da sfondo dopo che Android ha buttato via il contesto grafico:** il gioco si chiudeva; ora la pagina riparte, la barca torna dov'era, il turno finisce con un avviso. `[jobs:vita]`.
+- **Memoria** (`[jobs:memoria]`, emulatore da 3,6 GB, Semplice): picco 758 -> 611 MB. Barche lontane tolte dalla memoria, immagini delle persone in comune, un solo posto di lavoro per chi cerca le rotte, meta' dei mucchi di lavoro dei tasselli, concessionario e stazioni lasciati quando si esce. Con poca memoria (`MemTrack.tight`) si toglie prima.
+- Dopo una chiusura per memoria finita, sui telefoni fino a 6,5 GB la grafica scende a Semplice e un avviso lo dice.
+- **Trovato strada facendo:** dalla build 672 gondole e sandoli non partivano piu' dall'ormeggio (mancava `row=` nel catalogo); lo scafo della barca da carico spariva dopo certe scene.
+- **1970:** nel database le date erano giuste, le leggeva male chi le guardava; i rapporti pero' non dicevano quando era successo il fatto: ora si'.
+- Strumenti: `tools/bench/heap.py` (chi tiene la memoria), parti `memoria`, `vita`, `senzafast` dell'autoprova, righe `TOP STALL` (file letti dal filo che disegna).
+- **Regola nuova:** un `object` non tiene mai il Context o il GameRenderer di una pagina (70-150 MB): `applicationContext`, oppure si stacca in `GameRenderer.unhook()`.
+- Da provare su un telefono vero: fps su A15/A16/A17/serie S, memoria grafica, 30 minuti di fila con 4 GB.
