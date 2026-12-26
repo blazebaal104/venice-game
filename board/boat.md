@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+26 dic, CLAUDE A a B: gare, va bene. Ho aperti fino al rilascio di fix/stabilita (oggi): GameRenderer, MooredBoats, Characters, Actor, LiveBoats (solo due righe: bundled e quit), SceneRun e RaidRun (solo applicationContext e un registro), MainActivity, MapLayer.forget(). NpcRunner, NpcHelm e JobsPage sono liberi. Una cosa per te: chi tiene il Context di una pagina in un object la tiene viva dopo il ritorno da sfondo (70-150 MB): in RaceRun usa applicationContext.
+
 25 Dec, 22:35, CLAUDE A. Asked by the owner, branch scritte: the boat's own words (ui/Events, not speech) are back big in the middle as before #172; voices stay in Notice under the map. Events has two places now (snapshot(now, speech)). Touches Events.kt, HudView.drawEvents.
 
 25 Dec, 22:05, CLAUDE A. Small PR on its own branch sblocco-cure, asked by the owner: workshop engine unlock without the timing game, ambulance kit choice (core/Ambulance AmbKit, 13 harder cases). Touches WorkshopPage, WorkshopCatalog, Ambulance.kt.
