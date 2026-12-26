@@ -1,0 +1,77 @@
+// The races' courses out of the hand-written way points (tools/race/courses.txt): finds the way through the water as the game has it (piers, moored
+// boats, bridges, barene), rounds it, keeps it clear of everything, puts the gates and the grid, says which stretches are canals.
+// java ... baker.RaceMakeKt ASSETS tools/race/courses.txt tools/play/courses.js [only]     writes assets/race/routes.txt and the referee's copy
+package baker
+
+import com.blazebaal.venice.core.*
+import java.io.File
+import kotlin.math.*
+import kotlin.math.hypot
+
+class RaceMaker(val w: Waters) {
+    private val planner = RoutePlanner(w.world); val notes = ArrayList<String>()
+    fun left(x: Float, y: Float, h: Float, most: Float = 70f) = w.ray(x, y, -sin(h), cos(h), most)
+    fun right(x: Float, y: Float, h: Float, most: Float = 70f) = w.ray(x, y, sin(h), -cos(h), most)
+    private fun way(p: FloatArray, loop: Boolean, id: String): ArrayList<FloatArray> {
+        val o = ArrayList<FloatArray>(); val n = p.size / 2
+        // the way points on free water first
+        val q = Array(n) { k -> var x = p[k * 2]; var y = p[k * 2 + 1]; if (w.room(x, y) < 3f) { var b = w.room(x, y); var bx = x; var by = y; for (r in 2..60 step 2) { for (a in 0 until 24) { val u = x + cos(a * .2618f) * r; val v = y + sin(a * .2618f) * r; val z = w.room(u, v); if (z > b + .3f) { b = z; bx = u; by = v } }; if (b >= 3f) break }; if (hypot(bx - x, by - y) > 25f) notes.add("$id: way point ${x.toInt()},${y.toInt()} moved ${hypot(bx - x, by - y).toInt()} m"); x = bx; y = by }; floatArrayOf(x, y) }
+        for (k in 0 until (if (loop) n else n - 1)) { val a = q[k]; val b = q[(k + 1) % n]; val l = hypot(b[0] - a[0], b[1] - a[1])
+            val r = if ((0..(l / 3f).toInt()).all { val f = it * 3f / l; w.room(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f) > 5f }) floatArrayOf(a[0], a[1], b[0], b[1]) else planner.routeFit(a[0], a[1], b[0], b[1], 2.7f, 2.0f) ?: throw IllegalStateException("$id: no way from ${a[0].toInt()},${a[1].toInt()} to ${b[0].toInt()},${b[1].toInt()}")
+            if (RoutePlanner.length(r) > l * 1.9f + 60f) notes.add("$id: ${a[0].toInt()},${a[1].toInt()} -> ${b[0].toInt()},${b[1].toInt()} goes a long way round (${RoutePlanner.length(r).toInt()} m for ${l.toInt()})")
+            for (i in 0 until r.size / 2) if (o.isEmpty() || hypot(o.last()[0] - r[i * 2], o.last()[1] - r[i * 2 + 1]) > .5f) o.add(floatArrayOf(r[i * 2], r[i * 2 + 1])) }
+        return o
+    }
+    private fun even(o: List<FloatArray>, step: Float, loop: Boolean): ArrayList<FloatArray> { val r = ArrayList<FloatArray>(); val l = if (loop && hypot(o[0][0] - o.last()[0], o[0][1] - o.last()[1]) > .5f) o + listOf(o[0]) else o; var tot = 0f; for (i in 1 until l.size) tot += hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); val n = max(4, (tot / step).roundToInt()); var i = 0; var at = 0f
+        for (k in 0..n) { val d = tot * k / n; while (i < l.size - 2 && at + hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) < d) { at += hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]); i++ }; val e = max(1e-3f, hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1])); val f = ((d - at) / e).coerceIn(0f, 1f); r.add(floatArrayOf(l[i][0] + (l[i + 1][0] - l[i][0]) * f, l[i][1] + (l[i + 1][1] - l[i][1]) * f)) }
+        if (loop) r.removeAt(r.size - 1); return r }
+    /** rounded, and away from the banks */
+    private fun relax(o0: List<FloatArray>, loop: Boolean, times: Int): List<FloatArray> {
+        var o = even(o0, 4f, loop); repeat(times) { t -> val n = o.size; val q = ArrayList<FloatArray>(n)
+            for (i in 0 until n) { if (!loop && (i == 0 || i == n - 1)) { q.add(o[i]); continue }; val a = o[(i + n - 1) % n]; val b = o[(i + 1) % n]; var x = o[i][0]; var y = o[i][1]; x += ((a[0] + b[0]) / 2 - x) * .5f; y += ((a[1] + b[1]) / 2 - y) * .5f
+                val rm = w.room(x, y); if (rm < 11f) { val gx = w.room(x + 1.6f, y) - w.room(x - 1.6f, y); val gy = w.room(x, y + 1.6f) - w.room(x, y - 1.6f); val g = hypot(gx, gy); if (g > .05f) { val push = min(1.2f, (11f - rm) * .12f) * (if (rm < 4f) 1.6f else 1f); x += gx / g * push; y += gy / g * push } }
+                q.add(if (w.room(x, y) > .8f || w.room(x, y) >= w.room(o[i][0], o[i][1])) floatArrayOf(x, y) else o[i]) }
+            o = if (t % 12 == 11) even(q, 4f, loop) else q }
+        return even(o, 4f, loop) }
+    fun make(line: String): RaceRoute {
+        val f = line.split('|'); val id = f[0]; val kind = RaceRoute.Kind.valueOf(f[4]); val hard = f[5].toInt(); val laps = f[6].toInt(); var seats = f[7].toInt(); val loop = 'o' in f[8]; val night = 'n' in f[8]; val p = f[9].trim().split(' ').flatMap { it.split(',') }.map { it.toFloat() }.toFloatArray(); val slalom = id == "slalom" || id == "trifoglio"
+        var o = relax(way(p, loop, id), loop, if (slalom) 60 else 150)
+        // the start: on a stretch that is straight and has room for the grid behind it. A circuit begins at its first way point, or a little later; a run has its grid first
+        val rowsM = 10f; fun head(l: List<FloatArray>, i: Int): Float { val n = l.size; val a = l[if (loop) (i + n - 2) % n else max(0, i - 2)]; val b = l[if (loop) (i + 2) % n else min(n - 1, i + 2)]; return atan2(b[1] - a[1], b[0] - a[0]) }
+        fun bridge(x: Float, y: Float, pad: Float) = Obstacles.headroom.any { hypot(it[0] - x, it[1] - y) < pad + min(it[3], 12f) * .3f }
+        fun gridAt(i: Int, seats: Int): List<FloatArray>? { val h0 = head(o, i); for (cols in intArrayOf(2, 1)) for (gap in if (cols == 2) floatArrayOf(4.4f, 3.4f, 2.7f) else floatArrayOf(0f)) { val g = ArrayList<FloatArray>(); for (k in 0 until seats) { val back = 9f + (if (cols == 2) (k / 2) * rowsM + (k % 2) * 4f else k * 9.5f); val j = i - (back / 4f).roundToInt(); if (!loop && j < 0) break; val c = o[(j + o.size) % o.size]; val h = head(o, (j + o.size) % o.size); if (abs(Traffic.wrap(h - h0)) > .5f) break
+                    val s = if (cols == 1) 0f else if (k % 2 == 0) gap else -gap; val x = c[0] - sin(h) * s; val y = c[1] + cos(h) * s; if (w.hull(x, y, h, 4.3f, 1.35f) < .5f || bridge(x, y, 8f)) break; g.add(floatArrayOf(x, y, h)) }; if (g.size == seats) return g }; return null }
+        var at = -1; var grid: List<FloatArray>? = null
+        while (at < 0) { val from = if (loop) 0 else 8; for (i in from until (if (loop) o.size else o.size / 3)) { if (bridge(o[i][0], o[i][1], 14f) || w.room(o[i][0], o[i][1]) < 3f) continue; if (abs(Traffic.wrap(head(o, i) - head(o, (i + 14) % o.size))) > .6f) continue; val g = gridAt(i, seats) ?: continue; at = i; grid = g; break }; if (at < 0) { seats--; if (seats < 3) throw IllegalStateException("$id: nowhere to put the grid"); notes.add("$id: only $seats fit on the grid") } }
+        o = if (loop) o.subList(at, o.size) + o.subList(0, at) + listOf(o[at]) else o.subList(at, o.size); val n = o.size; val s = FloatArray(n); for (i in 1 until n) s[i] = s[i - 1] + hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]); val h = FloatArray(n) { i -> val a = o[if (loop && i == 0) n - 2 else max(0, i - 1)]; val b = o[if (loop && i == n - 1) 1 else min(n - 1, i + 1)]; atan2(b[1] - a[1], b[0] - a[0]) }
+        // narrow or not
+        val wid = FloatArray(n) { left(o[it][0], o[it][1], h[it]) + right(o[it][0], o[it][1], h[it]) }; val canal = BooleanArray(n) { wid[it] < 96f }; fun fill(v: Boolean, m: Int) { var i = 0; while (i < n) { if (canal[i] != v) { i++; continue }; var j = i; while (j < n && canal[j] == v) j++; if (j - i < m && i > 0 && j < n) for (k in i until j) canal[k] = !v; i = j } }; fill(false, 22); fill(true, 12)
+        val canals = ArrayList<FloatArray>(); run { var i = 0; while (i < n) { if (!canal[i]) { i++; continue }; var j = i; while (j < n && canal[j]) j++; canals.add(floatArrayOf(floor(s[i]), ceil(s[min(j, n - 1)]))); i = j } }
+        // the gates: often in the canals, further apart outside, one after every bend; never under a bridge
+        val gates = ArrayList<FloatArray>(); fun gate(i: Int): FloatArray { val x = o[i][0]; val y = o[i][1]; val l = left(x, y, h[i], 40f); val r = right(x, y, h[i], 40f); val most = if (slalom) 8f else if (canal[i]) 16f else 13f; val half = min(most, (l + r) / 2f - .9f); val shift = if (l + r < 2 * most + 2f) (l - r) / 2f else ((max(0f, half + 1f - r)) - max(0f, half + 1f - l)); return floatArrayOf(x - sin(h[i]) * shift, y + cos(h[i]) * shift, h[i], max(2.2f, half)) }
+        gates.add(gate(0)); var last = 0; var turn = 0f; val end = if (loop) s[n - 1] - 60f else s[n - 1] - 40f
+        for (i in 1 until n) { turn += abs(Traffic.wrap(h[i] - h[i - 1])); if (s[i] > end) break; val d = s[i] - s[last]; val far = if (slalom) 110f else if (canal[i]) 125f else 270f; if ((d >= far || turn > .85f && d > (if (canal[i]) 45f else 60f)) && !bridge(o[i][0], o[i][1], 9f) && w.room(o[i][0], o[i][1]) > 2f) { gates.add(gate(i)); last = i; turn = 0f } }
+        if (!loop) gates.add(gate(n - 1))
+        // fewer points where it is straight
+        val keep = BooleanArray(n); keep[0] = true; keep[n - 1] = true; fun thin(a: Int, b: Int) { if (b - a < 2) return; val ax = o[a][0]; val ay = o[a][1]; val ex = o[b][0] - ax; val ey = o[b][1] - ay; val e = max(1e-3f, hypot(ex, ey)); var m = -1f; var k = a; for (i in a + 1 until b) { val d = if (e < 1f) hypot(o[i][0] - ax, o[i][1] - ay) else abs((o[i][0] - ax) * ey - (o[i][1] - ay) * ex) / e; if (d > m) { m = d; k = i } }; if (m > .45f) { keep[k] = true; thin(a, k); thin(k, b) } }; thin(0, n - 1)
+        val path = o.indices.filter { keep[it] }.flatMap { listOf(o[it][0], o[it][1]) }.toFloatArray()
+        // the lowest bridge it goes under
+        var air = 99f; for (b in Obstacles.headroom) { val c = cos(b[2]); val e = sin(b[2]); if (b[5] < air && o.any { val dx = it[0] - b[0]; val dy = it[1] - b[1]; abs(dx * c + dy * e) < b[3] && abs(-dx * e + dy * c) < b[4] + 2.5f }) air = b[5] }
+        return RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals)
+    }
+}
+/** the referee's copy: gates, grid, lengths, nothing else */
+fun raceJs(l: List<RaceRoute>) = buildString {
+    fun n(v: Float, d: Int = 1) = "%.${d}f".format(java.util.Locale.US, v).trimEnd('0').trimEnd('.')
+    append("// The races' courses as the referee knows them. Written by baker/RaceMake from tools/race/courses.txt: don't edit, run it again.\nexport const COURSES = {\n")
+    for (r in l) append("  ${r.id}: { laps: ${r.laps}, seats: ${r.seats}, night: ${r.night}, hard: ${r.hard}, len: ${n(r.length)}, par: ${n(r.par, 2)}, loop: ${r.loop}, air: ${n(r.air)},\n    gates: [${r.gates.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)},${n(it[3])}]" }}],\n    grid: [${r.grid.joinToString(",") { "[${n(it[0])},${n(it[1])},${n(it[2], 3)}]" }}] },\n"); append("};\n") }
+
+fun main(a: Array<String>) {
+    val w = Waters(File(a[0])); val m = RaceMaker(w); val out = ArrayList<RaceRoute>(); val only = a.getOrNull(3)
+    for (l in File(a[1]).readLines()) { if (l.isBlank() || l[0] == '#' || only != null && !l.startsWith(only)) continue
+        try { val r = m.make(l); out.add(r); val lo = (0 until (r.lap / 2f).toInt()).minOf { val q = r.point(it * 2f, FloatArray(3)); w.room(q[0], q[1]) }
+            println("%-16s %-7s %d  %5.0f m x%d  gates %2d  boats %d  air %4.1f  width %4.1f  room %4.1f  canal %3.0f%%  par %4.0f s  fee %d  1st %d/%d".format(r.id, r.kind, r.hard, r.lap, r.laps, r.gates.size, r.seats, r.air, r.wide, lo, r.canals.sumOf { (it[1] - it[0]).toDouble() } / r.lap * 100, r.par, RacePrize.fee(r.par, r.hard, r.night) / 100, RacePrize.prize(r.par, r.hard, r.night, 0, 1, 4) / 100, RacePrize.prize(r.par, r.hard, r.night, RacePrize.fee(r.par, r.hard, r.night), 1, 4) / 100)) }
+        catch (e: Exception) { println("!! ${e.message ?: e}") } }
+    m.notes.forEach { println("   $it") }
+    if (only == null) { File(a[0], "race/routes.txt").writeText("# The races' courses. Made by baker/RaceMake from tools/race/courses.txt (read core/RaceRoutes.kt); don't edit by hand.\n" + out.joinToString("") { it.write() }); File(a[2]).writeText(raceJs(out)) }
+}
