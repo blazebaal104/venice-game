@@ -77,7 +77,7 @@ class RaceClient(/** 16 hex figures, this phone's own for ever */ val key: Strin
             "place" -> placeAt = floatArrayOf(f[1].toFloat(), f[2].toFloat(), f[3].toFloat())
             "out" -> { val r = races[f[1]] ?: return; val s = f[2].toInt(); r.men.firstOrNull { it.slot == s }?.let { it.out = f[3] }; if (r.id == mine) news.addLast(s to f[3]) }
             "catch" -> races[f[1]]?.men?.firstOrNull { it.slot == f[2].toInt() }?.let { it.held = f[3].toFloat() }
-            "result" -> { val q = RaceResult(f[1], f[2].toInt(), f[3].toLong(), f[4].toLong(), f[5].toInt(), f[6] == "1"); val d = ledger.settle(q.race, q.prize, q.fine, q.void, share = '-' in q.race); if (!q.void || ledger.settled(q.race)) say("got\t${q.race}"); if (d != null && (!q.void || d > 0)) results.addLast(q) }
+            "result" -> { val q = RaceResult(f[1], f[2].toInt(), f[3].toLong(), f[4].toLong(), f[5].toInt(), f[6] == "1"); if (q.race.startsWith("solo")) { results.addLast(q); return }; val d = ledger.settle(q.race, q.prize, q.fine, q.void, share = '-' in q.race); if (!q.void || ledger.settled(q.race)) say("got\t${q.race}"); if (d != null && (!q.void || d > 0)) results.addLast(q) }
             "invited" -> invite = RaceInvite(f[1], f[2], f[3], f[4].toLong(), f.getOrElse(5) { "" })
             "rec" -> best[f[1]] = f.drop(2).map { val q = it.split('|'); Triple(q[0], q[1], q[2].toInt()) }
             "no" -> refused = f[1]

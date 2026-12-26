@@ -69,7 +69,7 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
 /** What a race pays. The referee has the same rules (tools/play/race.js): the tests compare them. All in cents. */
 object RacePrize {
     /** cents a second at the pace of the jobs (2,500 euro an hour) */ private const val PACE = 69.4f
-    fun par(length: Float, hard: Int, canal: Float): Float { val open = max(0f, length - canal); return 8f + open / 31f + canal / (15.5f - hard) }
+    fun par(length: Float, hard: Int, canal: Float): Float { val open = max(0f, length - canal); return 10f + open / 25.5f + canal / (23.5f - 0.7f * hard) }
     /** the fee: about half of what the winner of the free one gets */
     fun fee(par: Float, hard: Int, night: Boolean): Long = round50(par * PACE * (0.85f + 0.15f * hard) * (if (night) 0.9f else 0.6f))
     /** what [place] (1 is the winner) gets among [n] boats that started. Free: the organisers' money. With a fee: the same, and all the fees go to the first three */
