@@ -16,7 +16,7 @@ class TownStops(private val life: TownLife, stops: List<StopLayout.Stop>, world:
     private class P(val who: TownLife.Who, var st: S, val slot: Int) { var pts: List<FloatArray> = emptyList(); var k = 0; var x = 0f; var y = 0f; var z = 0f; var yaw = 0f; var face = 0f; var v = 0f; var ph = 0f; var hold = 0f; var delay = 0f; var idle = 0; var idleT = 0f; var was = 0; var mix = 1f; var up = 0; var bay = 99 }
     private val all = ArrayList<Stop>(); private val r = java.util.Random(12)
     init { for ((i, s) in stops.withIndex()) { val w = life.plan.exits[i] ?: continue; val q = quay(s, world); if (hypot(w.x[0] - q[0], w.y[0] - q[1]) < 6.5f) all.add(Stop(i, s, q[2], w)) } }
-    val count get() = all.size; /** for the tests: who is where */ fun each(f: (Float, Float, Float, String, Float) -> Unit) { for (s in all) for (p in s.folk) f(p.x, p.y, p.z, p.st.name, p.v) }
+    val count get() = all.size; fun has(i: Int) = all.any { it.i == i }; /** for the tests: who is where */ fun each(f: (Float, Float, Float, String, Float) -> Unit) { for (s in all) for (p in s.folk) f(p.x, p.y, p.z, p.st.name, p.v) }
     /** the boats alongside: eight numbers each: which stop, which kind, x, y, heading, 1 if it lies there, for how long, 0 */
     fun update(dt: Float, x: Float, y: Float, reach: Float, boats: FloatArray, n: Int, seen: (Float, Float, Float) -> Boolean, take: (TownLife.Who) -> TownLife.Shown) {
         val want = life.density(0)
