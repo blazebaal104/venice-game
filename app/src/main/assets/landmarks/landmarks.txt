@@ -74,7 +74,7 @@ police_sl   407.98   311.00   0.0
 z_police_sl   388.10   322.30   0.0   1.5   1.5
 police_sl_dock   412.95   311.00   -87.64
 z_police_sl_dock   414.85   303.30   -87.64   21.0   3.4
-# the vaporetto stops before the station: the map has them as houses in the water, ferrovia.mesh has the real pontoons
+# the vaporetto stops before the station: the map has them as houses in the water; the pontoons are in actv.txt
 z_ferrovia_stop_a -1315.7 784.2 51.3 3.0 5.0
 z_ferrovia_stop_b -1328.2 774.5 51.3 3.0 4.4
 z_ferrovia_stop_d -1391.6 694.3 51.3 3.0 3.6

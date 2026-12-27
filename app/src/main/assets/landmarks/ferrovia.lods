@@ -1,0 +1,18 @@
+# the levels of ferrovia.mesh (render/LodChain.kt). levels: metres from the box to _lod, _lod2, _lod3; detail: how near the pieces are drawn
+box -21.2 -49.5 101.0 14.0
+levels 75 170 380
+detail 34
+piece ferrovia_d0 -21.2 -9.5 -6.6 -5.7 1.5 11.3
+piece ferrovia_d1 -5.9 -9.5 7.4 -5.7 2.4 11.3
+piece ferrovia_d2 8.1 -14.0 23.5 3.0 1.2 17.7
+piece ferrovia_d3 8.5 -50.0 22.7 -15.4 0.1 6.9
+piece ferrovia_d4 8.7 -14.2 82.5 3.0 1.1 17.7
+piece ferrovia_d5 22.5 -49.8 35.4 -19.1 0.1 6.8
+piece ferrovia_d6 36.7 -14.0 54.0 -2.6 1.2 11.3
+piece ferrovia_d7 37.3 -49.6 51.7 -15.4 0.1 6.9
+piece ferrovia_d8 8.7 -14.2 82.5 3.0 1.1 17.7
+piece ferrovia_d9 51.8 -49.6 66.4 -32.6 0.1 6.9
+piece ferrovia_d10 59.0 -14.0 81.1 -0.4 1.2 11.3
+piece ferrovia_d11 66.4 -49.4 80.0 -15.4 0.1 6.9
+piece ferrovia_d12 80.0 -14.0 94.7 0.2 1.2 12.0
+piece ferrovia_d13 97.1 -0.1 98.9 0.2 10.4 12.0

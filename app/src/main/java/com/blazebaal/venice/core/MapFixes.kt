@@ -20,6 +20,11 @@ object MapFixes {
         // are all wide open in the mask and on satellite; routes there failed in the planner's search box,
         // not in the mask -- see RoutePlanner.)
         floatArrayOf(1802f, 450f, Math.toRadians(-81.0).toFloat(), 14f, 6f),
+        // the vaporetto stops before Santa Lucia: the map has the pontoons as little islands; the real pontoons float there
+        // (landmarks/actv.txt), so the ground under them is water again
+        floatArrayOf(-1315.8f, 784.2f, Math.toRadians(33.7).toFloat(), 7.6f, 3.6f),   // A
+        floatArrayOf(-1328.4f, 774.6f, Math.toRadians(38.6).toFloat(), 7.6f, 3.6f),   // B
+        floatArrayOf(-1391.6f, 694.4f, Math.toRadians(54.0).toFloat(), 7.6f, 3.6f),   // D
     )
 
     /** Canals the map data had as land or pinched shut, each a centre line of (x, y, half width): water in the mask, new
@@ -158,7 +163,7 @@ object MapFixes {
         return out.toFloatArray()
     }
 
-    fun applyTo(t: TileData): TileData = dropPiers(dropProps(cutCanals(clearBoxes(t))))
+    fun applyTo(t: TileData): TileData = dropGangways(dropPiers(dropProps(cutCanals(clearBoxes(t)))))
 
     /** street props standing where a hand-built stair comes down: x, y, radius */
     private val propFree = arrayOf(floatArrayOf(-797.0f, -291.0f, 4.5f), floatArrayOf(-813.8f, -281.6f, 4.5f), floatArrayOf(-767.6f, -218.6f, 3.5f))
@@ -178,6 +183,19 @@ object MapFixes {
     val piersGone = arrayOf(
         // a wooden dock along the quay before Santa Lucia station: open water in the maintainer's video of 24 December 2026
         floatArrayOf(-1354.6f, 751.3f, 6f))
+
+    /** gangways of those stops the map has as bridges: x, y, radius round their middles */
+    val gangways = arrayOf(floatArrayOf(-1323.1f, 783.1f, 16f))
+
+    private fun dropGangways(t: TileData): TileData {
+        val hit = gangways.filter { it[0] > t.ox - 30f && it[0] < t.ox + TILE_SIZE + 30f && it[1] > t.oy - 30f && it[1] < t.oy + TILE_SIZE + 30f }
+        if (hit.isEmpty() || t.bridges.isEmpty()) return t
+        // only the short ones lying wholly inside: a real bridge reaches out of the circle
+        val keep = t.bridges.indices.filter { i -> val q = t.bridges[i].xy; hit.none { h -> (0 until q.size / 2).all { val dx = t.ox + q[it * 2] - h[0]; val dy = t.oy + q[it * 2 + 1] - h[1]; dx * dx + dy * dy < h[2] * h[2] } } }
+        if (keep.size == t.bridges.size) return t
+        val ids = arrayOf(t.buildings.indices.map { t.idOf(0, it) }, t.points.indices.map { t.idOf(1, it) }, keep.map { t.idOf(2, it) }, t.piers.indices.map { t.idOf(3, it) }, t.pierPolys.indices.map { t.idOf(4, it) })
+        return TileData(t.tx, t.ty, t.ox, t.oy, t.hard, t.marsh, t.cls, t.walls, t.buildings, t.points, keep.map { t.bridges[it] }, t.piers, t.pierPolys).also { it.ids = ids }
+    }
 
     private fun dropPiers(t: TileData): TileData {
         val hit = piersGone.filter { it[0] > t.ox - 20f && it[0] < t.ox + TILE_SIZE + 20f && it[1] > t.oy - 20f && it[1] < t.oy + TILE_SIZE + 20f }
