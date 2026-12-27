@@ -1,0 +1,155 @@
+rialto 112850 triangles
+campanile 37534 triangles
+ducale 119068 triangles
+basilica 65168 triangles
+piazza 123926 triangles
+ferrovia 13801 triangles
+fuel_vulcano 15594 triangles
+rialto_pescheria 9712 triangles
+rialto_erbaria 2492 triangles
+rialto_rivavin 3980 triangles
+rialto_rivaferro 2634 triangles
+police_sl 22881 triangles
+police_sl_dock 5451 triangles
+8012802 triangles
+
+real	0m6.567s
+user	0m13.940s
+sys	0m0.605s
+8012802 triangles, 26910277 spans
+4082951 cells on the ground
+4709537 cells to walk on
+827 fronts, 457 tables, 11 stalls, 185 posters, 70 benches, 60 crates, 4 news-stands, 46 washing lines
+165 squares 622029 vertices 319629 triangles 173918 of them large 4297074 bytes
+2640 places to come from, 827 doors, 1273 seats, 2593 ms
+1949 pieces of ground, the largest [382542, 352998, 225371, 196586, 187239, 140469, 116617, 115198]; hiding places in the largest ones: [321, 210, 166, 153, 152, 137, 95, 90]
+wanted at once: 1678
+NaN no: 309 corners of 1732
+NaN no: 300 corners of 1710
+NaN no: 306 corners of 1716
+NaN no: 324 corners of 1849
+NaN no: 318 corners of 1835
+NaN no: 312 corners of 1819
+NaN no: 297 corners of 1823
+NaN no: 312 corners of 1814
+NaN no: 299 corners of 1602
+NaN no: 298 corners of 1603
+NaN no: 296 corners of 1631
+NaN no: 285 corners of 1600
+tables and benches: {bench=53, table=685} {  not found=202,   over nothing=384, seat closed in=264, seat full=9145, seat no way=586, seat steps=4}, 47 always there, 216567 ms
+7 at the parapet
+6 at the parapet
+shops, stalls, waiters: {bench=53, table=685, unload=3} {  not found=14, no quay by the boat=1, no room by the boat=32, unload full=251, unload no way=14}, 225844 ms
+  8000: 2363 runs, 731 at once, 437974 ms
+  12000: 2730 runs, 795 at once, 539306 ms
+  20000: 3308 runs, 895 at once, 712764 ms
+  24000: 3521 runs, 933 at once, 789543 ms
+{bench=53, look at the water=306, pair=608, stand=495, stop to talk=272, table=685, trolley=85, unload=3, walk=1114} {  not found=629,   over nothing=175, look at the water full=1207, no way=804, nowhere to come from=7328, pair full=4067, stand full=1783, stop to talk full=4435, trolley full=493, walk full=3498}
+3621 runs on 3126 ways, 947 at once of 1678, 64 posts; the longest 594.6311 s; 822948 ms
+40 flocks of pigeons
+488147 bytes
+
+real	13m44.269s
+user	13m48.696s
+sys	0m1.645s
+2640 places to come from, 827 doors, 1273 seats, 2590 ms
+1949 pieces of ground, the largest [382542, 352998, 225371, 196586, 187239, 140469, 116617, 115198]; hiding places in the largest ones: [321, 210, 166, 153, 152, 137, 95, 90]
+wanted at once: 1678
+  San Zaccaria (M.V.E.) "B1" 371.64 -34.37: no way, room 0 reach 37.9 at 412.62064 -38.319336 [110, 0, 0, 0]
+  Rialto "C" -282.02 382.7: 68 m
+  Tronchetto -2557.4 678.15: no way, room 0 reach 29.9 at -2583.0037 698.689 [110, 0, 0, 0]
+  San Silvestro -455.69 315.76: no way, room 0 reach 10.4 at -457.73395 329.39755 [0, 110, 0, 0]
+  San Marcuola -844.27 948.26: 62 m
+  San Marco Giardinetti -47.95 -170.42: no way, room 0 reach 7.9 at -47.320522 -160.42131 [110, 0, 0, 0]
+  San Marco Giardinetti -80.05 -183.13: no way, room 0 reach 7.9 at -78.72632 -173.19934 [110, 0, 0, 0]
+  Piazzale Roma Parisi "E" -1608.6 601.94: no way, room 0 reach 17.9 at -1628.9375 596.6679 [110, 0, 0, 0]
+  Piazzale Roma Parisi "D" -1618.59 619.04: no way, room 0 reach 17.9 at -1638.7341 613.0719 [110, 0, 0, 0]
+  San Zaccaria (M.V.E.) "B1" 372.69 -51.11: no way, room 7 reach 31.4 at 375.28937 -16.898842 [0, 70, 8, 32]
+  San Marcuola -796.23 942.28: no way, room 0 reach 13.4 at -789.58307 957.32196 [110, 0, 0, 0]
+  Tronchetto Mercato -2314.94 824.76: no way, room 0 reach 7.9 at -2313.1548 834.27124 [110, 0, 0, 0]
+  Rialto "D" -269.3 400.34: 84 m
+  Zitelle -85.89 -806.76: no way, room 0 reach 7.9 at -85.13087 -816.4075 [110, 0, 0, 0]
+  San Marco - Jolanda 315.65 -53.35: no way, room 0 reach 28.4 at 311.84836 -22.3502 [0, 37, 12, 61]
+  Zitelle -104.02 -816.6: no way, room 0 reach 7.9 at -103.41756 -826.25854 [110, 0, 0, 0]
+  Redentore -543.95 -934.23: no way, room 0 reach 7.9 at -548.658 -942.6848 [110, 0, 0, 0]
+  Tronchetto -2541.89 704.02: no way, room 0 reach 29.9 at -2568.0776 723.6387 [110, 0, 0, 0]
+  San Giorgio 253.37 -501.79: no way, room 0 reach 7.9 at 260.09595 -508.74786 [0, 110, 0, 0]
+  San Zaccaria - Danieli 253.4 -68.18: 226 m
+  Accademia A -821.22 -249.85: 63 m
+  San Zaccaria - Jolanda 297.49 -56.42: no way, room 0 reach 20.9 at 298.21503 -32.62579 [110, 0, 0, 0]
+  Santa Maria del Giglio -498.33 -280.34: no way, room 0 reach 15.9 at -495.9245 -261.60754 [98, 12, 0, 0]
+  San Zaccaria - Danieli 227.17 -74.46: 201 m
+  San Samuele -890.92 -54.53: 54 m
+  San Stae -642.41 863.36: 70 m
+  Ca' Rezzonico -930.2 -78.65: no way, room 1 reach 9.4 at -942.5021 -75.98543 [0, 110, 0, 0]
+  Ca' D'oro -398.92 732.37: 27 m
+  San Marco Vallaresso "B" -135.32 -207.37: no way, room 0 reach 11.4 at -137.32994 -193.00337 [110, 0, 0, 0]
+  Guglie -1139.34 1147.35: no way, room 0 reach 7.9 at -1131.3218 1152.7683 [110, 0, 0, 0]
+  Guglie -1161.73 1163.06: no way, room 0 reach 7.9 at -1153.6119 1168.3278 [110, 0, 0, 0]
+  Salute -362.53 -312.71: 75 m
+  Arsenale 730.37 -119.36: no way, room 0 reach 16.4 at 745.07745 -106.74527 [110, 0, 0, 0]
+  Arsenale 747.46 -133.65: no way, room 0 reach 18.4 at 763.2086 -119.2478 [110, 0, 0, 0]
+  San Tomà "A" -851.94 143.32: no way, room 0 reach 14.4 at -854.782 160.50613 [110, 0, 0, 0]
+  Ferrovia -1377.86 711.29: 60 m
+  Tre Archi -1504.1 1369.64: no way, room 0 reach 7.9 at -1496.1083 1375.0974 [110, 0, 0, 0]
+  Ferrovia -1414.03 664.49: 67 m
+  Rialto "A" -348.01 333.61: 133 m
+  Rialto "B" -332.93 343.27: 151 m
+  Spirito Santo -551.48 -629.1: no way, room 0 reach 7.9 at -548.3468 -619.944 [110, 0, 0, 0]
+  Rialto Mercato -291.06 606.97: no way, room 0 reach 11.4 at -304.1486 600.71466 [110, 0, 0, 0]
+  Riva de Biasio "A" -1089.73 872.01: 78 m
+  Crea -1400.96 1256.41: no way, room 0 reach 7.9 at -1408.6713 1250.5632 [110, 0, 0, 0]
+  Riva de Biasio "B" -1042.95 890.41: 64 m
+  Ferrovia -1264.27 814.78: 41 m
+  Piazzale Roma Scomenzera "C" -1656.23 651.85: no way, room 0 reach 10.4 at -1659.9686 638.8322 [110, 0, 0, 0]
+  Orto -478.24 1521.7: no way, room 0 reach 21.9 at -491.96613 1501.0532 [110, 0, 0, 0]
+  San Alvise -743.91 1635.85: no way, room 0 reach 19.9 at -755.47974 1616.1819 [110, 0, 0, 0]
+  Sant'Angelo -675.91 178.61: 38 m
+18 stops, 3516 bytes
+ M app/src/main/assets/town/plan.bin
+?? blend-out/
+   1 only following: FAILED FLEE after 178 s, steps FIGHT 14, FLIGHT 0, FAILED 178, my hits {}, theirs 93, my boat -0.05, ring [1055.6 m false, 1423.6 m false], lines 12
+   2 only following: FAILED FLEE after 338 s, steps FIGHT 30, FLIGHT 0, FAILED 338, my hits {}, theirs 159, my boat -0.05, ring [76.8 m false, 81.7 m false], lines 12
+   3 only following: FAILED FLEE after 152 s, steps FIGHT 14, FLIGHT 0, FAILED 152, my hits {}, theirs 77, my boat -0.05, ring [283.7 m false, 313.5 m false], lines 11
+   4 only following: FAILED FLEE after 227 s, steps FIGHT 14, FLIGHT 0, FAILED 227, my hits {}, theirs 116, my boat -0.05, ring [51.8 m false, 63.2 m false], lines 12
+   5 only following: FAILED FLEE after 213 s, steps FIGHT 14, FLIGHT 0, FAILED 213, my hits {}, theirs 98, my boat -0.05, ring [111.9 m false, 373.4 m false], lines 12 (9028 ms)
+ok    character load gate: latest tap wins, stale queue dropped, failures not retried coalescing ok (2 ms)
+ok    fuel stations: on open water by the quay, clear of the workshops and the ACTV stops, every one reachable at its berth vulcano(Pontile), sanpietro(Pontile), brussa(Banchina), bunker(Banchina), gasparini(Storica), fisola(Banchina, fittizio), lido(Marina, fittizio) (3 ms)
+ok    fuel stations: the pump's autopilot lays the boat alongside at every station from either side, opens the page, casts off clear 7 stations x 2 sides, worst stop 0.00 m (35 ms)
+ok    fuel berth: from anywhere in a station's zone the boat lies alongside with real manoeuvres - no crab, no spin, never through the pontoon 482 berthings (fades: 15, the taxi 87), longest 35 s; half a metre: vulcano/5.5 5.2s vulcano/7.8 8.7s vulcano/10.2 16.8s sanpietro/5.5 5.2s sanpietro/7.8 8.7s sanpietro/10.2 16.8s brussa/5.5 5.7s brussa/7.8 5.9s brussa/10.2 10.6s bunker/5.5 5.7s bunker/7.8 5.9s bunker/10.2 10.6s gasparini/5.5 6.0s gasparini/7.8 6.6s gasparini/10.2 20.0s fisola/5.5 5.7s fisola/7.8 5.9s fisola/10.2 10.6s lido/5.5 5.7s lido/7.8 6.4s lido/10.2 7.5s (1148 ms)
+ok    police stations: berths in the water and free, doors on land, a boat gets there and past Tronchetto: 52.8 m to pass; Fondamenta San Lorenzo: 11.1 m to pass;  (190 ms)
+ok    people: every movement of every job, frame by frame, no worse than it was (baker/BodyGate) 1538835 frames, walk 5, clip 136, ambulance 671, cargo 255, ferry 198, fishing 515, market 44, boarding 59, arrest aboard 148, launch 103, overboard 52, station outside 93, station inside 132, arrest 329, guns 46, taxi 65, wheel 64 (103697 ms)
+ok    berths: each station has several for the launches: in the water, off the pontoon, clear of each other, of the seized boats and of the neighbours on the way out police_hq 40, police_sl 26 (21 ms)
+ok    berths: up to eight officers starting in the same second each get their own, bad lines or not; one who leaves or drops out gives his back 40 stations full of people, the slowest had to wait 2.5 s (17 ms)
+ok    raid: a friend tied at a station is boarded on foot: on the planks to the rail, round whoever is there, no faster than a walk 40 ways, at most 6.2 s and 2.8 m/s, never nearer than 0.84 m to anybody (218 ms)
+ok    raid: the last picture has the patrol towing their boat in it, on every phone, and the journey goes on the same for everybody 24 scenes, 48 journeys, 24 with a station at the end, 0 prisoners aboard, two phones at most 0.000 m apart; 0 of 10666 pictures wrong {}, 851 from above, 18 cuts (22277 ms)
+ok    stations inside: every place to use is reached on foot, every door is free, every room open, and the two houses are not the same house hq 9 rooms, 10 doors, 75 places; sl 10 rooms, 10 doors, 68 places;  (169 ms)
+ok    stations inside: the case book, the honours, the talk across the table ok (6 ms)
+ok    stations inside: half an hour of the people there: no furniture, no shut door, no jump, everybody gets their turn hq: 19 lines, 1060 m walked, sat down 26 times, -0 cm from things; sl: 32 lines, 350 m walked, sat down 7 times, -0 cm from things;  (1535 ms)
+ok    stations inside: nothing is used and nobody spoken to through a wall, a shut door or a pane hq: 20512 pairs, open to each other: []; sl: 10062 pairs, open to each other: [celle>scala, scala>celle];  (167 ms)
+ok    stations inside: the city through a window: cut off at the pane, and otherwise the very same picture 336 points cut, 788 kept (4 ms)
+ok    stations inside: no window shows the back of the real house's own wall 392 looks straight out (600 ms)
+ok    stations inside: you: a quarter of an hour of running about blindly, never in a wall, never out of the rooms, up from every seat hq: [armeria, celle, comandante, hall, interrogatori, lobby, operativa, reperti, spogliatoio]; sl: [armeria, celle, comandante, hall, interrogatori, lobby, operativa, reperti, scala, spogliatoio];  (1471 ms)
+ok    stations inside: every model has its files, stands in a room and has light; every mirror hangs in one hq: 48 models of 28 kinds, 4 mirrors; sl: 59 models of 30 kinds, 2 mirrors;  (3 ms)
+ok    stations inside: a day of Mosè: he sleeps, wakes, stretches, sits, always on his paws, and a hand on his back wakes him 63 cm at his tallest, 53 cm from his place, lowest -3.3 cm (402 ms)
+ok    station: somebody brought in is taken to the door, and the officers are back at their posts 
+ok    town: nobody walks through a house, over water or in the air   568126 places of 3621 people: 0 in a wall, 1 over water, 1 more than 24 cm off the ground (1.84 at worst) [water -122.6 -123.1 1.17, off by 1.84 at 166.0 -41.7 1.24] (1059 ms)
+ok    town: no two people are ever in the same place                 947 about at once, the closest two 0.17 m apart, 2 nearer than 36 cm (59 ms)
+ok    town: they come and go where no boat sees them, and never jump 1 of 1208 in sight of open water; nobody faster than 3.9 m/s, turning at most 19.5 rad/s (213 ms)
+ok    town: the feet stay where they are put                         204996 moments: the standing foot moves at 0.09 m/s on average, faster than 0.6 in 801 (247 ms)
+ok    town: busy at midday, quiet at dawn and late, and the rain empties the tables round Rialto and San Marco: dawn 23 (0 seated), morning 284 (65 seated), midday 454 (128 seated), evening 396 (127 seated), late 62 (20 seated), rain 96 (0 seated), 0.22 ms a time (144 ms)
+ok    town: people everywhere along the way                          Riva del Vin 18, Riva del Ferro 29, ponte di Rialto 39, Erbaria 40, Pescheria 16, Molo 70, Piazzetta 123, Schiavoni 32, Riva dei Sette Martiri 22, Scalzi 73, Accademia 18, Salute 40 (24 ms)
+ok    town: people wait at the vaporetto stops, get off and on by the gate 18 stops, never more than 20 at one; too close 54 times in 273160, off the ground 0 [-221.2 332.5, -221.2 333.1, -221.1 333.7, -221.1 334.3, -221.0 335.0] (1042 ms)
+ok    town: pigeons walk, take off when somebody comes and land again 40 flocks; 22 took off, up to 8.3 m, never faster than 8.0 m/s, all down again (20 ms)
+ok    town: the files are small and whole                            12407 KB: {plan.bin=488147, people.etc=1747776, stops.bin=3516, town.bank=2406823, things.bin=4297074, people.bin=3062316, town.etc=699124}; 165 squares, 319629 triangles, the largest 698 KB (105 ms)
+ok    scenes: a boat can get to them: a way from a station that a launch fits through 89 places, the longest way 5733 m (4416 ms)
+ok    scenes: another patrol fetches somebody in handcuffs: alongside, their officer ashore, both aboard, off to a station; the same on two phones 37 of 39 places [Tronchetto: no way (46.766296 s), Dorsoduro: no way (48.399605 s)], at 3 of them only once your own launch has made room; the longest 772 s, nobody faster than 1.94 m/s, 0.000 m between two phones, 4 of 33857 in a wall (19647 ms)
+ok    stations: two players in one see each other walk without a jump, never on one seat, and a gesture is seen once at most 2.7 m/s, 3 gestures (13 ms)
+ok    LOD pipeline: every landmark has a far LOD with fewer triangles; the new ones are a quarter or less landmarks 1438143 -> 491643 triangles far (34%) (3 ms)
+ok    person: legs walk as recorded legs do: straight enough to stand on, bent to swing, never backwards or longer than they are, one step at a time on stairs 38 people, 31920 frames: standing up to 35 degrees, over the foot up to 34, swinging at least 56 (2079 ms)
+ok    person: hands are on what they hold, wrists stay human, every finger touches and none goes in hands within 14.30 mm, wrists up to 37 and 29 deg, fingers in 1.09 mm, off 0.17 mm (186 ms)
+ok    person: every change is a movement: no jump, no overlong bone, whatever the act does 3 minutes of random orders, nothing faster than 10.9 m/s (mhp_lorenzo lowerarm_r after grip HOOK, frame 875) (774 ms)
+ok    wake solver on its own thread: same field, same texture, same buoyancy as on the render thread 75 steps: identical texture, 5 identical samples, clear publishes flat water (262 ms)
+294 of 294 passed in 852 s
+moored boats: 193 placed, 213240 tris exported
+boat at -1330.0116, 737.0094 speed 1.9395097 km/h z 0.0019968827 pitch 5.1654817E-4 amp 0.079137035; spray 0 particles; 3 wake steps
