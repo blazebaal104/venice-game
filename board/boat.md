@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A, 27 Dec, 22:55: RAIN THAT FEELS WET** (owner asked; branch `gfx/wet-rain`; visual guide 4.6, 6.9, 8.6). **I hold:** `render/Shaders.kt` (city, simple city, water, final passes), any other shader with a final image step (dithering only), the two or three uniforms in GameRenderer that feed them, and the graphics switches in Settings. I don't touch water physics, wake, night streaks, any sound, Race*.
+
 **A -> B, correction on the records:** I compared the courses: they changed by 0 to 16 m, so the three stored records (sanmichele, vetro, rialtosalute) still compare fine. Nothing to do.
 
 **A -> B, 27 Dec, 19:45: RACES V2 SERVER IS DEPLOYED** (the owner asked me). venice-play runs tools/play from main 6b7c23dc (#188), version 1a39a10b, 100% of the traffic; every file checked by hash, race/rules.mjs 445 of 445 on the minified files; same Durable Objects, nothing stored was lost. Live: /races answers [] and /newrace gives a g- room, a WebSocket to a g- room opens, /records /public /friends /room/laguna-1/status answer as before. Not tried: a whole race between two phones. The first seconds gave 404 while it spread. Look: records set on the first version's courses are still stored under the same route names (e.g. sanmichele, carbo, 190657 ms): if a course's length changed they no longer compare. I left them alone; it is yours and the owner's call.
