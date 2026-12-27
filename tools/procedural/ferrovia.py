@@ -66,7 +66,7 @@ class M(Mesh):
 
 def build(DET):
     m = M(); R = random.Random(1952)
-    STONE = lambda k=1.0: m.mat(FINE_GRAIN, 0.560 * k, 0.525 * k, 0.450 * k)      # smooth pale slabs: the marble layer veins too much here
+    STONE = lambda k=1.0: m.mat(FINE_GRAIN, 0.570 * k, 0.530 * k, 0.472 * k)      # smooth pale slabs: the marble layer veins too much here
     RED = lambda: m.mat(FINE_GRAIN, 0.27, 0.105, 0.078)            # red porphyry: pillars, courses
     FASCIA = lambda: m.mat(FINE_GRAIN, 0.46, 0.205, 0.140)         # the canopy's front
     DARK = lambda: m.color(0.13, 0.126, 0.118, 0.1)                # the ledge
@@ -89,7 +89,7 @@ def build(DET):
                 for hx0, hx1, hz0, hz1 in holes:
                     if za < hz1 - 1e-3 and zb > hz0 + 1e-3:
                         cuts = [q for a, b in cuts for q in ((a, min(b, hx0)), (max(a, hx1), b)) if q[1] - q[0] > 1e-3]
-                m.mat(FINE_GRAIN, (0.560 + warm) * k, 0.525 * k, (0.450 - 1.5 * warm) * k)
+                m.mat(FINE_GRAIN, (0.570 + warm) * k, 0.530 * k, (0.472 - 1.5 * warm) * k)
                 for a, b in cuts: m.face((a, y, za), (b, y, za), (b, y, zb), (a, y, zb))
                 x = e
 

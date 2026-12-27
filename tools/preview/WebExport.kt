@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.InflaterInputStream
 import kotlin.math.*
+import com.blazebaal.venice.core.hypot
 
 fun writeF(f: File, a: FloatArray, n: Int = a.size) {
     val b = ByteBuffer.allocate(n * 4).order(ByteOrder.LITTLE_ENDIAN); b.asFloatBuffer().put(a, 0, n); f.writeBytes(b.array())
