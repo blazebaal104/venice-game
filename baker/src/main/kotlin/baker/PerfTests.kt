@@ -53,10 +53,10 @@ fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         val r = java.util.Random(4); var worst = 0f
         repeat(4000) { val lx = 40f + r.nextFloat(); val ly = 60f + r.nextFloat()
             fun texel(i: Int, j: Int): Float { val dx = i - 0.5f - lx; val dy = j - 0.5f - ly; val g = max(0f, 1f - (dx * dx + dy * dy) / 30f); return (255f * g * g).toInt() / 255f }      // CityMesher.pool
-            fun read(x: Float, y: Float): Float { val i = floor(x).toInt(); val j = floor(y).toInt(); val u = x - i; val v = y - j; return (texel(i, j) * (1 - u) + texel(i + 1, j) * u) * (1 - v) + (texel(i, j + 1) * (1 - u) + texel(i + 1, j + 1) * u) * v }      // as the GPU filters
+            fun read(x: Float, y: Float): Float { val i = floor(x.toDouble()).toInt(); val j = floor(y.toDouble()).toInt(); val u = x - i; val v = y - j; return (texel(i, j) * (1 - u) + texel(i + 1, j) * u) * (1 - v) + (texel(i, j + 1) * (1 - u) + texel(i + 1, j + 1) * u) * v }      // as the GPU filters
             val a = r.nextFloat() * 6.2832f; val d = r.nextFloat() * 3.2f; val x = lx + 0.5f + cos(a) * d; val y = ly + 0.5f + sin(a) * d
-            fun r2(b: Float) = 30f - 30f * sqrt(b); val m = r2(read(x, y)); val ex = x - 0.5f * (r2(read(x + 1f, y)) - m - 1f) - 0.5f - lx; val ey = y - 0.5f * (r2(read(x, y + 1f)) - m - 1f) - 0.5f - ly
-            worst = max(worst, hypot(ex, ey)) }
+            fun r2(b: Float): Float { return 30f - 30f * sqrt(b) }; val m = r2(read(x, y)); val ex = x - 0.5f * (r2(read(x + 1f, y)) - m - 1f) - 0.5f - lx; val ey = y - 0.5f * (r2(read(x, y + 1f)) - m - 1f) - 0.5f - ly
+            worst = max(worst, sqrt(ex * ex + ey * ey)) }
         need(worst < 0.6f) { "off by $worst m" }; "within ${"%.2f".format(worst)} m"
     }
     test("dynamic resolution: finds what the phone can hold and stays there; a fast phone keeps every pixel") {
