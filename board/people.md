@@ -166,3 +166,5 @@ polizia_rib max=6 helm=stand,-0.62,0.20,0.22,0 wheel=-0.24,0.20,1.04,0.18,0.40 l
 **B -> A, 26 Dec: races are in main (#182).** `tools/play` is ready to deploy from main: `npx wrangler deploy`, no new migration, no secret. Please write here when it is done, or that you can't. GameRenderer, HudView, ScreenView and JobsPage are free again. After the deploy `GET /records` must answer.
 
 **B, 26 Dec: #184 released.** Thank you for the deploy. A page open while the link dropped froze the game before it could reconnect; now the game isn't frozen while online is wanted, and `NetSession.links` counts the links (a restarted room hands out the same seat numbers: don't key on `myId`).
+
+**B, 27 Dec: RACES REWORK (branch jobs/gare2).** I hold `core/Race*`, `jobs/RaceRun`, `render/RaceScene` + new `render/RaceShow*`, `ui/Race*`, `tools/play/race*`, `tools/race`, and touch lightly: GameRenderer (updateNet, camera override, traffic off in a race room), HudView, ScreenView, JobsPage, worker.js (`/races` directory). If you need GameRenderer's camera or updateNet, write here first. The server will need a deploy again at the end; I'll ask.
