@@ -6,7 +6,7 @@ import kotlin.math.*
 
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
 
-fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
+fun perfTests(assets: java.io.File, world: WorldMap, test: (String, () -> String) -> Unit) {
     test("performance test: every track stays on the water for as long as it is measured, without a jerk") {
         val o = FloatArray(3); val out = StringBuilder()
         for (s in BenchPlan.SCENES) {
@@ -48,6 +48,12 @@ fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         need(at(0f, 0f, 0f) && at(3f, 1f, 0f) && at(-3f, -1f, 0f)) { "rain under the arch" }; need(!at(0f, 2f, 0f) && !at(7f, 0f, 0f)) { "dry beside it" }
         for (i in -11..11) { val x = i * 0.5f; val t = x / 6f; need(!at(x, 0f, 3.2f - 2.6f * t * t + 0.45f)) { "the deck is dry at $x m" } }
         need(!Shelter.under(a, FloatArray(4), 100f, 50f, 0f)) { "no bridge, yet dry" }; "ok"
+    }
+    test("rain: a roof over the fish market, the dealer's hall and the workshops") {
+        val out = ArrayList<String>()
+        for ((n, z) in listOf("rialto_pescheria" to 7.5f, "dealer_santelena" to 7.5f, "ws_squero" to 6f, "fuel_lido" to 3.5f)) { val r = Shelter.roof(FleetBake.readMesh(java.io.FileInputStream(java.io.File(assets, "landmarks/$n.mesh"))), STRIDE) ?: throw Exception("no roof on $n")
+            need(abs(r[4] - z) < 0.6f && r[2] > 8f && r[3] > 4f) { "$n: ${r.toList()}" }; out.add("$n ${r[4]} m") }
+        need(Shelter.roof(FloatArray(36), STRIDE) == null) { "a roof on nothing" }; out.joinToString()
     }
     test("rain: a lamp's place read back from the light it leaves on the ground (the streaks on wet stone)") {
         val r = java.util.Random(4); var worst = 0f

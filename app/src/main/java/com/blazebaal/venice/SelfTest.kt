@@ -331,7 +331,7 @@ object SelfTest {
             if (n == 0) { if (System.nanoTime() - at > 9_000_000_000L && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted || System.nanoTime() - at > 60_000_000_000L) { filmDt = 1f / 12f; n = 1; at = System.nanoTime() } }
             else if (System.nanoTime() - at > (if (n % 2 == 1) 700_000_000L else 1_900_000_000L)) { at = System.nanoTime(); if (n % 2 == 0) shot("pioggia-$tag-$name-%03d".format(n / 2)) else { r.pose((n / 2 + 1) * ms / 12f, p); filmGo = true }; n++ }
             if (n > count * 2) { filmDt = Float.NaN; rail = null; true } else false } }
-        film("lenta", 2.2f, 72, 0, -330f, 364f, -560f, 260f, -700f, 197f); film("ponte", 3.0f, 108, 0, -768f, 291f, -776f, 312f, -779f, 330f, -791f, 381f)
+        film("lenta", 2.2f, 72, 0, -330f, 364f, -560f, 260f, -700f, 197f); film("ponte", 3.0f, 108, 0, -773f, 301f, -777f, 314f, -779f, 330f, -791f, 381f)
         l += Step("pioggia-fine", 10f, { hush(); wetTest = Float.NaN; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {

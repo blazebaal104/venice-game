@@ -649,6 +649,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lodAsset = "landmarks/${p[0]}_lod.mesh"
             landmarks.add(Landmark(null, lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), r = radiusOf(data, ed[3], ed[4], ed[5]),
                 fullM = LmModel("landmarks/${p[0]}.mesh"), lodM = if (assetExists(lodAsset)) LmModel(lodAsset) else null))
+            roofOf(p[0], data, ed)
             if (p[0] == "rialto_pescheria") com.blazebaal.venice.core.Pescheria.put(x, y, rot)
             if (p[0] in FleetBake.LANDMARK_BRIDGES) {
                 // a bridge (the Rialto): the camera goes over or under it like the other bridges, boats can't pass
@@ -4453,7 +4454,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 beacon.draw(vp, camX, camY, camZ, st.beaconX, st.beaconY, time, wsBlue, 0.85f * wsRing[i], column = false, radius = Workshop.BEACON_R)
         }
         drawBlast(vp); drawBlast(vp, remoteBlast)
-        if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
+        if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); if (Weather.rainIntensity() > 0.01f && shelterT != boat.time) { shelterT = boat.time; shelters() }; rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol, shelter) }
         if (camShot >= 0) { camTook(vp, sc); if (camPage()) camScreen(dt) else drawStation(dt, false); return }
         sc.dropDepth()
 
@@ -4566,14 +4567,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec4("uShA", shelter[0], shelter[1], shelter[2], shelter[3]); p.vec4("uShB", shelter[4], shelter[5], shelter[6], shelter[7])
         p.vec4("uShC", shelter[8], shelter[9], shelter[10], shelter[11]); p.vec4("uShD", shelter[12], shelter[13], shelter[14], shelter[15])
     }
+    /** the roofs of the open halls (the fish market, the boat dealer's, the workshops, the fuel stations), each as a flat box like a bridge's */
+    private val roofs = ArrayList<FloatArray>(); private var dryBoxes: List<FloatArray> = emptyList()
+    private fun roofOf(name: String, d: FloatArray, ed: FloatArray) {
+        if (name != "rialto_pescheria" && !name.startsWith("dealer_") && !name.startsWith("ws_") && !name.startsWith("fuel_")) return
+        val r = com.blazebaal.venice.core.Shelter.roof(d, STRIDE) ?: return; val c = cos(ed[2]); val s = sin(ed[2]); val mx = r[0] * ed[3]; val my = r[1] * ed[4]
+        roofs.add(floatArrayOf(ed[0] + mx * c - my * s, ed[1] + mx * s + my * c, c, s, r[2] * ed[3], r[3] * ed[4], ed[6] + r[4] * ed[5], 0f))
+    }
     private fun shelters() {
-        shelter.fill(0f); var a: BridgeInst? = null; var b: BridgeInst? = null; var da = 90f * 90f; var db = da
-        for (i in 0 until bridgeCol.size) { val q = bridgeCol[i]; val d = (q.x - camX) * (q.x - camX) + (q.y - camY) * (q.y - camY)
+        if (dryBoxes.size != bridgeCol.size + roofs.size) dryBoxes = bridgeCol.map { q -> val f = q.shape.under(); val mid = (q.shape.minX + q.shape.maxX) / 2f * q.sx
+            floatArrayOf(q.x + q.c * mid, q.y + q.s * mid, q.c, q.s, (q.shape.maxX - q.shape.minX) / 2f * q.sx, q.shape.halfW * q.sy, q.z0 + q.sz * f[0], q.sz * f[1]) } + roofs
+        shelter.fill(0f); var a: FloatArray? = null; var b: FloatArray? = null; var da = 90f; var db = da
+        for (i in dryBoxes.indices) { val q = dryBoxes[i]; val d = hypot(q[0] - camX, q[1] - camY) - q[4]
             if (d < da) { b = a; db = da; a = q; da = d } else if (d < db) { b = q; db = d } }
-        fun put(o: Int, q: BridgeInst) { val f = q.shape.under(); val mid = (q.shape.minX + q.shape.maxX) / 2f * q.sx
-            shelter[o] = q.x + q.c * mid; shelter[o + 1] = q.y + q.s * mid; shelter[o + 2] = q.c; shelter[o + 3] = q.s
-            shelter[o + 4] = (q.shape.maxX - q.shape.minX) / 2f * q.sx; shelter[o + 5] = q.shape.halfW * q.sy; shelter[o + 6] = q.z0 + q.sz * f[0]; shelter[o + 7] = q.sz * f[1] }
-        a?.let { put(0, it) }; b?.let { put(8, it) }
+        a?.copyInto(shelter, 0); b?.copyInto(shelter, 8)
     }
 
     private fun lowK() = if (scene?.isHdr == false) LOW_K * (1f + 2f * DayCycle.night) else 1f
