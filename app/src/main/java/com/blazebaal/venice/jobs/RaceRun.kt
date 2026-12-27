@@ -89,7 +89,7 @@ object RaceRun {
     // ---- what the pages ask
     private fun name() = Settings.playerName.ifBlank { "Marinaio" }
     private fun newRoom(): String { val a = "abcdefghjkmnpqrstuvwxyz23456789"; val r = java.security.SecureRandom(); return "g-" + String(CharArray(8) { a[r.nextInt(a.length)] }) }
-    fun create(route: String, paid: Boolean, private: Boolean) = ask { val r = RaceRoute.of(route); if (r != null && may(route)) { if (r.night) client?.create(route, paid, private) else if (r.quota > Jobs.cents && paid) no("soldi") else enter(newRoom(), r) { it.create(route, paid, private) } } }
+    fun create(route: String, paid: Boolean, private: Boolean) = ask { val r = RaceRoute.of(route); if (r != null && may(route)) { if (r.night) client?.create(route, paid, private) else if (r.quota > Jobs.cents && paid) no("soldi") else if (serverUp < 0) no("server") else enter(newRoom(), r) { it.create(route, paid, private) } } }
     /** an illegal one, in this lagoon */ fun join(id: String) = ask { client?.races?.get(id)?.let { r -> if (may(r.routeId)) { if (r.fee > Jobs.cents) no("soldi") else client?.join(id) } } }
     fun join(o: Open) = ask { if (may(o.routeId)) { if (o.fee > Jobs.cents) no("soldi") else enter(o.room, o.route) { it.join(o.id) } } }
     fun watch(o: Open) = ask { val b = obstacle(); if (b.isNotEmpty()) Events.post(b.uppercase(), Events.WARN, "poi si guarda", cooldownMs = 1500) else { enter(o.room, o.route) { it.watch() }; watching = true; whom = 0; way = RaceEye.Way.BEHIND } }
@@ -239,6 +239,7 @@ object RaceRun {
     }
     private var ready2 = true; private var lastRoute: Triple<String, Boolean, Boolean>? = null; private var again = false; private var whoAt = -1; private var whoSeat = -1; private var legWait = 0f; private var legFrames = 9; private val from = FloatArray(4); private var cutK = 1f
     /** the camera, when it isn't the game's own */
+    /** the filmed run's own look at something (x y z, tx ty tz, fov, 1) */ @Volatile var testEye: FloatArray? = null
     private fun picture(dt: Float, boat: Boat, cl: RaceClient, r: RaceInfo?, clock: Double, seen: FloatArray?) {
         var a: FloatArray? = null; var v = 0f; val s = showing; cutK = if (film == Film.LINE && skipped) max(0f, cutK - dt / 0.7f) else 1f; tvK = (tvK + (if (tv && view.step == Step.RACE && helis.isNotEmpty()) dt else -dt) / 0.6f).coerceIn(0f, 1f)
         when (film) {
@@ -249,8 +250,9 @@ object RaceRun {
             Film.HOME -> (r?.route ?: ended?.route)?.let { a = RaceShow.home(it, filmT, boat.x, boat.y, boat.heading, sh) }
             Film.PAGE -> { a = RaceShow.sky(boat.x, boat.y, 6f, boat.heading, sh); v = 1f }
             Film.WATCH -> { val z = cl.races.values.lastOrNull { !it.over }; val rt = z?.route; a = if (z != null && rt != null && z.counting) RaceShow.lineup(rt, z.men.size, -1, if (z.showAt > 0.0) ((clock - z.showAt) / 1000.0).toFloat() else 0f, sh) else if (seen != null) eye.follow(way, seen, helis.firstOrNull(), dt, sh) else s?.let { RaceShow.lobby(it, filmT, sh) } }
-            Film.NONE -> if (tvK > 0f) { a = eye.follow(RaceEye.Way.HELI, floatArrayOf(boat.x, boat.y, 0f, boat.heading, 0f, 0f, boat.surge, 0f, 0f, 0f), helis.firstOrNull(), dt, sh); a!![7] = RaceShow.smooth(tvK) } else if (!watching) eye.cut()
+            Film.NONE -> if (testEye != null) a = testEye!!.copyOf() else if (tvK > 0f) { a = eye.follow(RaceEye.Way.HELI, floatArrayOf(boat.x, boat.y, 0f, boat.heading, 0f, 0f, boat.surge, 0f, 0f, 0f), helis.firstOrNull(), dt, sh); a!![7] = RaceShow.smooth(tvK) } else if (!watching) eye.cut()
         }
+        testEye?.let { if (film == Film.PREVIEW) { a = it.copyOf(); v = 0f } }
         val t = trip
         if (t != null) { if (t.phase == 0 && t.t == 0f) eyeNow.copyInto(from)
             t.t += dt; t.frames++; var k = 1f

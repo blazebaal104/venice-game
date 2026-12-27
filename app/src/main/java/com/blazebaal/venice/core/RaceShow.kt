@@ -44,9 +44,11 @@ object RaceShow {
 
     // ---- home: from the finish's tower as he goes through, then before his bow while the boat runs out
     const val HOME_S = 5.4f
-    fun home(r: RaceRoute, t: Float, x: Float, y: Float, h: Float, o: FloatArray): FloatArray { val g = r.finish; val w = smooth(t / 0.3f)
-        if (t < 2.3f) { val l = (if ((x - g[0]) * -sin(g[2]) + (y - g[1]) * cos(g[2]) > 0f) -1f else 1f) * (g[3] - 0.3f); return put(o, g[0] - sin(g[2]) * l, g[1] + cos(g[2]) * l, 5.6f, x, y, 1f, mix(58f, 40f, smooth(t / 2.3f)), w) }
-        val k = smooth((t - 2.3f) / (HOME_S - 2.3f)); val a = h + mix(0.75f, 0.1f, k); val d = min(mix(7.5f, 10.5f, k), 3f + g[3]); return put(o, x + cos(a) * d, y + sin(a) * d, mix(1.3f, 2.5f, k), x, y, 1.1f, 48f) }
+    fun home(r: RaceRoute, t: Float, x: Float, y: Float, h: Float, o: FloatArray): FloatArray { val g = r.finish
+        // goes round it in one move, from behind to before the bow, with the finish and its lights at its back; then it drifts on
+        val k = smooth(t / 3.0f); val a = h + PI.toFloat() + side(r) * (2.55f * k + 0.05f * t); val d = min(mix(10.5f, 8.2f, k), 3f + g[3])
+        return put(o, x + cos(a) * d, y + sin(a) * d, mix(3.6f, 1.9f, k) + 0.6f * smooth((t - 3f) / 3f), x, y, 1.15f, mix(58f, 46f, k), smooth(t / 0.6f)) }
+    /** the side the camera goes round by: always the same one of a course */ private fun side(r: RaceRoute) = if (r.id.length % 2 == 0) 1f else -1f
 
     /** up to the sky from (x, y, z), the way it was looking */
     fun sky(x: Float, y: Float, z: Float, h: Float, o: FloatArray): FloatArray = put(o, x, y, max(z, 3f), x + cos(h) * 6f, y + sin(h) * 6f, max(z, 3f) + 19f, 62f)

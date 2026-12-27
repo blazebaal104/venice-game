@@ -99,8 +99,8 @@ void main() {
     float a, g; vec3 c = uCol; float W = uGate.w;
     if (vP.w < 0.5) {
         // the film: next to nothing in the middle, more towards the arch, thin waves of light that climb
-        float e = max(abs(vP.x), vP.y); float edge = pow(e, 7.0); float wave = pow(0.5 + 0.5 * sin(vP.y * 15.0 - uTime * 3.2 + abs(vP.x) * 5.0), 8.0);
-        a = 0.035 + 0.17 * edge + 0.035 * wave; g = 0.05 + 0.40 * edge + 0.10 * wave;
+        float e = max(abs(vP.x), vP.y); float edge = pow(e, 11.0); float wave = pow(0.5 + 0.5 * sin(vP.y * 15.0 - uTime * 3.2 + abs(vP.x) * 5.0), 8.0);
+        a = 0.022 + 0.15 * edge + 0.022 * wave; g = 0.022 + 0.30 * edge + 0.055 * wave;
         if (uHow.y > 0.5) { vec2 k = floor(vec2(vP.x * W, vP.y * vRim * uSize.x) / 0.95); float ch = mod(k.x + k.y, 2.0), band = smoothstep(0.60, 0.66, vP.y); c = mix(c, vec3(ch), band); a = mix(a, 0.34, band); g = mix(g, 0.30 * ch + 0.02, band); }
         // (right in front of the eyes it opens, so that nobody is blinded as he goes through)
         float n = smoothstep(1.5, 13.0, distance(vW, uCam)); a *= n; g *= n;

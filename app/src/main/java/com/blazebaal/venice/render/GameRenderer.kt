@@ -1576,7 +1576,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var planArmed = true; private var trimCat = -1; private var airT = 0f; private var lastEngine = true; private var lastLever = 0f
     private fun watchEvents(dt: Float) {
         val kmh = boat.speedKmh()
-        if (planArmed && kmh > 32f && boat.surge > 0f) { Events.post("PLANATA", Events.GOOD, "lo scafo è sul plano"); planArmed = false }
+        if (planArmed && kmh > 32f && boat.surge > 0f && System.currentTimeMillis() - com.blazebaal.venice.jobs.RaceRun.goAt > 6000L) { Events.post("PLANATA", Events.GOOD, "lo scafo è sul plano"); planArmed = false }
         if (kmh < 22f) planArmed = true
         // the water column / wake type follows the trim
         val tp = Controls.trimPct
@@ -1675,14 +1675,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val n = DayCycle.night
         if (n > 0f) {
             val cloud = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.clouds() else 0.4f
-            val lit = (0.22f + 0.78f * urban) * (1f - 0.35f * cloud * (1f - urban))
+            val urban = if (gala) 1f else urban; val lit = (0.22f + 0.78f * urban) * (1f - 0.35f * cloud * (1f - urban))
             val kAmb = 1f - n * (1f - lit)
             for (i in 0..2) { skyAmb[i] *= kAmb; groundAmb[i] *= kAmb; fogClear[i] *= (1f - n * (1f - (0.3f + 0.7f * lit))) }
+            if (gala) for (i in 0..2) { val q = 1f + n * (if (i == 2) 1.1f else 1.35f); skyAmb[i] *= q; groundAmb[i] *= q }      // (a great event by night: the floodlights and the fireworks light the water)
             nightExposure = 1f + (DayCycle.exposure - 1f) * (0.45f + 0.55f * urban)
             stars *= (1f - 0.9f * cloud)
         } else nightExposure = DayCycle.exposure
     }
     /** 0 open lagoon .. 1 among the houses: land around the camera, out to ~300 m (2 Hz) */
+    private val gala get() = com.blazebaal.venice.jobs.RaceRun.apart && (raceNow()?.champ ?: 0) > 0
     private var urban = 1f; private var urbanT = 0f
     private fun updateUrban(dt: Float) {
         urbanT -= dt
@@ -5378,7 +5380,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val crowdP = Array(14) { FloatArray(6 + 2 * NpcBoats.RIDER_F) }; private val crowdSize = Array(14) { FloatArray(2) }
     /** people come to watch from their boats, along the course */
     private fun crowdPoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
-        if (RaceWater.courses.isEmpty()) return; val vs = moored?.catalog?.variants ?: return; var k = 0; val most = if (Settings.simple) 5 else crowdP.size
+        if (RaceWater.courses.isEmpty() || com.blazebaal.venice.jobs.RaceRun.apart) return; val vs = moored?.catalog?.variants ?: return; var k = 0; val most = if (Settings.simple) 5 else crowdP.size
         for (r in RaceWater.courses) for ((i, c) in r.crowd.withIndex()) { if (k >= most) return; if (hypot(c[0] - camX, c[1] - camY) > 330f) continue
             val base = CROWD[(i * 7 + r.id.length) % CROWD.size]; val n = bigV.getOrPut(base) { vs.withIndex().filter { it.value.base == base && it.value.propulsion != "row" && !it.value.covered && "polizia" !in it.value.model }.map { it.index }.ifEmpty { listOf(vs.indexOfFirst { it.base == "barchino" }) } }; val vi = n[(i * 5 + r.gates.size) % n.size]; if (vi < 0) continue
             val w = vs[vi]; val p = crowdP[k]; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; p[3] = vi.toFloat(); p[4] = 0f; p[5] = 2f
@@ -5482,7 +5484,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawRemoteDrivers(vp: FloatArray, dt: Float) {
         val n = net
         if ((n == null || !n.online) && com.blazebaal.venice.jobs.RaceRun.rivals.isEmpty() || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
-        val looks = if (com.blazebaal.venice.jobs.RaceRun.rivals.isNotEmpty()) rivalLooks else n!!.looks
+        val looks = if (com.blazebaal.venice.jobs.RaceRun.rivals.isNotEmpty()) rivalLooks else if (SelfTest.on && com.blazebaal.venice.jobs.RaceRun.apart) rivalLooks.mapKeys { it.key - RaceRival.SEAT } + n!!.looks else n!!.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
         var count = 0
         for (i in remotes.indices) {

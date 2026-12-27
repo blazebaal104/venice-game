@@ -104,7 +104,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             else -> {}
         }
         if (s != Screen.MAP) MapLayer.dropRegion()
-        if (s == Screen.MENU) Controls.menuContext = true
+        if (s == Screen.MENU) { Controls.menuContext = true; if (com.blazebaal.venice.jobs.RaceRun.apart) com.blazebaal.venice.jobs.RaceRun.leave() }
         if (s == Screen.NONE) Controls.menuContext = false
         if (s != Screen.MENU && s != Screen.JOBS) Controls.menuBoatRect = IntArray(4)
         teleportOpen = false
