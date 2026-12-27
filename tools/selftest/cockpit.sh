@@ -38,6 +38,7 @@ while [ -z "$result" ]; do
   [ $now -gt $LIMIT ] && { echo "not finished after $((LIMIT / 60)) minutes"; adb exec-out screencap -p > "$OUT/stuck.png"; break; }
 done
 grep -E "FATAL EXCEPTION|E/Venice|Fatal signal|Killing" "$LOG" | head -30
+echo "== sound"; grep -h "AUDIO sounds" "$LOG" | sed "s/.*AUDIO //" | awk 'NR%3==1' | tail -24
 case "${SHOTS:-cockpit}" in water|jobs*) grep -h "VeniceTest.*TOP \|VeniceTest.*PROBLEM" "$LOG" | sed "s/.*): //"; exit 0;; esac
 # ---- the HUD over an emulated punch hole, the phone turned both ways
 for ov in hole tall; do
