@@ -21,6 +21,8 @@ fun main(args: Array<String>) {
     val out = File(args[6]).apply { mkdirs() }
     val assets = File(args[7])
     val world = WorldMap(map)
+    // the map's plain houses and props go where a hand-built landmark stands, as in the game
+    Exclusions.zones = Exclusions.of(File(assets, "landmarks/landmarks.txt").readLines(), MapEdits())
     // drive the boat with the real physics
     val boat = Boat(sx, sy, heading); val fx = Effects(); val drv = WakeDriver()
     val dt = 1f / 60f

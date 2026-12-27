@@ -2536,6 +2536,16 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         check(n > 100) { "only $n tiles" }
         "$n tiles"
     }
+    test("landing stages that are not there in the city are gone, and only those") {
+        val f = File(assets, "venice.map"); val m = MapData(f.inputStream().buffered(1 shl 16)); val out = ArrayList<String>()
+        for (g in MapFixes.piersGone) { var n = 0
+            for (k in m.tileKeys()) { val (ox, oy) = m.tileOrigin(k % m.tilesX, k / m.tilesX)
+                if (g[0] < ox - 20f || g[0] > ox + 276f || g[1] < oy - 20f || g[1] > oy + 276f) continue
+                val raw = m.load(k % m.tilesX, k / m.tilesX) ?: continue; val t = MapFixes.applyTo(raw); n += raw.piers.size - t.piers.size
+                check(t.points.size == raw.points.size || t.piers.size == raw.piers.size) { "took more than the stage" } }
+            check(n == 1) { "$n stages gone at ${g[0]}, ${g[1]}" }; out.add("$n at ${g[0].toInt()},${g[1].toInt()}") }
+        out.joinToString()
+    }
     test("the editor's map edits can all be read") {
         val f = File(assets, "map_edits.txt")
         if (!f.exists()) "no edits yet" else {

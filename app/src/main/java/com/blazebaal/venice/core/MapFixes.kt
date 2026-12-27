@@ -158,7 +158,7 @@ object MapFixes {
         return out.toFloatArray()
     }
 
-    fun applyTo(t: TileData): TileData = dropProps(cutCanals(clearBoxes(t)))
+    fun applyTo(t: TileData): TileData = dropPiers(dropProps(cutCanals(clearBoxes(t))))
 
     /** street props standing where a hand-built stair comes down: x, y, radius */
     private val propFree = arrayOf(floatArrayOf(-797.0f, -291.0f, 4.5f), floatArrayOf(-813.8f, -281.6f, 4.5f), floatArrayOf(-767.6f, -218.6f, 3.5f))
@@ -172,6 +172,24 @@ object MapFixes {
         val ids = arrayOf(t.buildings.indices.map { t.idOf(0, it) }, keep.map { t.idOf(1, it) }, t.bridges.indices.map { t.idOf(2, it) },
             t.piers.indices.map { t.idOf(3, it) }, t.pierPolys.indices.map { t.idOf(4, it) })
         return TileData(t.tx, t.ty, t.ox, t.oy, t.hard, t.marsh, t.cls, t.walls, t.buildings, keep.map { t.points[it] }, t.bridges, t.piers, t.pierPolys).also { it.ids = ids }
+    }
+
+    /** landing stages the map has and the city does not: the middle of each, x, y, radius */
+    val piersGone = arrayOf(
+        // a wooden dock along the quay before Santa Lucia station: open water in the maintainer's video of 24 December 2026
+        floatArrayOf(-1354.6f, 751.3f, 6f))
+
+    private fun dropPiers(t: TileData): TileData {
+        val hit = piersGone.filter { it[0] > t.ox - 20f && it[0] < t.ox + TILE_SIZE + 20f && it[1] > t.oy - 20f && it[1] < t.oy + TILE_SIZE + 20f }
+        if (hit.isEmpty()) return t
+        fun gone(xy: FloatArray): Boolean { var x0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            for (i in 0 until xy.size / 2) { x0 = min(x0, xy[i * 2]); x1 = max(x1, xy[i * 2]); y0 = min(y0, xy[i * 2 + 1]); y1 = max(y1, xy[i * 2 + 1]) }
+            return hit.any { val dx = t.ox + (x0 + x1) / 2 - it[0]; val dy = t.oy + (y0 + y1) / 2 - it[1]; dx * dx + dy * dy < it[2] * it[2] } }
+        val keep = t.piers.indices.filter { !gone(t.piers[it].xy) }
+        if (keep.size == t.piers.size) return t
+        val ids = arrayOf(t.buildings.indices.map { t.idOf(0, it) }, t.points.indices.map { t.idOf(1, it) }, t.bridges.indices.map { t.idOf(2, it) },
+            keep.map { t.idOf(3, it) }, t.pierPolys.indices.map { t.idOf(4, it) })
+        return TileData(t.tx, t.ty, t.ox, t.oy, t.hard, t.marsh, t.cls, t.walls, t.buildings, t.points, t.bridges, keep.map { t.piers[it] }, t.pierPolys).also { it.ids = ids }
     }
 
     private fun cutCanals(t: TileData): TileData {

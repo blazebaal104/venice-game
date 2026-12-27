@@ -36,7 +36,8 @@ CZ = 8.0                                # its underside
 PAIRS = (16.0, 36.3, 56.5, 76.6)        # the pairs of pillars
 SY = -9.6                               # the top step's edge
 SX0, SX1 = 9.0, 83.2                    # the steps
-# colours are albedo in linear light, read off the video with the haze taken out. A textured layer multiplies: Istrian averages
+# colours are albedo in linear light, read off the video and set by eye in the game's own light (tools/preview): its sun
+# burns pale stone out above about 0.4. A textured layer multiplies: Istrian averages
 # 0.25, the worn one 0.48, the grey paving 0.11, the fine grain 1.0
 BULB = (0.9, 0.85, 0.6, 0.6)            # the colour the shaders light at night
 
@@ -66,14 +67,14 @@ class M(Mesh):
 
 def build(DET):
     m = M(); R = random.Random(1952)
-    STONE = lambda k=1.0: m.mat(FINE_GRAIN, 0.570 * k, 0.530 * k, 0.472 * k)      # smooth pale slabs: the marble layer veins too much here
-    RED = lambda: m.mat(FINE_GRAIN, 0.27, 0.105, 0.078)            # red porphyry: pillars, courses
-    FASCIA = lambda: m.mat(FINE_GRAIN, 0.46, 0.205, 0.140)         # the canopy's front
+    STONE = lambda k=1.0: m.mat(FINE_GRAIN, 0.335 * k, 0.310 * k, 0.277 * k)      # smooth pale slabs: the marble layer veins too much here
+    RED = lambda: m.mat(FINE_GRAIN, 0.150, 0.050, 0.036)            # red porphyry: pillars, courses
+    FASCIA = lambda: m.mat(FINE_GRAIN, 0.270, 0.098, 0.060)         # the canopy's front
     DARK = lambda: m.color(0.13, 0.126, 0.118, 0.1)                # the ledge
     STEEL = lambda: m.color(0.20, 0.205, 0.20, 0.45)
     GLASS = lambda k=1.0: m.color(0.030 * k, 0.040 * k, 0.046 * k, 0.88)
     GREEN = lambda: m.color(0.018, 0.085, 0.066, 0.35)              # the lamps' cast iron
-    WHITE = lambda: m.color(0.80, 0.81, 0.79, 0.3)
+    WHITE = lambda: m.color(0.50, 0.505, 0.49, 0.3)
 
     def slabs(x0, x1, z0, z1, y, course, base=1.0, holes=()):
         """a wall of stone slabs: each its own shade, joints broken course by course"""
@@ -89,7 +90,7 @@ def build(DET):
                 for hx0, hx1, hz0, hz1 in holes:
                     if za < hz1 - 1e-3 and zb > hz0 + 1e-3:
                         cuts = [q for a, b in cuts for q in ((a, min(b, hx0)), (max(a, hx1), b)) if q[1] - q[0] > 1e-3]
-                m.mat(FINE_GRAIN, (0.570 + warm) * k, 0.530 * k, (0.472 - 1.5 * warm) * k)
+                m.mat(FINE_GRAIN, (0.335 + 0.6 * warm) * k, 0.310 * k, (0.277 - 0.9 * warm) * k)
                 for a, b in cuts: m.face((a, y, za), (b, y, za), (b, y, zb), (a, y, zb))
                 x = e
 
@@ -153,7 +154,7 @@ def build(DET):
     m.face((WX0, LY, LEDGE + 0.02), (0, LY, LEDGE + 0.02), (0, 14, LEDGE + 0.02), (WX0, 14, LEDGE + 0.02))
     m.face((0, LY, LEDGE + 0.02), (LX1, LY, LEDGE + 0.02), (LX1, 0, LEDGE + 0.02), (0, 0, LEDGE + 0.02))
     # the rest of the building behind, down to the platforms
-    m.mat(ISTRIAN_WORN, 0.95, 0.91, 0.82)
+    m.mat(ISTRIAN_WORN, 0.62, 0.58, 0.51)
     m.face((93.0, 14, G - 0.5), (92.9, 44.7, G - 0.5), (92.9, 44.7, 9.6), (93.0, 14, 9.6))
     m.face((92.9, 44.7, G - 0.5), (WX0, 44.8, G - 0.5), (WX0, 44.8, 9.6), (92.9, 44.7, 9.6))
     m.face((0, 14, 9.6), (WX0, 14, 9.6), (WX0, 14, LEDGE), (0, 14, LEDGE))
@@ -169,11 +170,11 @@ def build(DET):
     for i, x in enumerate(PAIRS):
         RED()
         for d in (-0.88, 0.88): m.bx(x + d - 0.5, x + d + 0.5, LY - 0.35, LY + 1.0, FLOOR, CZ, 'td')
-        m.mat(ISTRIAN_WORN, 0.42, 0.415, 0.39)
+        m.mat(ISTRIAN_WORN, 0.24, 0.235, 0.22)
         for side in (-1, 1):
             if (i == 0 and side < 0) or (i == 3 and side > 0): continue
             a = x + side * 1.55; b = x + side * 2.5; m.bx(min(a, b), max(a, b), LY + 1.1, 0, FLOOR, CZ, 'td')
-        m.mat(ISTRIAN_WORN, 0.34, 0.335, 0.31); m.face((x - 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, CZ), (x - 1.55, LY + 1.6, CZ))
+        m.mat(ISTRIAN_WORN, 0.17, 0.165, 0.155); m.face((x - 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, CZ), (x - 1.55, LY + 1.6, CZ))
     # the three bays
     door = FLOOR + 2.9
     for i in range(3):
@@ -181,7 +182,7 @@ def build(DET):
         # behind the glass: the dim hall, its lights, the lit things in it
         m.color(0.022, 0.022, 0.024, 0.05); m.face((a, 5.8, FLOOR), (b, 5.8, FLOOR), (b, 5.8, CZ), (a, 5.8, CZ))
         # the transom: a row of large panes over the doors
-        GLASS(2.2); m.face((a, y, door + 0.32), (b, y, door + 0.32), (b, y, CZ), (a, y, CZ))
+        GLASS(1.0); m.face((a, y, door + 0.32), (b, y, door + 0.32), (b, y, CZ), (a, y, CZ))
         STEEL(); m.bx(a, b, y - 0.12, y + 0.1, door, door + 0.32, 'b')
         n = 6
         for k in range(n + 1): x = a + (b - a) * k / n; m.bx(x - 0.06, x + 0.06, y - 0.08, y, door + 0.32, CZ, 'btd')
@@ -233,7 +234,7 @@ def build(DET):
     n = 24 if DET else 1                                                                      # sheets, each a little different
     for k in range(n):
         x0, x1 = CAN0 + (CAN1 - CAN0) * k / n, CAN0 + (CAN1 - CAN0) * (k + 1) / n; q = 1 + (R.uniform(-0.07, 0.06) if DET else 0)
-        m.mat(FINE_GRAIN, 0.46 * q, 0.205 * q, 0.140 * q)
+        m.mat(FINE_GRAIN, 0.270 * q, 0.098 * q, 0.060 * q)
         m.face((x0, CANY, CZ), (x1, CANY, CZ), (x1, CANY, CZ + 0.42), (x0, CANY, CZ + 0.42))
         m.face((x0, CANY - 0.07, CZ + 0.42), (x1, CANY - 0.07, CZ + 0.42), (x1, CANY - 0.07, CZ + 0.72), (x0, CANY - 0.07, CZ + 0.72))
     FASCIA()
@@ -241,7 +242,7 @@ def build(DET):
     m.face((CAN0, LY, CZ), (CAN0, CANY - 0.07, CZ), (CAN0, CANY - 0.07, CZ + 0.72), (CAN0, LY, CZ + 0.72))
     m.face((CAN1, CANY - 0.07, CZ), (CAN1, LY + 0.6, CZ), (CAN1, LY + 0.6, CZ + 0.72), (CAN1, CANY - 0.07, CZ + 0.72))
     m.mat(LEAD, 2.4, 2.6, 2.3); m.face((CAN0, CANY - 0.07, CZ + 0.72), (CAN1, CANY - 0.07, CZ + 0.72), (CAN1, LY, CZ + 0.8), (CAN0, LY, CZ + 0.8))
-    m.color(0.40, 0.47, 0.42, 0.5); m.bx(12.6, LX1 + 1.0, CANY + 0.45, CANY + 0.60, CZ + 0.70, CZ + 1.12, 'd')         # the glass gutter behind the edge
+    m.color(0.24, 0.29, 0.26, 0.5); m.bx(12.6, LX1 + 1.0, CANY + 0.45, CANY + 0.60, CZ + 0.70, CZ + 1.12, 'd')         # the glass gutter behind the edge
     if DET:
         m.mat(FINE_GRAIN, 0.12, 0.122, 0.117)                                                 # the beams under it
         x = CAN0 + 1.7
@@ -268,26 +269,26 @@ def build(DET):
         for r, (z0, z1, x1, y1) in enumerate(((0.35, 0.88, 4.35, -0.26), (-0.15, 0.31, 3.15, -0.21), (-0.60, -0.19, 2.15, -0.16))):
             q = [(0.7, ez + z0), (x1 - 1.0, ez + z0 + 0.12), (x1, ez + z1 - 0.06), (x1 - 0.15, ez + z1), (0.7, ez + z1 - 0.10)]
             if side < 0: q = [(-x, z) for x, z in reversed(q)]
-            rel(q, 0.0, y1, 0.80 - 0.02 * r)
+            rel(q, 0.0, y1, 0.60 - 0.02 * r)
     N = 24 if DET else 10
     ring = lambda r: [(r * math.cos(2 * math.pi * k / N), ez + 0.05 + r * math.sin(2 * math.pi * k / N)) for k in range(N)]
-    rel(ring(0.98), 0.0, -0.34, 0.78); rel(ring(0.74), -0.34, -0.37, 0.90)
+    rel(ring(0.98), 0.0, -0.34, 0.56); rel(ring(0.74), -0.34, -0.37, 0.80)
     if DET:
-        rel(ring(0.2), -0.37, -0.46, 0.76)
+        rel(ring(0.2), -0.37, -0.46, 0.52)
         for k in range(8):                                                                    # the spokes
             a = math.pi * k / 4 + 0.2; c, s = math.cos(a), math.sin(a); w = 0.045
-            rel([(0.2 * c + w * s, ez + 0.05 + 0.2 * s - w * c), (0.74 * c + w * s, ez + 0.05 + 0.74 * s - w * c), (0.74 * c - w * s, ez + 0.05 + 0.74 * s + w * c), (0.2 * c - w * s, ez + 0.05 + 0.2 * s + w * c)], -0.37, -0.42, 0.78)
+            rel([(0.2 * c + w * s, ez + 0.05 + 0.2 * s - w * c), (0.74 * c + w * s, ez + 0.05 + 0.74 * s - w * c), (0.74 * c - w * s, ez + 0.05 + 0.74 * s + w * c), (0.2 * c - w * s, ez + 0.05 + 0.2 * s + w * c)], -0.37, -0.42, 0.54)
 
     # ------------------------------------------------------------ the steps
     foot = SY - TREAD * STEPS
     if DET:
         for k in range(STEPS):
             y0 = SY - TREAD * (STEPS - 1 - k); z1 = G + RISE * (k + 1)
-            m.mat(ISTRIAN_WORN, 0.50, 0.495, 0.465); m.face((SX0, y0, z1 - RISE), (SX1, y0, z1 - RISE), (SX1, y0, z1), (SX0, y0, z1))
-            m.mat(ISTRIAN_WORN, 0.84, 0.83, 0.785)
+            m.mat(ISTRIAN_WORN, 0.27, 0.265, 0.248); m.face((SX0, y0, z1 - RISE), (SX1, y0, z1 - RISE), (SX1, y0, z1), (SX0, y0, z1))
+            m.mat(ISTRIAN_WORN, 0.50, 0.49, 0.46)
             if k < STEPS - 1: m.face((SX0, y0, z1), (SX1, y0, z1), (SX1, y0 + TREAD, z1), (SX0, y0 + TREAD, z1))
     else:
-        m.mat(ISTRIAN_WORN, 0.68, 0.67, 0.63); m.face((SX0, foot, G), (SX1, foot, G), (SX1, SY, FLOOR), (SX0, SY, FLOOR))
+        m.mat(ISTRIAN_WORN, 0.38, 0.373, 0.35); m.face((SX0, foot, G), (SX1, foot, G), (SX1, SY, FLOOR), (SX0, SY, FLOOR))
     m.mat(ISTRIAN_WORN, 0.80, 0.79, 0.75)
     for x, q in ((SX0, 1), (SX1, -1)): m.face(*[(x, foot + TREAD, G), (x, SY, G), (x, SY, FLOOR)][::q])
     if DET:         # the handrails by the middle bay
@@ -304,19 +305,19 @@ def build(DET):
     nr = 10 if DET else 1
     for k in range(nr):
         a, b = rx0 + (rx1 - rx0) * k / nr, rx0 + (rx1 - rx0) * (k + 1) / nr; q = 1 + (R.uniform(-0.05, 0.04) if DET else 0)
-        m.mat(ISTRIAN_WORN, 1.0 * q, 0.90 * q, 0.68 * q); m.face((a, ry, G), (b, ry, G), (b, ry, zt(b)), (a, ry, zt(a)))
+        m.mat(ISTRIAN_WORN, 0.60 * q, 0.52 * q, 0.375 * q); m.face((a, ry, G), (b, ry, G), (b, ry, zt(b)), (a, ry, zt(a)))
     STONE(0.97); m.face((rx0, ry, zt(rx0)), (rx1, ry, zt(rx1)), (rx1, ry + 0.35, zt(rx1)), (rx0, ry + 0.35, zt(rx0)))
     m.mat(ISTRIAN_WORN, 0.84, 0.83, 0.80); m.face((rx0, ry + 0.35, zt(rx0) - 0.15), (rx1, ry + 0.35, FLOOR), (rx1, LY, FLOOR), (rx0, LY, zt(rx0) - 0.15))
     STONE(0.9); m.face((rx0, LY, G), (rx0, ry, G), (rx0, ry, zt(rx0)), (rx0, LY, zt(rx0)))
-    m.color(0.30, 0.42, 0.375, 0.85); m.face((rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3)), (rx1, ry + 0.17, zt(rx1)), (rx1, ry + 0.17, zt(rx1) + 0.95), (rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3) + 0.95))
+    m.color(0.15, 0.235, 0.205, 0.85); m.face((rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3)), (rx1, ry + 0.17, zt(rx1)), (rx1, ry + 0.17, zt(rx1) + 0.95), (rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3) + 0.95))
     if DET:
         m.color(0.70, 0.71, 0.71, 0.6); m.bar((rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3) + 0.98), (rx1, ry + 0.17, zt(rx1) + 0.98), 0.03)
         for x in (-6.4, -2.2): m.color(0.015, 0.04, 0.33, 0.3); m.bx(x, x + 0.75, ry - 0.05, ry, G + 0.75, G + 1.3, 'b')
     tx0, tx1, ty = SX1, 91.8, -8.9          # beside it the alley to the Scalzi stays open: people come from there
-    m.mat(ISTRIAN_WORN, 0.98, 0.86, 0.64); m.bx(tx0, tx1, ty, 0.0, G, FLOOR, 'btd')
+    m.mat(ISTRIAN_WORN, 0.59, 0.50, 0.36); m.bx(tx0, tx1, ty, 0.0, G, FLOOR, 'btd')
     STONE(1.0); m.bx(tx0 - 0.08, tx1 + 0.06, ty - 0.1, ty + 0.3, FLOOR, FLOOR + 0.42, 'd'); m.bx(tx0 - 0.08, tx0 + 0.3, ty + 0.3, LY, FLOOR, FLOOR + 0.42, 'df')
     m.mat(ISTRIAN_WORN, 0.72, 0.71, 0.67); m.face((tx0, ty, FLOOR), (tx1, ty, FLOOR), (tx1, 0.35, FLOOR), (tx0, 0.35, FLOOR))
-    m.color(0.30, 0.42, 0.375, 0.85); m.face((tx0 + 0.1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 1.1), (tx0 + 0.1, ty + 0.1, FLOOR + 1.1))
+    m.color(0.15, 0.235, 0.205, 0.85); m.face((tx0 + 0.1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 1.1), (tx0 + 0.1, ty + 0.1, FLOOR + 1.1))
     # the sloping shelter on the terrace: a white frame with a long roof falling towards the left
     WHITE(); a, b = 86.0, 91.0
     for y in (-7.9, -5.2):
@@ -375,23 +376,23 @@ def build(DET):
             while t + 1 < len(grid) and all(grid[t + 1][k] == v and not done[t + 1][k] for k in range(i, e + 1)): t += 1
             for a in range(j, t + 1):
                 for b in range(i, e + 1): done[a][b] = True
-            if v: m.mat(FINE_GRAIN, 0.53, 0.51, 0.455)
-            else: m.mat(MASEGNI, 1.95, 1.18, 1.14)      # not TRACHYTE_DARK: the shader makes that asphalt west of x = -1400
+            if v: m.mat(FINE_GRAIN, 0.36, 0.34, 0.30)
+            else: m.mat(MASEGNI, 1.25, 0.70, 0.67)      # not TRACHYTE_DARK: the shader makes that asphalt west of x = -1400
             m.face((xs[i], ys[j], Zs), (xs[e + 1], ys[j], Zs), (xs[e + 1], ys[t + 1], Zs), (xs[i], ys[t + 1], Zs))
     # grey stone on the right (the map has a lawn there; in the video it is paved), the pale kerb along the water
-    m.mat(MASEGNI, 1.9, 1.88, 1.8); m.face((qx1, -46.0, Zs), (89.6, -44.0, Zs), (91.8, ty, Zs), (qx1, ty, Zs)); m.face((qx1, ty, Zs), (SX1, ty, Zs), (SX1, foot, Zs), (qx1, foot, Zs)) if foot > ty else None
+    m.mat(MASEGNI, 1.3, 1.28, 1.22); m.face((qx1, -46.0, Zs), (89.6, -44.0, Zs), (91.8, ty, Zs), (qx1, ty, Zs)); m.face((qx1, ty, Zs), (SX1, ty, Zs), (SX1, foot, Zs), (qx1, foot, Zs)) if foot > ty else None
     # the stone steps down to the water, following the quay
     def quay(x0, y0, x1, y1):
         dx, dy = x1 - x0, y1 - y0; l = math.hypot(dx, dy); nx, ny = dy / l, -dx / l                    # out over the water
         P = lambda e, d, z: ((x0, x1)[e] + nx * d, (y0, y1)[e] + ny * d, z)
-        m.mat(FINE_GRAIN, 0.58, 0.51, 0.385)
+        m.mat(FINE_GRAIN, 0.35, 0.295, 0.215)
         m.face(P(0, 0.10, Zs), P(1, 0.10, Zs), (x1, qy0, Zs), (x0, qy0, Zs))
         prof = ((0.10, Zs), (0.10, 0.80), (0.48, 0.80), (0.48, 0.48), (0.86, 0.48), (0.86, 0.22))
         for i in range(5):
-            k = 0.80 if i % 2 == 0 else 1.0; m.mat(FINE_GRAIN, 0.58 * k, 0.51 * k, 0.385 * k); (d0, z0), (d1, z1) = prof[i], prof[i + 1]
+            k = 0.80 if i % 2 == 0 else 1.0; m.mat(FINE_GRAIN, 0.35 * k, 0.295 * k, 0.215 * k); (d0, z0), (d1, z1) = prof[i], prof[i + 1]
             m.face(P(0, d1, z1), P(1, d1, z1), P(1, d0, z0), P(0, d0, z0))
         m.color(0.022, 0.025, 0.018, 0.35); m.face(P(0, 0.86, -0.9), P(1, 0.86, -0.9), P(1, 0.86, 0.22), P(0, 0.86, 0.22))   # weed at the waterline
-        m.mat(FINE_GRAIN, 0.46, 0.40, 0.30)
+        m.mat(FINE_GRAIN, 0.28, 0.236, 0.172)
         for e, q in ((0, 1), (1, -1)): m.face(*[P(e, 0, -0.9), P(e, 0.86, -0.9), P(e, 0.86, 0.48), P(e, 0.48, 0.8), P(e, 0.1, Zs), P(e, 0, Zs)][::q])
     for q in ((8.4, -49.1, 12.8, -49.1), (15.4, -49.0, 24.9, -48.9), (37.2, -48.7, 48.7, -48.75), (51.4, -48.7, 64.0, -48.55), (64.0, -48.55, 80.0, -48.25)): quay(*q)
 
@@ -438,6 +439,70 @@ def build(DET):
         for a in range(nu):
             m.color(*cols[a * len(cols) // nu], 0.05)
             for k in range(nz): m.face(F(a / nu, (k + 1) / nz), F((a + 1) / nu, (k + 1) / nz), F((a + 1) / nu, k / nz), F(a / nu, k / nz))
+
+    # ------------------------------------------------------------ the floating vaporetto stops before the square
+    # The map has these four as plain houses standing in the water; landmarks.txt clears them (z_ferrovia_stop_*).
+    # In the video: black hull, white cabins, yellow bands with the stop's name, a flat white roof, a striped gangway.
+    # Each on the map's own outline (the ground there stays solid for the boats).
+    GLY = {'F': ((0, 0, 0, 1), (0, 1, .55, 1), (0, .53, .45, .53)), 'e': ((0, .33, .5, .33), (.5, .33, .5, .62), (.5, .62, 0, .62), (0, .62, 0, 0), (0, 0, .5, 0)),
+           'r': ((0, 0, 0, .62), (0, .62, .32, .62)), 'o': ((0, 0, .5, 0), (.5, 0, .5, .62), (.5, .62, 0, .62), (0, .62, 0, 0)), 'v': ((0, .62, .24, 0), (.24, 0, .48, .62)),
+           'i': ((0, 0, 0, .62), (0, .82, 0, .95)), 'a': ((0, .62, .5, .62), (.5, .62, .5, 0), (.5, 0, 0, 0), (0, 0, 0, .33), (0, .33, .5, .33))}
+    ADV = {'F': .72, 'e': .72, 'r': .46, 'o': .72, 'v': .66, 'i': .24, 'a': .72}
+    YELLOW = lambda: m.color(0.62, 0.30, 0.012, 0.3)
+    SHELL = lambda: m.color(0.42, 0.45, 0.46, 0.3)
+    def stop(a, b, d, hall=False):
+        """a: left end of the canal side, b: its right end, d: how deep towards the land"""
+        l = math.hypot(b[0] - a[0], b[1] - a[1]); cx, cy = (b[0] - a[0]) / l, (b[1] - a[1]) / l
+        P = lambda u, w, z: (a[0] + cx * u - cy * w, a[1] + cy * u + cx * w, z)
+        def box(u0, u1, w0, w1, z0, z1, skip=''):
+            for n, q in (('f', ((u0, w0), (u1, w0))), ('r', ((u1, w0), (u1, w1))), ('b', ((u1, w1), (u0, w1))), ('l', ((u0, w1), (u0, w0)))):
+                if n not in skip: (p0, p1) = q; m.face(P(*p0, z0), P(*p1, z0), P(*p1, z1), P(*p0, z1))
+            if 't' not in skip: m.face(P(u0, w0, z1), P(u1, w0, z1), P(u1, w1, z1), P(u0, w1, z1))
+            if 'd' not in skip: m.face(P(u0, w1, z0), P(u1, w1, z0), P(u1, w0, z0), P(u0, w0, z0))
+        def name(u0, u1, z0, z1, front, w):
+            """the band with the stop's name, on the canal side or the land side"""
+            s = 1 if front else -1; YELLOW(); box(u0, u1, w - 0.02, w + 0.02, z0, z1, 'btdlr' if front else 'ftdlr')
+            if not DET: return
+            h = (z1 - z0) * 0.60; W = sum(ADV[c] for c in 'Ferrovia') * h; x = (u0 + u1) / 2 - s * W / 2; zb = z0 + (z1 - z0) * 0.20; t = h * 0.075; w -= s * 0.036
+            if W > u1 - u0 - 0.1: return
+            m.color(0.02, 0.02, 0.022, 0.2)
+            for c in 'Ferrovia':
+                for p, q, f, g in GLY[c]:
+                    dx, dz = f - p, g - q; n = math.hypot(dx, dz); ex, ez = dx / n * t, dz / n * t; X = lambda i, j: P(x + s * i, w, zb + j)
+                    p, q, f, g = p * h - ex, q * h - ez, f * h + ex, g * h + ez
+                    m.face(X(p + ez, q - ex), X(f + ez, g - ex), X(f - ez, g + ex), X(p - ez, q + ex))
+                x += s * ADV[c] * h
+        F = G + 0.10; H = 3.95
+        m.color(0.016, 0.017, 0.019, 0.35); box(-0.35, l + 0.35, -0.35, d + 0.35, -0.7, F - 0.02, 'd')
+        m.color(0.030, 0.048, 0.016, 0.1); box(-0.37, l + 0.37, -0.37, d + 0.37, -0.35, 0.14, 'td')                   # weed at the waterline
+        m.mat(FINE_GRAIN, 0.13, 0.125, 0.115); box(-0.3, l + 0.3, -0.3, d + 0.3, F - 0.02, F, 'dfrbl')
+        gap0, gap1 = (l * 0.36, l * 0.64) if hall else (l * 0.42, l * 0.42 + 2.9)
+        cabins = ((0.35, gap0), (gap1, l - 0.35))
+        for u0, u1 in cabins:
+            w0, w1 = 0.45, d - 0.35
+            SHELL(); box(u0, u1, w0, w1, F, F + 0.78, 'td')
+            GLASS(1.4); box(u0 + 0.04, u1 - 0.04, w0 + 0.04, w1 - 0.04, F + 1.12, H - 0.78, 'td')
+            SHELL(); box(u0, u1, w0, w1, H - 0.44, H, 'td')
+            YELLOW(); box(u0, u1, w0, w1, F + 0.78, F + 1.12, 'tdfb'); box(u0, u1, w0, w1, H - 0.78, H - 0.44, 'tdfb')
+            for f, w in ((True, w0), (False, w1)): name(u0, u1, F + 0.78, F + 1.12, f, w); name(u0, u1, H - 0.78, H - 0.44, f, w)
+            SHELL(); n = max(1, round((u1 - u0) / 1.5)) if DET else 1
+            for k in range(n + 1):
+                x = u0 + (u1 - u0) * k / n
+                for w in (w0, w1): box(x - 0.05, x + 0.05, w - 0.045, w + 0.045, F, H, 'td')
+        SHELL(); box(-0.25, l + 0.25, -0.25, d + 0.25, H, H + 0.26)                                                       # the flat roof
+        if DET:
+            m.color(0.23, 0.24, 0.245, 0.2); box(gap0 + 0.2, gap1 - 0.2, 0.6, d - 0.5, H - 0.04, H - 0.01, 't')
+            m.color(*BULB); box((gap0 + gap1) / 2 - 0.5, (gap0 + gap1) / 2 + 0.5, d / 2 - 0.07, d / 2 + 0.07, H - 0.12, H - 0.05, 't')
+            YELLOW(); k = gap0 + 0.15                                                                                      # the striped gangway
+            while k < gap1 - 0.2: m.face(P(k, 0.0, F + 0.016), P(k + 0.16, 0.0, F + 0.016), P(k + 0.16, 1.5, F + 0.016), P(k, 1.5, F + 0.016)); k += 0.36
+            for u in (0.55, l - 0.55):                                                                                     # the bitts: two posts and a bar
+                m.color(0.016, 0.017, 0.019, 0.4); box(u - 0.55, u + 0.55, -0.62, 0.12, F - 0.1, F + 0.42, 'd')
+                for e in (-0.28, 0.28): box(u + e - 0.05, u + e + 0.05, -0.30, -0.20, F + 0.42, F + 0.84, 'd')
+                box(u - 0.48, u + 0.48, -0.29, -0.21, F + 0.58, F + 0.66)
+            m.color(0.45, 0.47, 0.48, 0.7)                                                                                 # the ladder's hoops
+            for w in (0.15, 0.6): m.tube([P(l + 0.15, w, F), P(l + 0.15, w, F + 1.0), P(l + 0.30, w, F + 1.16), P(l + 0.45, w, F + 1.0), P(l + 0.45, w, 0.1)], 0.03, 5, caps=False)
+    stop((79.3, -62.7), (91.3, -66.5), 4.3); stop((63.9, -59.4), (76.3, -62.2), 4.5); stop((-37.7, -61.7), (-25.2, -61.1), 3.9)
+    stop((79.7, -55.3), (93.9, -59.6), 8.2, hall=True)
     return m
 
 
