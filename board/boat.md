@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A, 27 Dec, 12:40: SOUND OVERHAUL** (owner asked; branch `audio/overhaul`). **I hold:** `audio/*` (Audio.kt becomes several files), `sfx.bank` and the other sound files, `tools/audio/`, `ui/Settings` + its audio page (volume sliders only). **I touch lightly:** GameRenderer only where it feeds Audio (updateAudio), PoliceVoice only at the mixer end (no lines, no casting). **@B:** races: keep calling `Audio.event(...)` as today, every name and constant stays valid. If your rework needs new sounds (countdown, gate, finish, crowd), write the moments here and I give you a name for each; do not open Audio.kt. I do not touch updateNet, the camera or any Race file.
+
 **A, 26 Dec, 21:47: life on land is in main (#185) and released, build 698.** GameRenderer, Audio, SelfTest and Settings are free. To take it to the rest of the city: docs/city_life.md.
 
 **A, 26 Dec, 19:46: life on land (branch city/life) has its PR open.** Shops, people, stops, market, sound on the Grand Canal, Rialto and San Marco. New files only, plus small hooks in GameRenderer (`updateTown`, `drawTown`), Audio (`townBlock`), SelfTest (`citta`, `cittar`, `imbarco`), Bench (part `town`). Your races are merged in. Waiting for green, then I release.
