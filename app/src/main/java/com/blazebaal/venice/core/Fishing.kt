@@ -117,13 +117,15 @@ class Fishing(seed: Long = System.nanoTime()) {
     enum class Phase { FREE, READY, PREPARE, STANCE, CHARGE, FLIGHT, WAIT, BITE, FIGHT, LAND, CARD, STOW, REBAIT, PACK }
     /** one fish caught: what, how big, when (ms, for the freshness), the ground, and how cleanly it was taken (1..5) */
     class Catch(val sp: FishData.Species, val cm: Float, val kg: Float, val at: Long, val zone: String, val quality: Int = 3) {
+        /** ms spent with the game closed: they don't count for the freshness (Fishing.seen) */
+        var closed = 0L
         /** too short, or a kind that must go back: nobody buys it, and it is fined if they look */
         val banned get() = !sp.junk && (sp.guarded || cm < sp.legal - 0.05f)
         /** among the biggest there are */
         val trophy get() = !sp.junk && sp.size(cm) >= 0.93f
         /** 1 just caught .. 0 spoilt: on ice it keeps "freschissimo" for [iceH] hours, then fades over as long again */
         fun fresh(now: Long, iceH: Float): Float {
-            val h = (now - at) / 3_600_000f
+            val h = (now - at - closed) / 3_600_000f
             return if (h <= iceH) 1f else (1f - (h - iceH) / max(0.5f, iceH)).coerceIn(0f, 1f)
         }
         fun value(now: Long, iceH: Float, factor: Float) = if (sp.junk || banned) 0f else (if (trophy) FishData.trophyK else 1f) * FishData.today(sp, now / 86_400_000L) * (FishData.each * sp.rarity + kg * sp.eurKg * FishData.pay) * (0.85f + 0.05f * quality) * factor * (0.35f + 0.65f * fresh(now, iceH))
@@ -194,6 +196,11 @@ class Fishing(seed: Long = System.nanoTime()) {
     val heavy = HashMap<String, Float>(); val where = HashMap<String, String>(); var spent = 0f; var cleaned = 0; var freed = 0
     /** how willing they are in this water (the tide on the move, the weather): 0.6 .. 1.3, from the caller */
     var mood = 1f
+
+    /** when the game last looked at the ice: the fish only ages while you play. Every frame; after a gap (the game was closed, or in the
+     *  background) the time in between is taken off again. A clock put back counts the same way */
+    var seenAt = 0L; private set
+    fun seen(now: Long) { val gap = now - seenAt; if (seenAt > 0L && (gap > AWAY_MS || gap < 0L)) for (i in hold.indices) hold.getOrNull(i)?.let { it.closed += gap }; seenAt = now }
 
     val holdKg: Float get() { var k = 0f; for (i in hold.indices) k += hold.getOrNull(i)?.kg ?: 0f; return k }
     val holdCap get() = FishData.lv(FishData.hold, holdLv)
@@ -448,12 +455,13 @@ class Fishing(seed: Long = System.nanoTime()) {
         append("n|$landed|$lost|$earned\n"); append("p|$prepared\n"); append("x|$spent|$cleaned|$freed\n"); for ((k, v) in heavy) append("k|$k|$v|${where[k] ?: ""}\n")
         for ((k, v) in best) append("b|$k|$v\n")
         for ((k, v) in count) append("c|$k|$v\n")
-        for (c in hold) append("h|${c.sp.id}|${c.cm}|${c.kg}|${c.at}|${c.zone}|${c.quality}\n")
+        for (c in hold) append("h|${c.sp.id}|${c.cm}|${c.kg}|${c.at}|${c.zone}|${c.quality}|${c.closed}\n")
+        append("t|$seenAt\n")
         append(gear.saveText())
     }
     /** also reads the saves from before the job was rebuilt (no "p", no quality) */
     fun loadText(t: String) {
-        best.clear(); count.clear(); hold.clear(); heavy.clear(); where.clear(); gear.set.clear()
+        best.clear(); count.clear(); hold.clear(); heavy.clear(); where.clear(); gear.set.clear(); seenAt = 0L
         for (ln in t.lineSequence()) {
             val p = ln.split("|"); if (p.size < 2) continue
             try { when (p[0]) {
@@ -461,17 +469,21 @@ class Fishing(seed: Long = System.nanoTime()) {
                 "p" -> prepared = p[1].toInt()
                 "x" -> { spent = p[1].toFloat(); cleaned = p[2].toInt(); freed = p[3].toInt() }
                 "k" -> { heavy[p[1]] = p[2].toFloat(); where[p[1]] = p.getOrNull(3) ?: "" }
+                "t" -> seenAt = p[1].toLong()
                 "g" -> gear.load(ln)
                 "b" -> best[p[1]] = p[2].toFloat()
                 "c" -> count[p[1]] = p[2].toInt()
-                "h" -> FishData.species.firstOrNull { it.id == p[1] }?.let { hold.add(Catch(it, p[2].toFloat(), p[3].toFloat(), p[4].toLong(), p[5], p.getOrNull(6)?.toInt() ?: 3)) }
+                "h" -> FishData.species.firstOrNull { it.id == p[1] }?.let { hold.add(Catch(it, p[2].toFloat(), p[3].toFloat(), p[4].toLong(), p[5], p.getOrNull(6)?.toInt() ?: 3).also { c -> c.closed = p.getOrNull(7)?.toLong() ?: 0L }) }
             } } catch (e: Exception) {}
         }
+        // a save from before the fish knew when the game was closed: as fresh as when the last one came aboard
+        if (seenAt == 0L) seenAt = hold.maxOfOrNull { it.at } ?: 0L
     }
     companion object {
         /** the slack: metres a second at its quickest */ private const val WOUND_IN = 0.9f
         /** how far the aim goes to each side (rad) */
         const val AIM = 0.85f
+        /** longer than this between two looks at the ice (ms): you weren't in the game */ private const val AWAY_MS = 15_000L
         /** the pay goes up with every upgrade; less a step than in the other jobs, because better gear also catches more */
         const val BONUS = 0.015f
     }

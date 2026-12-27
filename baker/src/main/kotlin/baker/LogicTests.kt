@@ -1179,7 +1179,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     barrierTest(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     stationRoomTests(assets) { n, f -> test(n, f) }
     stationLifeTests(assets, world) { n, f -> test(n, f) }
-    perfTests(world, ::test)
+    perfTests(assets, world, ::test)
     stabilityTests(assets, world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
     townTests(assets, world, ::test)

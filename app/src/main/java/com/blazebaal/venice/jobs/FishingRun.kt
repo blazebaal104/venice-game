@@ -123,6 +123,7 @@ object FishingRun {
     @Volatile var hudFault: Throwable? = null
     /** once a frame on the GL thread; [t], [amp]: the water's time and height */
     fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, t: Float, amp: Float, ctx: android.content.Context) {
+        if (FishData.loaded) f.seen(System.currentTimeMillis())          // the fish ages only while you play
         if (!on) {
             GameState.fishPhase = -1; asks.clear(); hudFault = null
             // the game was closed in the middle of a shift: it goes on where the boat lies, the catch still on ice
