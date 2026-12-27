@@ -862,7 +862,7 @@ void main() {
                     float side = r2.x * dr.y - r2.y * dr.x; side = 1.0 / (1.0 + 1.1 * side * side); shine += vec3(1.0, 0.62, 0.30) * (uLamp * wk * smoothstep(0.0, 0.7, b) * side * side * (0.08 + 1.5 * x4)); } } }
 #endif
     } else alb *= 1.0 - 0.2 * uWet;
-    o = vec4(fogDone(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fogDone(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.09 * wk)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
