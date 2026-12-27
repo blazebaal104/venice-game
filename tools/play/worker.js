@@ -7,6 +7,8 @@
 //   /presence  POST {code, name, room}   "I'm online, here" (every 30 s while playing online)
 //   /friends?c=CODE,CODE   for each friend code: name, online, room
 //   /room/<name>/race/<id>/<key>   what became of a race of mine there (race.js): JSON, for a phone that is in another room by now
+//   /races                 the race rooms one can join or watch now, JSON (they tell the PRESENCE object called "races")
+//   /newrace               a race room nobody is in: {room: "g-..."}
 //   /records?r=<route>     the ten best times of a course, over all the rooms (kept in the PRESENCE object called "records")
 // Rooms: public ones are laguna-N, private ones p-<code>. A friend code is the player's own (made on the phone, kept
 // in its settings); friends are a list of codes kept on the phone - the server only knows who is online right now.
@@ -39,6 +41,8 @@ export default {
         const stub = env.PLAY.get(env.PLAY.idFromName(parts[1]));
         return stub.fetch(req);
       }
+      if (parts[0] === "races" && req.method === "GET") return env.PRESENCE.get(env.PRESENCE.idFromName("races")).fetch(req);
+      if (parts[0] === "newrace") return json({ room: "g-" + newCode().toLowerCase() + newCode().toLowerCase().slice(0, 2) });
       if (parts[0] === "records" && req.method === "GET") return env.PRESENCE.get(env.PRESENCE.idFromName("records")).fetch(req);
       if (parts[0] === "public") {
         // fill one lagoon before opening the next, so players meet each other
@@ -71,6 +75,7 @@ export class PlayRoom {
     this.state = state;
     const hall = function () { return env.PRESENCE.get(env.PRESENCE.idFromName("records")); };
     this.core = new RoomCore(function () { return Date.now(); }, {
+      list: function (o) { if (!self.name) return; env.PRESENCE.get(env.PRESENCE.idFromName("races")).fetch("https://room/races", { method: "POST", body: JSON.stringify({ room: self.name, race: o }) }).catch(function () { }); },
       record: function (route, e) { hall().fetch("https://room/records", { method: "POST", body: JSON.stringify({ route: route, name: e.name, boat: e.boat, ms: e.ms, key: e.key }) }).catch(function () { }); },
       records: function (route, cb) { hall().fetch("https://room/records?r=" + route).then(function (r) { return r.json(); }).then(cb).catch(function () { cb([]); }); },
       // a friend who is in another lagoon: his room tells him
@@ -86,9 +91,9 @@ export class PlayRoom {
   }
   async fetch(req) {
     const url = new URL(req.url);
-    const at = url.pathname.split("/").filter(Boolean); if (at[0] === "room" && at[1]) this.name = at[1];
+    const at = url.pathname.split("/").filter(Boolean); if (at[0] === "room" && at[1]) { this.name = at[1]; this.core.race.own = /^g-/.test(at[1]); }
     if (at[2] === "invite" && url.hostname === "room" && req.method === "POST") {      // (only from another room: the worker never passes it on from outside)
-      const b = await req.json(); for (const m of this.core.race.men.values()) if (m.code === b.code) this.core.raceOut(m.id, ["invited", b.race, b.route, b.name, b.fee, b.room].join("\t")); return json({ ok: true });
+      const b = await req.json(); for (const m of this.core.race.men.values()) if (m.code === b.code && m.v >= 2) this.core.raceOut(m.id, ["invited", b.race, b.route, b.name, b.fee, b.room].join("\t")); return json({ ok: true });
     }
     if (at[2] === "race" && at.length >= 5) return json(this.core.race.what(at[3], at[4]));
     if (url.pathname.endsWith("/status")) return json({ players: this.core.peers.size, host: this.core.host });
@@ -111,9 +116,15 @@ export class PlayRoom {
 
 // who is online and where: kept in memory only (a heartbeat every 30 s; gone after 75 s without one)
 export class Presence {
-  constructor(state, env) { this.seen = new Map(); this.store = state.storage; }
+  constructor(state, env) { this.seen = new Map(); this.rooms = new Map(); this.store = state.storage; }
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
+    if (url.pathname.endsWith("/races")) {
+      if (req.method === "POST") { const b = await req.json(); if (/^g-[a-z0-9-]{1,30}$/.test(b.room || "")) { if (b.race) this.rooms.set(b.room, { at: now, race: b.race }); else this.rooms.delete(b.room); } return json({ ok: true }); }
+      for (const [k, v] of this.rooms) if (now - v.at > 50000) this.rooms.delete(k);
+      const code = String(url.searchParams.get("c") || "").toUpperCase();
+      return json([...this.rooms].filter(function (x) { return !x[1].race.priv || (code && x[1].race.codes.indexOf(code) >= 0); }).slice(0, 60).map(function (x) { const q = Object.assign({ room: x[0] }, x[1].race); delete q.codes; return q; }));
+    }
     if (url.pathname.endsWith("/records")) {
       const b = req.method === "POST" ? await req.json() : { route: url.searchParams.get("r") }, route = String(b.route || ""); if (!/^[a-z]{1,24}$/.test(route)) return json([]);
       let l = (await this.store.get("r/" + route)) || []; if (req.method !== "POST") return json(l.map(function (x) { return { name: x.name, boat: x.boat, ms: x.ms }; }));
