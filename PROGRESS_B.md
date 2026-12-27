@@ -1,3 +1,13 @@
+# Gare rifatte (27 dicembre, dalle 12:20), Claude B, ramo jobs/gare2
+
+- [x] Arbitro: stanza propria per ogni gara, elenco delle aperte, sfilata, gas al massimo, spettatori, rivincita, quota ridata a chi esce prima del via (445 controlli)
+- [x] 4 eventi con percorsi propri, tutti affiancati sulla linea in ogni percorso
+- [x] Barche del computer su tutti i 35 percorsi, provate fino in fondo
+- [x] Pubblico (Mixamo) su terra vera, elicotteri, fuochi, fasci di luce
+- [x] Porte di luce, menu a schede, pagina del percorso, anteprima dall'alto, risultati a tutto schermo
+- [ ] Visto in movimento nell'emulatore, foto delle schede, rifiniture
+- [ ] Unione, pubblicazione, server
+
 # Gare di barche (26 dicembre, dalle 12:00), Claude B
 
 - [x] 31 percorsi sulla mappa vera (26 normali, 5 clandestini), 157 km, controllati: acqua libera, ponti, ognuno guidato fino al traguardo con la fisica del gioco

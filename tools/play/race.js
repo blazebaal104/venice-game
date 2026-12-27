@@ -3,11 +3,18 @@
 // neither bring its own gates nor say it won. The game's end is core/net/RaceWire.kt + jobs/RaceRun.kt. The money rules are core/RaceRoutes.kt RacePrize's.
 //
 // The wire: Protocol.RACE (9, from a phone) and RACE_OUT (25, to those whose HELLO says KNOWS_RACE): one byte, then utf-8 text, fields between tabs.
+// A normal race has a room of its own (g-..., opts.own): only its racers, and whoever watches. The illegal ones stay in the lagoons' rooms.
+// The start: everybody ready -> state COUNT with startAt 0 and "show race showAt gasBy": the boats are lined up and shown; then full throttle ("gas") by all of
+// them, or gasBy, and startAt is told. Nobody can start too early: before it a phone holds its boat, and what it says doesn't count.
 //  from a phone                                         to the phones
-//   me key code name boat air top   who I am             hi version
+//   me key code name boat air top v who I am             hi version
 //   new route paid private          a lobby of mine      race ...            everything about one race (see tell)
 //   join race / leave / ready 0|1   (leave: any time)    gone race           it isn't there any more
-//   again race                      the same once more   pass race slot k ms a boat went through its k-th gate, ms after the start
+//   again race                      the same lobby again (while others are still racing: as soon as they are home)
+//   route id paid                   (the host) another course
+//   watch                           I only look
+//   gas                             full throttle        gas race slot      so has he
+//                                                        pass race slot k ms a boat went through its k-th gate, ms after the start
 //   invite code                     a friend here        pos race slot:done:left ...   four times a second
 //   back                            to my last gate      place x y h ms      be there; ms: the penalty so far
 //   duty 0|1                        an officer           miss k              that was not your next gate
@@ -18,12 +25,15 @@
 // No template literals (the deploy may embed this file in another script).
 import { COURSES } from "./courses.js";
 
-export const VERSION = 1;
+export const VERSION = 2;
 const LOBBY = 0, COUNT = 1, RACE = 2, DONE = 3;
-export const GRID_MS = 10000;          // on the grid for so long before the start
-const CLEAR_MS = 26000, OPEN_MS = 14000;   // from "everybody is ready" to the start: longer where a canal has to be cleared first
+const GO_MS = 2500, FAR_MS = 9000, CLEAR_MS = 16000;  // from "everybody is ready" to the line-up: longer where a canal of the lagoon has to be cleared first
+export const SHOW_MS = 9000;           // the line-up's film
+export const GAS_MS = 10000;           // full throttle by then, or it starts without
+const THREE_MS = 3400;                 // three, two, one
 const WAIT_MS = 75000;                 // with two or more in it a lobby waits no longer than this for whoever isn't ready
-const FALSE_MS = 5000, BACK_MS = 5000; // the penalties: a false start, back to the last gate
+const BACK_MS = 5000;                  // the penalty: back to the last gate
+const GATE_MORE = 1.0;                 // half a boat: with half of it inside the light it is through
 const GONE_MS = 30000;                 // cut off in a race: so long to come back
 const LOBBY_GONE_MS = 15000;           // cut off in a lobby
 const KEEP_MS = 3600000;               // results wait so long for a phone that wasn't there
@@ -34,12 +44,13 @@ const PACE = 69.4;
 // ---- the money (cents): the same as RacePrize
 function round50(c) { return Math.max(500, Math.floor(c / 500 + 0.5) * 500); }
 function hardK(h) { return 0.85 + 0.15 * h; }
-export function fee(par, hard, night) { return round50(par * PACE * hardK(hard) * (night ? 0.9 : 0.6)); }
-export function prize(par, hard, night, fee, place, n) {
+export function champK(c) { return c ? 1.8 : 1; }
+export function fee(par, hard, night, champ) { return round50(par * PACE * hardK(hard) * (night ? 0.9 : 0.6) * champK(champ)); }
+export function prize(par, hard, night, fee, place, n, champ) {
   if (place < 1 || place > n) return 0;
   const crowd = n <= 1 ? 0.35 : Math.min(1, 0.62 + 0.095 * n), share = place === 1 ? 1.5 : place === 2 ? 1.05 : place === 3 ? 0.75 : 0.4;
   const cut = n === 1 ? [1] : n === 2 ? [0.7, 0.3] : [0.5, 0.3, 0.2];
-  return round50(par * PACE * hardK(hard) * crowd * share * (night ? 1.5 : 1)) + (fee > 0 && place <= cut.length ? Math.floor(fee * n * cut[place - 1] / 100 + 1e-6) * 100 : 0);
+  return round50(par * PACE * hardK(hard) * crowd * share * (night ? 1.5 : 1) * champK(champ)) + (fee > 0 && place <= cut.length ? Math.floor(fee * n * cut[place - 1] / 100 + 1e-6) * 100 : 0);
 }
 export function fine(par, hard) { return round50(par * PACE * hardK(hard) * 0.8); }
 
@@ -57,7 +68,7 @@ export function through(g, ax, ay, bx, by, more) {
 
 export class RaceRoom {
   /** send(peer, text); hooks.record(route, entry), hooks.records(route, cb) are the worker's (best times that outlive the room) */
-  constructor(now, send, hooks) { this.now = now; this.send = send; this.hooks = hooks || {}; this.men = new Map(); this.races = new Map(); this.owed = new Map(); this.best = new Map(); this.posAt = 0; }
+  constructor(now, send, hooks) { this.own = false; this.postAt = 0; this.posted = ""; this.now = now; this.send = send; this.hooks = hooks || {}; this.men = new Map(); this.races = new Map(); this.owed = new Map(); this.best = new Map(); this.posAt = 0; }
 
   // ---- who is here
   man(id) { return this.men.get(id); }
@@ -79,7 +90,7 @@ export class RaceRoom {
       if (!/^[0-9a-f]{16}$/.test(f[1] || "")) return;
       const was = this.byKey(f[1]); if (was && was.id !== id) this.leave(was.id);
       if (m && m.key !== f[1]) this.leave(id);
-      m = this.men.get(id) || { id: id, race: "", duty: false }; m.key = f[1]; m.code = /^[A-Z2-9]{6}$/.test(f[2] || "") ? f[2] : ""; m.name = clean(f[3], 24) || "Giocatore"; m.boat = clean(f[4], 24); m.air = +f[5] || 1.5; m.top = Math.min(270, Math.max(20, +f[6] || 140));
+      m = this.men.get(id) || { id: id, race: "", duty: false }; m.key = f[1]; m.code = /^[A-Z2-9]{6}$/.test(f[2] || "") ? f[2] : ""; m.name = clean(f[3], 24) || "Giocatore"; m.boat = clean(f[4], 24); m.air = +f[5] || 1.5; m.top = Math.min(270, Math.max(20, +f[6] || 140)); m.v = +f[7] || 1;
       this.men.set(id, m); this.send(id, "hi\t" + VERSION);
       for (const r of this.races.values()) {
         const e = r.in.get(m.key);
@@ -87,16 +98,21 @@ export class RaceRoom {
       }
       // another boat while he waits in a lobby: that is the one he races with
       { const r = this.raceOf(m), e = this.entry(m); if (r && e && r.state === LOBBY) { if (r.c.air < m.air) this.quit(m); else { e.boat = m.boat; e.top = m.top; e.name = m.name; } } }
-      for (const r of this.races.values()) this.send(id, this.line(r));
+      for (const r of this.races.values()) { this.send(id, this.line(r)); if (r.state === COUNT) { this.send(id, this.show(r)); for (const e of r.in.values()) if (e.gas) this.send(id, "gas\t" + r.id + "\t" + e.slot); } }
       if (m.race) this.tell(this.races.get(m.race));
       this.pay(m); return;
     }
     if (!m) return;
+    // (an older version of the game has other starts and other rooms: it is told so, and can go on with everything else)
+    if (m.v < 2 && (op === "new" || op === "join" || op === "again")) return this.no(m, "aggiorna");
     if (op === "new") this.open(m, f[1], f[2] === "1", f[3] === "1", 0);
     else if (op === "join") this.join(m, f[1]);
     else if (op === "leave") this.quit(m);
     else if (op === "ready") { const r = this.raceOf(m), e = this.entry(m); if (r && e && r.state === LOBBY) { e.ready = f[1] === "1"; this.check(r); this.tell(r); } }
-    else if (op === "again") { const r = this.races.get(f[1]); if (r && r.state === DONE) { const q = r.next && this.races.get(r.next); if (q && q.state === LOBBY) this.join(m, q.id); else { this.open(m, r.route, r.fee > 0, r.priv, r.n); if (m.race !== r.id) r.next = m.race; } } }
+    else if (op === "again") this.again(m, f[1]);
+    else if (op === "route") { const r = this.raceOf(m); if (r && r.state === LOBBY && r.host === m.key) this.change(r, m, f[1], f[2] === "1"); }
+    else if (op === "watch") { const r = this.raceOf(m); if (!r) { m.watch = true; this.list(); } }
+    else if (op === "gas") { const r = this.raceOf(m), e = this.entry(m); if (r && e && r.state === COUNT && !e.gas && r.showAt && this.now() > r.showAt + SHOW_MS - 1500) { e.gas = true; this.all("gas\t" + r.id + "\t" + e.slot); } }
     else if (op === "invite") this.invite(m, f[1]);
     else if (op === "back") this.back(m);
     else if (op === "duty") { m.duty = f[1] === "1"; }
@@ -107,14 +123,28 @@ export class RaceRoom {
 
   // ---- lobbies
   open(m, route, paid, priv, rounds) {
-    const c = Object.prototype.hasOwnProperty.call(COURSES, route) ? COURSES[route] : null; if (!c) return this.no(m, "percorso");
+    const c = Object.prototype.hasOwnProperty.call(COURSES, route) ? COURSES[route] : null; if (!c || !!c.night === this.own) return this.no(m, "percorso");
+    if (this.own) for (const r of this.races.values()) if (r.state !== DONE) return r.state === LOBBY ? this.join(m, r.id) : this.no(m, "partita");
     const old = this.raceOf(m); if (old && (old.state === COUNT || old.state === RACE)) return this.no(m, "in gara"); if (old) this.quit(m);
     let mine = 0; for (const r of this.races.values()) if (r.state !== DONE) { if (r.route === route) mine++; }
     if (this.races.size > 24) return this.no(m, "troppe");
     if (mine > 0) for (const r of this.races.values()) if (r.route === route && (r.state === COUNT || r.state === RACE)) return this.no(m, "occupato");
     if (c.air < m.air) return this.no(m, "ponti");
-    const r = { id: newId(), route: route, c: c, fee: paid || c.night ? fee(c.par, c.hard, c.night) : 0, priv: priv, state: LOBBY, host: m.key, in: new Map(), asked: new Set([m.code]), made: this.now(), twoAt: 0, startAt: 0, n: 0, next: "", doneAt: 0, firstAt: 0 };
+    const r = { id: newId(), route: route, c: c, fee: paid || c.night ? fee(c.par, c.hard, c.night, c.champ) : 0, priv: priv, state: LOBBY, host: m.key, in: new Map(), asked: new Set([m.code]), made: this.now(), twoAt: 0, showAt: 0, gasBy: 0, startAt: 0, n: 0, next: "", doneAt: 0, firstAt: 0 };
     this.races.set(r.id, r); this.join(m, r.id);
+  }
+  /** once more, all together: whoever asks first opens the lobby, the others find it; asked while somebody is still racing it opens as he comes home */
+  again(m, id) {
+    const r = this.races.get(id); if (!r) return this.no(m, "finita"); const e = r.in.get(m.key);
+    if (r.state === RACE) { if (e && (e.end || e.out)) { e.again = true; this.send(m.id, "wait\t" + r.id); } return; } if (r.state !== DONE) return;
+    const q = r.next && this.races.get(r.next); if (q) return this.join(m, q.id);
+    this.open(m, r.route, r.fee > 0, r.priv, r.n); if (m.race && m.race !== r.id) { r.next = m.race; const n = this.races.get(r.next); if (n) for (const c of r.asked) n.asked.add(c); for (const x of r.in.values()) { const o = this.byKey(x.key); if (o && n) n.asked.add(o.code); } }
+  }
+  /** the host picks another course: everybody looks at it anew (whoever's boat doesn't fit under its bridges is told, and out) */
+  change(r, m, route, paid) {
+    const c = Object.prototype.hasOwnProperty.call(COURSES, route) ? COURSES[route] : null; if (!c || !!c.night === this.own) return this.no(m, "percorso"); if (c.air < m.air) return this.no(m, "ponti"); if (r.in.size > c.seats) return this.no(m, "piena");
+    r.route = route; r.c = c; r.fee = paid || c.night ? fee(c.par, c.hard, c.night, c.champ) : 0; r.twoAt = r.in.size > 1 ? this.now() : 0; for (const e of r.in.values()) e.ready = false;
+    for (const q of this.men.values()) if (q.race === r.id && c.air < q.air) { this.quit(q); this.no(q, "ponti"); } if (this.races.has(r.id)) this.tell(r);
   }
   no(m, why) { this.send(m.id, "no\t" + why); }
   join(m, id) {
@@ -122,27 +152,28 @@ export class RaceRoom {
     if (r.in.has(m.key) && r.state !== DONE) { m.race = id; this.tell(r); return; }
     if (r.state !== LOBBY) return this.no(m, "partita"); if (r.in.size >= r.c.seats) return this.no(m, "piena"); if (r.priv && r.host !== m.key && !r.asked.has(m.code)) return this.no(m, "invito"); if (r.c.air < m.air) return this.no(m, "ponti");
     const old = this.raceOf(m); if (old && (old.state === COUNT || old.state === RACE)) return this.no(m, "in gara"); if (old) this.quit(m);
-    r.in.set(m.key, { key: m.key, seat: m.id, name: m.name, boat: m.boat, top: m.top, ready: false, slot: -1, k: 0, ms: 0, pen: 0, out: "", end: 0, place: 0, goneAt: 0, last: null, strikes: 0, held: 0, left: 0, falseStart: false, missAt: 0 });
-    m.race = id; if (r.in.size === 2) r.twoAt = this.now(); this.tell(r);
+    r.in.set(m.key, { key: m.key, seat: m.id, name: m.name, boat: m.boat, top: m.top, ready: false, slot: -1, k: 0, ms: 0, pen: 0, out: "", end: 0, place: 0, goneAt: 0, last: null, strikes: 0, held: 0, left: 0, gas: false, missAt: 0 });
+    m.race = id; m.watch = false; if (r.in.size === 2) r.twoAt = this.now(); this.tell(r);
   }
   invite(m, code) {
     const r = this.raceOf(m); if (!r || r.state !== LOBBY || !/^[A-Z2-9]{6}$/.test(code || "")) return; r.asked.add(code); let here = false;
     for (const q of this.men.values()) if (q.code === code) { here = true; if (q.race !== r.id) this.send(q.id, "invited\t" + r.id + "\t" + r.route + "\t" + m.name + "\t" + r.fee); }
     if (!here && this.hooks.away) this.hooks.away(code, m, r);
   }
-  /** out of a race by his own will: before the start for nothing, after it he has given up */
+  /** out of a race by his own will: before the start for nothing (his fee comes back), after it he has given up */
   quit(m) {
     const r = this.raceOf(m); m.race = ""; if (!r) return; const e = r.in.get(m.key); if (!e) return;
-    if (r.state === LOBBY) this.drop(r, m.key); else if (r.state === COUNT || r.state === RACE) { if (!e.end && !e.out) this.off(r, e, "ritirato"); e.seat = 0; this.tell(r); }
+    if (r.state === LOBBY) this.drop(r, m.key); else if (r.state === COUNT) { r.in.delete(m.key); r.n = r.in.size; this.owe(m.key, { race: r.id, place: 0, prize: 0, fine: 0, ms: 0, none: 1, at: this.now() }); if (r.host === m.key && r.in.size) r.host = r.in.keys().next().value; if (r.in.size === 0) { this.races.delete(r.id); this.all("gone\t" + r.id); this.list(); } else this.tell(r); }
+    else if (r.state === RACE) { if (!e.end && !e.out) this.off(r, e, "ritirato"); e.seat = 0; this.tell(r); }
   }
   drop(r, key) { r.in.delete(key); if (r.in.size < 2) r.twoAt = 0; if (r.in.size === 0) { this.races.delete(r.id); this.all("gone\t" + r.id); return; } if (r.host === key) r.host = r.in.keys().next().value; this.check(r); this.tell(r); }
   /** is everybody ready, or has it waited long enough? */
   check(r) {
     if (r.state !== LOBBY || r.in.size === 0) return; const t = this.now(), l = [...r.in.values()]; if (l.some(function (e) { return e.goneAt; })) return;
     if (!l.every(function (e) { return e.ready; }) && !(r.twoAt && t - r.twoAt > WAIT_MS && l.some(function (e) { return e.ready; }))) return;
-    // the grid: drawn, so that nobody has pole for ever; in a rematch whoever came last starts first
-    r.state = COUNT; r.startAt = t + (r.c.canal ? CLEAR_MS : OPEN_MS); r.n = r.in.size; const o = l.map(function (e) { return [Math.random(), e]; }).sort(function (a, b) { return a[0] - b[0]; }); o.forEach(function (x, i) { x[1].slot = i; });
-    this.tell(r);
+    // the grid: drawn, so that nobody has the middle for ever
+    r.state = COUNT; r.startAt = 0; r.showAt = t + (this.own ? GO_MS : r.c.canal ? CLEAR_MS : FAR_MS); r.gasBy = r.showAt + SHOW_MS + GAS_MS; r.n = r.in.size; const o = l.map(function (e) { return [Math.random(), e]; }).sort(function (a, b) { return a[0] - b[0]; }); o.forEach(function (x, i) { x[1].slot = i; });
+    this.tell(r); this.all(this.show(r));
   }
 
   // ---- what everybody is told
@@ -151,7 +182,14 @@ export class RaceRoom {
     for (const e of r.in.values()) o.push([e.seat, e.name, e.boat, Math.round(e.top), e.ready ? 1 : 0, e.slot, e.k, Math.round(e.ms), e.pen, e.out || "-", Math.round(e.end), e.place, e.key.slice(0, 6)].join("|"));
     return o.join("\t");
   }
-  tell(r) { this.all(this.line(r)); }
+  tell(r) { this.all(this.line(r)); this.list(); }
+  show(r) { return ["show", r.id, Math.round(r.showAt), Math.round(r.gasBy)].join("\t"); }
+  /** the room's race for the list everybody picks from (worker.js): when it changes, and now and then */
+  list() {
+    if (!this.own || !this.hooks.list) return; let q = null; for (const r of this.races.values()) if (r.state !== DONE) q = r; let w = 0; for (const m of this.men.values()) if (m.watch) w++;
+    const o = q ? { id: q.id, route: q.route, fee: q.fee, priv: q.priv ? 1 : 0, state: q.state, n: q.in.size, host: q.in.has(q.host) ? q.in.get(q.host).name : "", names: [...q.in.values()].map(function (e) { return e.name; }).slice(0, 10), at: q.state === RACE ? Math.round(q.startAt) : 0, codes: [...q.asked].filter(Boolean).slice(0, 20), watch: w } : null;
+    const s = JSON.stringify(o), t = this.now(); if (s === this.posted && t - this.postAt < 20000) return; if (!o && this.posted === s) return; this.posted = s; this.postAt = t; this.hooks.list(o);
+  }
 
   // ---- the race
   /** every STATE as it comes in: st is when the boat was there */
@@ -159,11 +197,7 @@ export class RaceRoom {
     const m = this.men.get(id); if (!m || !m.race) return; const r = this.races.get(m.race), e = r && r.in.get(m.key); if (!e || e.out || e.end || (r.state !== COUNT && r.state !== RACE)) return;
     const t = this.now(); st = Math.min(t + 60, Math.max(t - 1500, st)); const p = e.last, x = s[0], y = s[1]; if (p && st <= p.t) return;
     const q = { x: x, y: y, t: st, h: s[3], v: s[6] };
-    if (r.state === COUNT || st < r.startAt) {
-      // on the grid: whoever is well ahead of his place before the start has jumped it
-      const g = r.c.grid[e.slot]; if (g && e.onGrid) { const d = (x - g[0]) * Math.cos(g[2]) + (y - g[1]) * Math.sin(g[2]); if (d > 3 && d < 60 && !e.falseStart) { e.falseStart = true; e.pen += FALSE_MS; this.all("pen\t" + r.id + "\t" + e.slot + "\t" + e.pen + "\tfalsa partenza"); } }
-      if (g && Math.hypot(x - g[0], y - g[1]) < 6) e.onGrid = true; e.last = q; return;
-    }
+    if (r.state === COUNT || st < r.startAt) { e.last = q; return; }
     if (!p && e.away && st - e.away.t < GONE_MS + 5000) { const a = e.away; e.away = null; e.last = q; if (a.t < r.startAt) a.t = r.startAt; if (this.bridge(r, e, a, x, y, st, Math.min(75, e.top / 3.6 * 1.25 + 5))) return; if (!e.last) return; const g = r.c.gates[(e.k + 1) % r.c.gates.length]; e.left = Math.hypot(g[0] - x, g[1] - y); return; }
     if (!p) { e.last = q; e.raw = q; return; }
     const dt = (st - p.t) / 1000, d = Math.hypot(x - p.x, y - p.y), most = Math.min(75, e.top / 3.6 * 1.25 + 5);
@@ -183,13 +217,13 @@ export class RaceRoom {
     const c = r.c, total = c.loop ? c.gates.length * c.laps : c.gates.length - 1, G = c.gates.length;
     // more than one in a step when a phone was silent for a moment
     for (let turn = 0; turn < 3; turn++) {
-      const g = c.gates[(e.k + 1) % G], f = through(g, p.x, p.y, x, y, 2.5); if (f < 0) break; const ms = Math.max(0, p.t + (st - p.t) * f - r.startAt), was = c.gates[e.k % G];
+      const g = c.gates[(e.k + 1) % G], f = through(g, p.x, p.y, x, y, GATE_MORE); if (f < 0) break; const ms = Math.max(0, p.t + (st - p.t) * f - r.startAt), was = c.gates[e.k % G];
       // sooner than his boat can have come from the last one: he didn't sail it
       if (ms - e.ms < Math.hypot(g[0] - was[0], g[1] - was[1]) / most * 850) { e.last = p; if (!e.soonAt || st - e.soonAt > 900) { e.soonAt = st; e.strikes++; if (e.strikes >= 6) this.off(r, e, "squalificato"); } return; }
       e.k++; e.ms = ms; this.all("pass\t" + r.id + "\t" + e.slot + "\t" + e.k + "\t" + Math.round(e.ms));
       if (e.k >= total) { this.finish(r, e); return; }
     }
-    if (t - e.missAt > 4000) for (let j = 2; j <= 3; j++) if (e.k + j <= total) { const g = c.gates[(e.k + j) % G]; if (through(g, p.x, p.y, x, y, 2.5) >= 0) { e.missAt = t; this.send(id, "miss\t" + (e.k + 1)); break; } }
+    if (t - e.missAt > 4000) for (let j = 2; j <= 3; j++) if (e.k + j <= total) { const g = c.gates[(e.k + j) % G]; if (through(g, p.x, p.y, x, y, GATE_MORE) >= 0) { e.missAt = t; this.send(id, "miss\t" + (e.k + 1)); break; } }
     const g = c.gates[(e.k + 1) % G]; e.left = Math.hypot(g[0] - x, g[1] - y);
   }
   /** his phone was silent for a while and he sailed on: the gates he can have passed meanwhile, at a speed his boat has, count as passed. True: he is home */
@@ -222,10 +256,10 @@ export class RaceRoom {
     const f = l.filter(function (e) { return e.end > 0; }).sort(function (a, b) { return a.end - b.end || a.slot - b.slot; }); f.forEach(function (e, i) { e.place = i + 1; }); r.state = DONE; r.doneAt = this.now();
     for (const e of l) {
       const fined = e.out === "preso" ? fine(r.c.par, r.c.hard) : 0;
-      this.owe(e.key, { race: r.id, place: e.place, prize: e.place ? prize(r.c.par, r.c.hard, r.c.night, r.fee, e.place, r.n) : 0, fine: fined, ms: Math.round(e.end), none: 0, at: this.now() });
+      this.owe(e.key, { race: r.id, place: e.place, prize: e.place ? prize(r.c.par, r.c.hard, r.c.night, r.fee, e.place, r.n, r.c.champ) : 0, fine: fined, ms: Math.round(e.end), none: 0, at: this.now() });
       if (e.place) this.keep(r.route, { name: e.name, boat: e.boat, ms: Math.round(e.end), key: e.key.slice(0, 6) });
     }
-    this.tell(r);
+    this.tell(r); for (const e of l) if (e.again) { const m = this.byKey(e.key); if (m) this.again(m, r.id); }
   }
   /** called off: everybody has his fee back */
   callOff(r) { for (const e of r.in.values()) { this.owe(e.key, { race: r.id, place: 0, prize: 0, fine: 0, ms: 0, none: 1, at: this.now() }); const m = this.byKey(e.key); if (m && m.race === r.id) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); }
@@ -250,7 +284,9 @@ export class RaceRoom {
       if (r.state === LOBBY) { this.check(r); if (r.state === LOBBY && t - r.made > 900000) { for (const e of r.in.values()) { const m = this.byKey(e.key); if (m) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); } }
       if (r.state === COUNT) {
         if ([...r.in.values()].every(function (e) { return e.out || e.goneAt; })) { this.callOff(r); continue; }
-        if (t >= r.startAt) { r.state = RACE; this.tell(r); }
+        // full throttle, all of them (or those who are here at all), or the time is up: three, two, one
+        if (!r.startAt && t > r.showAt + SHOW_MS && (t >= r.gasBy || [...r.in.values()].every(function (e) { return e.gas || e.out || e.goneAt; }))) { r.startAt = t + THREE_MS; this.tell(r); }
+        if (r.startAt && t >= r.startAt) { r.state = RACE; this.tell(r); }
       }
       if (r.state === RACE) {
         for (const e of r.in.values()) if (!e.end && !e.out && e.goneAt && t - e.goneAt > GONE_MS) this.off(r, e, "scollegato");
@@ -260,6 +296,7 @@ export class RaceRoom {
       }
       if (r.state === DONE && t - r.doneAt > LINGER_MS) { for (const e of r.in.values()) { const m = this.byKey(e.key); if (m && m.race === r.id) m.race = ""; } this.races.delete(r.id); this.all("gone\t" + r.id); }
     }
+    this.list();
     if (t - this.posAt > 240) {
       const dt = this.posAt ? Math.min(1, (t - this.posAt) / 1000) : 0; this.posAt = t; void dt;
       for (const r of this.races.values()) if (r.state === RACE) { let s = "pos\t" + r.id; for (const e of r.in.values()) if (e.slot >= 0) s += "\t" + e.slot + ":" + e.k + ":" + Math.round(e.left); this.all(s); }

@@ -30,6 +30,8 @@ object Lobby {
     fun wsUrl(room: String) = if (test.isNotEmpty()) "$test/room/$room/ws" else "wss://$HOST/room/$room/ws"
 
     private fun http(path: String, post: String? = null): String {
+        // (the filmed runs' own server, on the machine beside the emulator: plain, and only there)
+        if (test.isNotEmpty()) { val u = java.net.URI(test); java.net.Socket().use { k -> k.connect(java.net.InetSocketAddress(u.host, u.port), 7000); k.soTimeout = 7000; k.getOutputStream().write("GET $path HTTP/1.0\r\nHost: x\r\n\r\n".toByteArray()); return k.getInputStream().bufferedReader().readText().substringAfter("\r\n\r\n") } }
         val c = URL(BASE + path).openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 7000
         try {
@@ -65,6 +67,14 @@ object Lobby {
         val r = try { val o = JSONObject(http("/room/$room/race/$id/$key")); if (o.optBoolean("running") || !o.has("race")) null else "result\t$id\t${o.optInt("place")}\t${o.optLong("prize")}\t${o.optLong("fine")}\t${o.optInt("ms")}\t${o.optInt("none")}" } catch (e: Exception) { null }
         done(r)
     }
+
+    /** the race rooms one can join or watch (and those a friend with my [code] was invited to); null: no server, or one that doesn't have them yet */
+    fun races(code: String, done: (List<com.blazebaal.venice.jobs.RaceRun.Open>?) -> Unit) = bg {
+        val r = try { val a = JSONArray(http("/races?c=$code")); List(a.length()) { i -> val o = a.getJSONObject(i); val n = o.optJSONArray("names"); com.blazebaal.venice.jobs.RaceRun.Open(o.getString("room"), o.getString("id"), o.getString("route"), o.optLong("fee"), o.optInt("priv") == 1, o.optInt("state"), o.optInt("n"), o.optString("host", ""), if (n == null) emptyList() else List(n.length()) { n.optString(it) }, o.optInt("watch")) } } catch (e: Exception) { null }
+        done(r)
+    }
+    /** the best times of a course over all the rooms: name, boat, ms */
+    fun records(route: String, done: (List<Triple<String, String, Int>>) -> Unit) = bg { val a = JSONArray(http("/records?r=$route")); done(List(a.length()) { i -> val o = a.getJSONObject(i); Triple(o.optString("name", ""), o.optString("boat", ""), o.optInt("ms")) }) }
 
     /** where your friends are now */
     fun refreshFriends(codes: List<String>) = bg {

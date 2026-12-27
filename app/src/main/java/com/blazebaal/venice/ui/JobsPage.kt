@@ -91,7 +91,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
             ink.label(t, pr.left + 34 * dp, pr.centerY() + 4.3f * dp, 12f, Theme.TEXT, face = Theme.black)
             if (tap(pr)) { c.restoreToCount(sv0); onProfile(); return }
             // the races (ui/RacePage)
-            val gt = "Gare"; val go = com.blazebaal.venice.jobs.RaceRun.view.list.count { it.lobby && !it.private }; val gw = ink.width(gt, 12f, Theme.black); val gr = RectF(pr.right + 8 * dp, pr.top, pr.right + 8 * dp + gw + (if (go > 0) 66 else 48) * dp, pr.bottom)
+            val gt = "Gare"; val go = run { com.blazebaal.venice.jobs.RaceRun.look(); com.blazebaal.venice.jobs.RaceRun.open.count { it.lobby && !it.private } }; val gw = ink.width(gt, 12f, Theme.black); val gr = RectF(pr.right + 8 * dp, pr.top, pr.right + 8 * dp + gw + (if (go > 0) 66 else 48) * dp, pr.bottom)
             ink.panel(gr, gr.height() / 2, Color.argb(220, 255, 214, 60), Color.rgb(74, 58, 12), Color.rgb(44, 32, 6)); ink.icon("flag", gr.left + 18 * dp, gr.centerY(), Theme.YELLOW, 0.65f); ink.label(gt, gr.left + 33 * dp, gr.centerY() + 4.3f * dp, 12f, Theme.YELLOW, face = Theme.black)
             if (go > 0) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(gr.right - 16 * dp, gr.centerY(), 8 * dp, ink.fill); ink.label("$go", gr.right - 16 * dp, gr.centerY() + 3.6f * dp, 10f, Theme.INK, Paint.Align.CENTER, Theme.black) }
             if (tap(gr)) { c.restoreToCount(sv0); onRaces(); return }

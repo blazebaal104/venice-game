@@ -5,13 +5,17 @@ import crypto from "node:crypto";
 import { RoomCore, TICK_MS } from "../room.js";
 
 const port = +(process.argv[2] || 8787);
-const rooms = new Map();
+const rooms = new Map(), list = new Map();
 function room(name) {
   let r = rooms.get(name);
-  if (!r) { r = new RoomCore(() => Date.now()); r.timer = setInterval(() => r.tick(), TICK_MS); rooms.set(name, r); }
+  if (!r) { const n = name; r = new RoomCore(() => Date.now(), { list: (o) => { if (o) list.set(n, o); else list.delete(n); } }); r.race.own = /^g-/.test(name); r.timer = setInterval(() => r.tick(), TICK_MS); rooms.set(name, r); }
   return r;
 }
-const srv = http.createServer((q, s) => { s.end("GTACTV test rooms"); });
+const srv = http.createServer((q, s) => {
+  if (q.url.startsWith("/races")) return s.end(JSON.stringify([...list].filter((x) => !x[1].priv).map((x) => ({ room: x[0], ...x[1] }))));
+  if (q.url.startsWith("/newrace")) return s.end(JSON.stringify({ room: "g-" + Math.random().toString(36).slice(2, 10) }));
+  if (q.url.startsWith("/records") || q.url.startsWith("/friends")) return s.end("[]");
+  s.end("GTACTV test rooms"); });
 srv.on("upgrade", (req, sock) => {
   const m = /^\/room\/([a-z0-9-]+)\/ws/.exec(req.url || "");
   if (!m) { sock.destroy(); return; }

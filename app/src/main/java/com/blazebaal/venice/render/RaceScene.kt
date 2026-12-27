@@ -1,5 +1,5 @@
-// The races' own things on the water: the marks where one signs up, the buoys of the gates, the start and the finish, the arrow over the next gate, the people
-// who watch; and everybody's real boat, light enough for a full grid. Models: tools/race/props.py and rivals.mjs, assets/race. Drawn with the world's shader.
+// The races' own things on the water: the marks where one signs up, the buoys of the gates, the start and the finish, the people
+// who watch (the light of the gates is RaceGlow's); and everybody's real boat, light enough for a full grid. Models: tools/race/props.py and rivals.mjs, assets/race. Drawn with the world's shader.
 package com.blazebaal.venice.render
 
 import android.content.Context
@@ -19,17 +19,18 @@ class RaceScene(private val ctx: Context) {
     private var realAt = 0L; private val m = FloatArray(16); private val up = HashMap<String, Float>(); private var t = 0f; private var amp = 0f; private var night = 0f
     /** the buoy a boat has just gone over leans away and comes back: by gate and side */ private class Push(var x: Float = 0f, var y: Float = 0f, var vx: Float = 0f, var vy: Float = 0f); private val pushed = HashMap<Int, Push>()
     /** anything of ours within sight */ var near = false; private set
-    private fun shown(r: RaceRoute) = !r.night || night > 0.3f
+    /** the illegal ones are signed up for out here; the others from their page alone */ private fun shown(r: RaceRoute) = r.night && night > 0.3f && !RaceRun.apart
+    private fun out(r: RaceRoute) = r in RaceWater.courses || r === RaceRun.showing
 
     /** once a frame. [boats]: x, y of everybody near, for the buoys they brush */
     fun update(dt: Float, x: Float, y: Float, time: Float, wave: Float, dark: Float, boats: List<FloatArray>) {
         var up4 = 0; while (up4++ < 4) (made.poll() ?: break)(); t = time; amp = wave; night = dark; clock += dt
         // they come up out of the water when a race is called, and go down when it is over
         val n0 = System.nanoTime(); val real = ((n0 - realAt) / 1e9f).coerceIn(0f, 0.5f); realAt = n0        // (by the clock of the race, however slow the phone)
-        for (r in RaceRoute.all) { val on = r in RaceWater.courses; val v = up[r.id] ?: 0f; val w = (v + (if (on) real / 3.5f else -real / 5f)).coerceIn(0f, 1f); if (w > 0f) up[r.id] = w else if (v > 0f) { up.remove(r.id); pushed.clear() } }
+        for (r in RaceRoute.all) { val on = out(r); if (on && r === RaceRun.showing && r.id !in up) { up[r.id] = 1f; continue }; val v = up[r.id] ?: 0f; val w = (v + (if (on) real / 3.5f else -real / 5f)).coerceIn(0f, 1f); if (w > 0f) up[r.id] = w else if (v > 0f) { up.remove(r.id); pushed.clear() } }
         near = up.isNotEmpty() || RaceRoute.all.any { shown(it) && hypot(it.mark[0] - x, it.mark[1] - y) < MARK }
         for ((_, p) in pushed) { p.vx += (-p.x * 9f - p.vx * 2.2f) * dt; p.vy += (-p.y * 9f - p.vy * 2.2f) * dt; p.x += p.vx * dt; p.y += p.vy * dt }
-        if (up.isNotEmpty()) for (r in RaceWater.courses) for (k in r.gates.indices) { val g = r.gates[k]; if (hypot(g[0] - x, g[1] - y) > 120f || big(r, k)) continue
+        if (up.isNotEmpty()) for (r in RaceRoute.all) if (out(r)) for (k in r.gates.indices) { val g = r.gates[k]; if (hypot(g[0] - x, g[1] - y) > 120f || big(r, k)) continue
             for (s in 0..1) { val bx = side(g, s, 0); val by = side(g, s, 1); for (b in boats) { val dx = bx - b[0]; val dy = by - b[1]; val d = hypot(dx, dy); if (d < 2.1f) { val p = pushed.getOrPut(key(r, k, s)) { Push() }; val e = max(0.2f, d); p.vx += dx / e * dt * 40f; p.vy += dy / e * dt * 40f } } } }
         // what has not been wanted for a while is let go (a boat nobody has any more)
         if (used.size > 20) { val old = used.entries.firstOrNull { clock - it.value > 90f && parts[it.key] != null }; if (old != null) { parts.remove(old.key)?.release(); used.remove(old.key) } }
@@ -57,11 +58,6 @@ class RaceScene(private val ctx: Context) {
                 else for (s in 0..1) { val x = side(g, s, 0); val y = side(g, s, 1); val dd = hypot(x - cx, y - cy); if (dd > far) continue; val e = pushed[key(r, k, s)]; val ex = e?.x ?: 0f; val ey = e?.y ?: 0f
                     val c = cos(g[2]); val n = sin(g[2]); val ph = t * 1.1f + x * 0.7f + y * 0.4f; val px = (ex * c + ey * n).coerceIn(-1.4f, 1.4f); val py = (-ex * n + ey * c).coerceIn(-1.4f, 1.4f)
                     one(p, if (r.night) (if (s == 0) "p_drum_l" else "p_drum_r") else if (s == 0) "p_buoy_l" else "p_buoy_r", dd, reflection, put(x + ex * 0.5f, y + ey * 0.5f, sin(ph) * amp * 0.8f - sink * 2.6f, g[2], sin(ph * 0.8f) * amp * 0.5f - py * 0.35f, cos(ph * 0.7f) * amp * 0.5f + px * 0.35f)) } } }
-        // which way now: an arrow over my next gate, and a paler one over the one after (nobody else sees them)
-        if (!reflection && (v.step == RaceRun.Step.RACE || v.step == RaceRun.Step.COUNT && v.toGo < 10.5f)) for (i in 0..1) { val g = (if (i == 0) v.gate else v.after) ?: continue; val d = hypot(g[0] - cx, g[1] - cy); if (d > 650f || !visible(g[0], g[1], 12f)) continue
-            val k = (1.5f + d / 90f).coerceAtMost(5f) * (if (i == 0) 1f else 0.62f); val a = put(g[0], g[1], (if (i == 0) 7.6f else 7.2f) + k * 0.4f + 0.25f * sin(t * 3f), g[2])
-            // raised at the front, so that from the water one sees its face: ahead is up
-            val co = cos(g[2]); val si = sin(g[2]); a[0] = co * 0.5f; a[1] = si * 0.5f; a[2] = 0.866f; a[4] = -si; a[5] = co; a[6] = 0f; a[8] = -co * 0.866f; a[9] = -si * 0.866f; a[10] = 0.5f; for (j in 0..10) if (j % 4 != 3) a[j] *= k; if (i == 1) glUniform1f(p.loc("uDither"), 0.5f); part(if (d > 200f) "p_arrow_far" else "p_arrow").let { q -> p.mat4("uModel", a); q?.draw() }; glUniform1f(p.loc("uDither"), 0f) }
         end(p)
     }
     /** two towers and what hangs between them */
