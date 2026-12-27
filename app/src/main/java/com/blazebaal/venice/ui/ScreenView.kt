@@ -129,7 +129,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
             Screen.STATION -> stationPage.back()
-            Screen.RACE -> if (!racePage.back()) { if (com.blazebaal.venice.jobs.RaceRun.result != null) com.blazebaal.venice.jobs.RaceRun.closeResult(); open(Screen.NONE) }
+            Screen.RACE -> if (!racePage.back()) open(Screen.NONE)
         }
         return true
     }

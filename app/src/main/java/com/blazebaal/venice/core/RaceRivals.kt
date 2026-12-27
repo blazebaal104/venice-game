@@ -18,11 +18,11 @@ class RaceRival(val route: RaceRoute, val name: String, val boat: String, val to
         var want = min(plan.speed(max(0f, s)) * k * near, top / 3.6f); if (s > end) want = if (route.loop) 9f else 0f
         want *= 1f - 0.35f * bump; bump = max(0f, bump - dt * 0.6f); v += (want - v).coerceIn(-11f * dt, (if (v < 9f) 5.5f else 4.2f) * dt); s += v * dt
         // his lane: what room there is, less where the gates are narrow; and past whoever is in front of him
-        val room = max(0f, plan.room(max(0f, s)) - 2.2f); var push = 0f
+        val ahead = max(0f, s); val room = max(0f, min(plan.room(ahead), min(plan.room(ahead + 14f), min(plan.room(ahead + 32f) + 0.3f, plan.room(ahead + 62f) + 0.8f))) - 2.9f); var push = 0f
         for (q in all) if (q !== this) { val ds = q.s - s; val dl = q.side - side; if (abs(ds) < 13f && abs(dl) < 3.6f) push -= (if (dl == 0f) (if (q.name < name) -1f else 1f) else sign(dl)) * (1f - abs(dl) / 3.6f) * 5f }
         val c = cos(h); val n = sin(h); val dx = x - state[0]; val dy = y - state[1]; val f = dx * c + dy * n; val l = -dx * n + dy * c
         if (abs(f) < 12f && abs(l) < 3.6f) { push -= (if (l >= 0f) 1f else -1f) * (1f - abs(l) / 3.6f) * 5f; if (f > 0f && f < 8f && abs(l) < 2.4f && v > pv) { v = max(pv - 0.5f, v - 14f * dt) }; if (abs(f) < 6f && abs(l) < 2f) bump = min(1f, bump + dt * 2f) }
-        away += (push - away) * min(1f, dt * 5f); val to = (lane * room * 0.8f).coerceIn(-room, room); side += ((to - side) * 0.35f).coerceIn(-1.6f, 1.6f) * dt * min(1f, v / 12f) + away * dt * min(1f, v / 6f); if (abs(side) > room + 0.3f && s > -4f) side -= sign(side) * min(abs(side) - room - 0.3f, min(6.5f, 1f + v * 0.35f) * dt); pose(dt)
+        away += (push - away) * min(1f, dt * 5f); val to = (lane * room * 0.8f).coerceIn(-room, room); side += ((to - side) * 0.35f).coerceIn(-1.6f, 1.6f) * dt * min(1f, v / 12f) + away * dt * min(1f, v / 6f); if (abs(side) > room + 0.3f && s > -7f) side -= sign(side) * min(abs(side) - room - 0.3f, min(6.5f, 1f + v * 0.35f) * dt); pose(dt)
     }
     private fun pose(dt: Float) {
         // off the grid's straight line onto the course

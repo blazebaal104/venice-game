@@ -11,21 +11,22 @@ import com.blazebaal.venice.core.hypot
 import com.blazebaal.venice.jobs.HeliOps
 import kotlin.math.*
 
-class HeliScene(private val ctx: Context) {
+class HeliScene(private val ctx: Context, /** the television's: red where the police's is blue, and no words */ private val tv: Boolean = false, private val who: () -> Heli? = { HeliOps.heli }) {
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "heli-models").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val made = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>(); private val parts = HashMap<String, Mesh>(); private var asked = false; @Volatile private var gen = 0
     private val names = listOf("heli_2", "heli_1", "heli_0", "heli_glass", "heli_in", "heli_head_1", "heli_head_0", "heli_tailhead", "heli_yoke", "heli_spot", "heli_spoton")
     private val me = FloatArray(16); private var h: Heli? = null; private var dist = 1e9f; private var time = 0f; private var rotor: Program? = null; private var rotorM: Mesh? = null; private var bad = false; private val loc = FloatArray(16); private var wasShown = false
     val on get() = h != null && parts.containsKey("heli_2")
 
-    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/heli/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } } } }
+    private fun television(d: FloatArray) { var o = 0; while (o + 36 <= d.size) { if (abs(d[o + 11] + 1.5f) < 0.02f && d[o + 8] > 0.7f) for (k in 1..2) for (i in 0..2) d[o + k * 12 + i] = d[o + i] else for (k in 0..2) { val q = o + k * 12; if (abs(d[q + 11] + 1.88f) < 0.02f && d[q + 10] > d[q + 8] * 2.2f) { val b = d[q + 10] / 0.27f; d[q + 8] = 0.36f * b; d[q + 9] = 0.018f * b; d[q + 10] = 0.028f * b } }; o += 36 } }
+    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/heli/$n.mesh") ?: continue; if (tv) television(d); MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } } } }
     /** (GL thread) all of it given back once the shift ends */
     fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); rotor = null; rotorM?.release(); rotorM = null; asked = false; h = null }
     fun lost() { gen++; made.clear(); parts.clear(); rotor = null; rotorM = null; asked = false }
     /** [soon]: a chase is on, it may be wanted: read before it is */
     fun update(dt: Float, soon: Boolean, camX: Float, camY: Float, camZ: Float) {
-        if (soon || HeliOps.heli != null) load(); made.poll()?.invoke(); time += dt
-        h = HeliOps.heli; h?.let { it.frame(me); dist = sqrt((it.x - camX) * (it.x - camX) + (it.y - camY) * (it.y - camY) + (it.z - camZ) * (it.z - camZ)) }
+        if (soon || who() != null) load(); made.poll()?.invoke(); time += dt
+        h = who(); h?.let { it.frame(me); dist = sqrt((it.x - camX) * (it.x - camX) + (it.y - camY) * (it.y - camY) + (it.z - camZ) * (it.z - camZ)) }
     }
     private fun place(x: Float, y: Float, z: Float, xx: Float, xy: Float, xz: Float, yx: Float, yy: Float, yz: Float, zx: Float, zy: Float, zz: Float): FloatArray {
         loc[0] = xx; loc[1] = xy; loc[2] = xz; loc[3] = 0f; loc[4] = yx; loc[5] = yy; loc[6] = yz; loc[7] = 0f; loc[8] = zx; loc[9] = zy; loc[10] = zz; loc[11] = 0f; loc[12] = x; loc[13] = y; loc[14] = z; loc[15] = 1f; return Mat4.mul(me, loc)

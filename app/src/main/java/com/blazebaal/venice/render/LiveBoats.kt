@@ -76,7 +76,7 @@ class LiveBoats(private val world: WorldMap) {
 
     val boats = HashMap<String, Boat>()
     /** the boats on the water this frame (planned, within their trip) */
-    val visibleBoats: List<Boat> get() = list
+    val visibleBoats: List<Boat> get() = if (away) emptyList() else list
     private val list = ArrayList<Boat>()
     /** the vaporetti as the wakes need them (see where Obstacles.boats is set) */
     @Volatile var wakes: List<FloatArray> = emptyList()
@@ -726,6 +726,7 @@ class LiveBoats(private val world: WorldMap) {
     private fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65535f }
 
     private fun publish() {
+        val list = if (away) emptyList() else this.list
         while (cues.size > 40) cues.poll()
         Obstacles.boats = list.map { floatArrayOf(it.px, it.py, it.h, it.kind.len / 2f, it.kind.beam / 2f, it.speed) }
         // for the pre-baked wakes: x, y, heading, speed, half length, beam, a stable id
@@ -876,6 +877,7 @@ class LiveBoats(private val world: WorldMap) {
         }
         /** x, y, speed, kind, docked, rpm, heading, id, throttle command - for the audio engine */
         @Volatile var audio: List<FloatArray> = emptyList()
+        /** at a race in a place of its own there are no vaporetti: they run on, unseen and in nobody's way */ @Volatile var away = false
         /** one-shot sound cues (type, x, y) for the audio engine */
         val cues = ConcurrentLinkedQueue<FloatArray>()
 

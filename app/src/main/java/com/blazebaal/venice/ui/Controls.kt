@@ -127,7 +127,7 @@ object GameState {
     /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
     @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
-    /** black, while a race puts the boat on its place */ @Volatile var raceBlack = 0f
+    
     class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean, /** in my race: his place, 0 not in it */ val place: Int = 0, /** one goes through him just now */ val ghost: Boolean = false)
     @Volatile var tags: List<Tag> = emptyList()
     /** the other players for the minimap and the map: x, y, heading, name */

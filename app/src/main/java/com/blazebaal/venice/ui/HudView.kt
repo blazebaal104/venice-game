@@ -305,6 +305,7 @@ class HudView(ctx: Context) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted() || com.blazebaal.venice.core.Fuel.Stop.scripted()) { release(-2); return false }
         if (com.blazebaal.venice.core.Scope.active) { release(-2); if (scopeHud.touch(e)) { haptic(); com.blazebaal.venice.audio.Audio.ui() }; invalidate(); return true }
+        if (com.blazebaal.venice.jobs.RaceRun.filming) { release(-2); if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (skipBox?.contains(e.x, e.y) == true && com.blazebaal.venice.jobs.Cut.on) { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.Cut.skip() } else if (raceHud.down(e.x, e.y)) { haptic(); com.blazebaal.venice.audio.Audio.ui() } }; invalidate(); return true }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -464,7 +465,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
         // the cut to the engine: nothing but the picture
-        if (com.blazebaal.venice.jobs.Cut.bare) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
+        if (com.blazebaal.venice.jobs.Cut.bare) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); if (com.blazebaal.venice.jobs.RaceRun.filming) { veil(); val sv = canvas.save(); try { raceHud.film(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "race film", e); com.blazebaal.venice.SelfTest.fault("race film: $e") }; canvas.restoreToCount(sv); if (Controls.screen == Screen.NONE) skipKey() } else skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
         val stop = stopping(); if (stop && !stopWas) { release(-2); Controls.lever = 0f }; stopWas = stop
         if (com.blazebaal.venice.jobs.SceneRun.open && Controls.screen == Screen.NONE) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); try { sceneHud.talk(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }; ink.dp = base; postInvalidateOnAnimation(); return }
@@ -480,6 +481,10 @@ class HudView(ctx: Context) : View(ctx) {
     }
     /** SALTA, low on the right, over whatever takes the picture away (jobs/Cut); null: nothing to skip */
     private var skipBox: RectF? = null
+    private val veilPaint = Paint(); private var veilOf = 0L
+    /** the sky's own light over the whole picture, while a race takes one somewhere (jobs/RaceRun.veil) */
+    private fun veil() { val k = com.blazebaal.venice.jobs.RaceRun.veil; if (k < 0.004f) return; val D = com.blazebaal.venice.render.DayCycle; fun q(v: Float) = (255f * (v * 1.15f).coerceIn(0f, 1f).toDouble().pow(1.0 / 2.2)).toInt().coerceIn(0, 255); val a = Color.rgb(q(D.zenith[0]), q(D.zenith[1]), q(D.zenith[2])); val b = Color.rgb(q(D.horizon[0]), q(D.horizon[1]), q(D.horizon[2])); val key = a * 31L + b + height
+        if (key != veilOf) { veilOf = key; veilPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), a, b, android.graphics.Shader.TileMode.CLAMP) }; veilPaint.alpha = (255 * k).toInt().coerceIn(0, 255); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veilPaint) }
     private fun skipKey(off: Float = 0f) { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s - off, lay.h - lay.margin - 40 * s, lay.w - lay.margin - off, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
     private var awayWas = false; private val raceHud = RaceHud(ink)
     companion object { /** the page of the races is to open on this course */ @Volatile var raceOpen = "" }
@@ -532,6 +537,7 @@ class HudView(ctx: Context) : View(ctx) {
         com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
         // (not over the catch, its card or the receipt: they are there to be read)
         if (Settings.showFps && !(com.blazebaal.venice.jobs.FishingRun.away && com.blazebaal.venice.jobs.FishingRun.reading)) drawFps()
+        veil()
         if (GameState.loading && !com.blazebaal.venice.jobs.RaceRun.locked && !com.blazebaal.venice.jobs.FishingRun.away) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
@@ -795,7 +801,7 @@ class HudView(ctx: Context) : View(ctx) {
         }
         // the races: my course, and the marks where one signs up
         com.blazebaal.venice.jobs.RaceRun.view.let { v -> v.race?.takeIf { it.live && v.step != com.blazebaal.venice.jobs.RaceRun.Step.DONE }?.route?.let { q -> RaceMap.draw(ink, q, s * 0.8f, v.me?.done ?: 0, false) { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) } }
-            if (v.step == com.blazebaal.venice.jobs.RaceRun.Step.NONE) for (m in com.blazebaal.venice.core.RaceRoute.all) { if (abs(m.mark[0] - GameState.x) > across || abs(m.mark[1] - GameState.y) > across || m.night && !com.blazebaal.venice.jobs.RaceRun.nightNow()) continue; val q = MapLayer.toScreen(m.mark[0], m.mark[1], GameState.x, GameState.y, pxPerM, rot); if (abs(q.x) <= r.width() / 2 && abs(q.y) <= r.height() / 2) ink.ringBadge(q.x, q.y, 7 * s, if (m.night) RaceMap.NIGHT else Color.rgb(196, 140, 20), "flag") } }
+            if (v.step == com.blazebaal.venice.jobs.RaceRun.Step.NONE) for (m in RaceMap.marks()) { if (abs(m.mark[0] - GameState.x) > across || abs(m.mark[1] - GameState.y) > across || m.night && !com.blazebaal.venice.jobs.RaceRun.nightNow()) continue; val q = MapLayer.toScreen(m.mark[0], m.mark[1], GameState.x, GameState.y, pxPerM, rot); if (abs(q.x) <= r.width() / 2 && abs(q.y) <= r.height() / 2) ink.ringBadge(q.x, q.y, 7 * s, if (m.night) RaceMap.NIGHT else Color.rgb(196, 140, 20), "flag") } }
         // canal names on the water
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
