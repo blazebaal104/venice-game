@@ -138,7 +138,7 @@ export class RaceRoom {
     const r = this.races.get(id); if (!r) return this.no(m, "finita"); const e = r.in.get(m.key);
     if (r.state === RACE) { if (e && (e.end || e.out)) { e.again = true; this.send(m.id, "wait\t" + r.id); } return; } if (r.state !== DONE) return;
     const q = r.next && this.races.get(r.next); if (q) return this.join(m, q.id);
-    this.open(m, r.route, r.fee > 0, r.priv, r.n); if (m.race && m.race !== r.id) { r.next = m.race; const n = this.races.get(r.next); if (n) for (const c of r.asked) n.asked.add(c); for (const x of r.in.values()) { const o = this.byKey(x.key); if (o && n) n.asked.add(o.code); } this.tell(r); }
+    this.open(m, r.route, r.fee > 0, r.priv, r.n); if (m.race && m.race !== r.id) { r.next = m.race; const n = this.races.get(r.next); if (n) for (const c of r.asked) n.asked.add(c); for (const x of r.in.values()) { const o = this.byKey(x.key); if (o && n) n.asked.add(o.code); } }
   }
   /** the host picks another course: everybody looks at it anew (whoever's boat doesn't fit under its bridges is told, and out) */
   change(r, m, route, paid) {
