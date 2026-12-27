@@ -10,7 +10,16 @@ for f in glob.glob(R + '*.kt'):
     for m in re.finditer(r'val (\w+)(?:\s*:\s*String)?\s*=\s*"""(.*?)"""(\.trimIndent\(\))?', s, re.S):
         consts.setdefault(m.group(1), m.group(2)); consts[obj + '.' + m.group(1)] = m.group(2)
     for m in re.finditer(r'const val (\w+)\s*=\s*(-?[\d.]+)f?\b', s): consts.setdefault(m.group(1), m.group(2))
+def waves():          # core/Waves.glsl(), from the same table
+    import math
+    w = [[float(x.strip().rstrip('f')) for x in m.split(',')] for m in re.findall(r'floatArrayOf\((.*?)\)', re.search(r'val W = arrayOf\((.*?)\n    \)', open(R + '../core/Waves.kt').read(), re.S).group(1))]
+    h = 'float waveH(vec2 p, float t, float a) { float h = 0.0;\n'; g = 'vec2 waveG(vec2 p, float t, float a) { vec2 g = vec2(0.0);\n'
+    for x, y, l, a in w:
+        k = 2 * math.pi / l; s = f'(dot(p, vec2({x:.5f}, {y:.5f})) * {k:.5f} - {math.sqrt(9.81 * k):.5f} * t)'
+        h += f'  h += a * {a:.5f} * sin{s};\n'; g += f'  g += a * {a:.5f} * {k:.5f} * cos{s} * vec2({x:.5f}, {y:.5f});\n'
+    return h + '  return h; }\n' + g + '  return g; }\n'
 def fill(t):
+    t = t.replace('${Waves.glsl()}', waves())
     for _ in range(5): t = re.sub(r'\$\{([\w.]+)\}|\$(\w+)', lambda m: consts.get(m.group(1) or m.group(2), m.group(0)), t)
     return t
 def src(e, f):
