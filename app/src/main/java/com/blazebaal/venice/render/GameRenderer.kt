@@ -166,7 +166,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val sunCol = sunClear.copyOf()
     private val skyAmb = floatArrayOf(0.34f, 0.42f, 0.56f)
     private val rain by lazy { Rain() }
-    private var wet = 0f; private var flash = 0f; private var nextBolt = 6f; private var boltT = -1f
+    private var wet = 0f; private var rainNow = 0f; private var firstWet = true; private var flash = 0f; private var nextBolt = 6f; private var boltT = -1f
     private val groundAmb = floatArrayOf(0.20f, 0.18f, 0.15f)
     // clear-day values; blended towards overcast / fog by the live weather every frame
     private val fogClear = floatArrayOf(0.62f, 0.68f, 0.76f); private val fogGrey = floatArrayOf(0.66f, 0.68f, 0.70f)
@@ -721,7 +721,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     // ---------------------------------------------------------------- camera collision
     /** a bridge model's shape for the camera: along its span (local x), the underside and the top of the deck */
-    private class BridgeShape(val minX: Float, val maxX: Float, val halfW: Float, val lo: FloatArray, val hi: FloatArray)
+    private class BridgeShape(val minX: Float, val maxX: Float, val halfW: Float, val lo: FloatArray, val hi: FloatArray) {
+        private var arch: FloatArray? = null
+        /** the underside as a parabola: its height in the middle, and how much lower it is at the ends (for the shaders: where the rain doesn't fall) */
+        fun under(): FloatArray = arch ?: com.blazebaal.venice.core.Shelter.arch(lo).also { arch = it }
+    }
     private class BridgeInst(val x: Float, val y: Float, val c: Float, val s: Float, val sx: Float, val sy: Float, val sz: Float, val z0: Float, val shape: BridgeShape, val r: Float)
     private val bridgeCol = ArrayList<BridgeInst>()
     private val NB = 32
@@ -1808,7 +1812,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // overcast dims the sun; rain soaks the city slowly and it dries slowly
         for (i in 0..2) sunCol[i] += (sunClear[i] * (1f - 0.65f * grey) - sunCol[i]) * (1f - exp(-dt * 0.5f))
         val rainI = if (live) Weather.rainIntensity() else 0f
-        wet += ((if (rainI > 0f) 1f else 0f) - wet) * (1f - exp(-dt * (if (rainI > 0f) 0.08f else 0.02f)))
+        rainNow = rainI; wet = if (firstWet) com.blazebaal.venice.core.Shelter.soaked(rainI) else com.blazebaal.venice.core.Shelter.wetness(wet, rainI, dt); firstWet = false
         // storms: lightning every 8-25 s, a double flicker, thunder a moment later
         if (live && Weather.isStorm()) {
             nextBolt -= dt
@@ -4481,6 +4485,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
+        compP.f("uDith", if (Settings.dither && Bench.on("dither")) 1f / 255f else 0f)
         compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
         // the colour grade by the hour and the weather (core/Grade, docs/style-guide.md): free, on the same pixel
         if (Settings.colorGrade) Grade.of(DayCycle.sunElev, DayCycle.night, Weather.rainIntensity(), Weather.clouds(), gradeK) else gradeK.fill(0f)
@@ -4536,6 +4541,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sky.use(); sky.mat4("uInvVP", Mat4.invert(skyVP ?: vp)); sky.vec3("uSunDir", sunDir); sky.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k)
         sky.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); sky.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k)
         sky.f("uMirrorSky", if (mirrored) 1f else 0f); sky.f("uTime", time)
+        // the sky is a gradient over the whole screen: a step of the scene's own format up or down, or it shows in bands (Shaders.skyDith)
+        val sd = if (Settings.dither && Bench.on("dither")) 1f else 0f; if (scene?.isHdr == true) { sky.vec3("uDithS", sd / 64f, sd / 64f, sd / 32f); sky.f("uDithP", 1f) } else { sky.vec3("uDithS", sd / 255f, sd / 255f, sd / 255f); sky.f("uDithP", 0f) }
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)
         NoiseTex.bind(); sky.i("uNoise", NoiseTex.UNIT)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
@@ -4549,6 +4556,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // city in the bottom few of the 256 levels and the final pass blew them up ~4x - blotches of red, green and blue
     // where each channel jumped a step on its own. So at night the scene is drawn up to 3x brighter (there is little
     // to clip in the dark) and the final pass brings back less: the same picture, with the darks in many more levels
+    /** what the rain does to the picture: how hard it falls on the water, and the two bridges near the eye it doesn't get under */
+    private val shelter = FloatArray(16); private var shelterT = -1f
+    private fun rainOn(p: Program) {
+        val r = if (Settings.wetWater && Bench.on("rings")) (if (Bench.rainy) 1f else rainNow) else 0f
+        p.f("uRain", r)
+        if (wet <= 0f && r <= 0f && !Bench.rainy) return          // dry: the shaders don't look at these
+        if (shelterT != boat.time) { shelterT = boat.time; shelters() }
+        p.vec4("uShA", shelter[0], shelter[1], shelter[2], shelter[3]); p.vec4("uShB", shelter[4], shelter[5], shelter[6], shelter[7])
+        p.vec4("uShC", shelter[8], shelter[9], shelter[10], shelter[11]); p.vec4("uShD", shelter[12], shelter[13], shelter[14], shelter[15])
+    }
+    private fun shelters() {
+        shelter.fill(0f); var a: BridgeInst? = null; var b: BridgeInst? = null; var da = 90f * 90f; var db = da
+        for (i in 0 until bridgeCol.size) { val q = bridgeCol[i]; val d = (q.x - camX) * (q.x - camX) + (q.y - camY) * (q.y - camY)
+            if (d < da) { b = a; db = da; a = q; da = d } else if (d < db) { b = q; db = d } }
+        fun put(o: Int, q: BridgeInst) { val f = q.shape.under(); val mid = (q.shape.minX + q.shape.maxX) / 2f * q.sx
+            shelter[o] = q.x + q.c * mid; shelter[o + 1] = q.y + q.s * mid; shelter[o + 2] = q.c; shelter[o + 3] = q.s
+            shelter[o + 4] = (q.shape.maxX - q.shape.minX) / 2f * q.sx; shelter[o + 5] = q.shape.halfW * q.sy; shelter[o + 6] = q.z0 + q.sz * f[0]; shelter[o + 7] = q.sz * f[1] }
+        a?.let { put(0, it) }; b?.let { put(8, it) }
+    }
+
     private fun lowK() = if (scene?.isHdr == false) LOW_K * (1f + 2f * DayCycle.night) else 1f
     private fun common(p: Program, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean = true) {
         p.mat4("uVP", vp); p.mat4("uMirror", mir)
@@ -4557,7 +4584,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val k = lowK()
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k); p.vec3("uSkyAmb", skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k)
         p.vec3("uGroundAmb", groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k)
-        p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
+        p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", if (Bench.rainy) 1f else wet); p.f("uWetK", if (Settings.wetStone && Bench.on("wetstone")) 1f else 0f); rainOn(p); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
         p.f("uClipZ", clipZ); p.f("uEmisK", k); p.f("uLamp", lampLit * LAMP_POWER * k); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); p.i("uShadow", 2)
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
