@@ -22,6 +22,8 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
         internal val way = ArrayList<FloatArray>(); internal var wi = 0
         internal var place = 0; internal var spot = 0; internal var wait = 0f; internal var pace = 1.2f; internal var paid = false
         internal val look = FloatArray(3)
+        /** what their own feet find: the stage's boards and steps; ashore the pavement they walk on, never the steps down to the landing beside it */
+        internal val under: (Float, Float) -> Float = { x, y -> if (x >= FerryStops.bx(-0.5f)) max(act.z, Z.GROUND).coerceAtMost(Z.GROUND + 0.1f) else underfoot(x, y) }
         internal val grip = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.022f)
         internal val coin = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 0f, 1f), 0.008f, Grip.Kind.PINCH)
         val shown get() = doing != Doing.AWAY && ready
@@ -41,6 +43,11 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
         val SIDE_X = FerryStops.bx(FerryStops.STEP_MID); const val AISLE = 0.11f; const val FILE = 0.36f
         /** the standing places: eight rows of two, the last of one, inside the open part */
         fun spot(i: Int, o: FloatArray) { val k = i / 2; o[0] = 2.42f - k * 0.61f; o[1] = AISLE + (if (i % 2 == 0) FILE else -FILE) * (if (k == 0 || k == 7) 0.86f else 1f); o[2] = FerryRower.SOLE }
+        /** what a foot finds at (x, y) of the berth: the pavement, the deck, the way down the treads (a foot is smoother on their slope than on their edges), the landing, the boat's boards */
+        fun underfoot(x: Float, y: Float): Float { val u = FerryStops.BERTH_U - x; val w = FerryStops.BERTH_W - y
+        return if (w < FerryStops.DECK_HW) (if (u > -0.5f) FerryStops.DECK_Z else Z.GROUND)
+        else if (w < FerryStops.LAND_W0) FerryStops.DECK_Z + (FerryStops.LAND_Z - FerryStops.DECK_Z) * (w - FerryStops.DECK_HW + 0.08f) / (FerryStops.LAND_W0 - FerryStops.DECK_HW + 0.08f)
+        else FerryStops.LAND_Z + (FerryRower.SOLE - FerryStops.LAND_Z) * ((w - FerryStops.LAND_W1) / 0.35f).coerceIn(0f, 1f) }
         const val SPOTS = 15
         /** the places [n] people take: towards the bow first, then behind the ferryman, those he stands among last of all; who goes furthest gets in first */
         fun plan(n: Int): IntArray { val o = FloatArray(3)
@@ -108,11 +115,6 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
     }
 
     private fun turn(a: Act, to: Float, dt: Float, w: Float = 3f) { var d = to - a.yaw; while (d > PI) d -= 2f * PI.toFloat(); while (d < -PI) d += 2f * PI.toFloat(); a.yaw += d.coerceIn(-w * dt, w * dt) }
-    /** what a foot finds at (x, y) of the berth: the pavement, the deck, the way down the treads (a foot is smoother on their slope than on their edges), the landing, the boat's boards */
-    private val underfoot: (Float, Float) -> Float = { x, y -> val u = FerryStops.BERTH_U - x; val w = FerryStops.BERTH_W - y
-        if (w < FerryStops.DECK_HW) (if (u > -0.5f) FerryStops.DECK_Z else Z.GROUND)
-        else if (w < FerryStops.LAND_W0) FerryStops.DECK_Z + (FerryStops.LAND_Z - FerryStops.DECK_Z) * (w - FerryStops.DECK_HW + 0.08f) / (FerryStops.LAND_W0 - FerryStops.DECK_HW + 0.08f)
-        else FerryStops.LAND_Z + (FerryRower.SOLE - FerryStops.LAND_Z) * ((w - FerryStops.LAND_W1) / 0.35f).coerceIn(0f, 1f) }
     /** walks on along the way; true at its end */
     private fun walk(p: Person, dt: Float, v: Float): Boolean {
         if (p.wi >= p.way.size) return true
@@ -129,8 +131,7 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
 
     private fun step(p: Person, dt: Float, rough: Float, sway: Float) {
         val a = p.act; if (p.doing == Doing.AWAY) return
-        // (only on the stage: beside it, once ashore, there are no steps down to a landing, and feet that looked for them there went into the pavement)
-        a.ground = if (a.x > FerryStops.bx(-0.55f)) null else if (p.doing == Doing.BOARDING || p.doing == Doing.LEAVING || p.doing == Doing.QUEUE) underfoot else null
+        a.ground = if (p.doing == Doing.BOARDING || p.doing == Doing.LEAVING || p.doing == Doing.QUEUE) p.under else null
         a.left = null; a.right = null; a.lean = 0f; a.bend = 0f; a.side = 0f; a.twist = 0f; a.stance = 0.24f; a.stride = 0f; a.lookPitch = 0f
         val t = time * (0.22f + 0.16f * p.look[2]) + p.look[0] * 40f; val glance = 0.55f * sin(t) * (0.6f + 0.4f * sin(t * 0.37f + 1f))
         when (p.doing) {
