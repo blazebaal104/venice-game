@@ -38,6 +38,10 @@ object SelfTest {
     /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock: FloatArray? = null
     /** a narrower view for a picture, degrees; 0: as it is */ @Volatile var zoom = 0f
     /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
+    /** a film taken picture by picture: how far the world moves for each (s), and one step of it asked for; NaN: the real clock */ @Volatile var filmDt = Float.NaN; @Volatile private var filmGo = false
+    fun filmStep(): Float { val g = filmGo; filmGo = false; return if (g) filmDt else 0.0004f }
+    /** how soaked the city is, for a picture (GameRenderer.wet); NaN: as the weather made it */ @Volatile var wetTest = Float.NaN
+    /** where the boat is held for a film (x, y, heading), and its speed, m/s */ @Volatile var rail: FloatArray? = null; @Volatile var railSpeed = 0f
     /** and the page is closed: the next start makes a new one in the same process */ @Volatile var renew = false
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
@@ -306,6 +310,27 @@ object SelfTest {
         // a vaporetto comes alongside: off and on. The real clock, a picture every second and a half
         l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 62f; townDock = null; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-305f, 365f, 6f, -290f, 385f, 1.1f) }) { if (n == 0) { val dk = townDock; if (dk != null) com.blazebaal.venice.core.FuelBoats.view = dk; if (dk != null || t > 330f) { if (dk == null) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
         l += Step("citta-fine", 10f, { townNow = Double.NaN; zoom = 0f; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
+    /** rain: a quay by the Rialto and a narrow canal, at 15:00 and at 22:00, dry, in light and in heavy rain and half dry again, always from the same place;
+     *  the sky and the fog for their bands; then two films, a boat going slowly in heavy rain at night, and one going under a bridge */
+    private fun rain(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var at = 0L; val W = com.blazebaal.venice.live.Weather; val tag = if (simple) "s" else "r"
+        class Cam(val n: String, val bx: Float, val by: Float, val bh: Float, vararg val eye: Float); class Sky(val n: String, val wx: Int, val rain: Float, val wet: Float)
+        val cams = listOf(Cam("riva", -286f, 404f, 0.72f, -297f, 399f, 2.4f, -268f, 432f, 1.0f), Cam("rio", -773f, 301f, 1.75f, -769f, 291f, 2.3f, -779f, 330f, 1.4f))
+        val skies = listOf(Sky("asciutto", 2, Float.NaN, 0f), Sky("leggera", 3, 0.3f, 0.75f), Sky("forte", 4, 1f, 1f), Sky("mezzo", 2, Float.NaN, 0.45f))
+        fun hush() { W.temperature = 8f; W.override = 0; W.rainTest = Float.NaN }
+        l += Step("pioggia-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.applyMode(simple); Settings.reflections = true; Settings.tutorial = false; Settings.online = false; Controls.screen = Screen.NONE; Controls.lightsOn = false; Bench.skip = hashSetOf("hud"); Bench.scaleLock = 1f; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
+        for (c in cams) { l += Step("pioggia-${c.n}-arrivo", 200f, { val w = water(c.bx, c.by); go(w[0], w[1], c.bh); GameState.hourOverride = 15f; W.override = 2; com.blazebaal.venice.core.FuelBoats.view = c.eye }) { t > 6f && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted && !GameState.loading || t > 90f }
+            for (h in listOf(15f, 22f)) for (s in skies) l += Step("pioggia-${c.n}-${h.toInt()}-${s.n}", 200f, { n = 0; at = System.nanoTime(); GameState.hourOverride = h; W.override = s.wx; W.rainTest = s.rain; wetTest = s.wet }) {
+                if (n == 0 && frames > 16 && System.nanoTime() - at > 4_000_000_000L) { n = 1; at = System.nanoTime(); shot("pioggia-$tag-${c.n}-${h.toInt()}-${s.n}") }; n == 1 && System.nanoTime() - at > 2_500_000_000L } }
+        // the sky of a rainy night, and the fog by day: the log's pictures of these get their contrast raised (workflow)
+        for ((q, h) in listOf("notte" to 22f, "nebbia" to 9f)) l += Step("pioggia-cielo-$q", 200f, { n = 0; at = System.nanoTime(); GameState.hourOverride = h; W.override = if (h > 20f) 3 else 5; W.rainTest = 0f; wetTest = 0f; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(700f, -420f, 9f, 730f, -450f, 21f) }) {
+            if (n == 0 && frames > 16 && System.nanoTime() - at > 5_000_000_000L) { n = 1; at = System.nanoTime(); shot("pioggia-$tag-cielo-$q") }; n == 1 && System.nanoTime() - at > 2_500_000_000L }
+        // the films, twelve pictures a second of the world's own time
+        fun film(name: String, ms: Float, count: Int, cam: Int, vararg way: Float) { val r = com.blazebaal.venice.core.BenchPlan.Rail(*way); val p = FloatArray(3); l += Step("pioggia-film-$name", 1e9f, { n = 0; at = System.nanoTime(); com.blazebaal.venice.core.FuelBoats.view = null; Controls.cameraMode = cam; GameState.hourOverride = 22f; W.override = 4; W.rainTest = 1f; wetTest = 1f; Controls.lightsOn = true; r.pose(0f, p); go(p[0], p[1], p[2]); railSpeed = ms; rail = p }) {
+            if (n == 0) { if (System.nanoTime() - at > 9_000_000_000L && frames > 40 && GameState.tilesLoaded >= GameState.tilesWanted || System.nanoTime() - at > 60_000_000_000L) { filmDt = 1f / 12f; n = 1; at = System.nanoTime() } }
+            else if (System.nanoTime() - at > (if (n % 2 == 1) 700_000_000L else 1_900_000_000L)) { at = System.nanoTime(); if (n % 2 == 0) shot("pioggia-$tag-$name-%03d".format(n / 2)) else { r.pose((n / 2 + 1) * ms / 12f, p); filmGo = true }; n++ }
+            if (n > count * 2) { filmDt = Float.NaN; rail = null; true } else false } }
+        film("lenta", 2.2f, 72, 0, -330f, 364f, -560f, 260f, -700f, 197f); film("ponte", 3.0f, 108, 0, -768f, 291f, -776f, 312f, -779f, 330f, -791f, 381f)
+        l += Step("pioggia-fine", 10f, { hush(); wetTest = Float.NaN; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     @Volatile var townSeen: () -> String = { "" }
     private fun lifecycle(pages: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val V = com.blazebaal.venice.jobs.StationVisit
@@ -612,6 +637,7 @@ object SelfTest {
         if (only == "vita") return lifecycle()
         if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
+        if (only == "pioggia" || only == "pioggias") return rain(only == "pioggias")
         if (only == "camere") return cameras()
         if (only == "stanze") return stationRooms()
         if (only == "eventi") return events()

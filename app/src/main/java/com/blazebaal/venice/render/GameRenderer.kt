@@ -1796,7 +1796,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec4("uSub", subP[0], subP[1], subP[2], subP[3]); p.vec4("uSubC", subC[0], subC[1], subC[2], subC[3])
     }
 
-    private fun updateAtmosphere(dt: Float) {
+    private fun updateAtmosphere(frameDt: Float) {
+        val dt = if (SelfTest.on && !SelfTest.wetTest.isNaN()) 9f else frameDt          // a picture of a given weather: there at once
         updateUrban(dt)
         boatLights(); stallLight()
         dayClock -= dt
@@ -1833,6 +1834,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         fun ok(a: FloatArray, d: FloatArray) { for (k in a.indices) if (!a[k].isFinite()) a[k] = d[k] }
         ok(sunCol, sunClear); ok(fogCol, fogClear); ok(zenith, zenithClear)
         if (!wet.isFinite()) wet = 0f
+        if (SelfTest.on && !SelfTest.wetTest.isNaN()) wet = SelfTest.wetTest
         if (!fogEnd.isFinite() || fogEnd < 50f) fogEnd = 600f
         if (!fogStart.isFinite() || fogStart >= fogEnd) fogStart = fogEnd * 0.5f
         if (!fogDens.isFinite() || fogDens < 0f) fogDens = 1f / 800f
@@ -3620,11 +3622,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the camera and boats glide instead of jittering; a real hitch still passes straight through. The small
         // difference is carried over (dtDebt), so over a second nothing is gained or lost against the clock.
         val ideal = 1f / max(20, com.blazebaal.venice.Thermal.fps())
-        val dt = if (rawDt > ideal * 0.55f && rawDt < ideal * 1.6f) {
+        val dt = if (rawDt > ideal * 0.55f && rawDt < ideal * 1.6f && !(SelfTest.on && !SelfTest.filmDt.isNaN())) {
             dtSmooth += (rawDt - dtSmooth) * 0.2f
             val step = (dtSmooth + dtDebt * 0.1f).coerceIn(0.001f, 0.05f)
             dtDebt += rawDt - step; dtDebt = dtDebt.coerceIn(-0.05f, 0.05f); step
-        } else rawDt.coerceIn(0.001f, 0.05f)
+        } else rawDt.coerceIn(0.001f, 0.05f).let { if (SelfTest.on && !SelfTest.filmDt.isNaN()) SelfTest.filmStep() else it }
         lastNs = now; lastDt = dt
         fpsAcc += rawDt; fpsN++
         if (fpsAcc > 0.5f) {

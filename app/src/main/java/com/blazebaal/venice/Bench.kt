@@ -157,8 +157,8 @@ object Bench {
     private val railAt = FloatArray(3); private var results = org.json.JSONArray(); private var mainResult: org.json.JSONObject? = null
     private var hourWas = Float.NaN; private var weatherWas = 0; private var lightsWas = false
     /** where the renderer holds the boat now (x, y, heading), and how fast it moves (m/s); null: it is free */
-    fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else null
-    val railSpeed get() = if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
+    fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else SelfTest.rail
+    val railSpeed get() = if (SelfTest.rail != null) SelfTest.railSpeed else if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
     private fun toScene(i: Int) {
         val s = BenchPlan.SCENES[i]; sceneIdx = i; sceneT = 0f; railD = if (ablWait) BenchPlan.HOLD_AT else 0f; allLoaded = 0f; measuring = false; inGame = false
         GameState.hourOverride = s.hour; com.blazebaal.venice.live.Weather.override = s.weather

@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, json
-          m = re.search(r'\[jobs(?::([a-z,]+))?\]', os.environ['MSG']); al = ['menu', 'small', 'taxi', 'pesca', 'traghetto', 'polizia', 'armati', 'rapina', 'stazioni', 'camere', 'stanze', 'traffico', 'barche', 'ambulanza', 'merci']; extra = ['memoria', 'vita', 'pagine', 'citta', 'cittar', 'imbarco', 'senzafast', 'armi', 'traino', 'volanti', 'eventi', 'sala', 'insieme', 'prova', 'confronto', 'equipaggi', 'motore', 'rilascio', 'gare', 'garefoto']   # only when asked for: the player's performance test; the renderer's savings on and off
+          m = re.search(r'\[jobs(?::([a-z,]+))?\]', os.environ['MSG']); al = ['menu', 'small', 'taxi', 'pesca', 'traghetto', 'polizia', 'armati', 'rapina', 'stazioni', 'camere', 'stanze', 'traffico', 'barche', 'ambulanza', 'merci']; extra = ['memoria', 'vita', 'pagine', 'citta', 'cittar', 'imbarco', 'senzafast', 'armi', 'traino', 'volanti', 'eventi', 'sala', 'insieme', 'prova', 'confronto', 'equipaggi', 'motore', 'rilascio', 'gare', 'garefoto', 'pioggia', 'pioggias']   # only when asked for: the player's performance test; the renderer's savings on and off
           want = [p for p in (m.group(1).split(',') if m and m.group(1) else al) if p in al + extra]
           print('parts=' + json.dumps([{'part': 'menu' if p == 'small' else p, 'name': p, 'ram': '3640M' if p in ('memoria', 'vita', 'pagine') else '6144M', 'density': 320 if p == 'small' else 240, 'skin': '720x1600' if p == 'small' else '540x1170'} for p in want]))
           PY
@@ -78,6 +78,9 @@ jobs:
               except Exception as e:
                   print('BAD', f, e); continue
               print('SIZE', f, im.size)
+              if '-cielo-' in f:                       # the sky's bands, their contrast raised eight times round the middle
+                  im = im.crop((0, 0, im.width, im.height)); px = sorted(im.convert('L').resize((64, 32)).getdata()); m = px[len(px) // 2]
+                  im = im.crop((im.width // 4, im.height // 8, im.width // 4 + 520, im.height // 8 + 300)).point(lambda v: max(0, min(255, int((v - m) * 8 + 128)))).resize((1040, 600), Image.NEAREST)
               im.thumbnail((1560, 1560))
               b = io.BytesIO(); im.save(b, 'JPEG', quality=72)
               print('IMG', f, base64.b64encode(b.getvalue()).decode())
