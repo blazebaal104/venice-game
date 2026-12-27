@@ -74,7 +74,7 @@ class RaceMaker(val w: Waters) {
         if (best < -1e8f) notes.add("$id: no room for the mark"); marks.add(mark); taken.add(mark)
         val crowd = ArrayList<FloatArray>(); for (z in listOfNotNull(s0, e0)) { val most = if (loop) 7 else 4; var n1 = 0; val rnd = java.util.Random(id.hashCode().toLong()); val spots = ArrayList<FloatArray>(); for (r in 18..75 step 4) for (a in 0 until 40) spots.add(floatArrayOf(z[0] + cos(a * .157f + r) * r, z[1] + sin(a * .157f + r) * r, r + rnd.nextFloat() * 18f)); spots.sortBy { it[2] }
             for (q in spots) { if (n1 >= most) break; val d = off(q[0], q[1]); if (d < 14f || d > 48f) continue; if (taken.any { hypot(it[0] - q[0], it[1] - q[1]) < 11f }) continue; val h1 = atan2(z[1] - q[1], z[0] - q[0]) + (rnd.nextFloat() - .5f) * 1.6f; if (w.room(q[0], q[1]) < 5.5f) continue; val c = floatArrayOf(q[0], q[1], h1); crowd.add(c); taken.add(c); n1++ } }
-        return RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals, mark, crowd, champ, hour)
+        return RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals, mark, crowd, champ, hour).let { r -> val q = FloatArray(3); RaceRoute(id, f[1], f[2], f[3], kind, hard, laps, seats, night, air, min(99f, wid.min()), path, gates, grid!!, canals, mark, crowd, champ, hour, (0..(r.lap / 12f).toInt()).joinToString("") { i -> (0..5).minOf { k -> r.point(min(r.lap, i * 12f + k * 2f), q); w.room(q[0], q[1]) }.toInt().coerceIn(0, 9).toString() }) }
     }
 }
 /** the referee's copy: gates, grid, lengths, nothing else */

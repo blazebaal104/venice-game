@@ -18,13 +18,13 @@ class RaceSail(private val w: Waters) {
     fun sail(r: RaceRoute, fast: Float, slot: Int = 0, nerve: Float = 1f): Run {
         var t = 0.0; val g = r.grid[slot]; val b = Boat(g[0], g[1], g[2]); b.topK = fast; b.thrustK = fast; b.waveAmp = 0.05f; b.trim = 0.35f; var backs = 0; var hits = 0; var place: FloatArray? = null; var out = ""
         val ledger = RaceLedger(null, object : RaceLedger.Wallet { override fun cents() = 0L; override fun take(c: Long) = true; override fun give(c: Long) {}; override fun fine(c: Long) {} }) {}
-        var ref: SoloReferee? = null; val c = RaceClient("0123456789abcdef", ledger) { ref?.hear(it) }; ref = SoloReferee(r, "0123456789abcdef", "Prova", "starter", 140, { t }) { c.hear(it) }
+        var ref: SoloReferee? = null; val c = RaceClient("0123456789abcdef", ledger) { ref?.hear(it) }; ref = SoloReferee(r, "0123456789abcdef", "Prova", "starter", 140, emptyList(), { t }) { c.hear(it) }; ref.begin(); var told = false
         val p = Pilot(w.world); val laps = ArrayList<Float>(); laps.add(b.x); laps.add(b.y); repeat(r.laps) { k -> for (i in (if (k == 0) 0 else 1) until r.path.size / 2) { laps.add(r.path[i * 2]); laps.add(r.path[i * 2 + 1]) } }; val e = r.point(r.lap, FloatArray(3)); laps.add(e[0] + cos(e[2]) * 14f); laps.add(e[1] + sin(e[2]) * 14f)
         p.follow(laps.toFloatArray()); val dt = 1f / 60f; var n = 0; var still = 0f; var lastDone = 0; var sinceGate = 0f; Obstacles.npc = emptyList(); Obstacles.boats = emptyList()
-        while (!ref.over && t < ref.startAt + r.par * 4000.0 + 60000.0) {
-            t += dt * 1000.0; if (n++ % 40 == 0) Obstacles.moored = moored(b.x, b.y); val go = t > ref.startAt
+        while (!ref.over && t < 30000.0 + r.par * 4000.0 + 60000.0) {
+            t += dt * 1000.0; if (n++ % 40 == 0) Obstacles.moored = moored(b.x, b.y); val go = ref.startAt > 0.0 && t > ref.startAt; if (!told && t > SoloReferee.SHOW_MS + 700) { told = true; c.gas() }
             if (go) p.drive(dt, b, 80f * nerve); b.update(dt, if (go) p.throttle else 0f, if (go) p.steer else 0f, w.world); if (!go) { b.x = g[0]; b.y = g[1]; b.heading = g[2]; b.surge = 0f; b.sway = 0f }; if (b.impact > 2.5f) hits++
-            ref.step(b.x, b.y); val d = c.me?.done ?: 0; if (d != lastDone) { lastDone = d; sinceGate = 0f } else if (go) sinceGate += dt
+            ref.step(b.x, b.y, b.surge); val d = c.me?.done ?: 0; if (d != lastDone) { lastDone = d; sinceGate = 0f } else if (go) sinceGate += dt
             still = if (go && abs(b.surge) < 0.7f) still + dt else 0f
             // like a player: stuck, or a gate missed, he takes the button
             if (c.missed > 0 || still > 9f || sinceGate > 60f) { c.missed = 0; still = 0f; sinceGate = 0f; backs++; c.say("back"); if (backs > 12) { out = "too often back"; break } }
@@ -60,15 +60,25 @@ fun raceTests(assets: File, run: (String, () -> String) -> Unit) {
         for (r in routes) for (f in floatArrayOf(1f, 0.6f, 1.5f)) { if (f != 1f && System.getenv("RACES") != "all" && (r.id.hashCode() and 3) != (if (f < 1f) 0 else 1)) continue; val q = s.sail(r, f, r.seats - 1); ck(q.why.isEmpty()) { "${r.id} at ${f}x: ${q.why}, ${q.backs} times back" }; backs += q.backs; if (f == 1f) { worst = max(worst, q.time / r.par); out.add("${r.id} ${q.time.toInt()}/${r.par.toInt()}${if (q.backs > 0) "!${q.backs}" else ""}") } else if (System.getenv("RACES") == "all") slowOnes.append(" ${r.id}@$f ${q.time.toInt()}!${q.backs}") }
         "times/par: ${out.joinToString(", ")}; $backs resets$slowOnes"
     }
+    test("races: the computer's boats take every course through all its gates, on clear water, apart from each other, near the par") {
+        val boats = listOf("starter" to 140, "topa" to 90, "adriatic" to 170, "shadow" to 185, "asmarine" to 190, "montauk" to 120); val say = ArrayList<String>(); var least = 99f; var where = ""; var close = 99f; var closeAt = ""; var jump = 0f; var jumpAt = ""
+        for (r in routes) { var t = 0.0; val l = RaceRival.of(r, r.seats - 1, 140, boats, r.id.hashCode() and 0xfff); val said = ArrayList<String>(); val ref = SoloReferee(r, "0123456789abcdef", "Prova", "starter", 140, l, { t }) { said.add(it) }; val led = RaceLedger(null, object : RaceLedger.Wallet { override fun cents() = 0L; override fun take(c: Long) = true; override fun give(c: Long) {}; override fun fine(c: Long) {} }) {}; val c = RaceClient("0123456789abcdef", led) { ref.hear(it) }; ref.begin(); c.gas()
+            var n = 0; val was = l.map { it.state.copyOf() }; val me = r.grid[ref.slot]; fun hear() { for (q in said) c.hear(q); said.clear() }; hear(); val men = c.race!!.men; ck(men.map { it.slot }.toSet().size == r.seats) { "${r.id}: two on one place" }; ck(c.race!!.showAt > 0.0) { "no film" }
+            while (t < 30_000.0 + r.par * 2000.0 && l.any { it.s < r.length }) { t += 50.0; ref.step(me[0], me[1], 0f); if (t == 9900.0) c.gas(); hear(); if (n++ % 4 != 0) continue
+                for ((i, q) in l.withIndex()) { val p = q.state; if (q.s in -30f..r.length) { val m = w.room(p[0], p[1]); if (m < least) { least = m; where = "${r.id} ${p[0].toInt()},${p[1].toInt()} side ${"%.1f".format(q.side)}" } }; val jp = hypot(p[0] - was[i][0], p[1] - was[i][1]) - 0.2f * max(q.v, 4f); if (jp > jump) { jump = jp; jumpAt = "${r.id} ${q.s} of ${r.length} side ${q.side} v ${q.v}" }; p.copyInto(was[i])
+                    if (q.v > 3f && q.s < r.length) for (j in 0 until i) { val o = l[j]; if (abs(o.s - q.s) < 5f && o.s < r.length) { val d = abs(o.side - q.side); if (d < close) { close = d; closeAt = "${r.id} ${q.s.toInt()}" } } } } }
+            val home = c.race!!.men.filter { it.name != "Prova" }; ck(home.all { it.end > 0 }) { "${r.id}: ${home.filter { it.end == 0 }.map { "${it.name} ${it.done}/${r.total}" }}" }; say.add("${r.id} ${"%.2f".format(home.minOf { it.end } / 1000f / r.par)}-${"%.2f".format(home.maxOf { it.end } / 1000f / r.par)}") }
+        ck(least > 0.9f) { "too near something: $least at $where" }; ck(jump < 1.5f) { "a jump of $jump m: $jumpAt" }; "time/par ${say.joinToString(", ")}; nearest thing ${"%.1f".format(least)} m ($where), side by side at least ${"%.1f".format(close)} m ($closeAt)"
+    }
     test("races: the fee is taken once, the prize given once, whatever the link does; called off gives it back") {
         var cents = 100_000L; var saved: String? = null; val wal = object : RaceLedger.Wallet { override fun cents() = cents; override fun take(c: Long): Boolean { if (cents < c) return false; cents -= c; return true }; override fun give(c: Long) { cents += c }; override fun fine(c: Long) { cents = max(0L, cents - c) } }
         val r = routes.first { it.id == "giudecca" }; RaceRoute.all = routes; val fee = RacePrize.fee(r.par, r.hard, false);
         fun led() = RaceLedger(saved, wal) { saved = it }
         val said = ArrayList<String>(); val key = "00aa11bb22cc33dd"
         fun line(id: String, st: Int, out: String = "-", end: Int = 0) = "race\t$id\tgiudecca\t$fee\t0\t$st\t1000\t2\t0\t\t1\t1|Io|starter|140|1|0|0|0|0|$out|$end|0|${key.take(6)}\t2|Lui|topa|60|1|1|0|0|0|-|0|0|ffffff"
-        var c = RaceClient(key, led()) { said.add(it) }; c.hello("laguna-1", "", "Io", "starter", 1.5f, 140); c.hear("hi\t1"); c.hear(line("a", 0)); ck(cents == 100_000L) { "a lobby costs nothing" }; repeat(3) { c.hear(line("a", 1)) }; ck(cents == 100_000L - fee) { "the fee, once: $cents" }
+        var c = RaceClient(key, led()) { said.add(it) }; c.hello("laguna-1", "", "Io", "starter", 1.5f, 140); c.hear("hi\t2"); c.hear(line("a", 0)); ck(cents == 100_000L) { "a lobby costs nothing" }; repeat(3) { c.hear(line("a", 1)) }; ck(cents == 100_000L - fee) { "the fee, once: $cents" }
         // the phone dies, comes back, asks
-        c = RaceClient(key, led()) { said.add(it) }; c.hello("laguna-1", "", "Io", "starter", 1.5f, 140); said.clear(); c.hear("hi\t1"); ck("ask\ta" in said) { "it asks what became of it" }; c.hear(line("a", 2)); ck(cents == 100_000L - fee) { "back in the same race: not paid again" }
+        c = RaceClient(key, led()) { said.add(it) }; c.hello("laguna-1", "", "Io", "starter", 1.5f, 140); said.clear(); c.hear("hi\t1"); ck(!c.ready && c.old) { "an older server is no server for races" }; c.hear("hi\t2"); ck("ask\ta" in said) { "it asks what became of it" }; c.hear(line("a", 2)); ck(cents == 100_000L - fee) { "back in the same race: not paid again" }
         repeat(3) { c.hear("result\ta\t1\t50000\t0\t99000\t0") }; ck(cents == 100_000L - fee + 50_000L) { "the prize, once: $cents" }; ck(said.count { it == "got\ta" } == 3) { "it says so each time" }; c.hear(line("a", 1)); ck(cents == 100_000L - fee + 50_000L) { "not paid for again" }; ck(c.results.size == 1) { "told once" }
         c = RaceClient(key, led()) { said.add(it) }; c.hear("result\ta\t1\t50000\t0\t99000\t0"); ck(cents == 150_000L - fee) { "nor after starting the game again" }
         val before = cents; c.hear(line("b", 1)); c.hear("result\tb\t0\t0\t0\t0\t1"); c.hear("result\tb\t0\t0\t0\t0\t1"); ck(cents == before) { "called off: the fee back, once" }
