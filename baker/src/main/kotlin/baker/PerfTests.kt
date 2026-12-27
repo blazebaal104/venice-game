@@ -33,32 +33,6 @@ fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         need(c(false, true, 3, 2.0, 1.0, 0.2) == "retarget") { "retarget" }; need(c(false, false, 2, 2.0, 1.0, 30.0) == "cpu:streaming+upload") { "streaming" }
         need(c(true, false, 0, 40.0, 1.0, 0.2) == "cpu:sim+gc") { "gc in the simulation" }; need(c(true, false, 0, 2.0, 1.0, 0.2) == "gc") { "gc" }; need(c(false, false, 0, 2.1, 1.0, 0.2) == "gpu/system") { "gpu" }; "5 causes"
     }
-    test("rain: the city soaks in half a minute, dries in minutes, and dry is dry") {
-        fun run(w0: Float, rain: Float, sec: Int): Float { var w = w0; for (i in 0 until sec * 30) w = Shelter.wetness(w, rain, 1f / 30f); return w }
-        val up = run(0f, 1f, 30); need(up > 0.88f) { "after 30 s of downpour $up" }; val light = run(0f, 0.3f, 600); need(light in 0.7f..0.85f) { "a drizzle soaks to $light" }
-        need(run(1f, 0f, 30) > 0.6f) { "dries too fast" }; need(run(1f, 0f, 300) == 0f) { "still ${run(1f, 0f, 300)} wet after five minutes: the shaders must see 0" }; need(run(0f, 0f, 10) == 0f) { "wet without rain" }
-        val eased = run(1f, 0.3f, 120); need(eased in light - 0.02f..0.95f) { "a downpour that turns to drizzle: $eased" }
-        "30 s: ${"%.2f".format(up)}, drizzle ${"%.2f".format(light)}"
-    }
-    test("rain: dry under a bridge, wet on it and beside it") {
-        // an arch of 12 m, 3 m wide, 3.2 m over the water in the middle and down to the quay at its ends, turned by 40 degrees
-        val lo = FloatArray(24) { val t = 2f * it / 23f - 1f; 3.2f - 2.6f * t * t }; val f = Shelter.arch(lo); need(abs(f[0] - 3.1f) < 0.15f && abs(f[1] - 2.5f) < 0.35f) { "arch ${f.toList()}" }
-        val c = cos(0.7f); val s = sin(0.7f); val a = floatArrayOf(100f, 50f, c, s); val b = floatArrayOf(6f, 1.5f, f[0], f[1])
-        fun at(x: Float, y: Float, z: Float) = Shelter.under(a, b, 100f + x * c - y * s, 50f + x * s + y * c, z)
-        need(at(0f, 0f, 0f) && at(3f, 1f, 0f) && at(-3f, -1f, 0f)) { "rain under the arch" }; need(!at(0f, 2f, 0f) && !at(7f, 0f, 0f)) { "dry beside it" }
-        for (i in -11..11) { val x = i * 0.5f; val t = x / 6f; need(!at(x, 0f, 3.2f - 2.6f * t * t + 0.45f)) { "the deck is dry at $x m" } }
-        need(!Shelter.under(a, FloatArray(4), 100f, 50f, 0f)) { "no bridge, yet dry" }; "ok"
-    }
-    test("rain: a lamp's place read back from the light it leaves on the ground (the streaks on wet stone)") {
-        val r = java.util.Random(4); var worst = 0f
-        repeat(4000) { val lx = 40f + r.nextFloat(); val ly = 60f + r.nextFloat()
-            fun texel(i: Int, j: Int): Float { val dx = i - 0.5f - lx; val dy = j - 0.5f - ly; val g = max(0f, 1f - (dx * dx + dy * dy) / 30f); return (255f * g * g).toInt() / 255f }      // CityMesher.pool
-            fun read(x: Float, y: Float): Float { val i = floor(x.toDouble()).toInt(); val j = floor(y.toDouble()).toInt(); val u = x - i; val v = y - j; return (texel(i, j) * (1 - u) + texel(i + 1, j) * u) * (1 - v) + (texel(i, j + 1) * (1 - u) + texel(i + 1, j + 1) * u) * v }      // as the GPU filters
-            val a = r.nextFloat() * 6.2832f; val d = r.nextFloat() * 3.2f; val x = lx + 0.5f + cos(a) * d; val y = ly + 0.5f + sin(a) * d
-            fun r2(b: Float): Float { return 30f - 30f * sqrt(b) }; val m = r2(read(x, y)); val ex = x - 0.5f * (r2(read(x + 1f, y)) - m - 1f) - 0.5f - lx; val ey = y - 0.5f * (r2(read(x, y + 1f)) - m - 1f) - 0.5f - ly
-            worst = max(worst, sqrt(ex * ex + ey * ey)) }
-        need(worst < 0.6f) { "off by $worst m" }; "within ${"%.2f".format(worst)} m"
-    }
     test("dynamic resolution: finds what the phone can hold and stays there; a fast phone keeps every pixel") {
         class Run(val end: Float, val share: Float, val changes: Int, val late: Float)
         /** a phone whose frame takes [fixed] ms and [pix] ms at full size, on a 60 Hz screen that shows a frame every so many whole refreshes when [vs] */

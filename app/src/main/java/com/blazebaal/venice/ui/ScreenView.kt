@@ -990,9 +990,6 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.reflections = gui.toggle(row(x, y, w, "Riflessi sull'acqua", "Palazzi riflessi nei canali"), Settings.reflections); y += ROW
         Settings.bloom = gui.toggle(row(x, y, w, "Bagliore (bloom)", "Riflessi del sole che brillano"), Settings.bloom); y += ROW
         Settings.colorGrade = gui.toggle(row(x, y, w, "Colori dell'ora del giorno", "Caldo al tramonto, blu all'imbrunire, più grigio con la pioggia · nessun costo"), Settings.colorGrade); y += ROW
-        Settings.wetStone = gui.toggle(row(x, y, w, "Pietra bagnata", "Con la pioggia la pietra diventa scura e lucida, e i lampioni ci si specchiano"), Settings.wetStone); y += ROW
-        Settings.wetWater = gui.toggle(row(x, y, w, "Pioggia sull'acqua", if (Settings.simple) "Con la pioggia i riflessi nei canali si sfocano" else "Cerchi delle gocce vicino alla barca, riflessi sfocati più lontano"), Settings.wetWater); y += ROW
-        Settings.dither = gui.toggle(row(x, y, w, "Sfumature senza gradini", "Una grana invisibile che toglie le bande dal cielo scuro e dalla nebbia"), Settings.dither); y += ROW
         Settings.showFps = gui.toggle(row(x, y, w, "Mostra FPS", "Contatore in alto a sinistra"), Settings.showFps); y += ROW
         y = section(x, y, "DENTRO LE STAZIONI"); run { val g0 = 8 * dp; val b0 = (w - g0) / 2f; for ((i, st) in com.blazebaal.venice.core.Station.sites.withIndex()) if (gui.button(RectF(x + i * (b0 + g0), y, x + i * (b0 + g0) + b0, y + 44 * dp), if (i == 0) "Comando (Tronchetto)" else "Commissariato San Marco")) { com.blazebaal.venice.jobs.StationVisit.wantTest = st; open(Screen.NONE) }; y += 58 * dp }
         if (com.blazebaal.venice.jobs.PoliceRun.on) {

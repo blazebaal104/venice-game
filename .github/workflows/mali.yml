@@ -34,6 +34,3 @@ jobs:
         run: |
           python3 tools/bench/mali/extract.py . /tmp/s
           bash tools/bench/mali/count.sh ~/mali-gl /tmp/s
-          # and the same of main, to compare with
-          git fetch -q --depth 1 origin main && git worktree add -q /tmp/main FETCH_HEAD && rm -rf /tmp/t && python3 tools/bench/mali/extract.py /tmp/main /tmp/sm > /dev/null
-          bash tools/bench/mali/count.sh ~/mali-gl /tmp/sm | sed 's/^MALI /MAIN /'
