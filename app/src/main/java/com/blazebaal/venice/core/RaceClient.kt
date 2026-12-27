@@ -12,7 +12,7 @@ class Racer(val seat: Int, val name: String, val boat: String, val top: Int, val
 class RaceInfo(val id: String, val routeId: String, val fee: Long, val private: Boolean, val state: Int, /** the room's clock */ val startAt: Double, val n: Int, val waitUntil: Double, val next: String, val host: Int, val men: List<Racer>) {
     val route get() = RaceRoute.of(routeId); val lobby get() = state == LOBBY; val counting get() = state == COUNT; val running get() = state == RACE; val over get() = state == DONE
     /** on the water, or about to be */ val live get() = state == COUNT || state == RACE
-    fun prize(place: Int): Long { val r = route ?: return 0L; return RacePrize.prize(r.par, r.hard, r.night, fee, place, max(1, if (lobby) men.size else n)) }
+    fun prize(place: Int): Long { val r = route ?: return 0L; return r.prize(fee, place, max(1, if (lobby) men.size else n)) }
     companion object { const val LOBBY = 0; const val COUNT = 1; const val RACE = 2; const val DONE = 3
         fun read(f: List<String>): RaceInfo? = try { RaceInfo(f[1], f[2], f[3].toLong(), f[4] == "1", f[5].toInt(), f[6].toDouble(), f[7].toInt(), f[8].toDouble(), f[9], f[10].toInt(), f.drop(11).map { l -> val q = l.split('|'); Racer(q[0].toInt(), q[1], q[2], q[3].toInt(), q[4] == "1", q[5].toInt(), q[6].toInt(), q[7].toInt(), q[8].toInt(), if (q[9] == "-") "" else q[9], q[10].toInt(), q[11].toInt(), q[12]) }) } catch (e: Exception) { null } }
 }

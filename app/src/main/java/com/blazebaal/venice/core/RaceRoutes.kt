@@ -9,7 +9,8 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
                 /** an illegal one, by night */ val night: Boolean, /** least headroom under its bridges, m (99: none) */ val air: Float, /** least width of free water, m */ val wide: Float,
                 /** x, y, x, y ...; a circuit ends where it begins */ val path: FloatArray, /** x, y, course, half width; the first is the start (and a circuit's finish), the last one of a run the finish */ val gates: List<FloatArray>,
                 /** x, y, heading */ val grid: List<FloatArray>, /** metres along the path, from - to */ val canals: List<FloatArray>,
-                /** where one signs up: x, y, heading */ val mark: FloatArray, /** where people watch from their boats: x, y, heading */ val crowd: List<FloatArray>) {
+                /** where one signs up: x, y, heading */ val mark: FloatArray, /** where people watch from their boats: x, y, heading */ val crowd: List<FloatArray>,
+                /** one of the great events: how great, 1..3; 0 an ordinary race */ val champ: Int = 0, /** the hour it is run at, whatever the clock says; NaN: now */ val hour: Float = Float.NaN) {
     enum class Kind(val label: String) { CIRCUIT("Circuito in laguna"), RUN("Lunga"), CITY("Nei canali"), SPRINT("Sprint"), ENDURANCE("Resistenza") }
     val loop = hypot(path[0] - path[path.size - 2], path[1] - path[path.size - 1]) < 0.5f
     /** metres from the start to each point of the path */
@@ -19,6 +20,8 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
     /** how many gates have to be passed from the start to the end, the finish included */ val total get() = if (loop) gates.size * laps else gates.size - 1
     /** the k-th gate to be passed after the start (0: the first one after it) */ fun gate(k: Int) = gates[(k + 1) % gates.size]
     /** seconds a good driver of the first boat takes: what the prizes go by */ val par = RacePrize.par(length, hard, canals.sumOf { (it[1] - it[0]).toDouble() }.toFloat() * laps)
+
+    /** what it costs, what a place gives */ val quota get() = RacePrize.fee(par, hard, night, champ > 0); fun prize(fee: Long, place: Int, n: Int) = RacePrize.prize(par, hard, night, fee, place, n, champ > 0)
 
     /** x, y, heading, [s] metres along the path */
     fun point(s: Float, out: FloatArray): FloatArray {
@@ -44,7 +47,7 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
     val box = floatArrayOf(1e9f, 1e9f, -1e9f, -1e9f).also { for (i in 0 until path.size / 2) { it[0] = min(it[0], path[i * 2]); it[1] = min(it[1], path[i * 2 + 1]); it[2] = max(it[2], path[i * 2]); it[3] = max(it[3], path[i * 2 + 1]) } }
 
     fun write() = buildString {
-        append("route $id|$name|$where|$blurb|$kind|$hard|$laps|$seats|${if (night) 1 else 0}|${f(air)}|${f(wide)}\n")
+        append("route $id|$name|$where|$blurb|$kind|$hard|$laps|$seats|${if (night) 1 else 0}|${f(air)}|${f(wide)}|$champ|${if (hour.isNaN()) "-" else f(hour)}\n")
         append("path ").append((0 until path.size / 2).joinToString(" ") { "${f(path[it * 2])},${f(path[it * 2 + 1])}" }).append('\n')
         append("gates ").append(gates.joinToString(" ") { "${f(it[0])},${f(it[1])},${"%.3f".format(java.util.Locale.US, it[2])},${f(it[3])}" }).append('\n')
         append("grid ").append(grid.joinToString(" ") { "${f(it[0])},${f(it[1])},${"%.3f".format(java.util.Locale.US, it[2])}" }).append('\n')
@@ -56,7 +59,7 @@ class RaceRoute(val id: String, val name: String, val where: String, val blurb: 
         fun parse(lines: List<String>): List<RaceRoute> {
             val out = ArrayList<RaceRoute>(); var h: List<String>? = null; var p = FloatArray(0); var g: List<FloatArray> = emptyList(); var s: List<FloatArray> = emptyList(); var c: List<FloatArray> = emptyList(); var k0 = FloatArray(3); var w: List<FloatArray> = emptyList()
             fun nums(l: String) = l.split(' ').filter { it.isNotEmpty() }.map { q -> q.split(',').map { it.toFloat() }.toFloatArray() }
-            fun done() { val q = h ?: return; out.add(RaceRoute(q[0], q[1], q[2], q[3], Kind.valueOf(q[4]), q[5].toInt(), q[6].toInt(), q[7].toInt(), q[8] == "1", q[9].toFloat(), q[10].toFloat(), p, g, s, c, k0, w)); h = null; c = emptyList(); w = emptyList() }
+            fun done() { val q = h ?: return; out.add(RaceRoute(q[0], q[1], q[2], q[3], Kind.valueOf(q[4]), q[5].toInt(), q[6].toInt(), q[7].toInt(), q[8] == "1", q[9].toFloat(), q[10].toFloat(), p, g, s, c, k0, w, q.getOrNull(11)?.toIntOrNull() ?: 0, q.getOrNull(12)?.toFloatOrNull() ?: Float.NaN)); h = null; c = emptyList(); w = emptyList() }
             for (l in lines) { if (l.isBlank() || l[0] == '#') continue; val k = l.substringBefore(' '); val v = l.substringAfter(' ')
                 when (k) { "route" -> { done(); h = v.split('|') }; "path" -> { val q = nums(v); p = FloatArray(q.size * 2) { q[it / 2][it % 2] } }; "gates" -> g = nums(v); "grid" -> s = nums(v); "canals" -> c = nums(v); "mark" -> k0 = nums(v)[0]; "crowd" -> w = nums(v) } }
             done(); return out
@@ -71,13 +74,13 @@ object RacePrize {
     /** cents a second at the pace of the jobs (2,500 euro an hour) */ private const val PACE = 69.4f
     fun par(length: Float, hard: Int, canal: Float): Float { val open = max(0f, length - canal); return 10f + open / 25.5f + canal / (23.5f - 0.7f * hard) }
     /** the fee: about half of what the winner of the free one gets */
-    fun fee(par: Float, hard: Int, night: Boolean): Long = round50(par * PACE * (0.85f + 0.15f * hard) * (if (night) 0.9f else 0.6f))
+    fun fee(par: Float, hard: Int, night: Boolean, champ: Boolean = false): Long = round50(par * PACE * (0.85f + 0.15f * hard) * (if (night) 0.9f else 0.6f) * (if (champ) 1.8f else 1f))
     /** what [place] (1 is the winner) gets among [n] boats that started. Free: the organisers' money. With a fee: the same, and all the fees go to the first three */
-    fun prize(par: Float, hard: Int, night: Boolean, fee: Long, place: Int, n: Int): Long {
+    fun prize(par: Float, hard: Int, night: Boolean, fee: Long, place: Int, n: Int, champ: Boolean = false): Long {
         if (place < 1 || place > n) return 0L
         // alone against the clock: a little; the more boats, the more a place is worth
         val crowd = if (n <= 1) 0.35f else min(1f, 0.62f + 0.095f * n); val share = when (place) { 1 -> 1.5f; 2 -> 1.05f; 3 -> 0.75f; else -> 0.4f }
-        val base = par * PACE * (0.85f + 0.15f * hard) * crowd * share * (if (night) 1.5f else 1f)
+        val base = par * PACE * (0.85f + 0.15f * hard) * crowd * share * (if (night) 1.5f else 1f) * (if (champ) 1.8f else 1f)
         val pot = fee * n; val cut = if (n == 1) floatArrayOf(1f) else if (n == 2) floatArrayOf(0.7f, 0.3f) else floatArrayOf(0.5f, 0.3f, 0.2f)
         return round50(base) + (if (fee > 0 && place <= cut.size) floor(pot * cut[place - 1] / 100f).toLong() * 100L else 0L)
     }

@@ -78,11 +78,11 @@ fun raceTests(assets: File, run: (String, () -> String) -> Unit) {
         c.hear("race\tbroken"); c.hear("pos\tnobody\t1:2:3"); c.hear("whatever\t1"); c.hear("pass\tf\tx\ty"); "fee ${fee / 100} euro"
     }
     test("races: prizes grow with the difficulty, the place and the boats; a fee is worth it for the first three") {
-        for (r in routes) { val f = RacePrize.fee(r.par, r.hard, r.night); for (n in 1..r.seats) { for (p in 1 until n) ck(RacePrize.prize(r.par, r.hard, r.night, f, p, n) >= RacePrize.prize(r.par, r.hard, r.night, f, p + 1, n)) { "${r.id}: place $p of $n" }; ck(RacePrize.prize(r.par, r.hard, r.night, f, 1, n) > RacePrize.prize(r.par, r.hard, r.night, 0, 1, n)) { "${r.id}: paying pays" }; if (n > 1) ck(RacePrize.prize(r.par, r.hard, r.night, f, 1, n) > f) { "${r.id}: winning costs money" } }
+        for (r in routes) { val f = r.quota; for (n in 1..r.seats) { for (p in 1 until n) ck(r.prize(f, p, n) >= r.prize(f, p + 1, n)) { "${r.id}: place $p of $n" }; ck(r.prize(f, 1, n) > r.prize(0, 1, n)) { "${r.id}: paying pays" }; if (n > 1) ck(r.prize(f, 1, n) > f) { "${r.id}: winning costs money" } }
             // what the fees bring in goes to the first three, not a cent more
-            for (n in 1..8) { val pot = (1..n).sumOf { RacePrize.prize(r.par, r.hard, r.night, f, it, n) - RacePrize.prize(r.par, r.hard, r.night, 0, it, n) }; ck(pot <= f * n) { "${r.id}: more than the pot, $pot of ${f * n}" } } }
+            for (n in 1..8) { val pot = (1..n).sumOf { r.prize(f, it, n) - r.prize(0, it, n) }; ck(pot <= f * n) { "${r.id}: more than the pot, $pot of ${f * n}" } } }
         for (h in 1..4) ck(RacePrize.prize(100f, h + 1, false, 0, 1, 4) > RacePrize.prize(100f, h, false, 0, 1, 4)) { "harder pays more" }
-        val hr = routes.filter { !it.night }.map { RacePrize.prize(it.par, it.hard, false, 0, 1, 4) / 100f / (it.par + 60f) * 3600f }; "winning a free one: ${hr.min().toInt()} to ${hr.max().toInt()} euro an hour"
+        val hr = routes.filter { !it.night && it.champ == 0 }.map { RacePrize.prize(it.par, it.hard, false, 0, 1, 4) / 100f / (it.par + 60f) * 3600f }; "winning a free one: ${hr.min().toInt()} to ${hr.max().toInt()} euro an hour"
     }
     test("races: the traffic's ways keep off the course, and whoever is on it finds the way out") {
         RaceRoute.all = routes; RaceWater.courses = listOf(routes.first { it.id == "canalgrande" })

@@ -154,7 +154,7 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
             dots(r.right - 50 * dp, r.top + 15 * dp, q.hard); val best = RaceRun.best(q.id); ink.label(if (best > 0) "tuo ${RaceMap.time(best)}" else "mai corsa", r.right - 11 * dp, r.bottom - 11 * dp, 10f, if (best > 0) Theme.YELLOW else Theme.TEXT_FAINT, Paint.Align.RIGHT)
             if (visible(r, b) && gui.tapped(r)) { pick = q.id; paid = false } }
         val r = RaceRoute.of(pick) ?: return; val low = 146 * dp; map(RectF(R.left, R.top, R.right, R.bottom - low), r, null); val y = R.bottom - low + 7 * dp; info(RectF(R.left, y, R.right, y + 32 * dp), r)
-        RaceRun.records(r.id); val fee = RacePrize.fee(r.par, r.hard, r.night); val half = R.width() * 0.5f; val y2 = y + 40 * dp
+        RaceRun.records(r.id); val fee = r.quota; val half = R.width() * 0.5f; val y2 = y + 40 * dp
         // what it costs and what it gives, before anything is decided
         if (r.night) paid = true; val seg = RectF(R.left, y2, R.left + half - 8 * dp, y2 + 28 * dp)
         if (r.night) words("Quota ${euro(fee)} · se la polizia ti prende: multa ${euro(RacePrize.fine(r.par, r.hard))}", seg.left + 2 * dp, seg.top + 2 * dp, seg.width(), 28 * dp, 11f, 8.5f, RaceMap.NIGHT) else paid = gui.segmented(seg, listOf("Gratis", "Quota ${euro(fee)}"), if (paid) 1 else 0) == 1
@@ -165,7 +165,7 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
         if (gui.button(RectF(R.left + half + 5 * dp, by, R.right, R.bottom), "CREA LA GARA", if (can) 1 else 0)) { if (!v.ready && !(Settings.online && Online.room.isNotEmpty())) onOnline() else RaceRun.create(r.id, paid, closedOne) }
     }
     private fun prizes(b: RectF, r: RaceRoute, fee: Long, n: Int, title: String) { ink.label(title, b.left, b.top + 9 * dp, 9.5f, Theme.TEXT_DIM); val rows = min(n, 6); val cw = b.width() / 3
-        for (i in 0 until rows) { val x = b.left + (i % 3) * cw; val y = b.top + (27 + (i / 3) * 22) * dp; val col = when (i) { 0 -> Color.rgb(255, 214, 80); 1 -> Color.rgb(214, 224, 234); 2 -> Color.rgb(226, 156, 96); else -> Theme.TEXT_DIM }; ink.label("${i + 1}°", x, y, 11f, col, face = Theme.black); words(euro(RacePrize.prize(r.par, r.hard, r.night, fee, i + 1, n)), x + 17 * dp, y - 10 * dp, cw - 20 * dp, 14 * dp, 11.5f, 8f, Theme.TEXT, Theme.condensedBold) } }
+        for (i in 0 until rows) { val x = b.left + (i % 3) * cw; val y = b.top + (27 + (i / 3) * 22) * dp; val col = when (i) { 0 -> Color.rgb(255, 214, 80); 1 -> Color.rgb(214, 224, 234); 2 -> Color.rgb(226, 156, 96); else -> Theme.TEXT_DIM }; ink.label("${i + 1}°", x, y, 11f, col, face = Theme.black); words(euro(r.prize(fee, i + 1, n)), x + 17 * dp, y - 10 * dp, cw - 20 * dp, 14 * dp, 11.5f, 8f, Theme.TEXT, Theme.condensedBold) } }
 
     private fun left(ms: Double) = max(0, ceil(ms / 1000.0).toInt())
     private fun lobby(L: RectF, R: RectF, v: RaceRun.View) {
