@@ -1545,7 +1545,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val e = ears ?: Ears(world).also { ears = it }; e.mine(svc?.model, taxiMode, police.on, max(5f, boat.topSpeed()), if (Settings.damage && svc == null) damage.hits else 0); e.place(0.0167f, boat.x, boat.y, boat.heading)
         Audio.siren = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn; policeNoise()
         Audio.sirenAmb = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
-        Audio.boatMute = wreckT >= 0f || respawnHold > 0f
+        Audio.boatMute = wreckT >= 0f || respawnHold > 0f || com.blazebaal.venice.jobs.RaceRun.unseen
         Audio.starving = svc == null && Controls.engineOn && (Fuel.sputtering || Fuel.dry); Audio.engineOn = Controls.engineOn && !rowing && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
         Audio.revBlip = boat.slam
