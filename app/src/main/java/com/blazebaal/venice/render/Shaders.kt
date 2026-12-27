@@ -96,7 +96,7 @@ vec3 light(vec3 alb, vec3 n, vec3 wpos, float rough, float ao, float f0) {
     vec3 r = reflect(-v, n);
     // reflected environment: sky above the horizon, the dark canal/paving below it (soffits mirror water, not sky)
     vec3 env = r.z >= 0.0 ? mix(uFogCol, uSkyZenith, clamp(r.z * 1.5, 0.0, 1.0)) : mix(uFogCol * 0.5, uFogCol * 0.18, clamp(-r.z * 3.0, 0.0, 1.0));
-    env *= 1.0 - gTown * (0.42 - 0.42 * smoothstep(0.02, 0.50, r.z));
+    env *= 1.0 - gTown * (0.80 - 0.52 * smoothstep(0.05, 0.60, r.z));
     float ax = clamp(1.0 - nv, 0.0, 1.0); float Fa = f0 + (1.0 - f0) * ax * ax * ax * ax * ax;
     return clamp(diff + spec + env * Fa * clamp(1.0 - rough, 0.0, 1.0) * ao * 0.9, vec3(0.0), vec3(500.0));
 }
@@ -115,7 +115,7 @@ void soak(inout vec3 alb, inout float rough, vec3 n, highp vec3 wpos, float keep
     float wk = uWet * uWetK; if (wk < 0.004) return;
     float up = smoothstep(0.5, 0.9, n.z), side = step(-0.35, n.z) * (1.0 - up), foot = exp(-max(wpos.z - 1.1, 0.0) * 0.35);
     wk *= 1.0 - shed(wpos);
-    alb *= 1.0 - 0.30 * wk * (up + side * (0.45 + 0.40 * foot)) * min(rough * 1.15, 1.0);
+    alb *= 1.0 - 0.30 * wk * (up + side * (0.45 + 0.40 * foot)) * min(rough + 0.25, 1.0);
     rough = mix(rough, max(least, rough * keep), wk * (up + side * (0.24 + 0.16 * foot)));
     gTown = wk * up;
 }
@@ -853,7 +853,7 @@ void main() {
     vec3 shine = vec3(0.0); float wk = uWet * uWetK;
     if (wk > 0.004 && uMarshPass < 0.5 && (c < 1.5 || c > 3.5) && !(c > 5.5 && c < 6.5)) {
         highp vec3 e = uCam - vW; float x = 1.0 - float(e.z * inversesqrt(dot(e, e))); x = clamp(x, 0.0, 1.0); x *= x; float x4 = x * x;
-        alb *= 1.0 - 0.27 * wk; shine = mix(uFogCol, uSkyZenith, 0.35) * (wk * (0.02 + 0.34 * x4 * x) * (0.55 + 0.9 * a.g));
+        alb *= 1.0 - 0.36 * wk; shine = mix(uFogCol, uSkyZenith, 0.35) * (wk * (0.02 + 0.17 * x4 * x) * (0.55 + 0.9 * a.g));
 #ifndef DAY
         if (uLamp > 0.0 && e.z > 0.25) { highp vec2 at = uv - e.xy * (3.6 / 258.0 / e.z);
             if (min(at.x, at.y) > 0.003 && max(at.x, at.y) < 0.993) { float b = texture(uMask, at).b;
@@ -862,7 +862,7 @@ void main() {
                     float side = r2.x * dr.y - r2.y * dr.x; side = 1.0 / (1.0 + 1.1 * side * side); shine += vec3(1.0, 0.62, 0.30) * (uLamp * wk * smoothstep(0.0, 0.7, b) * side * side * (0.08 + 1.5 * x4)); } } }
 #endif
     } else alb *= 1.0 - 0.2 * uWet;
-    o = vec4(fogDone(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.09 * wk)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fogDone(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.11 * wk)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
@@ -1801,15 +1801,15 @@ void main() {
         float open = soft * (1.0 - shed(vW));
         float w = open * smoothstep(0.0, 1.0, clamp(uWet * 1.75 - 0.75 * (0.6 * joint + 0.4 * smoothstep(0.35, 0.65, fbm(q * 0.31 + 5.3))), 0.0, 1.0));
         float pool = open * smoothstep(0.585, 0.635, fbm(q * 0.21 + 17.7)) * smoothstep(0.45, 0.95, uWet);
-        alb *= 1.0 - 0.34 * max(w, pool) - 0.22 * pool; rough = mix(mix(rough, max(0.12, rough * 0.30), w), 0.05, pool);
-        wetAll = w; tn = mix(tn, vec3(0.0, 0.0, 1.0), max(0.40 * w, 0.96 * pool)); gTown = w * (1.0 - 0.75 * pool);
+        alb *= 1.0 - 0.42 * max(w, pool) - 0.22 * pool; rough = mix(mix(rough, max(0.12, rough * 0.30), w), 0.05, pool);
+        wetAll = w; tn = mix(tn, vec3(0.0, 0.0, 1.0), max(0.40 * w, 0.96 * pool)); gTown = w * (1.0 - 0.22 * pool);
     }
     vec3 n = perturb(vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), tn, 0.9);
     if (wetNow) {
         vec3 dn = fwidth(n); rough = sqrt(min(rough * rough + 0.35 * min(dot(dn, dn), 0.25), 1.0));       // stones smaller than a pixel: a softer shine, not a sparkling one
         streak = lampStreak(n, rough, uv) * wetAll;
     }
-    o = vec4(fogWet(light(alb, n, vW, rough, 0.95, 0.04) + streak + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.09 * wetAll)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fogWet(light(alb, n, vW, rough, 0.95, 0.04) + streak + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.11 * wetAll)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
 
