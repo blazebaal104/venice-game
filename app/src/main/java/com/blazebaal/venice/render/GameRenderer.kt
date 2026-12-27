@@ -5522,7 +5522,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (slot in 0 until count) {
             val (id,s) = remotes[driverSlots[slot]]
             val d = remoteDrivers.getOrPut(id) { parkedDrivers.removeLastOrNull() ?: Driver(ctx) }
-            val duty = officerSeat(id); if (d.ready || d.busy || remoteDrivers.values.none { it.busy }) d.want(if (duty) uniformed(looks[id] ?: "") else looks[id] ?: "") /* one body read and sent to the GPU at a time: a grid full of boats used to ask for four in one frame */; d.helm = if (duty) Helms.PILOTINA else helmOf(hullOf(id))
+            val duty = officerSeat(id); if (d.ready || d.reading || remoteDrivers.values.none { it.reading }) d.want(if (duty) uniformed(looks[id] ?: "") else looks[id] ?: "") /* one body read and sent to the GPU at a time: a grid full of boats used to ask for four in one frame */; d.helm = if (duty) Helms.PILOTINA else helmOf(hullOf(id))
             val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             val arm = if (duty) com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.gunOf(it.who) } else null; gunfight.wheelArm(d, arm.takeIf { police.on })      // the pistol in his hand is seen here too

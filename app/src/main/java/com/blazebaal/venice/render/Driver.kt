@@ -164,7 +164,7 @@ class Driver(private val ctx: Context) {
     }
 
     fun release() { flickFail(); loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; helmBody = null; gun = null; eye[0] = Float.NaN; posed = false }
-    /** its body is being read */ val busy get() = loading != null
+    /** its body is being read */ val reading get() = loading != null
     fun shutdown() { release(); worker.shutdownNow() }
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
 
