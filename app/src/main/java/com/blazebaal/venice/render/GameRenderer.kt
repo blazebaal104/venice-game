@@ -1536,14 +1536,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     // ---------------------------------------------------------------- what's happening, as HUD texts
+    private var ears: Ears? = null
     private var scrapeSnd = 0f; private var vzMin = 0f; private var slapCd = 0f
     private fun feedAudio(paused: Boolean) {
         Audio.paused = paused; Audio.menu = false
         Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience; Audio.sfxVol = Settings.volSfx; Audio.radioVol = Settings.volVoice; Audio.sirenVol = Settings.volSiren; Audio.trafficVol = Settings.volTraffic
+        com.blazebaal.venice.audio.Music.volume = Settings.volMusic; Audio.waterVol = Settings.volWater / 0.8f; Audio.waterBow = Settings.waterBow; Audio.waterLap = Settings.waterLap; Audio.waterFx = Settings.waterFx
+        val e = ears ?: Ears(world).also { ears = it }; e.mine(svc?.model, taxiMode, police.on, max(5f, boat.topSpeed()), if (Settings.damage && svc == null) damage.hits else 0); e.place(0.0167f, boat.x, boat.y, boat.heading)
         Audio.siren = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn; policeNoise()
         Audio.sirenAmb = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f
-        Audio.engineOn = Controls.engineOn && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
+        Audio.starving = svc == null && Controls.engineOn && (Fuel.sputtering || Fuel.dry); Audio.engineOn = Controls.engineOn && !rowing && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
         Audio.revBlip = boat.slam
         // rising off a wave the prop comes up (load drops), slamming down it bites hard again
@@ -1561,7 +1564,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.rain = if (wx) Weather.rainIntensity() else 0f
         Audio.wind = if (wx) { val w = Weather.windVecInto(windScratch); (hypot(w[0], w[1]) * 3.6f / 45f).coerceIn(0f, 1f) } else 0.1f
         Audio.lx = camX; Audio.ly = camY; Audio.lyaw = boat.heading + camYawOff
-        Audio.boats = com.blazebaal.venice.jobs.RaidRun.sounds(if (police.on) com.blazebaal.venice.jobs.PoliceRun.sounds(LiveBoats.audio) else LiveBoats.audio, boat.x, boat.y)
+        val near = e.boats(LiveBoats.audio, npcPoses, npcIds, moored?.catalog?.variants, remotes, remoteExploded, ::hullOf, ::officerSeat)
+        Audio.boats = com.blazebaal.venice.jobs.RaidRun.sounds(if (police.on) com.blazebaal.venice.jobs.PoliceRun.sounds(near) else near, boat.x, boat.y)
         while (true) {
             val c = LiveBoats.cues.poll() ?: break
             when (c[0]) {
@@ -1716,7 +1720,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun DayFogNow() { com.blazebaal.venice.jobs.DayFog.now = (fogDens / 0.012f).coerceIn(0f, 1f) }
     /** the sirens in the air: yours, and the patrols' that are on their way somewhere, each from where it is */
     private fun policeNoise() {
-        val pr = com.blazebaal.venice.jobs.PoliceRun; if (!pr.on) { if (Audio.movers.isNotEmpty()) Audio.movers = emptyList(); Audio.cabin = 0f; return }
+        val pr = com.blazebaal.venice.jobs.PoliceRun
+        // behind the panes at the wheel of a boat with a cabin: the launch, the taxi, the ambulance, the barge
+        if (!pr.on) { if (Audio.movers.isNotEmpty()) Audio.movers = emptyList(); Audio.cabin += ((if (Controls.cameraMode == 2 && bigBoat && !rowing) 0.85f else 0f) - Audio.cabin) * 0.06f; return }
         val out = ArrayList<FloatArray>(4)
         fun put(id: Float, kind: Float, x: Float, y: Float, z: Float, h: Float, w: Float) { if (out.size < 4) out.add(floatArrayOf(id, kind, x, y, z, h, w)) }
         if (pr.sirenOn) put(0f, Audio.MOVE_SIREN, boat.x, boat.y, 2f, boat.heading, 1f)
@@ -2417,7 +2423,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Dashes.Sw.ANCHOR -> dash.anchorOn = !dash.anchorOn
             Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
             Dashes.Sw.SPOT -> if (police.on) Controls.lightsOn = !Controls.lightsOn else dash.spotOn = !dash.spotOn
-            Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
+            Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, if (bigBoat) Audio.HORN_BOAT else Audio.HORN_SMALL)
             Dashes.Sw.BEACON -> if (police.on) com.blazebaal.venice.jobs.PoliceRun.tapSiren = true else amb.run?.let { it.beacons = !it.beacons }
             Dashes.Sw.SIREN -> if (police.on) com.blazebaal.venice.jobs.PoliceRun.tapSiren = true else amb.run?.let { it.siren = !it.siren }
             Dashes.Sw.RADIO -> if (police.on) com.blazebaal.venice.jobs.PoliceRun.tapRadio = true else if (com.blazebaal.venice.jobs.CargoRun.on) com.blazebaal.venice.jobs.CargoRun.let { it.radioOn = !it.radioOn } else if (amb.on) amb.radioOn = !amb.radioOn else if (!dash.otherOn.remove(s)) dash.otherOn.add(s)
@@ -3883,7 +3889,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(18)
         updateNet(); raceTick(dt, paused)
         moored?.let { mb -> mb.ride(if (paused) 0f else dt, camX, camY, boat.time, boat.waveAmp); mb.playerWheel = wheelAng
-            if (!paused) mb.inTheWay(dt, boat.x, boat.y, abs(boat.surge)) { x, y -> Audio.event(Audio.EV_HORN, 1f, x, y, 0f) } }
+            if (!paused) mb.inTheWay(dt, boat.x, boat.y, abs(boat.surge)) { x, y -> Audio.event(Audio.EV_HORN, 1f, x, y, Audio.HORN_SMALL) } }
         raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else peopleRoom(dt)); mb.bodied = folk.shown; MooredBoats.SEEN_M = if (Settings.simple) 245f else 410f; if (mb.personPaint == null) mb.personPaint = { id, k, v -> com.blazebaal.venice.jobs.NpcPeople.let { n -> n.paint(id, n.of(id, v.hp.toInt(), v.len), k, com.blazebaal.venice.core.PoliceFleet.isPolice(v.model)) } } } }
         raidSafe("crew") { com.blazebaal.venice.jobs.CrewRun.let { c -> if (c.shift == null) c.shift = { aboard(it) }; c.tick(dt, boat, everybody) }; if (com.blazebaal.venice.jobs.CrewRun.jump) { com.blazebaal.venice.jobs.CrewRun.jump = false; GameState.black = 1f; respawnHold = 6f; cameraHome(); com.blazebaal.venice.jobs.CrewRun.walk?.let { w -> respawnHold = 10f; camYawOff = LiveBoats.wrap(w.face(boat.x, boat.y) - boat.heading) } } }
         raidSafe("run") { com.blazebaal.venice.jobs.RaidRun.eyeAt.let { e -> e[0] = camX; e[1] = camY }; if (com.blazebaal.venice.jobs.StationRun.variantOf == null) moored?.catalog?.let { cat -> com.blazebaal.venice.jobs.StationRun.variantOf = { m, sd -> Station.variant(cat, null, m, sd) } }; if (!paused) com.blazebaal.venice.jobs.RaidRun.tick(sdt, boat, world, ctx, everybody); raid.update(if (paused) 0f else dt, camX, camY, if (police.on) gunfight else null); com.blazebaal.venice.jobs.RaidRun.let { q -> if (q.quiet != 0 && !q.dressed) q.raid?.let { rd -> if (rd.id == q.quiet && raid.ready(rd)) q.dressed = true } }; if (!paused) raid.smokes { x, y, z, vx, vy -> if (hypot(x - camX, y - camY) < 400f) blast.engineSmoke(sdt, x, y, z, vx, vy, 20f) } }

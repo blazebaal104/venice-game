@@ -9,7 +9,9 @@ object StationSound {
     const val SR = 24000
     private val made = HashMap<String, ShortArray>()
     /** [n]: which of a few of the kind */
-    @Synchronized fun of(kind: String, n: Int = 0): ShortArray = made.getOrPut("$kind$n") { build(kind, n) }
+    /** the recorded ones, by name (audio/Audio, once its files are read): what is not among them is made here */ @Volatile var recorded: ((String) -> ShortArray?)? = null
+    @Synchronized fun of(kind: String, n: Int = 0): ShortArray = real(kind, n) ?: made.getOrPut("$kind$n") { build(kind, n) }
+    private fun real(kind: String, n: Int): ShortArray? { val r = recorded ?: return null; return r(when (kind) { "step_hard" -> "x_step_hard${n and 3}"; "step_soft" -> "x_step_soft${n and 3}"; "open" -> "x_door_open"; "shut" -> "x_door_shut"; "locked" -> "x_door_locked"; "keys", "chair", "coffee", "paper", "bell", "ticket", "locker", "bars", "purr" -> "x_$kind"; "water" -> "x_pour"; "ring" -> "x_phone"; "air_hq" -> "x_room"; "air_sl" -> "x_neon"; else -> return null }) }
     private const val P2 = 6.2831855f
     private fun norm(a: FloatArray, peak: Float): ShortArray { var m = 1e-4f; for (v in a) m = max(m, abs(v)); return ShortArray(a.size) { (a[it] / m * peak * 32000f).toInt().toShort() } }
     private inline fun gen(sec: Float, f: (Float, Int) -> Float) = FloatArray((sec * SR).toInt()) { f(it / SR.toFloat(), it) }

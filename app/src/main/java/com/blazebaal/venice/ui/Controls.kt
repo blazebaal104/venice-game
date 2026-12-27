@@ -281,7 +281,7 @@ object Settings {
     @Volatile var minimapNorthUp = false
     /** satellite underlay on the map/minimap (online Esri tiles; off = bundled vector map only) */
     @Volatile var mapSatellite = true
-    // ---- audio (mixer levels for the audio system to come)
+    // ---- audio (the mixer's levels: audio/Audio, docs/sound.md)
     @Volatile var volMaster = 0.8f
     @Volatile var volEngine = 0.8f
     @Volatile var volAmbience = 0.6f
@@ -290,6 +290,10 @@ object Settings {
     @Volatile var volVoice = 0.9f
     @Volatile var volSiren = 0.8f
     @Volatile var volTraffic = 0.8f
+    /** the water, 0.8: as it has always been. Its three parts used to follow the engine's, the ambience's and the effects' sliders: they stay for
+     *  good where those stood for this player the first time the game ran with a slider of its own for the water */
+    @Volatile var volWater = 0.8f; @Volatile var waterBow = 0.8f; @Volatile var waterLap = 0.6f; @Volatile var waterFx = 0.8f
+    /** the music (audio/Music): nothing plays in it yet */ @Volatile var volMusic = 0.7f
     /** menu click: 0 off, 1 tick, 2 pop, 3 bell, 4 wood, 5 drop */
     @Volatile var clickSound = 2
     @Volatile var volUi = 0.8f
@@ -473,6 +477,8 @@ object Settings {
         // and the low tier's automatic 30 (build 333) becomes 60: it now falls back to a steady 30 by itself
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 30 && p.getBoolean("simple", false) && p.getInt("texQuality", 1) == 0) fpsTarget = 60
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f); volSfx = p.getFloat("volSfx", 0.8f); volVoice = p.getFloat("volVoice", 0.9f); volSiren = p.getFloat("volSiren", 0.8f); volTraffic = p.getFloat("volTraffic", 0.8f)
+        fun was(v: Float, d: Float) = if (v < 0.05f) d else v
+        volWater = p.getFloat("volWater", 0.8f); waterBow = p.getFloat("waterBow", was(volEngine, 0.8f)); waterLap = p.getFloat("waterLap", was(volAmbience, 0.6f)); waterFx = p.getFloat("waterFx", was(volSfx, 0.8f)); volMusic = p.getFloat("volMusic", 0.7f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
@@ -486,7 +492,8 @@ object Settings {
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("tutorial", tutorial).putBoolean("colorGrade", colorGrade).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
-            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volVoice", volVoice).putFloat("volSiren", volSiren).putFloat("volTraffic", volTraffic).apply()
+            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volVoice", volVoice).putFloat("volSiren", volSiren).putFloat("volTraffic", volTraffic)
+            .putFloat("volWater", volWater).putFloat("waterBow", waterBow).putFloat("waterLap", waterLap).putFloat("waterFx", waterFx).putFloat("volMusic", volMusic).apply()
         com.blazebaal.venice.Bench.afterSave()
     }
 }

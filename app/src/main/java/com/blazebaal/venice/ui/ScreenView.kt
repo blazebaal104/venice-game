@@ -1021,18 +1021,21 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun audio(x: Float, y0: Float, w: Float): Float {
         var y = section(x, y0, "VOLUME")
         Settings.volMaster = gui.slider("vm", row(x, y, w, "Generale", "${(Settings.volMaster * 100).roundToInt()}%"), Settings.volMaster, 0f, 1f, 0.05f); y += ROW
-        Settings.volEngine = gui.slider("ve", row(x, y, w, "Motore", "${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
-        Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Acqua, gabbiani, campane · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
-        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, elicottero · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
-        Settings.volVoice = gui.slider("vr", row(x, y, w, "Radio e voci", "Centrale, collega, chi incontri · ${(Settings.volVoice * 100).roundToInt()}%"), Settings.volVoice, 0f, 1f, 0.05f); y += ROW
+        Settings.volEngine = gui.slider("ve", row(x, y, w, "Motori", "Il tuo, e quelli delle altre barche · ${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
+        Settings.volVoice = gui.slider("vr", row(x, y, w, "Voci e radio", "Centrale, collega, chi incontri · ${(Settings.volVoice * 100).roundToInt()}%"), Settings.volVoice, 0f, 1f, 0.05f); y += ROW
+        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, armi, pesca, elicottero · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Città, gente, gabbiani, campane, pioggia · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
+        Settings.volWater = gui.slider("vw", row(x, y, w, "Acqua", "Onde e schizzi contro la barca · ${(Settings.volWater * 100).roundToInt()}%"), Settings.volWater, 0f, 1f, 0.05f); y += ROW
+        Settings.volMusic = gui.slider("vm2", row(x, y, w, "Musica", "Ancora nessuna: il canale è pronto · ${(Settings.volMusic * 100).roundToInt()}%"), Settings.volMusic, 0f, 1f, 0.05f); y += ROW
+        y = section(x, y, "NEI DETTAGLI")
         Settings.volSiren = gui.slider("vsi", row(x, y, w, "Sirene", "Polizia e soccorsi · ${(Settings.volSiren * 100).roundToInt()}%"), Settings.volSiren, 0f, 1f, 0.05f); y += ROW
-        Settings.volTraffic = gui.slider("vt", row(x, y, w, "Traffico", "Vaporetti, altre barche, clacson · ${(Settings.volTraffic * 100).roundToInt()}%"), Settings.volTraffic, 0f, 1f, 0.05f); y += ROW
+        Settings.volTraffic = gui.slider("vt", row(x, y, w, "Altre barche", "Vaporetti, barche, trombe · ${(Settings.volTraffic * 100).roundToInt()}%"), Settings.volTraffic, 0f, 1f, 0.05f); y += ROW
         y = section(x, y, "MENU")
         val prevClick = Settings.clickSound
         Settings.clickSound = gui.stepper(row(x, y, w, "Suono dei tasti", "Il clic dei pulsanti nei menu"), listOf("Nessuno", "Tic", "Pop", "Campanella", "Legno", "Goccia"), Settings.clickSound); y += ROW
         if (Settings.clickSound != prevClick) com.blazebaal.venice.audio.Audio.ui()          // hear it right away
         Settings.volUi = gui.slider("vu", row(x, y, w, "Volume dei tasti", "${(Settings.volUi * 100).roundToInt()}%"), Settings.volUi, 0f, 1f, 0.05f); y += ROW
-        ink.label("Tutti i suoni sono generati in tempo reale: motore, acqua, vaporetti, gabbiani, campane, pioggia.", x, y + 22 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        ink.label("Registrazioni vere, mescolate in tempo reale: nove motori, l'acqua, la città. Autori e licenze nei crediti.", x, y + 22 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed)
         return y + 34 * dp
     }
 
@@ -1145,6 +1148,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         "LE STAZIONI DI POLIZIA" to 1,
         "Mosè il gatto: \"Cat\" di Vr-cvantorium; la sua foto: scansione di Alben Tan. Motore fuoribordo Archimedes: Trafiikki-museot. Macchina da scrivere: Kuba Wójcik. Lavabi: Ren Viro Store, Odlab. Asciugamani: SusanKing, Agustín Hönnun. Giacche: Jonathan Millhauser, brand_onart. Chiavi: brendan wood. Da Sketchfab, licenza CC BY 4.0, adattati per il gioco." to 2,
         "Piante, scatole, reperti, veliero e cornici: Poly Haven (CC0)." to 2,
+        "SUONI" to 1,
+        "Registrazioni vere da freesound.org, tagliate e lavorate per il gioco. La maggior parte è di pubblico dominio (CC0): grazie a chi le ha donate." to 2,
+        "Con licenza CC BY 4.0: «Boot - Motorboot, offen, volle Fahrt» di BockelSound; «Boat Slowing and and Stopping» di bone666138; «Skin rub (4)» di chemicalcrux; «20160818 alpine.swift.03» di dobroide; «Opening Garage Door Handle 9» di F.M.Audio; «Wood Colliding - Simulated Tall Ship Crashing - V2» di Jagadamba; «Timer alarm detector bleeping beeping» di syntheffects; «rowing boat» di WIM; «Haarapääsky, laulu, kesä / A swallow, barn swallow singing o» di YleArkisto." to 2,
+        "Con licenza CC BY 3.0: «Mercedes 180D 636 accelerate up down rpm» di hantorio; «Mercedes 180D 636 engine failure» di hantorio; «Mercedes 180D 636 Start rpm» di hantorio; «Diesel engine boat 100214» di LG; «chaise glisse5» di MaxDemianAGL; «Gas Station Pump Filling» di nebyoolae; «hydraulic lifter down» di Pachoba; «boat Arvor 215 engine propellers low rpm splashes stereo ORT» di Soundholder; «IMMERSION HEATER SWITCH» di StevenBrown." to 2,
         "Quadri di Guardi, Marieschi, Monet e Rico: Art Institute of Chicago, pubblico dominio." to 2,
     )
     private fun info(x: Float, y0: Float, w: Float): Float {

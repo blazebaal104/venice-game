@@ -13,6 +13,7 @@ class HelmWalk {
     /** how far the door is open, 0..1 */
     var door = 0f; private set
     val away get() = step != Step.HELM
+    /** where you stand on her while you walk */ val x get() = go.x; val y get() = go.y
     val busy get() = away && step != Step.RAIL
     private var clock = 0f; private val go = Boarding(); private var side = 1f; private var speed = 0f
     private val r = grip(0.013f); private val wl = grip(0.016f); private val wr = grip(0.016f)

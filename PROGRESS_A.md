@@ -89,3 +89,13 @@ Say "continue" and read this. Work goes out in small pull requests; the branch i
 - [x] Vaporetto stops (18), goods unloaded at the market, pigeons, sound
 - [x] Checks in baker/TownTests; docs/city_life.md
 - [x] Films by day, night and in the rain looked at, boarding seen; memory tour +10 MB on average, peak 641 (621); 13.6 MB of files
+
+# Sound overhaul (27 Dec, branch audio/overhaul)
+- [x] Every sound listed (docs/sound.md), the game as it was recorded in 17 scenes
+- [x] Nine motors from real recordings, read cycle by cycle; start, stop, gear, astern, load, prop out, starving, wear, tuning, twins
+- [x] Engines for the private boats and the other players (they were silent)
+- [x] Walls and bridges answer; cabin
+- [x] Effects recorded instead of synthesised; steps and cabin door were missing
+- [x] Water untouched: proved sample by sample, test in baker/SoundTests
+- [x] Volumes, limiter, voice limits; empty music channel
+- [ ] Seen working in the app (emulator), merged, released

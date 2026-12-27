@@ -114,7 +114,7 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
         if (!filling()) return
         val now = System.currentTimeMillis()
         if (now - pumpTick > 950) { pumpTick = now; Audio.event(Audio.EV_PUMP, 1f) }
-        if (fillK() >= 1f) { fillT0 = 0L; Audio.ui(); say("Fatto: %.0f litri, %s".format(fillTo - fillFrom, eur(fillPaid))) }
+        if (fillK() >= 1f) { fillT0 = 0L; Audio.event(Audio.EV_PUMP, 1f, kind = 2f); Audio.ui(); say("Fatto: %.0f litri, %s".format(fillTo - fillFrom, eur(fillPaid))) }
     }
 
     private fun pumpTab(c: Canvas, st: Fuel.Station, id: String, px: Float, pw: Float, y0: Float, bottom: Float) {
