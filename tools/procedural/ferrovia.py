@@ -1,157 +1,447 @@
-"""Venezia Santa Lucia railway station (Mazzoni / Vallot / Perilli, completed 1952), the front passenger building:
-a low, wide rationalist block in Istrian stone - solid flank pavilions (with the winged lions of St Mark), a long
-stone band with a ribbon of square windows over a recessed glazed hall, a thin cornice and a flat roof - above the
-12 wide steps to the Fondamenta Santa Lucia, covered by the glass-tile canopy ("the aquarium") on slender columns.
-The rest of the OSM footprint (ticket hall, offices) is extruded behind it.
-Local frame: origin at the facade's south corner (OSM vertex), +x along the facade (93 m), +y into the building,
--y towards the Grand Canal. z in metres above mean water (fondamenta 1.1 m).
-Run:  python3 tools/procedural/ferrovia.py  -> app/src/main/assets/landmarks/ferrovia.mesh"""
-import math, os, sys
-sys.path.insert(0, os.path.dirname(__file__))
+"""Venezia Santa Lucia railway station with its square, rebuilt from the maintainer's own video (4K, 24 December 2026,
+filmed from a vaporetto passing in front). Measured on the frames: the pairs of porphyry pillars stand 20 m apart, which
+gives 93 m from the left corner to the OSM corner, as on the map; the four small windows on the right show that the front
+goes on to about x = 101, beside the Scalzi convent.
+
+What stands here, seen from the water, left to right:
+  - a low wing with five red courses, a ramp with a glass parapet before it, three flags
+  - the canopy: a thin slab with a red-brown front over three glazed bays, between pairs of red porphyry pillars
+  - above it a white band with one red line and a dark ledge, then the tall blank wall of Istrian slabs, set back,
+    with a winged wheel in relief in the middle (a plain one: no railway company's letters)
+  - on the right four small windows, a glazed front with white pilasters, the terrace with its sloping shelter, the clock
+  - 14 wide steps, the red porphyry square with its white lines, three-armed lamps, the stone steps to the water
+
+Local frame: origin at the facade's south corner (OSM vertex), +x along the facade, +y into the building, -y towards the
+Grand Canal. z in metres above mean water (the square is at 1.1 m).
+Run:  python3 tools/procedural/ferrovia.py  -> assets/landmarks/ferrovia.mesh and ferrovia_lod.mesh (the same script with
+DET = False: big shapes only)."""
+import math, os, random, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshlib import *
+import struct, zlib
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../blender')); import zfight
 
-# OSM footprint (world metres) and the facade edge direction
-FOOT = [(-1418.3, 756.2), (-1360.1, 828.9), (-1395.1, 856.7), (-1469.7, 763.7), (-1460.3, 756.2), (-1456.9, 760.4),
-        (-1451.1, 755.7), (-1427.3, 736.3), (-1414.0, 752.8)]
-ROT = math.radians(51.3)
-O = FOOT[0]
-def local(p):
-    dx, dy = p[0] - O[0], p[1] - O[1]
-    return (dx * math.cos(ROT) + dy * math.sin(ROT), -dx * math.sin(ROT) + dy * math.cos(ROT))
-
-G = 1.1                    # fondamenta
-FLOOR = G + 12 * 0.15      # 12 steps up to the station floor
-L = 93.0
-TOP = 14.5
-m = Mesh()
-STONE = lambda: m.mat(ISTRIAN, 1.0, 0.99, 0.95)
-GLASS = lambda: m.color(0.10, 0.14, 0.16, gloss=0.92)
-BRONZE = lambda: m.color(0.36, 0.27, 0.17, gloss=0.55)
-
-# ---------------------------------------------------------------- the rest of the footprint, extruded
-poly = [local(p) for p in FOOT]
-m.mat(ISTRIAN_WORN, 0.93, 0.91, 0.86)
-for i in range(len(poly)):
-    a, b = poly[i], poly[(i + 1) % len(poly)]
-    m.quad((a[0], a[1], -0.5), (b[0], b[1], -0.5), (b[0], b[1], 10.0), (a[0], a[1], 10.0))
-# flat roof (fan from the centroid: the footprint is convex enough)
-cx = sum(p[0] for p in poly) / len(poly); cy = sum(p[1] for p in poly) / len(poly)
-m.mat(LEAD, 0.75, 0.75, 0.75)
-for i in range(len(poly)):
-    a, b = poly[i], poly[(i + 1) % len(poly)]
-    m.tri((cx, cy, 10.0), (a[0], a[1], 10.0), (b[0], b[1], 10.0))
-
-# ---------------------------------------------------------------- front block
-D = 14.0
-STONE()
-for (x0, x1) in ((0.0, 7.0), (L - 7.0, L)):                 # flank pavilions, full height
-    m.box((x0 + x1) / 2, D / 2, (G - 0.5 + TOP) / 2, (x1 - x0) / 2, D / 2, (TOP - G + 0.5) / 2)
-m.box(L / 2, D / 2, (8.0 + TOP) / 2, (L - 14.0) / 2, D / 2, (TOP - 8.0) / 2)      # the long stone band
-m.box(L / 2, D / 2 + 1.0, (G - 0.5 + FLOOR) / 2, (L - 14.0) / 2, D / 2 - 1.0, (FLOOR - G + 0.5) / 2)   # podium
-# cornice and roof
-m.box(L / 2, D / 2 - 0.3, TOP + 0.2, L / 2 + 0.4, D / 2 + 0.3, 0.2)
-m.mat(LEAD, 0.7, 0.7, 0.72); m.box(L / 2, D / 2, TOP + 0.42, L / 2 - 0.3, D / 2 - 0.3, 0.02)
-# the band: two long ribbon windows (thin bronze mullions every 1.55 m) between courses of stone
-for z0, z1 in ((9.2, 10.6), (11.6, 13.0)):
-    GLASS(); m.box(L / 2, -0.03, (z0 + z1) / 2, (L - 16.0) / 2, 0.05, (z1 - z0) / 2)
-    BRONZE()
-    x = 8.0
-    while x <= L - 8.0 + 0.01:
-        m.box(x, -0.09, (z0 + z1) / 2, 0.05, 0.05, (z1 - z0) / 2); x += 1.55
-    m.box(L / 2, -0.09, (z0 + z1) / 2, (L - 16.0) / 2, 0.04, 0.035)
-# horizontal stone coursing: shallow joints every 0.6 m on the band and the flank pavilions
-m.color(0.62, 0.61, 0.58, gloss=0.1)
-z = 8.3
-while z < TOP:
-    if not (9.1 < z < 10.7 or 11.5 < z < 13.1): m.box(L / 2, -0.02, z, (L - 14.0) / 2, 0.03, 0.015)
-    z += 0.6
-for xc in (3.5, L - 3.5):
-    z = G + 0.6
-    while z < TOP:
-        if not (8.8 < z < 12.4): m.box(xc, -0.02, z, 3.5, 0.03, 0.015)
-        z += 0.6
-# the flank pavilions: a tall narrow window on each return and the door to the side wings
-GLASS()
-for xc in (3.5, L - 3.5):
-    m.box(xc, -0.03, G + 3.4, 1.3, 0.05, 2.3)
-BRONZE()
-for xc in (3.5, L - 3.5):
-    m.box(xc, -0.08, G + 3.4, 1.38, 0.04, 0.05); m.box(xc, -0.08, G + 5.75, 1.38, 0.05, 0.08)
-# recessed glazed hall: glass wall 2 m behind the facade line, bronze mullions
-m.quad((7.0, 2.0, FLOOR), (L - 7.0, 2.0, FLOOR), (L - 7.0, 2.0, 8.0), (7.0, 2.0, 8.0))
-BRONZE()
-x = 7.0
-while x <= L - 7.0 + 0.01:
-    m.box(x, 1.95, (FLOOR + 8.0) / 2, 0.07, 0.07, (8.0 - FLOOR) / 2); x += 3.1
-m.box(L / 2, 1.95, 5.6, (L - 14.0) / 2, 0.06, 0.06)            # transom
-m.box(L / 2, 1.95, FLOOR + 2.6, (L - 14.0) / 2, 0.06, 0.06)     # door head
-# the entrance doors: darker bronze panels at the bottom of every other bay
-m.color(0.22, 0.17, 0.11, gloss=0.5)
-x = 7.0 + 3.1
-while x < L - 7.0 - 1.0:
-    m.box(x + 1.55, 1.93, FLOOR + 0.25, 1.45, 0.04, 0.25); x += 6.2
-STONE(); m.box(L / 2, 1.0, 7.85, (L - 14.0) / 2, 1.0, 0.15)     # soffit edge under the band
-# soffit of the recess
-m.mat(ISTRIAN_WORN, 0.9, 0.9, 0.88); m.quad((7.0, 0.0, 7.99), (L - 7.0, 0.0, 7.99), (L - 7.0, 2.0, 7.99), (7.0, 2.0, 7.99))
-# winged lions of St Mark on the flanks: bronze relief panels
-BRONZE()
-for xc in (3.5, L - 3.5):
-    m.box(xc, -0.08, 10.6, 2.1, 0.08, 1.7)
-    m.box(xc, -0.16, 10.6, 1.4, 0.06, 1.1)
-
-# ---------------------------------------------------------------- the 12 steps down to the fondamenta
-SX0, SX1 = 9.0, L - 9.0
-for k in range(12):
-    y0 = -0.6 * (12 - k) ; y1 = y0 + 0.6
-    z = G + 0.15 * (k + 1)
-    STONE()
-    m.box((SX0 + SX1) / 2, (y0 + y1) / 2 - 0.0, (G - 0.3 + z) / 2, (SX1 - SX0) / 2, 0.3, (z - G + 0.3) / 2)
-# landing between the steps and the glass wall
-m.box((SX0 + SX1) / 2, 1.0, (G + FLOOR) / 2 - 0.02, (SX1 - SX0) / 2, 1.0, (FLOOR - G) / 2)
-# side cheeks
-for xs in (SX0 - 0.3, SX1 + 0.3):
-    m.box(xs, -3.6, (G + FLOOR + 0.3) / 2, 0.3, 3.6, (FLOOR + 0.3 - G) / 2)
-
-# ---------------------------------------------------------------- the glass-tile canopy over the steps
-# ("the aquarium"): three groups of six panels of glass tiles, separated by the support pillars, on a thin
-# metal frame that juts out over the steps towards the canal
-CZ = 7.55; CY0, CY1 = -9.0, 1.8
-W = SX1 - SX0 + 2.0; X0 = L / 2 - W / 2
-gap = 1.2; panel = (W - 2 * gap) / 18
-for g in range(3):
-    for k in range(6):
-        x0 = X0 + g * (6 * panel + gap) + k * panel
-        m.color(0.42, 0.56, 0.52, gloss=0.95)                             # glass tiles, greenish
-        m.box(x0 + panel / 2, (CY0 + CY1) / 2, CZ, panel / 2 - 0.06, (CY1 - CY0) / 2, 0.05)
-        BRONZE()
-        m.box(x0, (CY0 + CY1) / 2, CZ - 0.05, 0.05, (CY1 - CY0) / 2, 0.09)  # ribs
-        yy = CY0 + 0.9
-        while yy < CY1:
-            m.box(x0 + panel / 2, yy, CZ - 0.03, panel / 2, 0.025, 0.04); yy += 0.9   # tile grid
-    if g < 2:                                                              # the solid strip over each pillar pair
-        xb = X0 + (g + 1) * (6 * panel + gap) - gap / 2
-        m.mat(ISTRIAN, 0.95, 0.95, 0.93); m.box(xb, (CY0 + CY1) / 2, CZ, gap / 2, (CY1 - CY0) / 2, 0.16)
-BRONZE()
-m.box(L / 2, CY0, CZ - 0.05, W / 2, 0.12, 0.3)                            # deep front fascia
-m.box(L / 2, (CY0 + CY1) / 2, CZ - 0.05, 0.05, 0.05, 0.05)
-for xe in (X0, X0 + W):
-    m.box(xe, (CY0 + CY1) / 2, CZ - 0.05, 0.12, (CY1 - CY0) / 2, 0.3)     # side fascias
-# FS emblem on the front fascia, centred
-m.color(0.85, 0.86, 0.86, gloss=0.5); m.box(L / 2, CY0 - 0.14, CZ - 0.05, 1.1, 0.02, 0.2)
-# pillars: pairs at the group joints and at both ends, standing on the steps' landing and on the fondamenta
-m.color(0.80, 0.80, 0.78, gloss=0.4)
-for g in range(4):
-    xb = X0 + g * (6 * panel + gap) - (gap / 2 if 0 < g < 3 else 0) + (0.4 if g == 0 else -0.4 if g == 3 else 0)
-    for yp, zb in ((CY0 + 1.0, G), (CY1 - 1.0, FLOOR)):
-        m.tube([(xb, yp, zb), (xb, yp, CZ - 0.1)], 0.16, 10)
-        m.box(xb, yp, zb + 0.06, 0.3, 0.3, 0.06)
-
-# ---------------------------------------------------------------- forecourt furniture
-# low stone benches along the cheeks of the steps
-STONE()
-for xs in (SX0 - 2.6, SX1 + 2.6):
-    m.box(xs, -4.5, G + 0.23, 1.6, 0.45, 0.23)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../app/src/main/assets/landmarks/')
+G = 1.1                                 # the square
+RISE, TREAD, STEPS = 0.16, 0.34, 14
+FLOOR = G + RISE * STEPS                # the station's floor, 3.34
+WX0, WX1 = -21.2, 101.0                 # the whole front
+LY = -5.4                               # the lower front's plane (OSM: the wing stands 5.4 m forward)
+LX1 = 77.8                              # where the lower front ends on the right
+LEDGE, TOP = 11.2, 15.3                 # the dark ledge; the roof of the tall block
+CX = 46.4                               # the middle: the winged wheel, the entrance
+CAN0, CAN1, CANY = 8.6, 82.6, -11.6     # the canopy: left end, right end, front edge
+CZ = 8.0                                # its underside
+PAIRS = (16.0, 36.3, 56.5, 76.6)        # the pairs of pillars
+SY = -9.6                               # the top step's edge
+SX0, SX1 = 9.0, 83.2                    # the steps
+# colours are albedo in linear light, read off the video with the haze taken out. A textured layer multiplies: Istrian averages
+# 0.25, the worn one 0.48, the grey paving 0.11, the fine grain 1.0
+BULB = (0.9, 0.85, 0.6, 0.6)            # the colour the shaders light at night
 
 
-out = os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/landmarks/ferrovia.mesh')
-print('vertices', m.write(out), 'origin', O, 'rot', math.degrees(ROT))
+class M(Mesh):
+    """boxes with outward normals and without the faces nobody sees"""
+    def face(s, *p):
+        for i in range(1, len(p) - 1): s.tri(p[0], p[i], p[i + 1])
+    def bx(s, x0, x1, y0, y1, z0, z1, skip=''):
+        a, b, c, d = (x0, y0), (x1, y0), (x1, y1), (x0, y1)
+        lo = lambda p: (p[0], p[1], z0)
+        hi = lambda p: (p[0], p[1], z1)
+        for n, p, q in (('f', a, b), ('r', b, c), ('b', c, d), ('l', d, a)):
+            if n not in skip: s.face(lo(p), lo(q), hi(q), hi(p))
+        if 't' not in skip: s.face(hi(a), hi(b), hi(c), hi(d))
+        if 'd' not in skip: s.face(lo(d), lo(c), lo(b), lo(a))
+    def bar(s, a, b, r):
+        """a thin square bar from a to b"""
+        s.tube([a, b], r, 4, caps=False)
+    def turned(s, x, y, prof, n):
+        """a turned shape: (radius, z) from the bottom up"""
+        P = [[(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in prof]
+        for i in range(len(P) - 1):
+            for k in range(n): s.face(P[i][k], P[i][(k + 1) % n], P[i + 1][(k + 1) % n], P[i + 1][k])
+        s.face(*P[-1])
+
+
+def build(DET):
+    m = M(); R = random.Random(1952)
+    STONE = lambda k=1.0: m.mat(FINE_GRAIN, 0.560 * k, 0.525 * k, 0.450 * k)      # smooth pale slabs: the marble layer veins too much here
+    RED = lambda: m.mat(FINE_GRAIN, 0.27, 0.105, 0.078)            # red porphyry: pillars, courses
+    FASCIA = lambda: m.mat(FINE_GRAIN, 0.46, 0.205, 0.140)         # the canopy's front
+    DARK = lambda: m.color(0.13, 0.126, 0.118, 0.1)                # the ledge
+    STEEL = lambda: m.color(0.20, 0.205, 0.20, 0.45)
+    GLASS = lambda k=1.0: m.color(0.030 * k, 0.040 * k, 0.046 * k, 0.88)
+    GREEN = lambda: m.color(0.018, 0.085, 0.066, 0.35)              # the lamps' cast iron
+    WHITE = lambda: m.color(0.80, 0.81, 0.79, 0.3)
+
+    def slabs(x0, x1, z0, z1, y, course, base=1.0, holes=()):
+        """a wall of stone slabs: each its own shade, joints broken course by course"""
+        if not DET:
+            STONE(base); m.face((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)); return
+        n = max(1, round((z1 - z0) / course)); h = (z1 - z0) / n
+        for j in range(n):
+            za, zb = z0 + j * h, z0 + (j + 1) * h; x = x0
+            while x < x1 - 1e-4:
+                w = R.uniform(1.5, 3.4); e = x + w if x1 - x - w > 1.0 else x1
+                k = base * R.choice((1.0, 1.0, 0.97, 0.94, 0.91, 0.86)); warm = R.uniform(-0.012, 0.014)
+                cuts = [(x, e)]
+                for hx0, hx1, hz0, hz1 in holes:
+                    if za < hz1 - 1e-3 and zb > hz0 + 1e-3:
+                        cuts = [q for a, b in cuts for q in ((a, min(b, hx0)), (max(a, hx1), b)) if q[1] - q[0] > 1e-3]
+                m.mat(FINE_GRAIN, (0.560 + warm) * k, 0.525 * k, (0.450 - 1.5 * warm) * k)
+                for a, b in cuts: m.face((a, y, za), (b, y, za), (b, y, zb), (a, y, zb))
+                x = e
+
+    # ------------------------------------------------------------ the tall block, set back
+    wins = [(x - 0.66, x + 0.66, 10.56, 12.72) for x in (85.4, 89.6, 93.8, 98.0)]
+    courses = 6
+    slabs(0.0, WX1, LEDGE, TOP, 0.0, (TOP - LEDGE) / courses,
+          holes=[(a, b, LEDGE + (TOP - LEDGE) / courses * 0, LEDGE + (TOP - LEDGE) / courses * 2) for a, b, _, _ in wins])
+    STONE(0.93)
+    m.face((0, 14, LEDGE), (0, 0, LEDGE), (0, 0, TOP), (0, 14, TOP))
+    m.face((WX1, 0, G - 0.5), (WX1, 11, G - 0.5), (WX1, 11, TOP), (WX1, 0, TOP))
+    m.face((WX1, 14, 9.0), (0, 14, 9.0), (0, 14, TOP), (WX1, 14, TOP))
+    m.face((WX1, 11, G), (WX1, 14, G), (WX1, 14, TOP), (WX1, 11, TOP))
+    m.mat(LEAD, 0.72, 0.72, 0.74); m.face((0, 0, TOP), (WX1, 0, TOP), (WX1, 14, TOP), (0, 14, TOP))
+    STONE(0.88); m.bx(-0.08, WX1 + 0.08, -0.10, 0.25, TOP - 0.02, TOP + 0.16, 'd')
+    if DET:
+        m.color(0.35, 0.36, 0.36, 0.2); m.bx(70, 74.5, 5, 8, TOP, TOP + 0.9, 'd'); m.bx(30, 32, 6, 8, TOP, TOP + 0.7, 'd')
+    # its lower part on the right of the canopy: wall down to the string course
+    z_str0, z_str1 = 8.05, 8.75
+    slabs(LX1, WX1, z_str1, LEDGE, 0.0, 0.82, holes=[(a, b, z_str1 + (LEDGE - z_str1) / 3 * 2, LEDGE) for a, b, _, _ in wins])
+    for a, b, z0, z1 in wins:
+        lo, hi = z_str1 + (LEDGE - z_str1) / 3 * 2, LEDGE + (TOP - LEDGE) / courses * 2        # the hole in the slabs
+        STONE(0.95)
+        m.face((a, 0, lo), (b, 0, lo), (b, 0, z0), (a, 0, z0)); m.face((a, 0, z1), (b, 0, z1), (b, 0, hi), (a, 0, hi))
+        GLASS(1.15); m.face((a, 0.24, z0), (b, 0.24, z0), (b, 0.24, z1), (a, 0.24, z1))
+        m.color(0.11, 0.10, 0.085, 0.2); f = 0.11                                             # the dark stone frame
+        m.bx(a - f, a, -0.05, 0.24, z0 - f, z1 + f, 'b'); m.bx(b, b + f, -0.05, 0.24, z0 - f, z1 + f, 'b')
+        m.bx(a, b, -0.05, 0.24, z1, z1 + f, 'blr'); m.bx(a, b, -0.05, 0.24, z0 - f, z0, 'blr')
+        if DET:
+            STEEL(); c = (a + b) / 2; m.bx(c - 0.05, c + 0.05, 0.14, 0.22, z0, z1, 'btd')
+            m.bx(a, b, 0.14, 0.21, z0 + 0.92, z0 + 0.98, 'blr')
+            for k in range(1, 10): x = a + (b - a) * k / 10; m.bx(x - 0.012, x + 0.012, 0.04, 0.064, z0, z0 + 0.92, 'btdlr')
+    RED(); m.bx(LX1, WX1, -0.10, 0.1, z_str0, z_str1, 'b')
+    # the glazed front between white pilasters
+    piers = [82.7, 84.3, 88.7, 89.9, 94.0, 95.2, 99.4, WX1]
+    STONE(1.02); m.bx(LX1, 82.7, -0.04, 0.3, G, z_str0, 'bt')
+    for a, b in zip(piers[0::2], piers[1::2]): m.bx(a, b, -0.06, 0.45, G, z_str0, 'bt')
+    for a, b in zip(piers[1::2], piers[2::2]):
+        GLASS(1.3); m.face((a, 0.4, FLOOR), (b, 0.4, FLOOR), (b, 0.4, z_str0), (a, 0.4, z_str0))
+        STONE(0.95); m.face((a, 0.4, G), (b, 0.4, G), (b, 0.4, FLOOR), (a, 0.4, FLOOR))
+        STEEL(); m.bx(a, b, 0.26, 0.36, 6.0, 6.18, 'blr')
+        if DET:
+            for k in range(1, 3): x = a + (b - a) * k / 3; m.bx(x - 0.04, x + 0.04, 0.28, 0.36, FLOOR, z_str0, 'btd')
+
+    # ------------------------------------------------------------ the lower front
+    # the white band over the canopy with its red line, then the wing with five red courses
+    slabs(PAIRS[0] - 3.2, LX1, 9.0, LEDGE - 0.1, LY, 1.05)
+    RED(); m.bx(PAIRS[0] - 3.2, LX1, LY - 0.04, LY, 9.72, 9.86, 'b')
+    wing1 = PAIRS[0] - 3.2
+    bands = [5.3, 6.55, 7.8, 9.05, 10.3]; z = G
+    for b in bands + [LEDGE - 0.1]:
+        slabs(WX0, wing1, z, b, LY, 0.65 if b != bands[0] else 1.05, 1.0)
+        if b in bands: RED(); m.bx(WX0, wing1, LY - 0.035, LY + 0.02, b, b + 0.17, 'b'); z = b + 0.17
+    STONE(0.94)
+    m.face((WX0, 45, G - 0.5), (WX0, LY, G - 0.5), (WX0, LY, LEDGE), (WX0, 45, LEDGE))
+    m.face((wing1, LY, FLOOR), (wing1, 0, FLOOR), (wing1, 0, CZ), (wing1, LY, CZ))
+    m.face((LX1, LY, CZ), (LX1, 0, CZ), (LX1, 0, LEDGE), (LX1, LY, LEDGE))
+    DARK(); m.bx(WX0 - 0.2, LX1 + 0.22, LY - 0.26, LY + 0.3, LEDGE - 0.1, LEDGE + 0.1, 'd')
+    m.face((LX1 + 0.22, LY - 0.26, LEDGE - 0.1), (WX0 - 0.2, LY - 0.26, LEDGE - 0.1), (WX0 - 0.2, LY, LEDGE - 0.1), (LX1 + 0.22, LY, LEDGE - 0.1))
+    m.mat(LEAD, 0.75, 0.75, 0.76)
+    m.face((WX0, LY, LEDGE + 0.02), (0, LY, LEDGE + 0.02), (0, 14, LEDGE + 0.02), (WX0, 14, LEDGE + 0.02))
+    m.face((0, LY, LEDGE + 0.02), (LX1, LY, LEDGE + 0.02), (LX1, 0, LEDGE + 0.02), (0, 0, LEDGE + 0.02))
+    # the rest of the building behind, down to the platforms
+    m.mat(ISTRIAN_WORN, 0.95, 0.91, 0.82)
+    m.face((93.0, 14, G - 0.5), (92.9, 44.7, G - 0.5), (92.9, 44.7, 9.6), (93.0, 14, 9.6))
+    m.face((92.9, 44.7, G - 0.5), (WX0, 44.8, G - 0.5), (WX0, 44.8, 9.6), (92.9, 44.7, 9.6))
+    m.face((0, 14, 9.6), (WX0, 14, 9.6), (WX0, 14, LEDGE), (0, 14, LEDGE))
+    m.mat(LEAD, 0.72, 0.72, 0.72); m.face((WX0, 14, 9.6), (93.0, 14, 9.6), (92.9, 44.7, 9.6), (WX0, 44.8, 9.6))
+    if DET:         # skylights over the hall, seen from the drone and the map's flyover
+        for k in range(9): x = 6 + k * 9.4; m.color(0.12, 0.16, 0.18, 0.7); m.bx(x, x + 5.6, 20, 38, 9.6, 10.15, 'd')
+
+    # ------------------------------------------------------------ under the canopy
+    # floor of the hall and the platform before it
+    m.mat(ISTRIAN_WORN, 0.72, 0.71, 0.67); m.face((SX0, SY, FLOOR), (SX1, SY, FLOOR), (SX1, 6, FLOOR), (SX0, 6, FLOOR))
+    m.color(0.05, 0.05, 0.05, 0.1); m.face((wing1, 6, CZ - 0.05), (LX1, 6, CZ - 0.05), (LX1, LY, CZ - 0.05), (wing1, LY, CZ - 0.05))
+    # the pillars: two slabs of red porphyry, a grey stone jamb beside them
+    for i, x in enumerate(PAIRS):
+        RED()
+        for d in (-0.88, 0.88): m.bx(x + d - 0.5, x + d + 0.5, LY - 0.35, LY + 1.0, FLOOR, CZ, 'td')
+        m.mat(ISTRIAN_WORN, 0.42, 0.415, 0.39)
+        for side in (-1, 1):
+            if (i == 0 and side < 0) or (i == 3 and side > 0): continue
+            a = x + side * 1.55; b = x + side * 2.5; m.bx(min(a, b), max(a, b), LY + 1.1, 0, FLOOR, CZ, 'td')
+        m.mat(ISTRIAN_WORN, 0.34, 0.335, 0.31); m.face((x - 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, FLOOR), (x + 1.55, LY + 1.6, CZ), (x - 1.55, LY + 1.6, CZ))
+    # the three bays
+    door = FLOOR + 2.9
+    for i in range(3):
+        a, b = PAIRS[i] + 2.5, PAIRS[i + 1] - 2.5; y = -0.6 if i != 1 else -2.6
+        # behind the glass: the dim hall, its lights, the lit things in it
+        m.color(0.022, 0.022, 0.024, 0.05); m.face((a, 5.8, FLOOR), (b, 5.8, FLOOR), (b, 5.8, CZ), (a, 5.8, CZ))
+        # the transom: a row of large panes over the doors
+        GLASS(2.2); m.face((a, y, door + 0.32), (b, y, door + 0.32), (b, y, CZ), (a, y, CZ))
+        STEEL(); m.bx(a, b, y - 0.12, y + 0.1, door, door + 0.32, 'b')
+        n = 6
+        for k in range(n + 1): x = a + (b - a) * k / n; m.bx(x - 0.06, x + 0.06, y - 0.08, y, door + 0.32, CZ, 'btd')
+        if i == 1:          # the middle: a steel frame with four openings, two of them shop windows
+            for k in range(5): x = a + (b - a) * k / 4; m.bx(x - 0.16, x + 0.16, y - 0.2, y + 0.1, FLOOR, door, 'btd')
+            w = (b - a) / 4
+            for k, col in ((0, (0.05, 0.055, 0.06, 0.85)), (1, (0.03, 0.03, 0.033, 0.7)), (2, (0.03, 0.03, 0.033, 0.7)), (3, (0.34, 0.20, 0.03, 0.35))):
+                m.color(*col); x = a + k * w; m.face((x + 0.16, y + 0.02, FLOOR), (x + w - 0.16, y + 0.02, FLOOR), (x + w - 0.16, y + 0.02, door), (x + 0.16, y + 0.02, door))
+            if DET:
+                STEEL()
+                for k in range(4):
+                    for q in (1, 2, 3): x = a + w * (k + q / 4); m.bx(x - 0.03, x + 0.03, y - 0.06, y, FLOOR, door, 'btd')
+                    m.bx(a + k * w + 0.16, a + (k + 1) * w - 0.16, y - 0.07, y, FLOOR, FLOOR + 0.14, 'blr')
+        else:               # the sides: open to the hall, dark, a few things lit inside
+            GLASS(0.75); m.face((a, y + 0.3, FLOOR), (b, y + 0.3, FLOOR), (b, y + 0.3, door), (a, y + 0.3, door))
+            if DET:
+                STEEL()
+                for k in range(1, 9): x = a + (b - a) * k / 9; m.bx(x - 0.035, x + 0.035, y + 0.2, y + 0.29, FLOOR, door, 'btd')
+        if DET:
+            if i == 0:      # the departures board
+                m.color(0.02, 0.02, 0.025, 0.4); m.bx(a + 0.5, a + 4.3, y - 0.24, y - 0.10, FLOOR + 1.25, FLOOR + 2.75, 'b')
+                for c in (0.62, 2.95):
+                    for r in range(6): m.color(0.90, 0.24, 0.02, 0.2); z = FLOOR + 1.36 + r * 0.22; m.bx(a + c, a + c + R.uniform(0.85, 1.15), y - 0.262, y - 0.245, z, z + 0.11, 'btdlr')
+                m.color(0.03, 0.08, 0.45, 0.3); m.bx(a + 1.95, a + 2.75, y - 0.262, y - 0.245, FLOOR + 1.45, FLOOR + 2.55, 'btdlr')
+            if i == 2:      # a red panel in the hall and the red photo booth by the pillars
+                m.color(0.14, 0.02, 0.018, 0.2); m.bx(a + 5.2, a + 6.9, y + 0.1, y + 0.26, FLOOR, FLOOR + 2.2, 'b')
+                m.color(0.48, 0.022, 0.02, 0.35); m.bx(b - 1.2, b - 0.2, -5.6, -4.4, FLOOR, FLOOR + 2.7, 'd')
+                WHITE(); m.bx(b - 1.24, b - 0.16, -5.64, -4.36, FLOOR + 2.7, FLOOR + 2.98)
+                m.color(0.75, 0.50, 0.05, 0.3); m.bx(b - 1.05, b - 0.35, -5.63, -5.605, FLOOR + 1.0, FLOOR + 1.75, 'btdlr')
+            # the round lights in the ceiling
+            m.color(*BULB)
+            for k in range(7): x = a + (b - a) * (k + 0.5) / 7; m.bx(x - 0.13, x + 0.13, y - 1.15, y - 0.89, CZ - 0.16, CZ - 0.07, 't')
+            # green ticket stampers and bins by the pillars
+            m.color(0.03, 0.20, 0.06, 0.3); m.bx(b + 0.1, b + 0.5, LY + 0.3, LY + 0.7, FLOOR, FLOOR + 1.25, 'd')
+    # the glazed door on the right of the last pillars, the service door and the drainpipe on the left
+    a, b = PAIRS[3] + 1.6, 82.5
+    GLASS(1.2); m.face((a, LY + 0.6, FLOOR), (b, LY + 0.6, FLOOR), (b, LY + 0.6, CZ), (a, LY + 0.6, CZ))
+    STONE(0.97); m.bx(82.5, 83.2, LY + 0.3, 0, FLOOR, CZ + 0.1, 'td'); m.face((LX1, LY + 0.62, CZ), (83.2, LY + 0.62, CZ), (83.2, 0, CZ), (LX1, 0, CZ))
+    STEEL(); m.bx(a, b, LY + 0.45, LY + 0.58, 6.1, 6.35, 'b')
+    if DET:
+        for k in range(5): x = a + (b - a) * k / 4; m.bx(x - 0.05, x + 0.05, LY + 0.48, LY + 0.58, FLOOR, 6.1, 'btd')
+        m.color(0.045, 0.05, 0.055, 0.4); m.bx(11.0, 12.3, LY - 0.06, LY, FLOOR, FLOOR + 2.5, 'bd')
+        m.color(0.08, 0.08, 0.08, 0.3); m.bar((13.6, LY - 0.12, FLOOR), (13.6, LY - 0.12, 7.0), 0.07); m.bar((13.6, LY - 0.12, 7.0), (12.2, CANY + 3.4, CZ - 0.05), 0.07)
+
+    # ------------------------------------------------------------ the canopy
+    m.mat(FINE_GRAIN, 0.22, 0.222, 0.212)                                                      # the underside
+    m.face((CAN1, CANY, CZ), (CAN0, CANY, CZ), (CAN0, LY, CZ), (CAN1, LY, CZ))
+    FASCIA()
+    n = 24 if DET else 1                                                                      # sheets, each a little different
+    for k in range(n):
+        x0, x1 = CAN0 + (CAN1 - CAN0) * k / n, CAN0 + (CAN1 - CAN0) * (k + 1) / n; q = 1 + (R.uniform(-0.07, 0.06) if DET else 0)
+        m.mat(FINE_GRAIN, 0.46 * q, 0.205 * q, 0.140 * q)
+        m.face((x0, CANY, CZ), (x1, CANY, CZ), (x1, CANY, CZ + 0.42), (x0, CANY, CZ + 0.42))
+        m.face((x0, CANY - 0.07, CZ + 0.42), (x1, CANY - 0.07, CZ + 0.42), (x1, CANY - 0.07, CZ + 0.72), (x0, CANY - 0.07, CZ + 0.72))
+    FASCIA()
+    m.face((CAN1, CANY, CZ + 0.42), (CAN0, CANY, CZ + 0.42), (CAN0, CANY - 0.07, CZ + 0.42), (CAN1, CANY - 0.07, CZ + 0.42))
+    m.face((CAN0, LY, CZ), (CAN0, CANY - 0.07, CZ), (CAN0, CANY - 0.07, CZ + 0.72), (CAN0, LY, CZ + 0.72))
+    m.face((CAN1, CANY - 0.07, CZ), (CAN1, LY + 0.6, CZ), (CAN1, LY + 0.6, CZ + 0.72), (CAN1, CANY - 0.07, CZ + 0.72))
+    m.mat(LEAD, 2.4, 2.6, 2.3); m.face((CAN0, CANY - 0.07, CZ + 0.72), (CAN1, CANY - 0.07, CZ + 0.72), (CAN1, LY, CZ + 0.8), (CAN0, LY, CZ + 0.8))
+    m.color(0.40, 0.47, 0.42, 0.5); m.bx(12.6, LX1 + 1.0, CANY + 0.45, CANY + 0.60, CZ + 0.70, CZ + 1.12, 'd')         # the glass gutter behind the edge
+    if DET:
+        m.mat(FINE_GRAIN, 0.12, 0.122, 0.117)                                                 # the beams under it
+        x = CAN0 + 1.7
+        while x < CAN1: m.bx(x - 0.13, x + 0.13, CANY + 1.5, LY - 0.4, CZ - 0.28, CZ, 't'); x += 3.37
+        m.bx(CAN0 + 0.6, CAN1 - 0.6, CANY + 1.3, CANY + 1.5, CZ - 0.24, CZ, 't')
+        m.color(0.45, 0.46, 0.46, 0.4)                                                        # the ladder to the upper roof
+        for x in (23.4, 23.95): m.bar((x, LY - 0.35, CZ + 0.8), (x, LY - 0.35, LEDGE + 0.9), 0.025)
+        for k in range(10): m.bar((23.4, LY - 0.35, CZ + 1.05 + k * 0.3), (23.95, LY - 0.35, CZ + 1.05 + k * 0.3), 0.018)
+        for x in (16, 47, 70):                                                                # small floodlights on the edge
+            m.color(0.5, 0.51, 0.5, 0.3); m.bx(x - 0.2, x + 0.2, CANY + 0.1, CANY + 0.4, CZ + 0.95, CZ + 1.2)
+            m.bar((x, CANY + 0.25, CZ + 0.72), (x, CANY + 0.25, CZ + 0.95), 0.03)
+
+    # ------------------------------------------------------------ the winged wheel, in relief
+    def rel(pts, y0, y1, k):
+        """a flat shape standing out of the wall, outline counterclockwise seen from the canal"""
+        P = [(CX + x, z) for x, z in pts]; STONE(k); c = (sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P))
+        for i in range(len(P)):
+            a, b = P[i], P[(i + 1) % len(P)]
+            m.tri((c[0], y1, c[1]), (a[0], y1, a[1]), (b[0], y1, b[1]))
+            STONE(k * 0.86); m.face((a[0], y1, a[1]), (a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1])); STONE(k)
+    ez = 13.55
+    for side in (-1, 1):
+        # three rows of feathers, each shorter and lower than the one above, every row standing out a little less
+        for r, (z0, z1, x1, y1) in enumerate(((0.35, 0.88, 4.35, -0.26), (-0.15, 0.31, 3.15, -0.21), (-0.60, -0.19, 2.15, -0.16))):
+            q = [(0.7, ez + z0), (x1 - 1.0, ez + z0 + 0.12), (x1, ez + z1 - 0.06), (x1 - 0.15, ez + z1), (0.7, ez + z1 - 0.10)]
+            if side < 0: q = [(-x, z) for x, z in reversed(q)]
+            rel(q, 0.0, y1, 0.80 - 0.02 * r)
+    N = 24 if DET else 10
+    ring = lambda r: [(r * math.cos(2 * math.pi * k / N), ez + 0.05 + r * math.sin(2 * math.pi * k / N)) for k in range(N)]
+    rel(ring(0.98), 0.0, -0.34, 0.78); rel(ring(0.74), -0.34, -0.37, 0.90)
+    if DET:
+        rel(ring(0.2), -0.37, -0.46, 0.76)
+        for k in range(8):                                                                    # the spokes
+            a = math.pi * k / 4 + 0.2; c, s = math.cos(a), math.sin(a); w = 0.045
+            rel([(0.2 * c + w * s, ez + 0.05 + 0.2 * s - w * c), (0.74 * c + w * s, ez + 0.05 + 0.74 * s - w * c), (0.74 * c - w * s, ez + 0.05 + 0.74 * s + w * c), (0.2 * c - w * s, ez + 0.05 + 0.2 * s + w * c)], -0.37, -0.42, 0.78)
+
+    # ------------------------------------------------------------ the steps
+    foot = SY - TREAD * STEPS
+    if DET:
+        for k in range(STEPS):
+            y0 = SY - TREAD * (STEPS - 1 - k); z1 = G + RISE * (k + 1)
+            m.mat(ISTRIAN_WORN, 0.50, 0.495, 0.465); m.face((SX0, y0, z1 - RISE), (SX1, y0, z1 - RISE), (SX1, y0, z1), (SX0, y0, z1))
+            m.mat(ISTRIAN_WORN, 0.84, 0.83, 0.785)
+            if k < STEPS - 1: m.face((SX0, y0, z1), (SX1, y0, z1), (SX1, y0 + TREAD, z1), (SX0, y0 + TREAD, z1))
+    else:
+        m.mat(ISTRIAN_WORN, 0.68, 0.67, 0.63); m.face((SX0, foot, G), (SX1, foot, G), (SX1, SY, FLOOR), (SX0, SY, FLOOR))
+    m.mat(ISTRIAN_WORN, 0.80, 0.79, 0.75)
+    for x, q in ((SX0, 1), (SX1, -1)): m.face(*[(x, foot + TREAD, G), (x, SY, G), (x, SY, FLOOR)][::q])
+    if DET:         # the handrails by the middle bay
+        m.color(0.72, 0.73, 0.73, 0.7)
+        for x in (30.0, 62.8):
+            for dx in (0.0, 0.9):
+                A = (x + dx, foot + 0.2, G); B = (x + dx, SY + 0.35, FLOOR)
+                m.tube([A, (A[0], A[1], A[2] + 0.95), (B[0], B[1], B[2] + 0.95), B], 0.028, 6, caps=False)
+                c = (x + dx, (foot + SY) / 2, (G + FLOOR) / 2); m.bar(c, (c[0], c[1], c[2] + 0.95), 0.024)
+
+    # ------------------------------------------------------------ left: the ramp behind its wall; right: the terrace
+    rx0, rx1, ry = WX0 + 1.5, SX0, -9.6
+    zt = lambda x: G + 0.35 + (FLOOR + 0.15 - G - 0.35) * (x - rx0) / (rx1 - rx0)
+    nr = 10 if DET else 1
+    for k in range(nr):
+        a, b = rx0 + (rx1 - rx0) * k / nr, rx0 + (rx1 - rx0) * (k + 1) / nr; q = 1 + (R.uniform(-0.05, 0.04) if DET else 0)
+        m.mat(ISTRIAN_WORN, 1.0 * q, 0.90 * q, 0.68 * q); m.face((a, ry, G), (b, ry, G), (b, ry, zt(b)), (a, ry, zt(a)))
+    STONE(0.97); m.face((rx0, ry, zt(rx0)), (rx1, ry, zt(rx1)), (rx1, ry + 0.35, zt(rx1)), (rx0, ry + 0.35, zt(rx0)))
+    m.mat(ISTRIAN_WORN, 0.84, 0.83, 0.80); m.face((rx0, ry + 0.35, zt(rx0) - 0.15), (rx1, ry + 0.35, FLOOR), (rx1, LY, FLOOR), (rx0, LY, zt(rx0) - 0.15))
+    STONE(0.9); m.face((rx0, LY, G), (rx0, ry, G), (rx0, ry, zt(rx0)), (rx0, LY, zt(rx0)))
+    m.color(0.30, 0.42, 0.375, 0.85); m.face((rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3)), (rx1, ry + 0.17, zt(rx1)), (rx1, ry + 0.17, zt(rx1) + 0.95), (rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3) + 0.95))
+    if DET:
+        m.color(0.70, 0.71, 0.71, 0.6); m.bar((rx0 + 0.3, ry + 0.17, zt(rx0 + 0.3) + 0.98), (rx1, ry + 0.17, zt(rx1) + 0.98), 0.03)
+        for x in (-6.4, -2.2): m.color(0.015, 0.04, 0.33, 0.3); m.bx(x, x + 0.75, ry - 0.05, ry, G + 0.75, G + 1.3, 'b')
+    tx0, tx1, ty = SX1, 91.8, -8.9          # beside it the alley to the Scalzi stays open: people come from there
+    m.mat(ISTRIAN_WORN, 0.98, 0.86, 0.64); m.bx(tx0, tx1, ty, 0.0, G, FLOOR, 'btd')
+    STONE(1.0); m.bx(tx0 - 0.08, tx1 + 0.06, ty - 0.1, ty + 0.3, FLOOR, FLOOR + 0.42, 'd'); m.bx(tx0 - 0.08, tx0 + 0.3, ty + 0.3, LY, FLOOR, FLOOR + 0.42, 'df')
+    m.mat(ISTRIAN_WORN, 0.72, 0.71, 0.67); m.face((tx0, ty, FLOOR), (tx1, ty, FLOOR), (tx1, 0.35, FLOOR), (tx0, 0.35, FLOOR))
+    m.color(0.30, 0.42, 0.375, 0.85); m.face((tx0 + 0.1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 0.42), (tx1, ty + 0.1, FLOOR + 1.1), (tx0 + 0.1, ty + 0.1, FLOOR + 1.1))
+    # the sloping shelter on the terrace: a white frame with a long roof falling towards the left
+    WHITE(); a, b = 86.0, 91.0
+    for y in (-7.9, -5.2):
+        m.face((a, y - 0.1, 6.35), (b, y - 0.1, 7.85), (b, y - 0.1, 8.1), (a, y - 0.1, 6.6))
+        if DET:
+            for x, z in ((a + 0.6, 6.5), (a + 2.6, 7.1), (b - 0.6, 7.65)): m.bx(x - 0.09, x + 0.09, y - 0.09, y + 0.09, FLOOR, z, 'td')
+            m.bar((b - 2.4, y, FLOOR + 0.1), (b - 0.6, y, FLOOR + 1.4), 0.05)
+    m.face((a - 0.25, -8.3, 6.52), (b + 0.25, -8.3, 8.10), (b + 0.25, -4.8, 8.10), (a - 0.25, -4.8, 6.52))
+    m.face((b + 0.25, -8.3, 7.97), (a - 0.25, -8.3, 6.39), (a - 0.25, -4.8, 6.39), (b + 0.25, -4.8, 7.97))
+    m.face((a - 0.25, -8.3, 6.39), (b + 0.25, -8.3, 7.97), (b + 0.25, -8.3, 8.10), (a - 0.25, -8.3, 6.52))
+    # the round clock on its green post (11:56, as in the video)
+    x, y, zc = 84.9, -10.2, 8.5
+    GREEN(); m.tube([(x, y, G), (x, y, zc - 0.7)], 0.085, 8, caps=False)
+    nc = 24 if DET else 10; C = lambda r, yy: [(x + r * math.cos(2 * math.pi * k / nc), yy, zc + r * math.sin(2 * math.pi * k / nc)) for k in range(nc)]
+    A, B = C(0.78, y - 0.14), C(0.78, y + 0.14)
+    for k in range(nc): m.face(A[k], B[k], B[(k + 1) % nc], A[(k + 1) % nc])
+    m.face(*B[::-1]); m.face(*A)
+    m.color(0.86, 0.87, 0.85, 0.3); m.face(*C(0.68, y - 0.165)); m.face(*C(0.68, y + 0.165)[::-1])
+    if DET:
+        m.color(0.05, 0.05, 0.06, 0.2)
+        for f in (-1, 1):
+            yy = y + f * 0.185
+            for k in range(12):
+                t = math.pi / 6 * k; s, c = math.sin(t) * -f, math.cos(t); w = 0.022
+                m.face(*[(x + r * s + e * c, yy, zc + r * c - e * s) for r, e in ((0.53, -w), (0.53, w), (0.63, w), (0.63, -w))])
+            for t, l, w in ((math.radians(358), 0.36, 0.032), (math.radians(336), 0.54, 0.024)):
+                s, c = math.sin(t) * -f, math.cos(t)
+                m.face(*[(x + r * s + e * c, yy + f * 0.015, zc + r * c - e * s) for r, e in ((-0.08, -w), (-0.08, w), (l, w * 0.6), (l, -w * 0.6))])
+
+    # ------------------------------------------------------------ the square: red porphyry, white lines
+    # one thin sheet over the map's own ground; the lines are cut out of it, not laid on top, so nothing can flicker
+    qx0, qx1, qy0, qy1 = 8.4, 82.0, -47.2, foot
+    Zs = G + 0.03
+    xs, ys = {qx0, qx1}, {qy0, qy1}; L = []
+    def line(x0, x1, y0, y1): L.append((max(qx0, x0), min(qx1, x1), max(qy0, y0), min(qy1, y1))); xs.update(L[-1][:2]); ys.update(L[-1][2:])
+    W = 0.34
+    for x in (22.4, 41.0, 59.0, 77.0): line(x - 1.45, x - 1.45 + W, qy0, qy1); line(x + 1.1, x + 1.1 + W, qy0, qy1)   # two lines past each lamp
+    line(qx0, qx1, qy0, qy0 + 0.45); line(qx0, qx0 + 0.45, qy0, qy1); line(qx1 - 0.45, qx1, qy0, qy1)
+    if DET:
+        for i, x in enumerate((9.4, 24.4, 43.0, 61.0)):                                        # the broken frames between them
+            x1 = (20.4, 39.0, 57.0, 75.0)[i]; c = (x + x1) / 2; f = i % 2
+            for k, y in enumerate((-43.6, -39.4, -35.2, -31.0, -26.8, -22.6, -18.4)):
+                a, b = (x, c + 2.4) if (k + f) % 2 else (c - 2.4, x1)
+                line(a, b, y, y + W); e = a if (k + f) % 2 == 0 else b - W
+                if k < 6: line(e, e + W, y, y + 2.5)
+    xs, ys = sorted(xs), sorted(ys)
+    lit = lambda x, y: any(a <= x <= b and c <= y <= d for a, b, c, d in L)
+    grid = [[lit((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) for i in range(len(xs) - 1)] for j in range(len(ys) - 1)]
+    done = [[False] * len(r) for r in grid]
+    for j in range(len(grid)):                          # greedy rectangles: as few triangles as the pattern allows
+        for i in range(len(grid[0])):
+            if done[j][i]: continue
+            v = grid[j][i]; e = i
+            while e + 1 < len(grid[0]) and grid[j][e + 1] == v and not done[j][e + 1]: e += 1
+            t = j
+            while t + 1 < len(grid) and all(grid[t + 1][k] == v and not done[t + 1][k] for k in range(i, e + 1)): t += 1
+            for a in range(j, t + 1):
+                for b in range(i, e + 1): done[a][b] = True
+            if v: m.mat(FINE_GRAIN, 0.53, 0.51, 0.455)
+            else: m.mat(MASEGNI, 1.95, 1.18, 1.14)      # not TRACHYTE_DARK: the shader makes that asphalt west of x = -1400
+            m.face((xs[i], ys[j], Zs), (xs[e + 1], ys[j], Zs), (xs[e + 1], ys[t + 1], Zs), (xs[i], ys[t + 1], Zs))
+    # grey stone on the right (the map has a lawn there; in the video it is paved), the pale kerb along the water
+    m.mat(MASEGNI, 1.9, 1.88, 1.8); m.face((qx1, -46.0, Zs), (89.6, -44.0, Zs), (91.8, ty, Zs), (qx1, ty, Zs)); m.face((qx1, ty, Zs), (SX1, ty, Zs), (SX1, foot, Zs), (qx1, foot, Zs)) if foot > ty else None
+    # the stone steps down to the water, following the quay
+    def quay(x0, y0, x1, y1):
+        dx, dy = x1 - x0, y1 - y0; l = math.hypot(dx, dy); nx, ny = dy / l, -dx / l                    # out over the water
+        P = lambda e, d, z: ((x0, x1)[e] + nx * d, (y0, y1)[e] + ny * d, z)
+        m.mat(FINE_GRAIN, 0.58, 0.51, 0.385)
+        m.face(P(0, 0.10, Zs), P(1, 0.10, Zs), (x1, qy0, Zs), (x0, qy0, Zs))
+        prof = ((0.10, Zs), (0.10, 0.80), (0.48, 0.80), (0.48, 0.48), (0.86, 0.48), (0.86, 0.22))
+        for i in range(5):
+            k = 0.80 if i % 2 == 0 else 1.0; m.mat(FINE_GRAIN, 0.58 * k, 0.51 * k, 0.385 * k); (d0, z0), (d1, z1) = prof[i], prof[i + 1]
+            m.face(P(0, d1, z1), P(1, d1, z1), P(1, d0, z0), P(0, d0, z0))
+        m.color(0.022, 0.025, 0.018, 0.35); m.face(P(0, 0.86, -0.9), P(1, 0.86, -0.9), P(1, 0.86, 0.22), P(0, 0.86, 0.22))   # weed at the waterline
+        m.mat(FINE_GRAIN, 0.46, 0.40, 0.30)
+        for e, q in ((0, 1), (1, -1)): m.face(*[P(e, 0, -0.9), P(e, 0.86, -0.9), P(e, 0.86, 0.48), P(e, 0.48, 0.8), P(e, 0.1, Zs), P(e, 0, Zs)][::q])
+    for q in ((8.4, -49.1, 12.8, -49.1), (15.4, -49.0, 24.9, -48.9), (37.2, -48.7, 48.7, -48.75), (51.4, -48.7, 64.0, -48.55), (64.0, -48.55, 80.0, -48.25)): quay(*q)
+
+    # ------------------------------------------------------------ what stands in the square
+    def lamp(x, y, h=5.6):
+        """the three-armed lamp of the square: fluted base, thin column, scrolls, three pink lanterns"""
+        n = 8 if DET else 5; GREEN()
+        if DET: m.turned(x, y, [(0.46, G), (0.46, G + 0.16), (0.36, G + 0.22), (0.31, G + 0.62), (0.36, G + 0.70), (0.20, G + 0.86), (0.155, G + 1.5), (0.19, G + 1.56), (0.12, G + 1.68), (0.085, G + h - 1.75), (0.14, G + h - 1.68), (0.07, G + h - 1.55), (0.06, G + h - 0.62)], n)
+        else: m.turned(x, y, [(0.42, G), (0.30, G + 0.7), (0.12, G + 1.4), (0.07, G + h - 0.6)], n)
+        heads = [(0, h - 0.62)]
+        for s in (-1, 1):
+            z0 = G + h - 1.72; heads.append((s * 1.12, h - 1.32))
+            if DET:
+                m.tube([(x, y, z0 + 0.10), (x + s * 0.35, y, z0 - 0.12), (x + s * 0.78, y, z0 - 0.14), (x + s * 1.07, y, z0 + 0.06), (x + s * 1.12, y, z0 + 0.40)], [0.045, 0.04, 0.036, 0.034, 0.03], 5, caps=False)
+                m.tube([(x, y, z0 + 0.72), (x + s * 0.24, y, z0 + 0.56), (x + s * 0.42, y, z0 + 0.22), (x + s * 0.60, y, z0 + 0.10), (x + s * 0.72, y, z0 + 0.24), (x + s * 0.60, y, z0 + 0.34)], 0.022, 4, caps=False)
+            else: m.bx(min(x, x + s * 1.12), max(x, x + s * 1.12), y - 0.03, y + 0.03, z0, z0 + 0.10)
+        for dx, z in heads:
+            c = x + dx; z += G; k = 6 if DET else 4
+            r = lambda q, zz: [(c + q * math.cos(2 * math.pi * i / k + 0.5), y + q * math.sin(2 * math.pi * i / k + 0.5), zz) for i in range(k)]
+            a, b, d, e = r(0.13, z + 0.06), r(0.235, z + 0.60), r(0.28, z + 0.62), r(0.07, z + 0.84)
+            m.color(0.58, 0.33, 0.31, 0.55)                                                    # the pink glass
+            for i in range(k): m.face(a[i], a[(i + 1) % k], b[(i + 1) % k], b[i])
+            GREEN()
+            for i in range(k): m.face(d[i], d[(i + 1) % k], e[(i + 1) % k], e[i])
+            m.face(*d[::-1]); m.turned(c, y, [(0.07, z - 0.04), (0.13, z + 0.06)], k)
+            if DET:
+                m.turned(c, y, [(0.035, z + 0.84), (0.05, z + 0.92), (0.008, z + 1.04)], 5)
+                for i in range(k): m.bar(a[i], b[i], 0.012)
+            m.color(*BULB); m.turned(c, y, [(0.135, z + 0.555), (0.2, z + 0.595)], k)          # lit from within at night
+    for x, y in ((22.4, -41.0), (41.1, -40.6), (58.6, -40.6), (77.1, -40.6), (22.4, -19.5), (49.8, -19.5), (77.1, -19.5)): lamp(x, y)
+    if DET:
+        for x, y in ((21.2, -41.0), (23.6, -41.0), (39.9, -40.6), (57.4, -40.6), (78.4, -40.6), (21.3, -19.5), (23.5, -19.5)):       # litter bins
+            m.color(0.028, 0.030, 0.034, 0.25); m.turned(x, y, [(0.27, G + 0.04), (0.31, G + 0.88), (0.34, G + 0.90), (0.34, G + 0.97), (0.22, G + 0.98)], 10)
+        for x, y in ((43.4, -38.9), (75.0, -36.5)):                                            # the black and orange notice stands
+            m.color(0.012, 0.012, 0.014, 0.3); m.bx(x - 0.42, x + 0.42, y - 0.28, y + 0.28, G, G + 1.35, 'td')
+            m.color(0.65, 0.09, 0.02, 0.3); m.bx(x - 0.42, x + 0.42, y - 0.28, y + 0.28, G + 1.35, G + 1.72, 'd')
+    # Europe, Italy, Venice
+    for i, x in enumerate((-12.5, -8.6, -4.7)):
+        y = -12.6; WHITE(); m.tube([(x, y, G), (x, y, G + 12.5)], [0.09, 0.045], 6 if DET else 4)
+        cols = (((0.006, 0.025, 0.24),), ((0.005, 0.20, 0.05), (0.75, 0.75, 0.72), (0.52, 0.015, 0.02)), ((0.50, 0.02, 0.012), (0.70, 0.28, 0.02), (0.50, 0.02, 0.012)))[i]
+        # no wind: the cloth hangs in folds along the pole
+        nz = 5 if DET else 1; F = lambda u, t: (x + 0.05 + u * (0.55 + 0.35 * t), y + 0.10 * math.sin(u * 7 + t * 2.2), G + 12.3 - t * 2.5 - u * 0.75)
+        nu = 6
+        for a in range(nu):
+            m.color(*cols[a * len(cols) // nu], 0.05)
+            for k in range(nz): m.face(F(a / nu, (k + 1) / nz), F((a + 1) / nu, (k + 1) / nz), F((a + 1) / nu, k / nz), F(a / nu, k / nz))
+    return m
+
+
+if __name__ == '__main__':
+    for det, name in ((True, 'ferrovia.mesh'), (False, 'ferrovia_lod.mesh')):
+        m = build(det); a = zfight.fix(np.array(m.v, np.float32)); f = os.path.join(OUT, name)
+        open(f, 'wb').write(zlib.compress(struct.pack('>i', len(a)) + a.astype('>f4').tobytes(), 9)); print(name, len(a) // 3, 'triangles', os.path.getsize(f), 'bytes')
