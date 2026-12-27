@@ -1,0 +1,7 @@
+A=app/src/main/assets; export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}; chmod +x gradlew
+cat > /tmp/cp.gradle <<'G'
+allprojects { if (path == ':baker') { afterEvaluate { tasks.register('printCp') { doLast { new File('/tmp/cp.txt').text = sourceSets.main.runtimeClasspath.asPath } } } } }
+G
+cp tools/preview/WebExport.kt baker/src/main/kotlin/; ./gradlew -q -I /tmp/cp.gradle :baker:classes :baker:printCp 2>&1 | grep "^e:" | head; CP=$(cat /tmp/cp.txt)
+cp -r $A /tmp/as; grep -E "^(ferrovia|z_)" $A/landmarks/landmarks.txt > /tmp/as/landmarks/landmarks.txt; mkdir -p /tmp/exp
+RADIUS=330 MOOR_R=160 $JAVA_HOME/bin/java -Xmx9g -cp $CP WebExportKt $A/venice.map -1330 737 141 0.05 0 /tmp/exp /tmp/as; du -sh /tmp/exp; tar -C /tmp -czf blend-out/exp.tgz exp; ls -la blend-out
