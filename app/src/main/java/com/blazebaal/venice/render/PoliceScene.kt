@@ -106,7 +106,7 @@ class PoliceScene(private val ctx: Context) {
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
         if (l != null) { l.hands(act, held); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
-        if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); g.helm.sound = 0
+        if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 0.9f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 1f, me[12], me[13], 1f); g.helm.sound = 0
         helmWalk.mirror(g.helm); g.frame(stillM); mix(me, stillM, g.ground, landM); o.update(landM, act, dt); holding = false
         feet = o.ready && g.helm.away; PoliceRun.away = feet
         if (feet && !o.eye[0].isNaN()) { talk = min(1f, talk + dt / 0.9f); g.gaze(act, act.z + 1.62f, lookV); val l0 = lookV; val dl = max(0.2f, hypot(l0[0], l0[1])); val q = 1f - exp(-dt * 5f)
@@ -441,7 +441,7 @@ class PoliceScene(private val ctx: Context) {
             else if (hw.busy && crossing) hw.atRail(side)
             else if (hw.step == HelmWalk.Step.RAIL && !up && !crossing) hw.home(act.x, act.y, act.yaw)
             if (!crossing && !hw.away) sit()
-            hw.update(dt, act); if (hw.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (hw.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); hw.sound = 0
+            hw.update(dt, act); if (hw.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 0.9f, me[12], me[13]) else if (hw.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 1f, me[12], me[13], 1f); hw.sound = 0
             PoliceRun.away = hw.away && o.ready; if (hw.away && p.phase == Pursuit.Phase.LEAVE) p.waiting = true
             if (crossing) { }
             else if (hw.busy || !hw.away) holding = false

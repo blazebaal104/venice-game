@@ -33,18 +33,20 @@ object Motors {
 
     const val SMALL = 0; const val MID = 1; const val BIG = 2; const val DIESEL = 3; const val TAXI = 4; const val POLICE = 5; const val BARGE = 6; const val VAPORETTO = 7; const val AMBULANCE = 8
     val kinds = listOf(
-        Kind(SMALL, "Fuoribordo piccolo", listOf("small"), small, 1500f, 5900f, .16f, .20f, floatArrayOf(3200f, 4200f, 2600f), .5f, .92f, listOf("x_start_small"), "x_stop_small", listOf("x_crank_out2"), "x_gear1", .9f),
-        Kind(MID, "Fuoribordo medio", listOf("mid"), mid, 700f, 5700f, .24f, .22f, floatArrayOf(2200f, 4600f, 3000f), .7f, 1f, listOf("x_start_mid"), "x_stop_mid", listOf("x_crank_out", "x_crank_out2"), "x_gear2", 1f, .05f, 1.5f),
-        Kind(BIG, "Fuoribordo grande", listOf("big"), big, 650f, 5900f, .30f, .28f, floatArrayOf(2000f, 5200f, 3200f), 1.1f, 1.12f, listOf("x_start_big", "x_start_big2"), "x_stop_big", listOf("x_crank_out"), "x_gear2", .82f, .06f, 1.3f),
-        Kind(DIESEL, "Entrobordo diesel", listOf("dsl"), dsl, 850f, 3100f, .42f, .40f, floatArrayOf(2600f, 2800f, 1600f), .8f, .98f, listOf("x_start_dsl"), "x_stop_dsl", listOf("x_crank_dsl", "x_crank_dsl2"), "x_gear0", 1.05f, .07f, 1.1f, true),
+        Kind(SMALL, "Fuoribordo piccolo", listOf("small"), small, 1500f, 5900f, .16f, .20f, floatArrayOf(3200f, 4200f, 2600f), .5f, .46f, listOf("x_start_small"), "x_stop_small", listOf("x_crank_out2"), "x_gear1", .9f),
+        Kind(MID, "Fuoribordo medio", listOf("mid"), mid, 700f, 5700f, .24f, .22f, floatArrayOf(1700f, 6200f, 4200f), .7f, 1.08f, listOf("x_start_mid"), "x_stop_mid", listOf("x_crank_out", "x_crank_out2"), "x_gear2", 1f, .05f, 1.5f),
+        Kind(BIG, "Fuoribordo grande", listOf("big"), big, 650f, 5900f, .30f, .28f, floatArrayOf(2000f, 5200f, 3200f), 1.1f, .92f, listOf("x_start_big", "x_start_big2"), "x_stop_big", listOf("x_crank_out"), "x_gear2", .82f, .06f, 1.3f),
+        Kind(DIESEL, "Entrobordo diesel", listOf("dsl"), dsl, 850f, 3100f, .42f, .40f, floatArrayOf(3000f, 5000f, 3200f), .8f, 1.12f, listOf("x_start_dsl"), "x_stop_dsl", listOf("x_crank_dsl", "x_crank_dsl2"), "x_gear0", 1.05f, .07f, 1.1f, true),
         Kind(TAXI, "Taxi", listOf("hvy", "dsl"), hvy, 680f, 3300f, .40f, .38f, floatArrayOf(2300f, 3200f, 2200f), 1f, 1.04f, listOf("x_start_hvy"), "x_stop_hvy", listOf("x_crank_dsl"), "x_gear0", .9f, .10f, 1.2f, true),
         Kind(POLICE, "Motovedetta", listOf("hvy", "dsl"), pol, 620f, 3000f, .45f, .42f, floatArrayOf(2100f, 3600f, 2200f), 1.3f, 1.12f, listOf("x_start_hvy"), "x_stop_hvy", listOf("x_crank_dsl2", "x_crank_dsl"), "x_gear0", .72f, .12f, 1.35f, true),
-        Kind(BARGE, "Mototopo", listOf("brg"), brg, 420f, 1750f, .85f, .75f, floatArrayOf(1900f, 1900f, 900f), .9f, 1.1f, listOf("x_start_dsl"), "x_stop_dsl", listOf("x_crank_dsl2"), "x_gear0", .62f, .05f, .8f, true),
+        Kind(BARGE, "Mototopo", listOf("brg"), brg, 420f, 1750f, .85f, .75f, floatArrayOf(1900f, 1900f, 900f), .9f, .74f, listOf("x_start_dsl"), "x_stop_dsl", listOf("x_crank_dsl2"), "x_gear0", .62f, .05f, .8f, true),
         Kind(VAPORETTO, "Vaporetto", listOf("hvy", "vap"), vap, 500f, 1850f, .90f, .80f, floatArrayOf(1500f, 2300f, 900f), .8f, 1.1f, listOf("x_start_hvy"), "x_stop_hvy", listOf("x_crank_dsl2"), "x_gear0", .55f, .05f, .7f, true, true),
         Kind(AMBULANCE, "Idroambulanza", listOf("hvy", "dsl"), hvy, 700f, 3400f, .36f, .36f, floatArrayOf(2500f, 3400f, 2200f), 1f, 1.04f, listOf("x_start_hvy"), "x_stop_hvy", listOf("x_crank_dsl"), "x_gear0", .85f, .13f, 1.25f, true))
     fun kind(id: Int) = kinds[id.coerceIn(0, kinds.size - 1)]
     /** the motor of a boat of yours: horses of each engine, a diesel inside or outboards */
-    fun of(hp: Int, inboard: Boolean) = if (inboard) DIESEL else if (hp <= 42) SMALL else if (hp <= 160) MID else BIG
+    fun of(hp: Int, inboard: Boolean) = if (inboard) DIESEL else if (hp <= 30) SMALL else if (hp <= 170) MID else BIG
+    /** the motor of any boat of the city, by its hull, what drives it (row, outboard, inboard) and its horses; -1: none */
+    fun ofBoat(base: String, drive: String, hp: Float, police: Boolean = false): Int = if (drive == "row" || hp <= 0f) -1 else if (drive == "outboard") of(hp.toInt(), false) else if (police) POLICE else when (base) { "taxi", "motoscafo", "cruiser" -> TAXI; "mototopo", "barge", "bragozzo" -> if (hp < 60f) DIESEL else BARGE; else -> if (hp <= 90f) DIESEL else TAXI }
 
     /** a recording made ready: where each cycle begins (1/64 of a sample) and the revs it was turning at */
     class Reel(val take: Take, val s: SoundPack.Sound) {
@@ -136,6 +138,7 @@ object Motors {
         private val shots = ArrayList<Shot>(); private val whine = if (k.whine > 0f) clip("x_whine") else null; private var whineAt = 0f; private var whineG = 0f
         /** how hard it breathes out under the water, for the bubbles at the hub: 0..1 */ var breath = 0f; private set
         val gear get() = gearAt; val running get() = on
+        /** it is running already when we come to it */ fun already() { on = true; fired = 1f; rpm = k.idle }
         private fun shot(n: String, rate: Float, gain: Float, mine: Int = 0) { val s = clip(n) ?: return; if (shots.size < 5) shots.add(Shot(s, rate, gain, mine)) }
         fun aim(a: Ask): Float {
             val span = k.top - k.idle; val thr = abs(a.lever); val lug = (1f - a.way) * thr
@@ -150,8 +153,8 @@ object Motors {
         fun play(out: FloatArray, n: Int, a: Ask) {
             java.util.Arrays.fill(out, 0, n, 0f); val dt = n / SR.toFloat(); val thr = abs(a.lever)
             // ---- the key, the lever
-            if (a.on && !on) { on = true; if (offT > 0.7f && !a.starving) { rpm = k.idle * 1.35f; fired = 0f; hold = 0.55f; shot(k.start[rnd.nextInt(k.start.size)], 0.98f + 0.04f * rnd.nextFloat(), 0.85f, 1) } else rpm = max(rpm, k.idle * 0.6f) }
-            if (!a.on && on) { on = false; offT = 0f; if (!a.starving) shot(k.stop, 0.97f + 0.06f * rnd.nextFloat(), 0.75f * min(1f, fired + 0.2f), 2) }
+            if (a.on && !on) { on = true; if (offT > 0.7f && !a.starving) { rpm = k.idle * 1.35f; fired = 0f; hold = 0.55f; shot(k.start[rnd.nextInt(k.start.size)], 0.98f + 0.04f * rnd.nextFloat(), 0.80f * k.level, 1) } else rpm = max(rpm, k.idle * 0.6f) }
+            if (!a.on && on) { on = false; offT = 0f; if (!a.starving) shot(k.stop, 0.97f + 0.06f * rnd.nextFloat(), 0.55f * k.level * min(1f, fired + 0.2f), 2) }
             if (!a.on) offT += dt
             val g = if (a.lever > 0.07f) 1 else if (a.lever < -0.07f) -1 else if (thr < 0.04f) 0 else gearAt
             if (g != gearAt) { if (on) { shot(k.gear, k.gearRate * (0.95f + 0.1f * rnd.nextFloat()), (if (g == 0) 0.16f else 0.30f) * (if (a.quiet) 0.6f else 1f)); if (g != 0) dip = 1f }; gearAt = g }
@@ -167,7 +170,7 @@ object Motors {
             // the same speed for long: the ear is spared, a decibel and a half less and a duller top, all back at the first touch of the lever
             if (on && thr > 0.2f && abs(a.lever - wasLever) < 0.02f && !free) steady = min(1f, steady + dt / 14f) else steady = max(0f, steady - dt * 1.6f); wasLever += (a.lever - wasLever) * min(1f, dt * 3f)
             val miss = (if (a.starving) 0.45f else 0f) + 0.22f * a.weed * thr + (if (a.worn > 0.45f) (a.worn - 0.45f) * 0.35f * (0.4f + 0.6f * (1f - top)) else 0f)
-            level = (0.46f + 0.54f * top) * (0.62f + 0.38f * load) * (if (free) 1.14f else 1f) * (1f + 0.22f * a.tuned) * (1f - 0.17f * steady) * k.level
+            level = (0.35f + 0.65f * top) * (0.66f + 0.34f * load) * (if (free) 1.14f else 1f) * (1f + 0.22f * a.tuned) * (1f - 0.17f * steady) * k.level
             // ---- the engine
             if (rpm > 60f && fired > 0f) {
                 var i = 0; val e = fired * fired * (3f - 2f * fired)

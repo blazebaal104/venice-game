@@ -92,7 +92,7 @@ object CargoRun {
             if (j.phase == CargoJob.Phase.SIGN) { pump = false; hurry = false }
         }
         // the crane's motor and its joints
-        if (pump && j.work?.crane?.levers?.any { abs(it) > 0.25f } == true) { craneSound -= dt; if (craneSound <= 0f) { craneSound = 0.7f; Audio.event(Audio.EV_PUMP, 0.35f, b.x, b.y) } }
+        if (pump && j.work?.crane?.levers?.any { abs(it) > 0.25f } == true) { craneSound -= dt; if (craneSound <= 0f) { craneSound = 0.7f; Audio.event(Audio.EV_PUMP, 0.7f, b.x, b.y, 1f) } }
         b.load(j.hold.mass, j.hold.sink, j.hold.list, j.hold.trim)
         j.target?.let { t -> if (j.phase != was || !GameState.hasWaypoint()) GameState.jobWaypoint(t.cx, t.cy, if (j.phase == CargoJob.Phase.RUN) "Consegna, ${t.name}" else j.depot?.name ?: "Deposito") }
     }

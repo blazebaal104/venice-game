@@ -94,6 +94,8 @@ def main(src, out):
         x, m, fam, med, a, b, cor, cor4, turns, o = v
         if fam:   # most of the way to the family's tone, never more than 9 dB
             c = octaves(x)[0]; d = np.clip((np.mean(fams[fam], 0) - o) * .72, -9, 9); X = np.fft.rfft(x, len(x) + SR); fq = np.fft.rfftfreq(len(x) + SR, 1 / SR); X *= 10 ** (np.interp(np.log2(np.maximum(fq, 20)), np.log2(c), d) / 20); x = np.fft.irfft(X)[:len(x)]; q = int(.35 * SR); e = np.sqrt(np.convolve(np.pad(x ** 2, (q // 2, q - q // 2 - 1), mode='reflect'), np.ones(q) / q, 'valid')) + 1e-5; x = x / e
+            # a gust of wind, a wave in the recording: what is above 1.6 kHz is kept as strong all along it, or two pieces of it would not sound alike
+            lo = sosfiltfilt(butter(4, 1600, fs=SR, output='sos'), x); hi = x - lo; e = np.sqrt(np.convolve(np.pad(hi ** 2, (q // 2, q - q // 2 - 1), mode='reflect'), np.ones(q) / q, 'valid')) + 1e-6; x = lo + hi * np.clip(np.percentile(e, 35) / e, .12, 2.5)
         x = x * (.115 / np.sqrt(np.mean(x ** 2))); pk = np.abs(x).max(); x = np.where(np.abs(x) > .7, np.sign(x) * (.7 + .25 * np.tanh((np.abs(x) - .7) / .25)), x); sf.write(f'{out}/{k}.wav', x, SR, subtype='PCM_16'); np.asarray(np.round(m * 64), '<i4').tofile(f'{out}/{k}.marks'); rep.append(dict(name=k, turns=turns, secs=len(x) / SR, hz=[float(a), float(med), float(b)], cycles=len(m) - 1, match=float(cor), match4=float(cor4), peak=float(pk)))
         print(f'{k:13} {len(x)/SR:5.1f}s  {a*turns*60:5.0f}..{b*turns*60:5.0f} rpm  cycle {a:5.1f}..{b:5.1f} Hz  cycles {len(m)-1:5d}  like the next {cor:.2f}, like the fourth {cor4:.2f}  peak {pk:.2f}', flush=True)
     json.dump(rep, open(f'{out}/engines.json', 'w'), indent=0)
