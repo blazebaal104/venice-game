@@ -3415,6 +3415,8 @@ private fun Suite.ferryTests() {
                     crossT += dt; if (tr.canLand) tr.land()
                 }
                 for (ev in tr.update(dt, x, y, h, w)) when (ev) { is Traghetto.Ev.Paid -> { paid++; eur += ev.eur; check(ev.stars >= 3.5f) { "${c.name}: ${ev.stars} stars, ${ev.why}" } }; is Traghetto.Ev.Knock -> knocks++; else -> {} }
+                // ashore nobody's feet look for ground lower than the pavement (the treads down to the landing used to be there for whoever walked away sideways)
+                for (p in tr.people.people) if (p.doing == FerryPeople.Doing.LEAVING && !p.aboard && p.act.x > FerryStops.bx(-0.55f)) check(p.act.z > 1.05f && (p.act.ground?.invoke(p.act.x, p.act.y) ?: p.act.z) > 1.05f) { "${c.name}: a passenger in the ground, ${p.act.z}" }
                 ph.add(tr.phase); val a = tr.auto; val px = x; val py = y; if (a != null) { x = a.x; y = a.y; h = a.h } else { x = tr.outX; y = tr.outY; h = tr.outH }
                 if (t > 1f) check(hypot(x - px, y - py) < 0.25f) { "${c.name}: she jumps ${hypot(x - px, y - py)} m in ${tr.phase}" }
                 most = max(most, tr.aboard)
