@@ -1,0 +1,8 @@
+moored boats: 198 placed, 213240 tris exported
+boat at -1330.0116, 737.0094 speed 1.9395097 km/h z 0.0019968827 pitch 5.1654817E-4 amp 0.079137035; spray 0 particles; 3 wake steps
+144M	/tmp/exp
+total 17036
+drwxr-xr-x  2 runner runner     4096 Dec 27 21:49 .
+drwxr-xr-x 14 runner runner     4096 Dec 27 21:49 ..
+-rw-r--r--  1 runner runner 17435866 Dec 27 21:49 exp.tgz
+-rw-r--r--  1 runner runner        0 Dec 27 21:47 log.txt
