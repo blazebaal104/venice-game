@@ -8,7 +8,9 @@ Rebuilt in December 2026 from the maintainer's own video: 4K, filmed from a vapo
 - **Colours are albedo in linear light.** A textured layer multiplies the colour by its own average, noted at the top of the script.
 - **Do not use layer 25 (`TRACHYTE_DARK`) here.** The shader turns it into asphalt west of x = -1400, and the square reaches that line.
 - **Lamps:** the front row stands on the map's own lamp points, so the light on the ground at night falls under them. The zone `z_ferrovia_steps` removes the map's plain lamps, bins and benches from the square.
-- **Seen in the video but not modelled:** the Christmas tree in the hall, the advertising, the bronze details of the lamps. Hidden in the video, so estimated: the depth of the hall and the roof.
+- **The four vaporetto stops before the square** are part of this model. The map had them as houses standing in the water; the zones `z_ferrovia_stop_*` clear those.
+- **A wooden dock along the quay is gone** (`MapFixes.piersGone`): the video shows open water there.
+- **Seen in the video but not modelled:** the Christmas tree in the hall, the advertising. Hidden in the video, so estimated: the depth of the hall and the roof.
 
 ## After changing steps, ramp or terrace
 

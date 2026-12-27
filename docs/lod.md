@@ -23,7 +23,7 @@ Generated with `python3 tools/lod_report.py`. These are triangle counts read fro
 | campanile | 37534 | 4439 | 12% |
 | dealer_santelena | 22072 | 5438 | 25% |
 | ducale | 119068 | 14049 | 12% |
-| ferrovia | 10499 | 2403 | 23% |
+| ferrovia | 13801 | 3107 | 23% |
 | fuel_brussa | 29245 | 8697 | 30% |
 | fuel_bunker | 28474 | 7914 | 28% |
 | fuel_fisola | 28647 | 8106 | 28% |
@@ -53,7 +53,7 @@ Generated with `python3 tools/lod_report.py`. These are triangle counts read fro
 | ws_darsena27 | 19752 | 4387 | 22% |
 | ws_mercato | 23901 | 5376 | 22% |
 | ws_squero | 28097 | 6505 | 23% |
-| **all** | **1434841** | **490939** | **34%** |
+| **all** | **1438143** | **491643** | **34%** |
 
 The fish meshes are checked by LogicTests: LOD0 must have more triangles than LOD1, LOD1 more than LOD2, and LOD0 must stay under 4,000 triangles. For example, the branzino is 994 / 322 / 126.
 

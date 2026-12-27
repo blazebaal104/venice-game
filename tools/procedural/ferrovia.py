@@ -473,9 +473,9 @@ def build(DET):
                     m.face(X(p + ez, q - ex), X(f + ez, g - ex), X(f - ez, g + ex), X(p - ez, q + ex))
                 x += s * ADV[c] * h
         F = G + 0.10; H = 3.95
-        m.color(0.016, 0.017, 0.019, 0.35); box(-0.35, l + 0.35, -0.35, d + 0.35, -0.7, F - 0.02, 'd')
-        m.color(0.030, 0.048, 0.016, 0.1); box(-0.37, l + 0.37, -0.37, d + 0.37, -0.35, 0.14, 'td')                   # weed at the waterline
-        m.mat(FINE_GRAIN, 0.13, 0.125, 0.115); box(-0.3, l + 0.3, -0.3, d + 0.3, F - 0.02, F, 'dfrbl')
+        m.color(0.016, 0.017, 0.019, 0.35); box(-0.55, l + 0.55, -0.55, d + 0.55, -0.7, F - 0.02, 'd')
+        m.color(0.030, 0.048, 0.016, 0.1); box(-0.57, l + 0.57, -0.57, d + 0.57, -0.35, 0.14, 'td')                   # weed at the waterline
+        m.mat(FINE_GRAIN, 0.13, 0.125, 0.115); box(-0.5, l + 0.5, -0.5, d + 0.5, F - 0.02, F, 'dfrbl')
         gap0, gap1 = (l * 0.36, l * 0.64) if hall else (l * 0.42, l * 0.42 + 2.9)
         cabins = ((0.35, gap0), (gap1, l - 0.35))
         for u0, u1 in cabins:
