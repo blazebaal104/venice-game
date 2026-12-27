@@ -55,3 +55,7 @@ Each material has to read differently from the others:
 2. **The HUD and boats stay readable** in every weather and at every hour.
 3. **Effects are subtle.** Bloom only on real light sources. A vignette you notice is too strong. Sharpening must not create halos.
 4. **Every effect can be switched off** (Impostazioni → Grafica) and has a measured cost. Without a phone to measure on, an effect ships only if it is free (the same pixel and the same pass), or it ships off by default.
+
+## More detail
+
+[docs/visual-guide](visual-guide/00-start-here.md) goes deeper: eight chapters on light, shadows, reflections, materials, sky, water, speed and image stability, with what the game had on 27 December 2026 and what is missing. This page wins if the two disagree.
