@@ -265,7 +265,7 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
             if (gui.button(b2, "COMPRA", 1, "jobs")) {
                 confirm = null
                 when (BoatGarage.buy(cm.id, wallet)) {
-                    BoatGarage.Buy.OK -> { if (Fuel.loaded) Fuel.delivered(cm.id); say("${cm.name}: è tua, col pieno! La guidi all'uscita"); Audio.event(Audio.EV_HORN, 1f) }
+                    BoatGarage.Buy.OK -> { if (Fuel.loaded) Fuel.delivered(cm.id); say("${cm.name}: è tua, col pieno! La guidi all'uscita"); Audio.event(Audio.EV_HORN, 1f, kind = Audio.HORN_SMALL) }
                     BoatGarage.Buy.NO_MONEY -> say("Soldi insufficienti")
                     BoatGarage.Buy.OWNED -> say("È già tua")
                     BoatGarage.Buy.UNKNOWN -> {}

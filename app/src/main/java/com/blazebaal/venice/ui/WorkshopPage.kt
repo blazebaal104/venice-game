@@ -439,7 +439,7 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
             if (gui.button(b2, "CONFERMA", 1, "jobs")) {
                 confirm = null
                 when (cm.action?.invoke()) {
-                    WorkshopShop.Result.OK -> { if (cat == 3 && engineTab == 1) Workshop.enginePropSeated = true; say("${cm.title}: fatto!"); Audio.event(Audio.EV_HORN, 0.6f); if (cm.paint == "name") pendingName = "" }
+                    WorkshopShop.Result.OK -> { if (cat == 3 && engineTab == 1) Workshop.enginePropSeated = true; say("${cm.title}: fatto!"); Audio.event(Audio.EV_HORN, 0.6f, kind = Audio.HORN_SMALL); if (cm.paint == "name") pendingName = "" }
                     WorkshopShop.Result.NO_MONEY -> say("Soldi insufficienti")
                     WorkshopShop.Result.MAXED -> say("Già al massimo")
                     WorkshopShop.Result.NOT_FITTING -> say("Non si monta su questa barca")

@@ -98,6 +98,9 @@ class PoliceScene(private val ctx: Context) {
     // ---------------------------------------------------------------- ashore, among the people of an event (core/GoAshore)
     private var seated0 = false; /** the officer's frame ashore: the launch's own, or the same lying still, or on the way from one to the other */ val landM = FloatArray(16); private val stillM = FloatArray(16); private val armLead = Arrest(1, 0); private var askedDeck = false
     /** whoever you hold by the arm: their body as it is now, in [landM]; set by render/SceneArt */ var held: BodyPose? = null
+    private var treadX = Float.NaN; private var treadY = 0f
+    /** a footfall every two thirds of a metre walked: [kind] 0 her deck, 1 the quay */
+    private fun tread(x: Float, y: Float, kind: Int) { val d = if (treadX.isNaN()) 9f else hypot(x - treadX, y - treadY); if (d < 0.68f) return; treadX = x; treadY = y; if (d < 1.6f) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_STEP, 0.8f, kind = kind.toFloat()) }
     private fun onLand(g: GoAshore, dt: Float, look: String) {
         if (ownDecks == null && !askedDeck) { askedDeck = true; worker.execute { try { ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val o = officer ?: Actor(ctx).also { officer = it }; o.want(look); o.bodyNow?.let { g.helm.tall = it.headUp }; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f
@@ -106,7 +109,7 @@ class PoliceScene(private val ctx: Context) {
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
         if (l != null) { l.hands(act, held); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
-        if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); g.helm.sound = 0
+        if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 0.9f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 1f, me[12], me[13], 1f); g.helm.sound = 0; g.you().let { q -> if (g.held) tread(q[0], q[1], if (g.helm.away && !g.ashore) 0 else 1) }
         helmWalk.mirror(g.helm); g.frame(stillM); mix(me, stillM, g.ground, landM); o.update(landM, act, dt); holding = false
         feet = o.ready && g.helm.away; PoliceRun.away = feet
         if (feet && !o.eye[0].isNaN()) { talk = min(1f, talk + dt / 0.9f); g.gaze(act, act.z + 1.62f, lookV); val l0 = lookV; val dl = max(0.2f, hypot(l0[0], l0[1])); val q = 1f - exp(-dt * 5f)
@@ -441,7 +444,7 @@ class PoliceScene(private val ctx: Context) {
             else if (hw.busy && crossing) hw.atRail(side)
             else if (hw.step == HelmWalk.Step.RAIL && !up && !crossing) hw.home(act.x, act.y, act.yaw)
             if (!crossing && !hw.away) sit()
-            hw.update(dt, act); if (hw.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (hw.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); hw.sound = 0
+            hw.update(dt, act); if (hw.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 0.9f, me[12], me[13]) else if (hw.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 1f, me[12], me[13], 1f); hw.sound = 0; if (hw.busy) tread(hw.x, hw.y, 0)
             PoliceRun.away = hw.away && o.ready; if (hw.away && p.phase == Pursuit.Phase.LEAVE) p.waiting = true
             if (crossing) { }
             else if (hw.busy || !hw.away) holding = false
