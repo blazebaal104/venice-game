@@ -4248,6 +4248,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.RaidRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
         if (film != null && fk > 0f) { val fx = -view[2]; val fy = -view[6]; val fz = -view[10]; val l = max(0.1f, sqrt((film[3] - film[0]).pow(2) + (film[4] - film[1]).pow(2) + (film[5] - film[2]).pow(2))); val dx = fx + ((film[3] - film[0]) / l - fx) * fk; val dy = fy + ((film[4] - film[1]) / l - fy) * fk; val dz = fz + ((film[5] - film[2]) / l - fz) * fk
             camX += (film[0] - camX) * fk; camY += (film[1] - camY) * fk; camZ += (film[2] - camZ) * fk; view = Mat4.lookAt(camX, camY, camZ, camX + dx * 10f, camY + dy * 10f + 0.001f, camZ + dz * 10f, 0f, 0f, 1f, sceneView); cutShot = cutShot || fk > 0.25f; if (fk > 0.98f) { camSX = Float.NaN; camYawOff = 0f } }
+        filmFar = fk > 0.3f && hypot(camX - boat.x, camY - boat.y) > 45f
         run { val e = com.blazebaal.venice.jobs.RaceRun.eyeNow; e[0] = camX; e[1] = camY; e[2] = camZ; e[3] = atan2(-view[6], -view[2]) }
         outPane?.let { skyVP = Mat4.mul(proj, view); Mat4.oblique(proj, view, it) }
         val vp = Mat4.mul(proj, view,sceneVP)
@@ -5007,7 +5008,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
         if (rowing && !noBoat) { generic.use(); if (moored == null) common(generic, vp, ident, -1000f); ferry.drawLid(generic) }
         // Keep the entire height field in the fine grid, including when the camera turns.
-        val cx = floor((if (camShot >= 0) camX else boat.x) / 4f)*4f; val cy = floor((if (camShot >= 0) camY else boat.y) / 4f)*4f
+        val cx = floor((if (camShot >= 0 || filmFar) camX else boat.x) / 4f)*4f; val cy = floor((if (camShot >= 0 || filmFar) camY else boat.y) / 4f)*4f
         if (Settings.simple) {
             val hh = com.blazebaal.venice.jobs.HeliOps.heli; val wf = fastP?.waterFast; val w = if (day && wf != null && subP[3] <= 0f && (hh == null || hh.z > 75f)) wf else waterSimple
             w.use(); common(w, vp, ident, -1000f, false)
@@ -5346,6 +5347,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     // ---- the races (jobs/RaceRun, render/RaceScene): who one can touch, whose boat is whose, the race's own things
     private val races = RaceScene(ctx); private var raceBad = false; private val through1 = HashSet<Int>(); private var hulls: Map<Int, String> = emptyMap(); private var hullT = 9f; private val raceNear = ArrayList<FloatArray>()
+    /** a race's film looks at another place than the boat's: the water and the shadows are made there */ private var filmFar = false
     private val noBoat get() = exploded || com.blazebaal.venice.jobs.RaceRun.unseen
     private val offWater = com.blazebaal.venice.core.net.Protocol.Indoors(9, 0f, 0f, "gara")
     // ---- the great events' helicopters, their public, the gates' light

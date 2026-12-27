@@ -418,6 +418,11 @@ object SelfTest {
         l += Step("gare-fine", 90f, { R.leave(); Settings.online = false; O.room = ""; GameState.hourOverride = 15f }) { R.view.step == RS.NONE && R.place == null && t > 3f }
         return l
     }
+    /** a picture of every course from the air, for its card (tools/race/cards.py cuts them) */
+    private fun raceCards(): List<Step> { val R = com.blazebaal.venice.jobs.RaceRun; var n = 0; var at0 = 0f; val l = ArrayList<Step>(); l += Step("foto-pronti", 60f, { Settings.character = Look("rb_m01").encode(); Settings.nameChosen = true; Settings.tutorial = false; Controls.menuContext = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 17.2f; Settings.online = false }) { t > 6f && frames > 20 && com.blazebaal.venice.core.RaceRoute.all.isNotEmpty() }
+        for (id in RACES) l += Step("carta-$id", 70f, { n = 0; at0 = 0f; GameState.hourOverride = if (id.startsWith("notte")) 22.5f else 17.2f; R.preview(id) }) { if (n == 0 && R.film.name == "PREVIEW" && R.veil < 0.02f && R.cityReady) { n = 1; at0 = t }; if (n == 1 && t - at0 > 3.2f && frames > 25) { n = 2; shot("carta-$id"); at0 = t; R.endPreview() }; if (t > 66f) problem("no picture of $id: ${R.film} ${R.veil}"); n == 2 && !R.going && t - at0 > 0.6f }
+        return l }
+    private val RACES = "sanmichele giudecca sangiorgio vetro murano certosa lido castello slalom trifoglio canalgrande rialtosalute cannaregio rionovo arsenale fondamente zattere bacino sanmarcolido malamocco poveglia santerasmo aeroporto puntavela quattroisole periplo nottegrande nottetronchetto nottevignole nottemurano nottelazzaretto gransanmarco coppacanal vetrai redentore".split(' ')
     private fun DayNight() = com.blazebaal.venice.render.DayCycle.night
     /** the control room's desks, one after the other, each with a question and an answer; two other players in the room with you */
     private fun room(): List<Step> {
@@ -610,6 +615,7 @@ object SelfTest {
         if (only == "motore") return motor()
         if (only == "rilascio") return letGo()
         if (only == "gare") return races()
+        if (only == "garefoto") return raceCards()
         if (only == "armi") return guns()
         if (only == "traino") return tow()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()

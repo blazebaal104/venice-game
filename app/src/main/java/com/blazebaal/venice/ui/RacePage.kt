@@ -87,7 +87,7 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
             MotionEvent.ACTION_UP -> if (!moved) { val q = MotionEvent.obtain(e); q.action = MotionEvent.ACTION_DOWN; gui.touch(q); q.recycle(); gui.touch(e) } }
         return true
     }
-    private fun fit(r: RaceRoute, b: RectF, top: Float) { val w = max(120f, r.box[2] - r.box[0]); val h = max(120f, r.box[3] - r.box[1]); ms = min((b.width() - 54 * dp) / w, (b.height() - top - (if (b.height() < 190 * dp) 20 else 50) * dp) / h).coerceIn(0.03f * dp, 4f * dp); mx = (r.box[0] + r.box[2]) / 2; my = (r.box[1] + r.box[3]) / 2 + (top - 8 * dp) / 2 / ms; own = false }
+    private fun fit(r: RaceRoute, b: RectF, top: Float) { val w = max(120f, r.box[2] - r.box[0]); val h = max(120f, r.box[3] - r.box[1]); ms = min((b.width() - 96 * dp) / w, (b.height() - top - (if (b.height() < 190 * dp) 20 else 50) * dp) / h).coerceIn(0.03f * dp, 4f * dp); mx = (r.box[0] + r.box[2]) / 2; my = (r.box[1] + r.box[3]) / 2 + (top - 8 * dp) / 2 / ms; own = false }
     /** the course on the satellite: [men]: who is racing on it now */
     private fun map(b: RectF, r: RaceRoute, live: RaceInfo?) {
         val u = dp; box.set(b); val low = b.height() < 190 * dp; val top = (if (low) 46 else 42) * dp; if (mapOf_ != r.id + b.width().toInt()) { mapOf_ = r.id + b.width().toInt(); fit(r, b, top); fly = 0f }
@@ -168,11 +168,11 @@ class RacePage(private val ctx: Context, private val ink: Ink, private val gui: 
         RaceRun.look(); val was = kind; kind = gui.segmented(RectF(b0.left, b0.top, min(b0.right, b0.left + 460 * dp), b0.top + 32 * dp), kinds, kind); if (kind != was) { scroll = 0f; gui.stopFling() }
         val night = RaceRun.nightNow(); val open = RaceRun.open; fun waits(r: RaceRoute) = open.filter { it.routeId == r.id && it.lobby }.sumOf { it.n }
         val all = RaceRoute.all.filter { r -> (!change || !r.night) && when (kind) { 1 -> !r.night; 3 -> r.champ > 0; else -> true } }.sortedWith(compareByDescending<RaceRoute> { waits(it) }.thenByDescending { if (kind == 2) 0 else it.champ }.thenBy { it.night && !night })
-        val b = RectF(b0.left, b0.top + 40 * dp, b0.right, b0.bottom); val g = 10 * dp; val cols = max(2, ((b.width() + g) / (196 * dp)).toInt()); val cw = (b.width() - g * (cols - 1)) / cols; val ch = 158 * dp
+        val b = RectF(b0.left, b0.top + 40 * dp, b0.right, b0.bottom); val g = 10 * dp; val cols = max(2, ((b.width() + g) / (196 * dp)).toInt()); val cw = (b.width() - g * (cols - 1)) / cols; val ch = 142 * dp
         list(b, (all.size + cols - 1) / cols, ch + g, 0f) { i, rr -> for (k in 0 until cols) { val r = all.getOrNull(i * cols + k) ?: continue; val q = RectF(rr.left + k * (cw + g), rr.top, rr.left + k * (cw + g) + cw, rr.top + ch); card(q, r, waits(r), night); if (hit(q, b)) { sel = r.id; paid = kind == 2; mapOf_ = "" } } }
     }
     private fun card(q: RectF, r: RaceRoute, waiting: Int, night: Boolean) {
-        val shut = r.night && !night || !RaceRun.fits(r); ink.panel(q, 15 * dp, if (waiting > 0) Color.rgb(90, 240, 150) else if (r.champ > 0) RaceMap.GOLD else if (r.night) RaceMap.NIGHT else Theme.EDGE); val ph = q.height() * 0.52f; val p = RectF(q.left + 2 * dp, q.top + 2 * dp, q.right - 2 * dp, q.top + ph); picture(p, r, 13 * dp, true)
+        val shut = r.night && !night || !RaceRun.fits(r); ink.panel(q, 15 * dp, if (waiting > 0) Color.rgb(90, 240, 150) else if (r.champ > 0) RaceMap.GOLD else if (r.night) RaceMap.NIGHT else Theme.EDGE); val ph = q.height() * 0.53f; val p = RectF(q.left + 2 * dp, q.top + 2 * dp, q.right - 2 * dp, q.top + ph); picture(p, r, 13 * dp, true)
         var x = p.left + 7 * dp; if (r.champ > 0) x = chip(x, p.top + 7 * dp, "EVENTO", RaceMap.GOLD, Theme.INK) else if (r.night) x = chip(x, p.top + 7 * dp, "CLANDESTINA", RaceMap.NIGHT, Color.WHITE); if (waiting > 0) chip(x, p.top + 7 * dp, if (waiting == 1) "1 IN ATTESA" else "$waiting IN ATTESA", Color.rgb(90, 240, 150), Theme.INK)
         words(r.name, p.left + 9 * dp, p.bottom - 21 * dp, p.width() - 18 * dp, 19 * dp, 15f, 10f, Color.WHITE, Theme.black)
         val y = p.bottom + 14 * dp; val l = q.left + 11 * dp; val w = q.width() - 22 * dp; ink.label(RaceMap.HARD[r.hard], l, y, 11f, RaceMap.hard(r.hard), face = Theme.black); ink.label((if (r.laps > 1) "${r.laps} giri · " else "") + RaceMap.len(r.length), q.right - 11 * dp, y, 11f, Theme.TEXT, Paint.Align.RIGHT, Theme.black)

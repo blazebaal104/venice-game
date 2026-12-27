@@ -14,6 +14,7 @@ function room(name) {
 const srv = http.createServer((q, s) => {
   if (q.url.startsWith("/races")) return s.end(JSON.stringify([...list].filter((x) => !x[1].priv).map((x) => ({ room: x[0], ...x[1] }))));
   if (q.url.startsWith("/newrace")) return s.end(JSON.stringify({ room: "g-" + Math.random().toString(36).slice(2, 10) }));
+  if (q.url.startsWith("/records") || q.url.startsWith("/friends")) return s.end("[]");
   s.end("GTACTV test rooms"); });
 srv.on("upgrade", (req, sock) => {
   const m = /^\/room\/([a-z0-9-]+)\/ws/.exec(req.url || "");

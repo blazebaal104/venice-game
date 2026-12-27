@@ -8,7 +8,7 @@ class RaceRival(val route: RaceRoute, val name: String, val boat: String, val to
     /** metres from the start (below 0 behind the line), left of the course, m/s */ var s = 0f; private set; var side = 0f; private set; var v = 0f; private set
     /** x, y, z, heading, pitch, roll, m/s, the leg, the throttle, 0: as another player's boat comes from the room */ val state = FloatArray(10); var gas = false; /** ms he takes to give full throttle */ val late = 400.0 + (seed * 7919 and 0x3ff)
     private val plan = plans.getOrPut(route.id) { Plan(route) }; private val k = plan.time / (route.par * pace); private var lane = ((seed * 31 and 7) - 3.5f) / 3.5f; private var bump = 0f; private var away = 0f; private var phase = seed * 1.7f; private var t = 0f; private val o = FloatArray(3); private var h = 0f; private var rate = 0f; private var gx = 0f; private var gy = 0f; private var gh = 0f; private var grid = true
-    fun stand(slot: Int) { val g = route.grid[min(slot, route.grid.size - 1)]; val a = route.start; gx = g[0]; gy = g[1]; gh = g[2]; route.point(0f, o); s = (g[0] - o[0]) * cos(a[2]) + (g[1] - o[1]) * sin(a[2]); side = -(g[0] - o[0]) * sin(a[2]) + (g[1] - o[1]) * cos(a[2]); h = g[2]; v = 0f; pose(0f) }
+    fun stand(slot: Int) { val g = route.grid[min(slot, route.grid.size - 1)]; val a = route.start; gx = g[0]; gy = g[1]; gh = g[2]; route.point(0f, o); s = (g[0] - o[0]) * cos(a[2]) + (g[1] - o[1]) * sin(a[2]); side = -(g[0] - o[0]) * sin(a[2]) + (g[1] - o[1]) * cos(a[2]); lane = (side / route.grid.maxOf { q -> abs(-(q[0] - o[0]) * sin(a[2]) + (q[1] - o[1]) * cos(a[2])) }.coerceAtLeast(1f)).coerceIn(-1f, 1f); h = g[2]; v = 0f; pose(0f) }
     /** seconds he still needs */ fun rest(): Float = max(0.5f, (plan.left(max(0f, s)) + max(0f, -s) / 20f) / k)
     /** [mine]: metres the player has come (NaN: he is home); (x, y) and how fast he is */
     fun step(dt: Float, mine: Float, x: Float, y: Float, pv: Float, all: List<RaceRival>) {
@@ -16,12 +16,16 @@ class RaceRival(val route: RaceRoute, val name: String, val boat: String, val to
         // a little faster when he is behind the player, a little slower when he is well ahead: near enough to be seen
         val near = if (mine.isNaN()) 1f else 1f - ((s - mine) / 260f).coerceIn(-1f, 1f) * 0.07f
         var want = min(plan.speed(max(0f, s)) * k * near, top / 3.6f); if (s > end) want = if (route.loop) 9f else 0f
-        want *= 1f - 0.35f * bump; bump = max(0f, bump - dt * 0.6f); v += (want - v).coerceIn(-11f * dt, (if (v < 9f) 5.5f else 4.2f) * dt); s += v * dt
         // his lane: what room there is, less where the gates are narrow; and past whoever is in front of him
         val ahead = max(0f, s); val room = max(0f, min(plan.room(ahead), min(plan.room(ahead + 14f), min(plan.room(ahead + 32f) + 0.3f, plan.room(ahead + 62f) + 0.8f))) - 2.9f); var push = 0f
-        for (q in all) if (q !== this) { val ds = q.s - s; val dl = q.side - side; if (abs(ds) < 13f && abs(dl) < 3.6f) push -= (if (dl == 0f) (if (q.name < name) -1f else 1f) else sign(dl)) * (1f - abs(dl) / 3.6f) * 5f }
+        // where two don't fit side by side the one behind lets the other go first
+        if (room < 3f) for (q in all) if (q !== this && abs(q.side - side) < 3.8f) { val ds = q.s - s; if (ds < 11f && (ds > 0.8f || ds > -0.8f && q.name < name)) want = min(want, max(3f, q.v * (0.55f + 0.04f * ds))) }
+        // and nobody sits on another one's transom
+        for (q in all) if (q !== this && abs(q.side - side) < 2.6f) { val ds = q.s - s; if (ds in 0.8f..9f) want = min(want, max(2.5f, q.v - (9f - ds) * 0.8f)) }
+        want *= 1f - 0.35f * bump; bump = max(0f, bump - dt * 0.6f); v += (want - v).coerceIn(-11f * dt, (if (v < 9f) 5.5f else 4.2f) * dt); s += v * dt
+        for (q in all) if (q !== this) { val ds = q.s - s; val dl = q.side - side; if (abs(ds) < 13f && abs(dl) < 3.6f) push -= (if (dl == 0f) (if (q.name < name) -1f else 1f) else sign(dl)) * (1f - abs(dl) / 3.6f) * 5f * min(1f, room / 2.5f) }
         val c = cos(h); val n = sin(h); val dx = x - state[0]; val dy = y - state[1]; val f = dx * c + dy * n; val l = -dx * n + dy * c
-        if (abs(f) < 12f && abs(l) < 3.6f) { push -= (if (l >= 0f) 1f else -1f) * (1f - abs(l) / 3.6f) * 5f; if (f > 0f && f < 8f && abs(l) < 2.4f && v > pv) { v = max(pv - 0.5f, v - 14f * dt) }; if (abs(f) < 6f && abs(l) < 2f) bump = min(1f, bump + dt * 2f) }
+        if (abs(f) < 12f && abs(l) < 3.6f) { push -= (if (l >= 0f) 1f else -1f) * (1f - abs(l) / 3.6f) * 5f; if (f > 0f && f < 8f && abs(l) < 2.4f && v > pv) { v = max(max(pv - 0.5f, 4f), v - 14f * dt) }; if (abs(f) < 6f && abs(l) < 2f) bump = min(1f, bump + dt * 2f) }
         away += (push - away) * min(1f, dt * 5f); val to = (lane * room * 0.8f).coerceIn(-room, room); side += ((to - side) * 0.35f).coerceIn(-1.6f, 1.6f) * dt * min(1f, v / 12f) + away * dt * min(1f, v / 6f); if (abs(side) > room + 0.3f && s > -7f) side -= sign(side) * min(abs(side) - room - 0.3f, min(6.5f, 1f + v * 0.35f) * dt); pose(dt)
     }
     private fun pose(dt: Float) {

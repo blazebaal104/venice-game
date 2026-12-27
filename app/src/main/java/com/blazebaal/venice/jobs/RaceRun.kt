@@ -124,7 +124,7 @@ object RaceRun {
         legs = RaceShow.legs(r); leg = 0; legT = 0f; travel(true, after = { close() }) { film = Film.PREVIEW; showing = r; hour(r); words = legs[0].words } }
     fun endPreview() = ask { if (film == Film.PREVIEW && trip == null) { val c = client?.race; travel(false, 0.1f, { true }, { page() }) { film = if (apart) Film.LOBBY else Film.NONE; words = ""; showing = if (apart) c?.route ?: showing else null; hour(if (apart) showing else null) } } }
     /** the picture is a film's: no lever, no map over it */ val filming get() = film == Film.PREVIEW || film == Film.HOME || film == Film.WATCH || film == Film.PAGE || film == Film.LOBBY || film == Film.LINE && (shot?.get(7) ?: 0f) > 0.35f || trip.let { it != null && (it.phase == 1 || veil > 0.6f) }
-    /** the film can be skipped; the others may still be looking at it */ val skippable get() = trip == null && (film == Film.PREVIEW || film == Film.LINE && !skipped && filmT in 0.4f..RaceShow.LINE_S - 2f || film == Film.HOME && filmT > 0.8f)
+    /** the film can be skipped; the others may still be looking at it */ val skippable get() = trip == null && veil < 0.5f && (film == Film.PREVIEW || film == Film.LINE && !skipped && filmT in 0.4f..RaceShow.LINE_S - 2f || film == Film.HOME && filmT > 0.8f)
     fun skip() = ask { when (film) { Film.PREVIEW -> endPreview(); Film.LINE -> { skipped = true; solo?.skip() }; Film.HOME -> filmT = max(filmT, RaceShow.HOME_S); else -> {} } }
 
     fun accept() { val v = invite ?: return; invite = null; ask { if (JobBook.active != null || GameState.taxiOn) GameState.jobRequest = "-"; if (StationVisit.on) StationVisit.tapExit = true

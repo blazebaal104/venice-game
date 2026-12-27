@@ -30,7 +30,9 @@ object Lobby {
     fun wsUrl(room: String) = if (test.isNotEmpty()) "$test/room/$room/ws" else "wss://$HOST/room/$room/ws"
 
     private fun http(path: String, post: String? = null): String {
-        val c = URL((if (test.isNotEmpty()) test.replace("ws://", "http://") else BASE) + path).openConnection() as HttpURLConnection
+        // (the filmed runs' own server, on the machine beside the emulator: plain, and only there)
+        if (test.isNotEmpty()) { val u = java.net.URI(test); java.net.Socket().use { k -> k.connect(java.net.InetSocketAddress(u.host, u.port), 7000); k.soTimeout = 7000; k.getOutputStream().write("GET $path HTTP/1.0\r\nHost: x\r\n\r\n".toByteArray()); return k.getInputStream().bufferedReader().readText().substringAfter("\r\n\r\n") } }
+        val c = URL(BASE + path).openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 7000
         try {
             if (post != null) {

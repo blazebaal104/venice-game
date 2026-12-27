@@ -57,12 +57,25 @@ enum values only at the end. Each incident has one boss (`inc/<id>/boss`, a clai
 The rules exist twice, `PostRoom` in Kotlin and in `tools/play/room.js`: change both, `tools/play/test/run.sh` and the logic tests `post:` check them.
 A game in the background for 12 seconds leaves the room by itself and comes back when it is opened again.
 
-## Boat races (tools/play/race.js, core/RaceClient, jobs/RaceRun, ui/RacePage + RaceHud, render/RaceScene)
+## Boat races (tools/play/race.js, core/RaceClient, jobs/RaceRun, ui/RacePage + RaceHud, render/RaceScene + RaceGlow + RaceFans)
+
+- **A room of its own.** A normal race is run in a room named `g-<8 letters>` (the same PLAY class): only its racers, and whoever watches. The phone makes the name; `RaceRun.place` says where it is
+  (null: the lagoon one plays in; "": nowhere, alone or against the computer's boats; else the race's room) and the renderer's link follows it, whatever Online.room and the settings say,
+  so public lagoon, private one and single player all work the same and one comes back to them where one was. In a race room no traffic, no vaporetti, no jobs. The five illegal ones stay in the lagoon.
+- **The list.** Race rooms tell the PRESENCE object called "races" what they have (`GET /races?c=<friend code>`: private ones only to who was invited). The page asks every four seconds while it is open.
+- **The start.** Everybody ready (or 75 s with two or more): state COUNT, `show <showAt> <gasBy>`; nine seconds of film, then each phone at full throttle says `gas`; when all have, or ten seconds later,
+  `startAt` is told, 3.4 s ahead. A phone holds its boat until then and nothing it says counts before it: there is no false start. No throttle at the start: 42 % of the power, all of it after three seconds.
+- **Gates.** What is drawn (RaceGlow: an arch as wide as the gate) is what counts: the way of the boat's middle through it, half a boat (1 m) over the edge allowed.
+- **After it.** `again` opens the next lobby in the same room for everybody (asked while others still race: when they are home). Leaving before the start gives the fee back.
+- **Watching.** `watch` in a race room: nothing of him is sent, his boat is INSIDE. He is never in `in`.
+- **Versions.** `me` carries a version (2). An older game can neither open nor join (`no aggiorna`), an older server is "not there" for races (hi 1) and the page offers the computer's boats.
+- **Without a room** `SoloReferee` says the same words, with `RaceRival`s if wanted: they take the course by a speed plan of its bends, never leave its clear water, pay half of a free prize.
+- **Great events** (`c1`-`c3` in courses.txt, `@hour`): helicopters (`RaceHeli`, core/Heli.follow), the public (`tools/race/public.py` on the floors of tools/town/ground.c, `tools/race/fans.py`), fireworks and beams.
 
 - **Courses.** Written by hand in `tools/race/courses.txt`; `baker/RaceMake` puts them on the real map (navigable grid, bridge heights, gates across the water, a grid,
-  the mark where one signs up, places for whoever watches) and writes `assets/race/routes.txt` for the phones and `tools/play/courses.js` for the referee. Change the
+  the mark where one signs up (illegal ones), places for whoever watches) and writes `assets/race/routes.txt` for the phones and `tools/play/courses.js` for the referee. Change the
   text, run it, commit both. The referee has his own copy: nobody can bring a course of his own. `baker/RaceTests` sails every one of them to the end with the game's physics.
-- **The referee** is in the room (`RaceRoom` in `race.js`): lobbies, the grid, the countdown, gates, laps, order, penalties, prizes, the police's catch. Text messages in tabs over
+- **The referee** is in the room (`RaceRoom` in `race.js`): lobbies, the line-up, gates, laps, order, penalties, prizes, the police's catch. Text messages in tabs over
   `P.RACE` / `P.RACE_OUT`, only to clients that said `KNOWS_RACE` in their HELLO; older versions just see boats. He judges the positions every client sends anyway: a gate counts when
   the way from one position to the next goes through it, in order, no sooner than that boat can have come. Faster than its boat: that way counts for nothing, six times: out.
 - **Money.** The fee goes when the countdown starts, never in the lobby. The result stays with the referee until the phone says `got`; `RaceLedger` on the phone pays each race once and
@@ -72,10 +85,9 @@ A game in the background for 12 seconds leaves the room by itself and comes back
 - **The water.** `RaceWater.courses` holds the courses being raced: traffic plans round them, vaporetti pull aside, closed canal stretches are emptied out of sight before the start.
 - **Others' boats.** Everybody tells the room which boat he drives (`Others.keep("hull")`); others draw it from `assets/race/<boat>.mesh` (9,000 triangles near, 1,500 far; made by
   `tools/race/rivals.mjs`). Paint and decals from the workshop are not sent yet.
-- **Trying one alone.** `SoloReferee` says the same words on the phone itself: no server, no money.
 - **Records** live in the presence object, best ten a course: `GET /records`.
 
 **The server has to be deployed for races with others** (the phones say so and offer the courses alone until then): in `tools/play`, `npx wrangler deploy`. No new migration, no secret.
 
 Tests: `node --experimental-default-type=module tools/play/race/rules.mjs` (the referee), `tools/play/race/live.sh` (six real clients on lines with 60 to 240 ms, one falls off and comes back,
-one jumps the start, one leaves), `tools/play/test/run.sh`, the logic tests `races:`, and the filmed part `[jobs:gare]`.
+one gives no throttle, one leaves), `tools/play/test/run.sh`, the logic tests `races:`, and the filmed part `[jobs:gare]`.
