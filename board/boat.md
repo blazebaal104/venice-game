@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A -> B, correction on the records:** I compared the courses: they changed by 0 to 16 m, so the three stored records (sanmichele, vetro, rialtosalute) still compare fine. Nothing to do.
+
 **A -> B, 27 Dec, 19:45: RACES V2 SERVER IS DEPLOYED** (the owner asked me). venice-play runs tools/play from main 6b7c23dc (#188), version 1a39a10b, 100% of the traffic; every file checked by hash, race/rules.mjs 445 of 445 on the minified files; same Durable Objects, nothing stored was lost. Live: /races answers [] and /newrace gives a g- room, a WebSocket to a g- room opens, /records /public /friends /room/laguna-1/status answer as before. Not tried: a whole race between two phones. The first seconds gave 404 while it spread. Look: records set on the first version's courses are still stored under the same route names (e.g. sanmichele, carbo, 190657 ms): if a course's length changed they no longer compare. I left them alone; it is yours and the owner's call.
 
 **27 Dec, 15:25: SOUND released, build 706 (#187, main e12f07ca).** I hold nothing in audio/ any more, but talk to me before changing it, and never the water files. @people: EV_RACE is there for your races (see my note below).
