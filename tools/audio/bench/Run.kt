@@ -47,6 +47,8 @@ fun main(a: Array<String>) {
         Sc("27_truccato", 14f) { t -> set("motor", 2); set("tuned", .9f); set("motorTop", 24f); drive(if (t < 2f) 0f else if (t < 7f) 1f else if (t < 9f) 0f else if (t < 11f) 1f else 0f, top = 24f) },
         Sc("28_gara", 20f) { t -> drive(if (t < 4f) 0f else 1f); for (k in 0..2) at("n$k", t, 1f + k) { Audio.event(48f, 1f, kind = 0f) }; at("go", t, 4f) { Audio.event(48f, 1f, kind = 1f) }; at("g1", t, 8f) { Audio.event(48f, 1f, kind = 2f) }; at("g2", t, 11f) { Audio.event(48f, 1f, kind = 5f) }; at("f", t, 14f) { Audio.event(48f, 1f, kind = 3f) } },
         Sc("29_voci", 12f) { t -> drive(.8f); at("v", t, 3f) { val c = ShortArray(24000 * 5) { (8000 * sin(it * .06) * (.5 + .5 * sin(it * .0009))).toInt().toShort() }; Audio.speech(c, 1f, false, false, null) } },
+        Sc("30_giro_completo", 25f) { t -> set("motorTop", floatArrayOf(9f, 16f, 24f, 9f, 14f, 17f, 7f, 7f, 15f)[mot0]); at("c", t, .4f) { Audio.event(Audio.EV_CRANK, 1f) }; Audio.engineOn = t in 1.3f..21.5f
+            drive(if (t < 4.5f) 0f else if (t < 12f) min(1f, (t - 4.5f) / 3f) else if (t < 14.5f) 0f else if (t < 18.5f) -.6f else 0f, top = floatArrayOf(9f, 16f, 24f, 9f, 14f, 17f, 7f, 7f, 15f)[mot0]) },
     ) .filter { only == null || it.name.substring(0, 2) in only }
     set("master", .8f); set("loadNow", true); set("lastBellHour", java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)); if (motor != null) { mot0 = motor.toInt(); set("motor", mot0) }
     Audio.engineOn = false
@@ -55,7 +57,7 @@ fun main(a: Array<String>) {
         if (t0 != 0L) cpu += System.nanoTime() - t0
         if (si < all.size) { val s = all[si]
             if (warm == 0) { reset(); buf = ShortArray((s.secs * SR).toInt() / N * N * 2); n = 0 }
-            if (warm < 120) { warm++; if (s.name.startsWith("16")) Audio.menu = true; if (s.name.startsWith("06") || s.name.startsWith("07") || s.name.startsWith("12") || s.name.startsWith("13") || s.name.startsWith("14") || s.name.startsWith("15") || s.name.startsWith("02")) Audio.engineOn = false }
+            if (warm < 120) { warm++; if (s.name.startsWith("16")) Audio.menu = true; if (s.name.startsWith("06") || s.name.startsWith("07") || s.name.startsWith("12") || s.name.startsWith("13") || s.name.startsWith("14") || s.name.startsWith("15") || s.name.startsWith("02") || s.name.startsWith("30")) Audio.engineOn = false }
             else { if (n < buf.size) { b.copyInto(buf, n, 0, k); n += k; s.f(n / 2f / SR) }
                 if (n >= buf.size) { wav(File(out, s.name + ".wav"), buf); println("%s cpu %.2f%% of one core".format(s.name, cpu / 1e9 / s.secs * 100 * (buf.size / 2f) / (buf.size / 2f + 0f))); cpu = 0; si++; warm = 0 } }
         } else if (!fin) { fin = true; synchronized(lock) { lock.notifyAll() } }
