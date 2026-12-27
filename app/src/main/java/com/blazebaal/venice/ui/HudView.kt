@@ -483,7 +483,8 @@ class HudView(ctx: Context) : View(ctx) {
     private var skipBox: RectF? = null
     private val veilPaint = Paint(); private var veilOf = 0L
     /** the sky's own light over the whole picture, while a race takes one somewhere (jobs/RaceRun.veil) */
-    private fun veil() { val k = com.blazebaal.venice.jobs.RaceRun.veil; if (k < 0.004f) return; val D = com.blazebaal.venice.render.DayCycle; fun q(v: Float) = (255f * (v * 1.15f).coerceIn(0f, 1f).toDouble().pow(1.0 / 2.2)).toInt().coerceIn(0, 255); val a = Color.rgb(q(D.zenith[0]), q(D.zenith[1]), q(D.zenith[2])); val b = Color.rgb(q(D.horizon[0]), q(D.horizon[1]), q(D.horizon[2])); val key = a * 31L + b + height
+    private fun veil() { val k = com.blazebaal.venice.jobs.RaceRun.veil; if (k < 0.004f) return; val D = com.blazebaal.venice.render.DayCycle; fun q(v: Float) = (255f * (v * 1.15f).coerceIn(0f, 1f).toDouble().pow(1.0 / 2.2)).toInt().coerceIn(0, 255)
+        val a = Color.rgb(q(D.zenith[0]), q(D.zenith[1]), q(D.zenith[2])); val b = Color.rgb(q(D.horizon[0]), q(D.horizon[1]), q(D.horizon[2])); val key = a * 31L + b + height
         if (key != veilOf) { veilOf = key; veilPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), a, b, android.graphics.Shader.TileMode.CLAMP) }; veilPaint.alpha = (255 * k).toInt().coerceIn(0, 255); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veilPaint) }
     private fun skipKey(off: Float = 0f) { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s - off, lay.h - lay.margin - 40 * s, lay.w - lay.margin - off, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
     private var awayWas = false; private val raceHud = RaceHud(ink)
