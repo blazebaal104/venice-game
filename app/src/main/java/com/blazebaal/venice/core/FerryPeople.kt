@@ -67,7 +67,7 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
     private fun add(p: Person, u: Float, w: Float, z: Float) { p.way.add(floatArrayOf(FerryStops.bx(u), FerryStops.by(w), z)) }
     private fun come(p: Person, s: FerryStops.Stop) {
         p.way.clear(); p.wi = 0; val w = s.way; val n = w.size / 2; val o = 0.22f + 0.16f * p.look[0]
-        for (i in n - 1 downTo 0) add(p, w[i * 2], w[i * 2 + 1] + (if (i == n - 1) 0f else o), Z.GROUND)
+        for (i in n - 1 downTo 0) add(p, w[i * 2], w[i * 2 + 1] + (if (i == n - 1) 0f else o), s.high[i])
         val a = p.way[0]; p.act.x = a[0]; p.act.y = a[1]; p.act.z = a[2]
         if (p.way.size > 1) p.act.yaw = atan2(p.way[1][1] - a[1], p.way[1][0] - a[0])
     }
@@ -103,7 +103,7 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
             for (o in people) if (o.doing == Doing.QUEUE && o.stop === p.stop) o.place = max(0, o.place - 1) }
         if (helper && left < leaving.size && people.none { it.doing == Doing.LEAVING && it.aboard }) { val p = people[leaving[left++]]; p.doing = Doing.LEAVING; p.paid = false; p.way.clear(); p.wi = 0; val S = FerryStops; val s = p.stop!!
             p.way.add(floatArrayOf(SIDE_X, 0.40f, FerryRower.SOLE)); add(p, S.STEP_MID, S.LAND_W0 + 0.36f, S.LAND_Z); for (k in 2 downTo 0) add(p, S.STEP_MID, S.DECK_HW + 0.06f + 0.2f * (k + 0.5f), S.DECK_Z - 0.21f * (k + 1)); add(p, S.STEP_MID, 0.55f, S.DECK_Z)
-            add(p, 4.7f, S.LEAVE_W, S.DECK_Z); add(p, 0f, S.LEAVE_W, S.DECK_Z); val w = s.way; for (i in 1 until w.size / 2) add(p, w[i * 2], w[i * 2 + 1] - (if (i == w.size / 2 - 1) 0f else 0.25f), Z.GROUND) }
+            add(p, 4.7f, S.LEAVE_W, S.DECK_Z); add(p, 0f, S.LEAVE_W, S.DECK_Z); val w = s.way; for (i in 0 until w.size / 2) add(p, w[i * 2], w[i * 2 + 1] - (if (i == w.size / 2 - 1) 0f else 0.25f), s.high[i]) }
         for (p in people) step(p, dt, rough, sway)
     }
 
@@ -129,7 +129,8 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
 
     private fun step(p: Person, dt: Float, rough: Float, sway: Float) {
         val a = p.act; if (p.doing == Doing.AWAY) return
-        a.ground = if (p.doing == Doing.BOARDING || p.doing == Doing.LEAVING || p.doing == Doing.QUEUE) underfoot else null
+        // (only on the stage: beside it, once ashore, there are no steps down to a landing, and feet that looked for them there went into the pavement)
+        a.ground = if (a.x > FerryStops.bx(-0.55f)) null else if (p.doing == Doing.BOARDING || p.doing == Doing.LEAVING || p.doing == Doing.QUEUE) underfoot else null
         a.left = null; a.right = null; a.lean = 0f; a.bend = 0f; a.side = 0f; a.twist = 0f; a.stance = 0.24f; a.stride = 0f; a.lookPitch = 0f
         val t = time * (0.22f + 0.16f * p.look[2]) + p.look[0] * 40f; val glance = 0.55f * sin(t) * (0.6f + 0.4f * sin(t * 0.37f + 1f))
         when (p.doing) {

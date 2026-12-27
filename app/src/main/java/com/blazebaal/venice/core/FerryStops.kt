@@ -41,6 +41,7 @@ object FerryStops {
         val ringX get() = wx(RING_U, BERTH_W); val ringY get() = wy(RING_U, BERTH_W)
         /** the way inland, from the head of the jetty (u -0.5) to out of sight: u, w pairs; found once (find) */
         @Volatile var way: FloatArray = floatArrayOf(-0.5f, 0f, -4f, 0f)
+        /** how high the ground is at each point of it */ @Volatile var high: FloatArray = floatArrayOf(Z.GROUND, Z.GROUND)
         /** everything solid of the stage: x, y, rotation, half length, half width */
         val boxes: List<FloatArray> by lazy {
             fun b(u0: Float, u1: Float, w0: Float, w1: Float) = floatArrayOf(wx((u0 + u1) / 2, (w0 + w1) / 2), wy((u0 + u1) / 2, (w0 + w1) / 2), rot, (u1 - u0) / 2, (w1 - w0) / 2)
@@ -101,8 +102,23 @@ object FerryStops {
                 if (ii in 0 until GRID && jj in 0 until GRID && house[jj * GRID + ii]) { if (++run >= 4) return true } else run = 0 }
             return false }
     }
+    /** the same ways over the real floor, its steps and heights, round the shops, the tables and the stalls that stand on it now: u, w, z (tools/town/ferry_ways.py: run it again when the
+     *  town's things change). Without them people walked through whatever had been put there */
+    private val WAYS = mapOf(
+        "Santa Sofia" to "-52.11,5.88,1.10 -53.61,7.30,1.10 -53.59,8.20,1.10",
+        "Pescaria di Rialto" to "-16.50,-15.58,1.10 -23.42,-18.95,1.10 -37.68,-19.26,1.10 -37.99,-18.87,1.10",
+        "San Tomà" to "-31.12,16.32,1.10",
+        "Ca' Garzoni" to "-4.93,-1.00,1.10 -27.10,-3.05,1.10 -27.34,-2.97,1.10",
+        "Santa Maria del Giglio" to "-37.50,1.25,1.10 -38.27,1.98,1.10 -38.31,3.23,1.10",
+        "Calle Lanza" to "-18.02,0.82,1.10 -18.26,1.07,1.10",
+        "San Marco Vallaresso" to "-4.83,25.33,1.10 -4.96,25.66,1.10 -8.68,25.81,1.10",
+        "Punta della Dogana" to "-1.17,-36.63,1.10 -0.59,-54.91,1.17 -4.44,-61.58,1.10 -12.32,-63.12,1.10 -12.87,-62.68,1.10 -12.92,-62.18,1.10",
+        "Riva del Carbon" to "-2.07,16.45,1.10 -4.53,27.31,1.10 -4.29,38.28,1.10 -5.68,48.50,1.10 -3.69,64.26,1.10",
+        "Riva del Vin" to "-1.29,-18.62,1.10 -3.46,-50.87,1.10 -2.83,-51.27,1.17")
+    private fun given(s: Stop): Boolean { val l = WAYS[s.name] ?: return false; val p = l.split(' ').map { q -> q.split(',').map { it.toFloat() } }; val w = floatArrayOf(-0.5f, 0f) + p.flatMap { listOf(it[0], it[1]) }.toFloatArray(); s.high = floatArrayOf(Z.GROUND) + p.map { it[2] }.toFloatArray(); s.way = w; return true }
     /** finds [Stop.way]: along the ground to the nearest place no eye out on the canal can see (worker thread, tens of ms) */
-    fun find(s: Stop, world: WorldMap): Boolean {
+    fun find(s: Stop, world: WorldMap): Boolean = given(s) || search(s, world)
+    fun search(s: Stop, world: WorldMap): Boolean {
         val g = Ground(s, world); val from = IntArray(GRID * GRID) { -2 }; val q = IntArray(GRID * GRID); var h = 0; var e = 0
         val si = g.i(s.wx(-0.5f, 0f)); val sj = g.j(s.wy(-0.5f, 0f))
         // from every bit of ground at the head of the jetty (its middle can be the strip of quay in front of a house)
@@ -130,6 +146,6 @@ object FerryStops {
         val out = ArrayList<Float>(); out.add(-0.5f); out.add(0f); var c = 0
         while (c < cells.size - 1) { var n = c + 1; for (m in cells.size - 1 downTo c + 1) if (clear(cells[c], cells[m])) { n = m; break }; c = n
             val x = g.ox + (cells[c] % GRID + 0.5f) * CELL; val y = g.oy + (cells[c] / GRID + 0.5f) * CELL; out.add(s.u(x, y)); out.add(s.w(x, y)) }
-        s.way = out.toFloatArray(); return true
+        s.high = FloatArray(out.size / 2) { Z.GROUND }; s.way = out.toFloatArray(); return true
     }
 }
