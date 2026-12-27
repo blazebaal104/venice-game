@@ -1,0 +1,14 @@
+A=app/src/main/assets; export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}; chmod +x gradlew
+cat > /tmp/cp.gradle <<'G'
+allprojects { if (path == ':baker') { afterEvaluate { tasks.register('printCp') { doLast { new File('/tmp/cp.txt').text = sourceSets.main.runtimeClasspath.asPath } } } } }
+G
+for n in 1 2 3 4 5; do ./gradlew -q -I /tmp/cp.gradle :baker:classes :baker:printCp > /tmp/g.txt 2>&1 && break; grep "^e:" /tmp/g.txt && break; grep -m2 "429\|FAILED" /tmp/g.txt; sleep 100; done; CP=$(cat /tmp/cp.txt); J="$JAVA_HOME/bin/java -Xmx9g -cp $CP"
+mkdir -p /tmp/town; time $J baker.TownDump $A /tmp/town
+gcc -O3 -march=native -o /tmp/ground tools/town/ground.c -lm; gcc -O3 -march=native -o /tmp/seen tools/town/seen.c -lm
+/tmp/ground /tmp/town; /tmp/seen /tmp/town; python3 tools/town/place.py /tmp/town $A
+time $J baker.TownMake /tmp/town $A; $J baker.TownMake /tmp/town $A stops
+git status --short | head; mkdir -p blend-out/town; cp $A/town/plan.bin $A/town/things.bin $A/town/stops.bin blend-out/town/
+$J baker.LogicTestsKt $A > /tmp/tests.txt 2>&1 || echo "TESTS FAILED"; grep -iE "fail|error|exception" /tmp/tests.txt | head -40; grep -i "town\|LOD pipe\|station" /tmp/tests.txt | head -60; tail -5 /tmp/tests.txt; cp /tmp/tests.txt blend-out/
+cp tools/preview/WebExport.kt baker/src/main/kotlin/; ./gradlew -q :baker:classes 2>&1 | grep "^e:" | head
+cp -r $A /tmp/as; grep -E "^(ferrovia|z_)" $A/landmarks/landmarks.txt > /tmp/as/landmarks/landmarks.txt; mkdir -p /tmp/exp
+RADIUS=330 MOOR_R=160 $J WebExportKt $A/venice.map -1330 737 141 0.05 0 /tmp/exp /tmp/as && tar -C /tmp -czf blend-out/exp.tgz exp || true
