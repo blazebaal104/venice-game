@@ -385,8 +385,8 @@ object Audio {
             while (running) {
                 val t0 = System.nanoTime()
                 // an error in one block costs that block, never the sound of the rest of the game
-                try { renderBlock(l, r); level(l, r) } catch (e: Throwable) { faults++; if (faults <= 5) android.util.Log.e("AUDIO", "block", e); java.util.Arrays.fill(l, 0f); java.util.Arrays.fill(r, 0f); voices.clear(); horns.clear(); boatVoices.clear(); boatVoiceList.clear(); wet1 = false; mine = null; oldEng[0] = null }
-                work += System.nanoTime() - t0; if (++blocks >= 470) { load = work / (blocks * N * 1e9f / SR); android.util.Log.i("AUDIO", "sounds %d, motor %s %d rpm, boats %d, voices %d, mixer %.1f%% of a core, faults %d".format(bank.size, mine?.set?.kind?.label ?: "-", revs.toInt(), boatVoiceList.size, voices.size, load * 100f, faults)); blocks = 0; work = 0L }
+                try { renderBlock(l, r); level(l, r) } catch (e: Throwable) { faults++; if (faults <= 5) android.util.Log.e("Venice", "AUDIO block", e); java.util.Arrays.fill(l, 0f); java.util.Arrays.fill(r, 0f); voices.clear(); horns.clear(); boatVoices.clear(); boatVoiceList.clear(); wet1 = false; mine = null; oldEng[0] = null }
+                work += System.nanoTime() - t0; if (++blocks >= 470) { load = work / (blocks * N * 1e9f / SR); android.util.Log.w("VenicePerf", "AUDIO sounds %d, motor %s %d rpm, boats %d, voices %d, mixer %.1f%% of a core, faults %d".format(bank.size, mine?.set?.kind?.label ?: "-", revs.toInt(), boatVoiceList.size, voices.size, load * 100f, faults)); blocks = 0; work = 0L }
                 for (i in 0 until N) {
                     out[i * 2] = (soft(l[i]) * 30000f).toInt().toShort()
                     out[i * 2 + 1] = (soft(r[i]) * 30000f).toInt().toShort()
