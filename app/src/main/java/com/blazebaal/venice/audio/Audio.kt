@@ -383,7 +383,10 @@ object Audio {
         val l = FloatArray(N); val r = FloatArray(N)
         try {
             while (running) {
-                renderBlock(l, r); level(l, r)
+                val t0 = System.nanoTime()
+                // an error in one block costs that block, never the sound of the rest of the game
+                try { renderBlock(l, r); level(l, r) } catch (e: Throwable) { faults++; if (faults <= 5) android.util.Log.e("AUDIO", "block", e); java.util.Arrays.fill(l, 0f); java.util.Arrays.fill(r, 0f); voices.clear(); horns.clear(); boatVoices.clear(); boatVoiceList.clear(); wet1 = false; mine = null; oldEng[0] = null }
+                work += System.nanoTime() - t0; if (++blocks >= 470) { load = work / (blocks * N * 1e9f / SR); android.util.Log.i("AUDIO", "sounds %d, motor %s %d rpm, boats %d, voices %d, mixer %.1f%% of a core, faults %d".format(bank.size, mine?.set?.kind?.label ?: "-", revs.toInt(), boatVoiceList.size, voices.size, load * 100f, faults)); blocks = 0; work = 0L }
                 for (i in 0 until N) {
                     out[i * 2] = (soft(l[i]) * 30000f).toInt().toShort()
                     out[i * 2 + 1] = (soft(r[i]) * 30000f).toInt().toShort()
@@ -393,6 +396,8 @@ object Audio {
         } finally { track.stop(); track.release() }
     }
 
+    /** what the mixer costs, share of one core, over the last ten seconds */ @Volatile var load = 0f; private set
+    private var work = 0L; private var blocks = 0; private var faults = 0
     private var keep = 1f
     /** the sum brought down when it would go over, a whole block at once and gently, and let up again over a third of a second: a
      *  crash, a siren and a helicopter together stay clean, and what is quieter than that is not touched at all */
@@ -760,7 +765,8 @@ object Audio {
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * lapW }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * lapW }
             boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
-            e *= boatG; w *= boatG; duck += (duckTo - duck) * 0.0004f
+            // somebody speaks: the motors step back more than the water does
+            e *= boatG * (1f - duck * 0.95f); w *= boatG; duck += (duckTo - duck) * 0.0004f
             var rl = 0f; var rr2 = 0f
             var sl = (e + w) * (1f - duck); var sr = sl; var hard = e * (1f - duck)
             // ---------------- ACTV boats
@@ -770,7 +776,7 @@ object Audio {
                 bv.washG += (bv.tWash - bv.washG) * 0.002f; bv.fc += (bv.tFc - bv.fc) * 0.003f
                 var v = bv.buf[i]
                 v += (bv.wash?.next(0.62f * bv.dop) ?: 0f) * bv.washG
-                v = bv.lp2.lp(bv.lp.lp(v, bv.fc), bv.fc) * bv.g
+                v = bv.lp2.lp(bv.lp.lp(v, bv.fc), bv.fc) * bv.g * (1f - duck)
                 hard += v * 0.5f
                 sl += v * bv.pl; sr += v * bv.pr
                 send += v * 0.4f
