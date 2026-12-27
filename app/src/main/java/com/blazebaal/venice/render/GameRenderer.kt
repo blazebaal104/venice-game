@@ -339,7 +339,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); raid.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         Etc.halveBig = Settings.texQuality == 0
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
@@ -4405,7 +4405,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (moored?.hasGlass == true) tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); moored?.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         if (!driverBroken && remotes.isNotEmpty()) {
-            try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
+            SelfTest.gl("before the bodies", ""); try { drawRemoteDrivers(vp, dt); SelfTest.gl("the others' bodies", "") } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         }
@@ -5367,7 +5367,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Obstacles.npc = Obstacles.npc + l.filter { touches(it.first, it.second) }.map { (id, s) -> val hb = hullOf(id); floatArrayOf(s[0], s[1], s[3], RaceScene.halfLen(hb), RaceScene.halfBeam(hb), 5f, cos(s[3]) * s[6], sin(s[3]) * s[6]) } }
     private val rivalLooks: Map<Int, String> by lazy { val l = Presets.all.filter { !it.metahuman }; (0 until 12).associate { RaceRival.SEAT + it to Look(l[it * 5 % l.size].id).encode() } }
     private inline fun raceSafe(what: String, f: () -> Unit) { if (!raceBad) try { f() } catch (e: Throwable) { android.util.Log.e("Venice", "race $what", e); SelfTest.fault("race $what: ${e.javaClass.simpleName} ${e.message}"); raceBad = true; resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glBindVertexArray(0) } }
-    private fun raceNo() = Events.post("SEI IN GARA", Events.WARN, "prima arriva in fondo, o ritirati", cooldownMs = 2500)
+    private fun raceNo() = Events.post("SEI IN GARA", Events.WARN, "prima arriva in fondo, o abbandona la gara", cooldownMs = 2500)
     private fun hullOf(id: Int): String = hulls[id] ?: com.blazebaal.venice.jobs.RaceRun.boatOf(id).takeIf { RaceScene.known(it) } ?: "starter"
     /** a boat one goes through (in a race when we aren't, or the other way round) turns solid only once it is clear of ours */
     private fun touches(id: Int, s: FloatArray): Boolean { if (!com.blazebaal.venice.jobs.RaceRun.solid(id)) { through1.add(id); return false }; if (id in through1) { if (hypot(s[0] - boat.x, s[1] - boat.y) < 9f) return false; through1.remove(id) }; return true }
@@ -5478,12 +5478,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun wireName() = Settings.playerName.ifBlank { "Marinaio" } + (if (Settings.character.isNotEmpty()) com.blazebaal.venice.core.net.Protocol.LOOK_SEP + Settings.character else "")
     /** the other players' characters at their helms: the nearest few, loaded as they come close */
     private val remoteDrivers = HashMap<Int, Driver>()
+    /** bodies nobody needs now: their model is let go, the shader and the worker wait for the next one (each used to be built again, and its shader never freed) */
+    private val parkedDrivers = ArrayList<Driver>()
+    private fun park(d: Driver) { d.release(); if (parkedDrivers.size < 4) parkedDrivers.add(d) else d.shutdown() }
     private val driverSlots = IntArray(4)
     private val driverDistances = FloatArray(4)
     private val driverTransforms = Array(4) { FloatArray(16) }
     private fun drawRemoteDrivers(vp: FloatArray, dt: Float) {
         val n = net
-        if ((n == null || !n.online) && com.blazebaal.venice.jobs.RaceRun.rivals.isEmpty() || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
+        if ((n == null || !n.online) && com.blazebaal.venice.jobs.RaceRun.rivals.isEmpty() || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { park(it) }; remoteDrivers.clear() }; return }
         val looks = if (com.blazebaal.venice.jobs.RaceRun.rivals.isNotEmpty()) rivalLooks else if (SelfTest.on && com.blazebaal.venice.jobs.RaceRun.apart) rivalLooks.mapKeys { it.key - RaceRival.SEAT } + n!!.looks else n!!.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
         var count = 0
@@ -5491,7 +5494,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val (id,s) = remotes[i]
             if (s[9] >= 0.5f || s[9] <= -0.5f || looks[id] == null) continue
             val dx = s[0]-camX; val dy = s[1]-camY
-            val dist = dx*dx + dy*dy
+            // (who has a body already keeps it unless another is clearly closer: in a race the order of the nearest changes all the time)
+            val dist = (dx*dx + dy*dy) * (if (id in remoteDrivers) 0.55f else 1f)
             if (dist >= 3600f) continue
             var pos = count
             while (pos > 0 && driverDistances[pos-1] > dist) {
@@ -5510,14 +5514,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         while (entries.hasNext()) {
             val entry = entries.next()
             if ((0 until count).none { remotes[driverSlots[it]].first == entry.key }) {
-                entry.value.shutdown()
+                park(entry.value)
                 entries.remove()
             }
         }
         val k = lowK()
         for (slot in 0 until count) {
             val (id,s) = remotes[driverSlots[slot]]
-            val d = remoteDrivers.getOrPut(id) { Driver(ctx) }
+            val d = remoteDrivers.getOrPut(id) { parkedDrivers.removeLastOrNull() ?: Driver(ctx) }
             val duty = officerSeat(id); d.want(if (duty) uniformed(looks[id] ?: "") else looks[id] ?: ""); d.helm = if (duty) Helms.PILOTINA else helmOf(hullOf(id))
             val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)

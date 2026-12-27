@@ -9,9 +9,9 @@ import com.blazebaal.venice.jobs.RaceRun
 import kotlin.math.*
 
 class RaceHud(private val ink: Ink) {
-    private val back = RectF(); private val pill = RectF(); private val prev = RectF(); private val next = RectF(); private val exit = RectF(); private val how = RectF(); private val telly = RectF(); private var rot = Float.NaN; /** where its bar ends, 0 none */ var bottom = 0f; private set; private var nearId = ""; private var openedAt = ""; /** the page is to open on this course */ @Volatile var openOn = ""
+    private val back = RectF(); private val pill = RectF(); private val prev = RectF(); private val next = RectF(); private val exit = RectF(); private val how = RectF(); private val telly = RectF(); private val quit = RectF(); private val stay = RectF(); private var quitAt = 0L; private var rot = Float.NaN; /** where its bar ends, 0 none */ var bottom = 0f; private set; private var nearId = ""; private var openedAt = ""; /** the page is to open on this course */ @Volatile var openOn = ""
     private var place = 0; private var placeAt = 0L; private var said = ""; private var saidAt = 0L
-    private fun clear() { bottom = 0f; for (q in listOf(back, pill, prev, next, exit, how, telly)) q.setEmpty() }
+    private fun clear() { bottom = 0f; for (q in listOf(quit, stay, back, pill, prev, next, exit, how, telly)) q.setEmpty() }
     fun draw(lay: HudSafe.Layout) {
         clear(); val c = ink.c; val v = RaceRun.view; val now = System.currentTimeMillis(); val r = v.race?.route
         if (v.step == RaceRun.Step.COUNT && RaceRun.film == RaceRun.Film.LINE) { if (r != null) line(lay, v, now); return }
@@ -25,9 +25,16 @@ class RaceHud(private val ink: Ink) {
         one(lay, "GARA CLANDESTINA", m.name + " · " + RaceMap.HARD[m.hard].lowercase(), RaceMap.colour(m))
     }
     private inline fun lit(s: Float, f: () -> Unit) { ink.text.setShadowLayer(8 * s, 0f, 2 * s, Color.argb(200, 0, 0, 0)); f(); ink.text.clearShadowLayer() }
+    /** the way out of a race, always in sight: a small button that asks once before it does it */
+    private fun way(x: Float, y: Float, s: Float, v: RaceRun.View, now: Long) {
+        if (press) { press = false; quit.set(x, y, x + 60 * s, y + 30 * s); down(quit.centerX(), quit.centerY()) }
+        if (now - quitAt < 5000L) { val lost = v.step == RaceRun.Step.RACE && (v.race?.fee ?: 0) > 0; quit.set(x, y, x + 128 * s, y + 40 * s); stay.set(quit.right + 6 * s, y, quit.right + 66 * s, y + 40 * s); ink.glass(quit, 14 * s, Color.argb(240, 176, 34, 36)); ink.label("SÌ, ABBANDONA", quit.centerX(), quit.centerY() + (if (lost) -1f else 4.5f) * s, 12f, Theme.TEXT, Paint.Align.CENTER, Theme.black); if (lost) ink.label("perdi la quota", quit.centerX(), quit.bottom - 7 * s, 9f, Theme.TEXT, Paint.Align.CENTER); ink.glass(stay, 14 * s); ink.label("NO", stay.centerX(), stay.centerY() + 4.5f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
+        else { quit.set(x, y, x + 106 * s, y + 34 * s); ink.glass(quit, 14 * s); ink.icon("exit", quit.left + 17 * s, quit.centerY(), Theme.TEXT_DIM, 0.62f); ink.label("ABBANDONA", quit.left + 30 * s, quit.centerY() + 4 * s, 10.5f, Theme.TEXT, face = Theme.black) }
+    }
+    companion object { /** the filmed run presses the way out */ @Volatile var press = false }
     /** on the line, in one's own boat again: full throttle, then three, two, one */
     private fun line(lay: HudSafe.Layout, v: RaceRun.View, now: Long) {
-        val s = lay.s; val cx = lay.w / 2; val cy = lay.h * 0.34f; val g = RaceRun.gas
+        val s = lay.s; val cx = lay.w / 2; val cy = lay.h * 0.34f; val g = RaceRun.gas; val bx = lay.banner(true, true, false).box; way(bx[0], bx[1], s, v, now)
         if (g != null) { val p = 1f + 0.05f * sin(now / 110f); val mine = RaceRun.myGas; lit(s) { ink.label(if (mine) "MOTORE AL MASSIMO" else "GAS AL MASSIMO", cx, cy + 12 * s, (if (mine) 30f else 40f * p), if (mine) Color.rgb(110, 245, 150) else Theme.YELLOW, Paint.Align.CENTER, Theme.black, 0.02f)
                 ink.label(if (mine) (if (g.first >= g.second) "si parte" else "tienilo giù: aspettiamo gli altri") else "leva tutta avanti: chi non lo fa parte più piano", cx, cy + 32 * s, 13f, Theme.TEXT, Paint.Align.CENTER) }
             if (g.second > 1) { val w = 13 * s; val x0 = cx - (g.second - 1) * w / 2; for (i in 0 until g.second) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(170, 0, 0, 0); ink.c.drawCircle(x0 + i * w, cy + 48 * s, 5.4f * s, ink.fill); ink.fill.color = if (i < g.first) Color.rgb(110, 245, 150) else Color.argb(120, 255, 255, 255); ink.c.drawCircle(x0 + i * w, cy + 48 * s, 4 * s, ink.fill) } } }
@@ -75,12 +82,15 @@ class RaceHud(private val ink: Ink) {
         v.gate?.let { q -> val t = RaceMap.turn(q, GameState.x, GameState.y, GameState.heading); if (rot.isNaN()) rot = t.third; var d = t.third - rot; while (d > 180f) d -= 360f; while (d < -180f) d += 360f; rot += d * 0.3f; val ax = b.right - 31 * s; val sv = c.save(); c.translate(ax, b.top + 19 * s); c.rotate(rot); ink.path.reset(); ink.path.moveTo(0f, -13 * s); ink.path.lineTo(10 * s, 9 * s); ink.path.lineTo(0f, 4 * s); ink.path.lineTo(-10 * s, 9 * s); ink.path.close(); ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawPath(ink.path, ink.fill); c.restoreToCount(sv); ink.label(if (t.second < 1000f) "${t.second.roundToInt()} m" else RaceMap.len(t.second), ax, b.bottom - 8 * s, 11f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
         val cx = lay.w / 2; val cy = lay.h * 0.36f
         if (now - RaceRun.goAt < 1100L) { val f = (now - RaceRun.goAt) / 1100f; ink.text.setShadowLayer(8 * s, 0f, 2 * s, Color.argb(200, 0, 0, 0)); ink.label("VIA!", cx, cy + 20 * s, 74f + 20f * f, Color.argb((255 * (1f - f * f)).toInt(), 110, 245, 150), Paint.Align.CENTER, Theme.black); ink.text.clearShadowLayer() }
+        if (go) { way(b.left, b.bottom + 8 * s, s, v, now); bottom = quit.bottom }
         // stuck, or a gate behind one's back: the way back to the last gate
-        if (go && (RaceRun.stuck > 3f || miss)) { val bw = 176 * s; back.set(cx - bw / 2, b.bottom + 8 * s, cx + bw / 2, b.bottom + 40 * s); ink.glass(back, 16 * s, Color.argb(225, 120, 34, 26)); ink.label("RIPARTI DALLA PORTA  +5 s", back.centerX(), back.centerY() + 4 * s, 11.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black); bottom = back.bottom }
+        if (go && (RaceRun.stuck > 3f || miss)) { val bw = 176 * s; (b.right - bw).let { x -> back.set(x, b.bottom + 8 * s, b.right, b.bottom + 40 * s) }; ink.glass(back, 16 * s, Color.argb(225, 120, 34, 26)); ink.label("RIPARTI DALLA PORTA  +5 s", back.centerX(), back.centerY() + 4 * s, 11.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black); bottom = back.bottom }
         // the television's picture, at the great events
         else if (go && r.champ > 0 && RaceRun.helis.isNotEmpty()) { telly.set(b.right - 60 * s, b.bottom + 8 * s, b.right, b.bottom + 44 * s); ink.glass(telly, 12 * s, if (RaceRun.tv) Color.argb(235, 170, 28, 36) else Theme.GLASS); ink.label("TV", telly.centerX(), telly.centerY() + 5 * s, 14f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
     }
-    fun down(x: Float, y: Float): Boolean { if (!back.isEmpty && back.contains(x, y)) { RaceRun.back(); return true }; if (!telly.isEmpty && telly.contains(x, y)) { RaceRun.tv = !RaceRun.tv; return true }; if (!exit.isEmpty && exit.contains(x, y)) { RaceRun.leave(); return true }
+    fun down(x: Float, y: Float): Boolean { if (!stay.isEmpty && stay.contains(x, y)) { quitAt = 0L; return true }
+        if (!quit.isEmpty && quit.contains(x, y)) { val t = System.currentTimeMillis(); if (t - quitAt < 5000L) { if (t - quitAt > 350L) { quitAt = 0L; RaceRun.leave() } } else quitAt = t; return true }
+        if (!back.isEmpty && back.contains(x, y)) { RaceRun.back(); return true }; if (!telly.isEmpty && telly.contains(x, y)) { RaceRun.tv = !RaceRun.tv; return true }; if (!exit.isEmpty && exit.contains(x, y)) { RaceRun.leave(); return true }
         if (!prev.isEmpty && prev.contains(x, y)) { RaceRun.whom--; return true }; if (!next.isEmpty && next.contains(x, y)) { RaceRun.whom++; return true }; if (!how.isEmpty && how.contains(x, y)) { RaceRun.way = RaceEye.Way.values()[(RaceRun.way.ordinal + 1) % 3]; return true }
         if (!pill.isEmpty && pill.contains(x, y)) { if (RaceRun.view.step == RaceRun.Step.NONE) { openedAt = nearId; openOn = nearId }; Controls.screen = Screen.RACE; return true }; return false }
 }

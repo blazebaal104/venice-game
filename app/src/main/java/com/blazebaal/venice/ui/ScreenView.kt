@@ -793,11 +793,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val d = gui.consumeScroll()
         class Item(val label: String, val sub: String, val icon: String, val color: Int)
         val taxi = GameState.taxiOn || com.blazebaal.venice.jobs.JobBook.active != null
+        val racing = com.blazebaal.venice.jobs.RaceRun.let { it.view.step == com.blazebaal.venice.jobs.RaceRun.Step.RACE || it.view.step == com.blazebaal.venice.jobs.RaceRun.Step.COUNT }
         val items = listOf(
             Item("Mappa", "Scegli dove andare", "map", Theme.C_GREEN),
             Item(if (com.blazebaal.venice.jobs.RaceRun.view.step == com.blazebaal.venice.jobs.RaceRun.Step.NONE) "Lavori e gare" else "La tua gara", com.blazebaal.venice.jobs.JobBook.active?.let { a -> "In servizio: " + (com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == a }?.title ?: "Taxi d'acqua") } ?: "Sei lavori, sei barche", "jobs", Theme.C_GOLD),
             Item("Riporta in acqua", "Se ti sei incastrato", "water", Theme.C_TEAL),
-            Item("Teletrasporto", if (taxi) "Non durante il turno" else "In un attimo altrove", "teleport", Theme.C_PURPLE),
+            if (racing) Item("Abbandona la gara", "Torni in laguna, dov'eri prima", "exit", Theme.C_PURPLE) else Item("Teletrasporto", if (taxi) "Non durante il turno" else "In un attimo altrove", "teleport", Theme.C_PURPLE),
             Item("Impostazioni", "Grafica, comandi, audio", "cog", Theme.C_BLUE),
             Item(if (Settings.online) "Online · invita" else "Gioca online", "Laguna pubblica e amici", "globe", Theme.C_PINK),
             Item("Crediti", "Chi ha fatto il gioco", "star", Theme.C_ORANGE),
@@ -808,7 +809,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 0 -> open(Screen.MAP)
                 1 -> open(Screen.JOBS)
                 2 -> { Controls.requestRespawn = true; open(Screen.NONE) }
-                3 -> if (taxi) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN) else { teleportOpen = !teleportOpen; rightScroll = 0f }
+                3 -> if (racing) { teleportOpen = false; com.blazebaal.venice.jobs.RaceRun.leave(); open(Screen.NONE) } else if (taxi) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN) else { teleportOpen = !teleportOpen; rightScroll = 0f }
                 4 -> open(Screen.SETTINGS)
                 5 -> { scrollY = 0f; open(Screen.ONLINE) }
                 6 -> open(Screen.CREDITS)

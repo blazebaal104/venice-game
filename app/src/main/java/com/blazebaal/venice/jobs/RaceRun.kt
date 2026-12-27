@@ -196,6 +196,7 @@ object RaceRun {
         gas = if (step == Step.COUNT && r!!.showAt > 0.0 && gone > RaceShow.LINE_S - 0.2f && r.startAt == 0.0) { val m = r.men.filter { it.racing }; if (!myGas && Controls.throttle() > 0.9f && Controls.engineOn && gone > RaceShow.LINE_S) { myGas = true; cl.gas(); Audio.event(Audio.EV_UI, 1f, boat.x, boat.y) }; Pair(m.count { it.gas }, m.size) } else null
         if (step == Step.COUNT && toGo < 3.2f) { val s = ceil(toGo).toInt(); if (s in 1..3 && s != beep) { beep = s; Audio.event(Audio.EV_BEEP, 1f, boat.x, boat.y) } }
         if (step == Step.RACE && wasStep == Step.COUNT) { goAt = now; goT = 0f; ready2 = Controls.throttle() > 0.85f; Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y); film = Film.NONE }
+        if (step == Step.RACE && film == Film.LINE) film = Film.NONE          // (a phone that hung on the way to the line: the race is on, no more films)
         // back on the line after it was cut, and the race is on: to the last gate
         if (step == Step.RACE && onGrid != r!!.id && route != null) { onGrid = r.id; unseen = false; film = Film.NONE; close(); if (before == null) before = floatArrayOf(boat.x, boat.y, boat.heading); cl.say("back") }
         goT += dt; launch = if (step != Step.RACE || ready2) 1f else 0.42f + 0.58f * RaceShow.smooth((goT - 0.5f) / 2.4f)
@@ -225,6 +226,8 @@ object RaceRun {
         if (watching && apart) { val q = cl.races.values.lastOrNull { !it.over } ?: cl.races.values.lastOrNull(); val rt = q?.route; if (rt != null && rt !== showing && trip == null) travel(false) { stage(rt); film = Film.WATCH }; if (film == Film.LOBBY && there) film = Film.WATCH
             val m = q?.let { z -> cl.order(z).filter { it.slot >= 0 && (it.racing || z.over) } } ?: emptyList(); if (m.isNotEmpty() && q!!.live) { whom = Math.floorMod(whom, m.size); val t = m.firstOrNull { it.seat == whoSeat } ?: m[whom]; if (whoAt != whom) { whoAt = whom; whoSeat = m[whom].seat; eye.cut() } else { whom = m.indexOf(t); whoAt = whom; whoSeat = t.seat }; val f = m[whom]; watched = f.name; seen = remotes.firstOrNull { it.first == f.seat }?.second } else watched = ""
             words = if (q == null || q.over) "La gara è finita" else if (q.lobby) "In attesa della partenza" else if (q.counting) "Sulla linea" else "" }
+        // nothing to watch any more: home again
+        alone = if (watching && apart && film == Film.WATCH && trip == null && todo == null && (on && cl.ready || !on)) (cl.races.values.lastOrNull().let { if (it == null) alone + dt * 3f else if (it.over) alone + dt else 0f }) else 0f; if (alone > 20f) { alone = 0f; goHome { no("finita") } }
         // ---- the helicopters of the great events
         val great = (route ?: showing)?.champ ?: 0; val film0 = film != Film.NONE && film != Film.PAGE; val target = seen ?: if (watching || unseen) (showing?.start?.let { floatArrayOf(it[0], it[1], 0f, it[2], 0f, 0f, 0f, 0f, 0f, 0f) }) else floatArrayOf(boat.x, boat.y, 0f, boat.heading, 0f, 0f, boat.surge, 0f, 0f, 0f)
         if (great > 0 && target != null && film != Film.PAGE && (apart || film0)) { val many = if (great >= 2 && !Settings.simple) 2 else 1; while (flown.size < many) flown.add(RaceHeli(flown.size)); for ((i, h) in flown.withIndex()) h.step(dt, target, i == 1); helis = flown.map { it.state } } else if (helis.isNotEmpty()) { helis = emptyList(); flown.clear() }
@@ -240,6 +243,7 @@ object RaceRun {
     private var ready2 = true; private var lastRoute: Triple<String, Boolean, Boolean>? = null; private var again = false; private var whoAt = -1; private var whoSeat = -1; private var legWait = 0f; private var legFrames = 9; private val from = FloatArray(4); private var cutK = 1f
     /** the camera, when it isn't the game's own */
     /** the filmed run's own look at something (x y z, tx ty tz, fov, 1) */ @Volatile var testEye: FloatArray? = null
+    private var alone = 0f
     private fun picture(dt: Float, boat: Boat, cl: RaceClient, r: RaceInfo?, clock: Double, seen: FloatArray?) {
         var a: FloatArray? = null; var v = 0f; val s = showing; cutK = if (film == Film.LINE && skipped) max(0f, cutK - dt / 0.7f) else 1f; tvK = (tvK + (if (tv && view.step == Step.RACE && helis.isNotEmpty()) dt else -dt) / 0.6f).coerceIn(0f, 1f)
         when (film) {
