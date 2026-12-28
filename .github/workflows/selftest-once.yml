@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: GTACTV-apk, run-id: 52307434219, github-token: '${{ github.token }}' }
+        with: { name: GTACTV-apk, run-id: 52310945978, github-token: '${{ github.token }}' }
       - name: Hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
