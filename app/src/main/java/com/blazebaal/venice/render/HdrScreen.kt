@@ -54,12 +54,13 @@ object HdrScreen {
         override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
             val ext = egl.eglQueryString(display, EGL10.EGL_EXTENSIONS) ?: ""
             if ("EGL_EXT_pixel_format_float" in ext && ext.split(' ').any { it == "EGL_EXT_gl_colorspace_scrgb" })
-                pick(egl, display, 16, intArrayOf(0x3339 /* EGL_COLOR_COMPONENT_TYPE_EXT */, 0x333B /* FLOAT */))?.let { live = true; Log.i("Venice", "HDR window: chosen"); return it }
+                // (the city has its own depth: the window only gets the finished picture)
+                for (depth in intArrayOf(24, 16, 0)) pick(egl, display, 16, intArrayOf(0x3339 /* EGL_COLOR_COMPONENT_TYPE_EXT */, 0x333B /* FLOAT */), depth)?.let { live = true; Log.i("Venice", "HDR window: chosen"); return it }
             Log.w("Venice", "no HDR window here"); live = false
             return pick(egl, display, 8, intArrayOf()) ?: throw IllegalArgumentException("no EGL config")
         }
-        private fun pick(egl: EGL10, d: EGLDisplay, bits: Int, more: IntArray): EGLConfig? {
-            val want = intArrayOf(EGL10.EGL_RED_SIZE, bits, EGL10.EGL_GREEN_SIZE, bits, EGL10.EGL_BLUE_SIZE, bits, EGL10.EGL_ALPHA_SIZE, bits, EGL10.EGL_DEPTH_SIZE, 24,
+        private fun pick(egl: EGL10, d: EGLDisplay, bits: Int, more: IntArray, depth: Int = 24): EGLConfig? {
+            val want = intArrayOf(EGL10.EGL_RED_SIZE, bits, EGL10.EGL_GREEN_SIZE, bits, EGL10.EGL_BLUE_SIZE, bits, EGL10.EGL_ALPHA_SIZE, bits, EGL10.EGL_DEPTH_SIZE, depth,
                 EGL10.EGL_STENCIL_SIZE, 0, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, 0x3040 /* EGL_RENDERABLE_TYPE */, 0x40 /* ES3 */) + more + intArrayOf(EGL10.EGL_NONE)
             val n = IntArray(1); if (!egl.eglChooseConfig(d, want, null, 0, n) || n[0] <= 0) return null
             val all = arrayOfNulls<EGLConfig>(n[0]); if (!egl.eglChooseConfig(d, want, all, all.size, n)) return null
