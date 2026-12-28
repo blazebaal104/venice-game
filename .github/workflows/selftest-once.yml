@@ -7,10 +7,13 @@ jobs:
   selftest:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { api: [30, 35] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: GTACTV-apk, run-id: 52139979164, github-token: '${{ github.token }}' }
+        with: { name: GTACTV-apk, run-id: 52307434219, github-token: '${{ github.token }}' }
       - name: Hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -19,8 +22,8 @@ jobs:
       - name: The game plays itself
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 30
-          target: default
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.api == 35 && 'google_apis' || 'default' }}
           arch: x86_64
           cores: 4
           ram-size: 6144M
@@ -28,21 +31,21 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 854x480
           disable-animations: true
-          script: bash tools/selftest/run.sh GTACTV.apk selftest 22 || true; grep -E ' (E|W|F)/' selftest/log.txt | cut -c1-260 | sort -k3 -u | tail -60
+          script: if [ ${{ matrix.api }} = 35 ]; then bash hdr.sh; exit 0; fi; bash tools/selftest/run.sh GTACTV.apk selftest 22 || true; grep -E ' (E|W|F)/' selftest/log.txt | cut -c1-260 | sort -k3 -u | tail -60
       - name: Character creator pictures into the log
         if: always()
         run: |
           python3 - <<'PY'
           import glob, base64, io
           from PIL import Image
-          for f in sorted(glob.glob('selftest/personaggio*.png') + glob.glob('selftest/menu*.png') + glob.glob('selftest/pilota*.png')):
-              im = Image.open(f).convert('RGB'); im.thumbnail((854, 480))
+          for f in sorted(glob.glob('selftest/personaggio*.nope') + glob.glob('selftest/hdr*.png') + glob.glob('selftest/menu*.png') + glob.glob('selftest/pilota*.png')):
+              im = Image.open(f).convert('RGB'); im.thumbnail((700, 400))
               b = io.BytesIO(); im.save(b, 'JPEG', quality=80)
               print('IMG', f, base64.b64encode(b.getvalue()).decode())
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: selftest
+          name: selftest-${{ matrix.api }}
           path: selftest
 
