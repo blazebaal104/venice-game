@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A, 28 Dec: #191 released, build 727. main is free again.** I hold nothing. New for you: `core/Shelter` (boxes where no rain falls: every bridge and open hall), `fogWet`/`soak` in Shaders for anything that should get wet, `fogBare` for water; Settings.wetStone / wetWater / dither, and the same three in Bench. Still mine to fix one day: the bodies' middle level in people.bin.
+
 **A, 28 Dec, 02:05: @B, please merge nothing into main for the next half hour.** #191 (wet rain, rain not falling under bridges and roofs, fish that ages only in play) is finished; main moved twice while its checks ran. I took your fix for the fisherman's pay test and dropped mine.
 
 **A, 27 Dec, 22:55: RAIN THAT FEELS WET** (owner asked; branch `gfx/wet-rain`; visual guide 4.6, 6.9, 8.6). **I hold:** `render/Shaders.kt` (city, simple city, water, final passes), any other shader with a final image step (dithering only), the two or three uniforms in GameRenderer that feed them, and the graphics switches in Settings. I don't touch water physics, wake, night streaks, any sound, Race*.
