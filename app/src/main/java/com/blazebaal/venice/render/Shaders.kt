@@ -3062,6 +3062,10 @@ uniform vec3 uScope;
 out vec4 o;
 uniform float uDith;       // half a step of the screen's 256 up or down, a different one at each pixel: no bands in dark skies and fog (0: off)
 float dith() { highp float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return (float(r) - 0.5) * uDith; }
+// the HDR screen (render/HdrScreen): x = how many times brighter than white it can go (0 or 1: an ordinary picture, nothing
+// changes), y = from what light on. Only what is far brighter than a sunlit wall goes past white
+uniform vec2 uHdr;
+float hdrBoost(vec3 x) { if (uHdr.x <= 1.0) return 1.0; float d = max(0.0, max(x.r, max(x.g, x.b)) / max(uHdr.y, 0.1) - 1.0); return 1.0 + (uHdr.x - 1.0) * d * d / (d * d + d + 1.0); }
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // a sample that isn't a sane number (NaN / inf in a channel: the coloured specks on Mali GPUs) - by comparison,
@@ -3087,6 +3091,7 @@ void main() {
     if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (bl.r >= 0.0 && bl.r <= 64.0 && bl.g >= 0.0 && bl.g <= 64.0 && bl.b >= 0.0 && bl.b <= 64.0) col += bl * 0.35 * uBloomK; }
     if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = avg;
     col = clamp(col, vec3(0.0), vec3(64.0));
+    float past = hdrBoost(col * uExposure);
     col = aces(col * uExposure);
     col = mix(vec3(luma(col)), col, 1.08 + uGradeSat);
     col = col * vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) + uGradeLift * (1.0 - col);
@@ -3106,7 +3111,7 @@ void main() {
         if (uScope.z < 0.995) col += vec3(0.45, 0.85, 1.0) * smoothstep(0.03, 0.0, abs(e - uScope.z));
     }
     col *= 1.0 - uBlack;
-    o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)) + dith(), 1.0);
+    o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)) * past, vec3(1.0 / 2.2)) + dith(), 1.0);
 }
 """
 
@@ -3123,6 +3128,10 @@ uniform vec4 uFocus; uniform float uFocusK;
 out vec4 o;
 uniform float uDith;       // half a step of the screen's 256 up or down, a different one at each pixel: no bands in dark skies and fog (0: off)
 float dith() { highp float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); return (float(r) - 0.5) * uDith; }
+// the HDR screen (render/HdrScreen): x = how many times brighter than white it can go (0 or 1: an ordinary picture, nothing
+// changes), y = from what light on. Only what is far brighter than a sunlit wall goes past white
+uniform vec2 uHdr;
+float hdrBoost(vec3 x) { if (uHdr.x <= 1.0) return 1.0; float d = max(0.0, max(x.r, max(x.g, x.b)) / max(uHdr.y, 0.1) - 1.0); return 1.0 + (uHdr.x - 1.0) * d * d / (d * d + d + 1.0); }
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // a sample that isn't a sane number (NaN / inf in a channel: the coloured specks on Mali GPUs) - by comparison,
@@ -3169,6 +3178,7 @@ void main() {
     if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (bl.r >= 0.0 && bl.r <= 64.0 && bl.g >= 0.0 && bl.g <= 64.0 && bl.b >= 0.0 && bl.b <= 64.0) col += bl * 0.35 * uBloomK; }
     if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = nb;
     col = clamp(col, vec3(0.0), vec3(64.0));
+    float past = hdrBoost(col * uExposure);
     col = aces(col * uExposure);
     col = mix(vec3(luma(col)), col, 1.08 + uGradeSat);
     col = col * vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) + uGradeLift * (1.0 - col);
@@ -3188,7 +3198,7 @@ void main() {
         if (uScope.z < 0.995) col += vec3(0.45, 0.85, 1.0) * smoothstep(0.03, 0.0, abs(e - uScope.z));
     }
     col *= 1.0 - uBlack;
-    o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)) + dith(), 1.0);
+    o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)) * past, vec3(1.0 / 2.2)) + dith(), 1.0);
 }
 """
 }

@@ -342,7 +342,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
-        scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
+        scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null; eyeMeter = null; eyeBad = false
         targetsScale = -1f; reflValid = false; shadowCx = Float.NaN
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
@@ -1964,7 +1964,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (frzTex != 0) glDeleteTextures(1, intArrayOf(frzTex), 0)
             val t = IntArray(1); glGenTextures(1, t, 0); frzTex = t[0]; frzW = width; frzH = height
             glBindTexture(GL_TEXTURE_2D, frzTex)
-            glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, width, height)
+            glTexStorage2D(GL_TEXTURE_2D, 1, if (HdrScreen.live) GL_RGBA16F else GL_RGBA8, width, height)      // (a float window can only be copied to a float picture)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         }
@@ -2458,7 +2458,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun evidence() {
         val l = com.blazebaal.venice.jobs.PoliceRun.lock; if (l == null || !l.live) { police.snap = 0; return }
         val w = (width * (if (Scope.outside) 0.42f else 0.20f)).toInt().coerceIn(64, 1100); val h = w * 130 / 292; val x = (l.sx * width - w / 2).toInt().coerceIn(0, max(0, width - w)); val y = ((1f - l.sy) * height - h / 2).toInt().coerceIn(0, max(0, height - h))
-        val b = java.nio.ByteBuffer.allocateDirect(w * h * 4).order(java.nio.ByteOrder.nativeOrder()); glReadPixels(x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b); while (glGetError() != GL_NO_ERROR) { }
+        val b = java.nio.ByteBuffer.allocateDirect(w * h * 4).order(java.nio.ByteOrder.nativeOrder())
+        if (HdrScreen.live) {       // a float window can't be read as bytes: through an ordinary picture
+            val t = Target(w, h, false, false); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t.fbo); glBlitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+            t.bind(); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); t.release()
+        } else glReadPixels(x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b); while (glGetError() != GL_NO_ERROR) { }
         val px = IntArray(w * h); for (j in 0 until h) for (i in 0 until w) { val o = ((h - 1 - j) * w + i) * 4; px[j * w + i] = (255 shl 24) or ((b.get(o).toInt() and 255) shl 16) or ((b.get(o + 1).toInt() and 255) shl 8) or (b.get(o + 2).toInt() and 255) }
         police.photo(android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888), 292, 130, true))
     }
@@ -4510,6 +4514,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         bb.bind(); glBindTexture(GL_TEXTURE_2D, ba.tex); glUniform2f(blurP.loc("uDir"), 1.5f / ba.w, 0f); skyTri?.draw()
         ba.bind(); glBindTexture(GL_TEXTURE_2D, bb.tex); glUniform2f(blurP.loc("uDir"), 0f, 1.5f / ba.h); skyTri?.draw()
         }
+        // the eye gets used to the light (Realistica: core/EyeAdapt)
+        val eyeK = if (!sc.isHdr || !Settings.eye || !Bench.on("eye")) { eyeMeter?.eye?.forget(); 1f } else if (eyeBad) 1f else try { (eyeMeter ?: EyeMeter().also { eyeMeter = it }).step(sc.tex, skyTri, dt) } catch (e: Exception) { android.util.Log.e("Venice", "eye", e); eyeBad = true; 1f }
         Bench.sec(7)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
         if (!Bench.on("post")) {
@@ -4521,7 +4527,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
-        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
+        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure * eyeK)
         if (outLook != null && !(lookHold && StationVisit.shooting)) { stationShot(sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); if (through) { drawStation(dt, false); return }; compP.use(); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex) }
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(max(StationVisit.black(), 0f), max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack)))
         // sharpen more when the internal resolution is lower
@@ -4535,8 +4541,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // leaning to the scanner: what is round it goes a little out of focus
         compP.f("uFocusK", focusK); if (focusK > 0f) { val a = police.focusAt; val w = vp[3] * a[0] + vp[7] * a[1] + vp[11] * a[2] + vp[15]
             if (w < 0.05f) compP.f("uFocusK", 0f) else { val q = 0.155f / (w * tan(Math.toRadians((camFov + (46f - camFov) * focusK) / 2.0).toFloat())) / 2f; glUniform4f(compP.loc("uFocus"), (vp[0] * a[0] + vp[4] * a[1] + vp[8] * a[2] + vp[12]) / w * 0.5f + 0.5f, (vp[1] * a[0] + vp[5] * a[1] + vp[9] * a[2] + vp[13]) / w * 0.5f + 0.5f, q * height / max(1f, width.toFloat()), q * 0.63f) } }
+        // brighter than white, where the screen can (render/HdrScreen); by night lamps and windows count, by day only what outshines a white wall in the sun
+        val hdrOut = HdrScreen.live && sc.isHdr && HdrScreen.peak > 1f && wreckT < 0f && !(police.on && Scope.outside)
+        glUniform2f(compP.loc("uHdr"), if (hdrOut) HdrScreen.peak else 0f, 2.7f - 1.4f * DayCycle.night)
         val sight = police.on && Scope.outside; if (sight) glUniform3f(compP.loc("uScope"), 1f, time % 60f, Scope.wipe)
         skyTri?.draw()
+        if (hdrOut) glUniform2f(compP.loc("uHdr"), 0f, 1f)          // (the same pass draws ordinary pictures too)
         if (focusK > 0f) compP.f("uFocusK", 0f)
         if (police.on && police.snap != 0) policeSafe("photo") { evidence() }
         // the sight's last picture, for the screen it shrinks back into
@@ -4555,7 +4565,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (fishing.on && Controls.screen == Screen.NONE) fishSafe("card") { resetState(); fishing.card(width, height); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
     }
 
-    private var reflLow: Target? = null
+    private var reflLow: Target? = null; private var eyeMeter: EyeMeter? = null; private var eyeBad = false
     private fun reflLowTarget(): Target {
         val sc = scene!!
         val w = max(32, sc.w / 4); val h = max(32, sc.h / 4)

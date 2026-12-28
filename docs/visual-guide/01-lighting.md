@@ -135,6 +135,10 @@ float net(vec2 p) {
 **Avoid:** more power. Making the night slightly darker works better, and the project already chose that.
 **Ask:** "Check the headlight on a pale wall at 3, 10 and 30 m. Fix it only if the wall loses its texture."
 
+### 1.10 The eye and the HDR screen · KEEP
+**Game now:** in Realistica the exposure opens a little under a dark bridge and dazzles for a moment coming out; a view that stays returns to the look as made. An optional HDR window makes the sun, its path, lamps and fireworks brighter than white. See `docs/hdr.md`.
+**Avoid:** raising the overall exposure to make HDR show. Walls and menus stay at normal brightness.
+
 ## Two complete prompts
 
 **Better nights**
