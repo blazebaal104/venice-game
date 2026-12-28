@@ -1139,8 +1139,8 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
                         while (f.zones.list.any { it.leaving }) f.zones.update(0.1f, x, y)
                     }
                     t += way(x, y, dock[0], dock[1]) + 14f + 12f; x = dock[0]; y = dock[1]; fish += f.hold.size; kg += f.holdKg
-                    // every trip on another day of the same four weeks: the market's mood (0.82 .. 1.2 a day) belongs to the pay, the day of the build does not
-                    eur += f.sell(ri, 3, 9, (20_800L + trips) * 86_400_000L, ev); trips++
+                    // every trip on another day of the same four weeks of 2026: the market's mood (0.82 .. 1.2 a day) belongs to the pay, the day of the build does not (days gone by: to a later one the fish, caught now, would be old)
+                    eur += f.sell(ri, 3, 9, (20_600L + trips) * 86_400_000L, ev); trips++
                 }
                 secs += t
             }
