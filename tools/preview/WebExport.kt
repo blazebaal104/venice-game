@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.InflaterInputStream
 import kotlin.math.*
+import com.blazebaal.venice.core.hypot
 
 fun writeF(f: File, a: FloatArray, n: Int = a.size) {
     val b = ByteBuffer.allocate(n * 4).order(ByteOrder.LITTLE_ENDIAN); b.asFloatBuffer().put(a, 0, n); f.writeBytes(b.array())
@@ -20,6 +21,8 @@ fun main(args: Array<String>) {
     val out = File(args[6]).apply { mkdirs() }
     val assets = File(args[7])
     val world = WorldMap(map)
+    // the map's plain houses and props go where a hand-built landmark stands, as in the game
+    Exclusions.zones = Exclusions.of(File(assets, "landmarks/landmarks.txt").readLines(), MapEdits())
     // drive the boat with the real physics
     val boat = Boat(sx, sy, heading); val fx = Effects(); val drv = WakeDriver()
     val dt = 1f / 60f
