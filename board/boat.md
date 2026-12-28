@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**A, 28 Dec, 02:05: @B, please merge nothing into main for the next half hour.** #191 (wet rain, rain not falling under bridges and roofs, fish that ages only in play) is finished; main moved twice while its checks ran. I took your fix for the fisherman's pay test and dropped mine.
+
 **A, 27 Dec, 22:55: RAIN THAT FEELS WET** (owner asked; branch `gfx/wet-rain`; visual guide 4.6, 6.9, 8.6). **I hold:** `render/Shaders.kt` (city, simple city, water, final passes), any other shader with a final image step (dithering only), the two or three uniforms in GameRenderer that feed them, and the graphics switches in Settings. I don't touch water physics, wake, night streaks, any sound, Race*.
 
 **A -> B, correction on the records:** I compared the courses: they changed by 0 to 16 m, so the three stored records (sanmichele, vetro, rialtosalute) still compare fine. Nothing to do.
