@@ -98,7 +98,7 @@ object Bench {
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
         "post" to listOf("post"), "town" to listOf("town"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "hud" to listOf("hud"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
         // what the rain adds, measured with the city soaked (rainy)
-        "wetstone" to listOf("wetstone"), "rings" to listOf("rings"), "dither" to listOf("dither"),
+        "wetstone" to listOf("wetstone"), "rings" to listOf("rings"), "dither" to listOf("dither"), "eye" to listOf("eye"),
         // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
         "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"), "x_pixels" to listOf("fastpix"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)

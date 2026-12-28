@@ -1475,6 +1475,22 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         for (e in listOf(-40f, -5f, 0f, 5f, 30f, 70f)) { Grade.of(e, 0.5f, 0.5f, 0.5f, o); check(o.all { kotlin.math.abs(it) < 0.15f }) { "too strong at $e: ${o.toList()}" } }
         "ok"
     }
+    test("eye: opens under a bridge, dazzles coming out, settles; a view that stays is exactly the look as made") {
+        val e = EyeAdapt(); val v = FloatArray(144)
+        fun look(l: Float, s: Float): Float { var g = 1f; var t = 0f; while (t < s) { for (i in v.indices) v[i] = l + (i % 9 - 4) * 0.2f; e.see(v); g = e.step(1f / 30f); t += 1f / 30f }; return g }
+        check(look(0f, 5f) == 1f) { "not neutral at the start" }
+        check(look(0.3f, 5f) == 1f) { "pumps when only looking around" }
+        val early = look(-2.5f, 0.2f); val under = look(-2.5f, 5f); check(under > 1.25f && under < 1.45f && early < 1.12f) { "under the bridge $early, $under" }
+        val out = look(0f, 1f / 30f); val soon = look(0f, 2f); check(out > 1.2f && soon < 1.05f) { "coming out $out, then $soon" }
+        val bright = look(3f, 3f); check(bright in 0.74f..0.85f) { "glare $bright" }
+        val stay = look(3f, 240f); check(abs(stay - 1f) < 0.01f) { "does not come back to the look as made: $stay" }
+        // broken numbers, a hole in time, one lamp in a dark picture
+        e.see(FloatArray(144) { Float.NaN }); check(e.step(Float.NaN).isFinite() && e.step(0.02f).isFinite()); e.step(9f)
+        for (i in v.indices) v[i] = if (i < 10) 6f else -8f
+        for (k in 0 until 10) e.step(0.25f); e.see(v); check(e.step(0.03f) == 1f) { "after a cut it must start again: ${e.gain}" }
+        for (i in v.indices) v[i] = -8f; e.see(v); check(abs(e.step(0.5f) - 1f) < 0.01f) { "a lamp moved it" }
+        "under a bridge x${"%.2f".format(under)}, coming out x${"%.2f".format(out)}"
+    }
     test("canals: every small canal of the centre can be entered, with the boats moored and the bridges standing") {
         val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
         fun mesh(name: String) = File(assets, "bridges/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }

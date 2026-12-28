@@ -86,7 +86,8 @@ class MainActivity : Activity(), GameActions {
         renderer = GameRenderer(this)
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
-            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+            if (com.blazebaal.venice.render.HdrScreen.prepare(this@MainActivity)) { setEGLConfigChooser(com.blazebaal.venice.render.HdrScreen.Chooser); setEGLWindowSurfaceFactory(com.blazebaal.venice.render.HdrScreen.Windows) }
+            else setEGLConfigChooser(8, 8, 8, 8, 24, 0)
             setEGLContextFactory(com.blazebaal.venice.render.CleanContext())
             preserveEGLContextOnPause = true
             setRenderer(renderer)
@@ -143,6 +144,10 @@ class MainActivity : Activity(), GameActions {
                         if (k < 0.99f) glView.holder.setFixedSize((vw * k).toInt(), (vh * k).toInt()) else glView.holder.setSizeFromLayout()
                     }
                 }
+                val hs = com.blazebaal.venice.render.HdrScreen; hs.tick(this@MainActivity, glView, Controls.screen == Screen.NONE && !Settings.simple)
+                if (GameState.booted) { if (GameState.menuFrames > 120) hs.trust(this@MainActivity)
+                    // the switch was moved: a new page, from the main menu only (no journey to lose there)
+                    if (hs.can && !hs.forced && Settings.hdrScreen != hs.asked && Controls.screen == Screen.MENU && !Bench.active && !SelfTest.on) { Settings.save(this@MainActivity); recreate(); return } }
                 if (Bench.active && GameState.booted) {
                     if (benchBootT == 0L) benchBootT = System.currentTimeMillis()
                     if (!benchApplied) { benchApplied = true; Bench.applyMode() }
@@ -371,7 +376,7 @@ class MainActivity : Activity(), GameActions {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
     override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
-        super.onPause(); GameRenderer.fastTrusted(this); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; if (SelfTest.on) glView.preserveEGLContextOnPause = !SelfTest.dropGl; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
+        super.onPause(); GameRenderer.fastTrusted(this); com.blazebaal.venice.render.HdrScreen.trust(this); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; if (SelfTest.on) glView.preserveEGLContextOnPause = !SelfTest.dropGl; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }
