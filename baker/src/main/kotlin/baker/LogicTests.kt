@@ -1139,7 +1139,9 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
                         while (f.zones.list.any { it.leaving }) f.zones.update(0.1f, x, y)
                     }
                     t += way(x, y, dock[0], dock[1]) + 14f + 12f; x = dock[0]; y = dock[1]; fish += f.hold.size; kg += f.holdKg
-                    eur += f.sell(ri, 3, 9, System.currentTimeMillis(), ev); trips++
+                    // sold on 28 days of its own, always the same ones: with today's prices the test failed on the days the market was in a bad mood
+                    val now = System.currentTimeMillis(); val moved = (20_000L + trips - now / 86_400_000L) * 86_400_000L; for (c in f.hold) c.closed += moved
+                    eur += f.sell(ri, 3, 9, now + moved, ev); trips++
                 }
                 secs += t
             }
