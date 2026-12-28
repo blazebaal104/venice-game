@@ -173,7 +173,10 @@ object Weather {
     fun isRain() = if (override > 0) override == 3 || override == 4 else rainIntensity() > 0.05f
     fun isSnow() = override == 0 && (code in 71..77 || code in 85..86)
     fun isStorm() = if (override > 0) override == 4 else { smoothed(); sStorm > 0.5f }
+    /** how hard it rains, for a picture (SelfTest); NaN: the weather's own */
+    @Volatile var rainTest = Float.NaN
     private fun rainTarget(): Float = when {
+        !rainTest.isNaN() -> rainTest
         override == 3 -> 0.55f; override == 4 -> 1f; override > 0 -> 0f
         !live || !(code in 51..67 || code in 80..82 || code in 95..99 || precipitationMm > 0.1f) -> 0f
         else -> (0.3f + precipitationMm / 4f + (if (code in 95..99) 0.4f else 0f)).coerceIn(0.2f, 1f)

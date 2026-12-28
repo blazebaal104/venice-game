@@ -37,6 +37,17 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
         need(n[0] > 600 && n[1] in n[0] / 14..n[0] / 4 && n[2] in n[0] / 40..n[0] / 10 && n[3] in 4..n[0] / 12) { "of ${n[0]}: ${n[1]} to go back, ${n[2]} rubbish, ${n[3]} trophies" }
         "of ${n[0]}: ${n[1]} to go back, ${n[2]} rubbish, ${n[3]} trophies; $fined of 60 checks fined; tide ${lo.toInt()}..${hi.toInt()} cm"
     }
+    test("fishing: the catch ages only while you play") {
+        data(); val H = 3_600_000L; val t0 = 1_800_000_000_000L; val f = Fishing(1L); f.holdLv = 1; val ice = f.iceH; f.seen(t0); f.hold.add(Fishing.Catch(FishData.species[0], 25f, 0.4f, t0, "nord"))
+        var t = t0; while (t < t0 + H) { t += 5_000L; f.seen(t) }                     // an hour of play: it ages as before
+        val played = f.hold[0].fresh(t + H, ice); val same = Fishing.Catch(FishData.species[0], 25f, 0.4f, t0, "nord").fresh(t + H, ice); need(abs(played - same) < 1e-4f) { "ages wrongly in play: $played, not $same" }
+        val g = Fishing(2L); g.holdLv = 1; g.loadText(f.saveText()); val a = f.hold[0].fresh(t, ice); g.seen(t + 9 * H)      // closed, opened again nine hours later
+        need(abs(g.hold[0].fresh(t + 9 * H, ice) - a) < 1e-3f) { "nine hours away cost it ${a - g.hold[0].fresh(t + 9 * H, ice)}" }
+        g.seen(t + 9 * H + 4_000L); g.seen(t + 12 * H); need(g.hold[0].fresh(t + 12 * H, ice) > a - 0.01f) { "it aged in the background" }
+        var u = t + 12 * H; while (u < t + 14 * H) { u += 5_000L; g.seen(u) }; need(g.hold[0].fresh(u, ice) < 0.35f) { "two more hours of play don't count: ${g.hold[0].fresh(u, ice)}" }
+        val old = Fishing(3L); old.holdLv = 1; old.loadText("n|1|0|0.0\nh|${FishData.species[0].id}|25.0|0.4|$t0|nord|3\n"); old.seen(t0 + 8 * H); need(old.hold.size == 1 && old.hold[0].fresh(t0 + 8 * H, ice) == 1f) { "a save from before" }
+        "ok"
+    }
     test("fish market: the stage of the Pescheria takes every boat either way round, by water from the base and every shoal") {
         data(); val mk = FishData.markets.first(); val p = Pescheria.point(); need(hypot(mk.x - p.x, mk.y - p.y) < 6f && FishData.marketAt(p.cx, p.cy) != null) { "the market is ${hypot(mk.x - p.x, mk.y - p.y)} m from its stage" }
         val q = File(assets, "landmarks/landmarks.txt").readLines().first { it.startsWith("rialto_pescheria") }.split(" "); need(abs(q[1].toFloat() - Pescheria.x) < 0.01f && abs(q[2].toFloat() - Pescheria.y) < 0.01f && abs(Math.toRadians(q[3].toDouble()) - Pescheria.rot) < 0.001) { "the landmark is elsewhere" }

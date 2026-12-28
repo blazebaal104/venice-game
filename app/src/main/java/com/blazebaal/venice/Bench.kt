@@ -97,11 +97,15 @@ object Bench {
     private val PARTS = linkedMapOf("facade" to listOf("facade"), "landmarks" to listOf("landmarks"), "city" to listOf("generic", "detail", "veg", "grass"),
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
         "post" to listOf("post"), "town" to listOf("town"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "hud" to listOf("hud"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
+        // what the rain adds, measured with the city soaked (rainy)
+        "wetstone" to listOf("wetstone"), "rings" to listOf("rings"), "dither" to listOf("dither"),
         // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
         "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"), "x_pixels" to listOf("fastpix"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
     private const val ROUNDS = 3; private const val STEP_S = 1.5; private const val SETTLE_S = 0.45
     private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablPairs = 0; private var ablIdx = 0
+    /** the city as in a downpour, for the pictures these parts are measured on (and for the whole picture beside each) */
+    @Volatile var rainy = false; private val WET = setOf("wetstone", "rings")
     private var ablT0 = 0L; private var ablN = 0; private val ablInt = DoubleArray(400); private var ablCpu = 0.0; private var ablHold = 1f
     private val ablMs = ArrayList<Double>(); private val ablCpuMs = ArrayList<Double>()
     @Volatile private var ablSwap = 0              // 1: the GL thread sets swap interval 0, 2: back to 1
@@ -117,6 +121,7 @@ object Bench {
     }
     private fun ablSet(now: Long) {
         ablT0 = now; ablN = 0; ablCpu = 0.0; val s = ablSteps[ablIdx]
+        rainy = !s.startsWith("res") && ablIdx < ablPairs && (s in WET || ablSteps[ablIdx xor 1] in WET)
         skip = HashSet(PARTS[s] ?: emptyList()); scaleLock = if (s.startsWith("res")) SWEEP[s.substring(3).toInt()] else ablHold
     }
     /** one frame of the ablation; true when it has finished */
@@ -133,7 +138,7 @@ object Bench {
         ablSet(now); return false
     }
     private fun ablEnd() {
-        abl = false; uncap = false; ablSwap = 2; scaleLock = Float.NaN; skip = HashSet()
+        abl = false; rainy = false; uncap = false; ablSwap = 2; scaleLock = Float.NaN; skip = HashSet()
     }
     private fun ablJson(): org.json.JSONObject {
         fun r(v: Double) = if (v.isNaN()) -1.0 else (v * 100).roundToInt() / 100.0
@@ -157,8 +162,8 @@ object Bench {
     private val railAt = FloatArray(3); private var results = org.json.JSONArray(); private var mainResult: org.json.JSONObject? = null
     private var hourWas = Float.NaN; private var weatherWas = 0; private var lightsWas = false
     /** where the renderer holds the boat now (x, y, heading), and how fast it moves (m/s); null: it is free */
-    fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else null
-    val railSpeed get() = if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
+    fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else SelfTest.rail
+    val railSpeed get() = if (SelfTest.rail != null) SelfTest.railSpeed else if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
     private fun toScene(i: Int) {
         val s = BenchPlan.SCENES[i]; sceneIdx = i; sceneT = 0f; railD = if (ablWait) BenchPlan.HOLD_AT else 0f; allLoaded = 0f; measuring = false; inGame = false
         GameState.hourOverride = s.hour; com.blazebaal.venice.live.Weather.override = s.weather
