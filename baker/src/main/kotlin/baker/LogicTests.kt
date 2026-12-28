@@ -2536,6 +2536,32 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         check(n > 100) { "only $n tiles" }
         "$n tiles"
     }
+    test("landing stages that are not there in the city are gone, and only those") {
+        val f = File(assets, "venice.map"); val m = MapData(f.inputStream().buffered(1 shl 16)); val out = ArrayList<String>()
+        for (g in MapFixes.piersGone) { var n = 0
+            for (k in m.tileKeys()) { val (ox, oy) = m.tileOrigin(k % m.tilesX, k / m.tilesX)
+                if (g[0] < ox - 20f || g[0] > ox + 276f || g[1] < oy - 20f || g[1] > oy + 276f) continue
+                val raw = m.load(k % m.tilesX, k / m.tilesX) ?: continue; val t = MapFixes.applyTo(raw); n += raw.piers.size - t.piers.size
+                check(t.points.size == raw.points.size || t.piers.size == raw.piers.size) { "took more than the stage" } }
+            check(n == 1) { "$n stages gone at ${g[0]}, ${g[1]}" }; out.add("$n at ${g[0].toInt()},${g[1].toInt()}") }
+        out.joinToString()
+    }
+    test("distance levels: each model's exist, get lighter, overlap without a gap, and the station's pieces are where its file says") {
+        fun tris(f: File): Int = java.io.DataInputStream(java.util.zip.InflaterInputStream(f.inputStream())).use { it.readInt() / 3 }
+        var n = 0; var full = 0L; var last = 0L; var at600 = 0L; val o = LodSteps.Pick()
+        for (d in listOf("landmarks", "bridges", "live")) for (f in File(assets, d).listFiles()!!.filter { it.name.endsWith(".lods") }) {
+            val base = f.path.removeSuffix(".lods"); val s = LodSteps.parse(f.readLines())!!; n++; var was = tris(File("$base.mesh")); full += was; var here = was
+            for (k in s.at.indices) { val m = File(base + LodSteps.file(k + 1) + ".mesh"); check(m.isFile) { "$m missing" }; val c = tris(m); check(c < was && c > 0) { "$m: $c after $was" }; check(k == 0 || s.at[k] > s.at[k - 1] * 1.2f) { "$f: ${s.at.toList()}" }; was = c; if (s.at[k] <= 600f) here = c }
+            last += was; at600 += here
+            for ((k, first) in listOf(1f to 0f, 0.5f to 70f, 1f to 200f)) { var lv = 0; var x = 0f; while (x < 2500f) { s.pick(x, k, first, o); check(o.level >= lv && o.level <= lv + 1) { "$f at $x m: from $lv to ${o.level}" }; check(o.next < 0 || o.next == o.level + 1 && o.mix in 0f..1f) { "$f at $x" }; lv = o.level; x += 0.5f }; check(lv == s.at.size) { "$f never reaches its last level" } }
+            for (p in s.pieces) { val v = FleetBake.readMesh(File(f.parentFile, "${p.name}.mesh").inputStream()); var i = 0; while (i < v.size) { check(v[i] > p.box[0] - .11f && v[i] < p.box[2] + .11f && v[i + 1] > p.box[1] - .11f && v[i + 1] < p.box[3] + .11f) { "${p.name} reaches out of its box" }; i += 12 } }
+        }
+        check(n > 60) { "$n models" }; "$n models: $full triangles, $at600 from 600 m, $last at the last level"
+    }
+    test("the station's stops float: water under the pontoons, no bridge left on their gangways") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16))); val l = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), w).stops.filter { it.name.startsWith("Ferrovia \"") }
+        check(l.size == 3) { "${l.size}" }; for (s in l) for (k in -5..5) check(w.solid(s.x + cos(s.rot) * k, s.y + sin(s.rot) * k) < 0.1f) { "${s.name} stands on land" }; "3 stops"
+    }
     test("the editor's map edits can all be read") {
         val f = File(assets, "map_edits.txt")
         if (!f.exists()) "no edits yet" else {
