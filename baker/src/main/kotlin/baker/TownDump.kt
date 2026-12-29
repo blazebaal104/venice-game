@@ -36,6 +36,8 @@ object TownDump {
         val lay = StopLayout.build(e.stopLines(File(assets, "landmarks/actv.txt").readLines()), w); PrintWriter(File(out, "stops.txt")).use { o -> for (st in lay.stops) o.println("${st.x} ${st.y} ${st.rot} ${st.len} ${st.name}") }
         for (st in lay.stops) if (st.x in X0..X1 && st.y in Y0..Y1) placed(8, mesh("landmarks/actv${st.len}")!!, 12, st.x, st.y, 0f, st.rot, 1f, 1f, 1f)
         soup(8, lay.extras.floats(), STRIDE, 0f, 0f)
+        // where the passengers of the gondola ferries walk: nothing is put down there
+        PrintWriter(File(out, "ferry.txt")).use { o -> for (st in FerryStops.stops) if (FerryStops.find(st, w)) { val q = st.way; if (q != null) o.println((0 until q.size / 2).joinToString(" ") { "%.2f %.2f".format(java.util.Locale.US, st.wx(q[it * 2], q[it * 2 + 1]), st.wy(q[it * 2], q[it * 2 + 1])) }) } }
         f.close(); println("$n triangles")
         DataOutputStream(File(out, "land.bin").outputStream().buffered(1 shl 20)).use { o -> for (j in 0 until ny * 4) for (i in 0 until nx * 4) o.writeByte(if (w.solid(X0 + (i + 0.5f) / 4f, Y0 + (j + 0.5f) / 4f) > 0.5f) 1 else 0) }
     }

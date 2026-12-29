@@ -88,6 +88,11 @@ for line in open(D + '/houses.txt'):
     area = 0.5 * np.sum(v[:, 0] * np.roll(v[:, 1], -1) - np.roll(v[:, 0], -1) * v[:, 1]); v = v if area > 0 else v[::-1]
     for i in range(len(v)): a, b = v[i], v[(i + 1) % len(v)]; L = math.hypot(*(b - a)); L >= 1.6 and edges.append((a, b, L))
 def rot(l, x, y): t = [q.split() for q in open(ASSETS + '/landmarks/landmarks.txt') if q.startswith(l + ' ')][0]; a = math.radians(float(t[3])); return float(t[1]) + x * math.cos(a) - y * math.sin(a), float(t[2]) + x * math.sin(a) + y * math.cos(a), a
+# the ways of the gondola ferries' passengers (core/FerryStops) stay free
+for l in open(D + '/ferry.txt') if os.path.exists(D + '/ferry.txt') else ():
+    q = np.array(l.split(), float).reshape(-1, 2)
+    for a, b in zip(q, q[1:]):
+        for t in np.arange(0, 1.001, .3 / max(.3, math.hypot(*(b - a)))): x, y = a + (b - a) * t; (X0 + 2 < x < X0 + NX / 4 - 2 and Y0 + 2 < y < Y0 + NY / 4 - 2) and taken.__setitem__((slice(int((y - .8 - Y0) * 4), int((y + .8 - Y0) * 4) + 1), slice(int((x - .8 - X0) * 4), int((x + .8 - X0) * 4) + 1)), True)
 # what the map itself knows: benches, wells, lamps, bins, fountains, each where it is in the city (CityMesher leaves them to us in here)
 def at_map(k, x, y, d):
     if not (X0 + 8 < x < X0 + GW - 8 and Y0 + 8 < y < Y0 + GH - 8): return
@@ -247,6 +252,11 @@ for a, b, L in edges:
         while d < 9 and not house[ij(x + nx * d, y + ny * d)]: d += .25
         if 2.4 < d < 8.2 and all(math.hypot(x - p, y - q) > 7 for p, q in lines): h = 5.6 + R.random() * 3; washing((x + nx * .02, y + ny * .02), (x + nx * (d - .02), y + ny * (d - .02)), h); lines.append((x, y)); nw += 1
 print(f'{fronts} fronts, {tables} tables, {ns} stalls, {np_} posters, {nb} benches, {nc} crates, {ne} news-stands, {nw} washing lines')
+# nothing hangs over a shop's front that came to stand there after it
+fr_ = np.array([(q[4], q[5], int(MODELS[q[0]].split('_')[2]) / 20) for q in put_ if MODELS[q[0]].startswith('fronte')]); n0 = len(put_)
+def over(q):
+    m = MODELS[q[0]]; half = {'nizioleto': .62, 'manifesto': .4, 'cassetta_lettere': .24}.get(m); return half is not None and (np.hypot(fr_[:, 0] - q[4], fr_[:, 1] - q[5]) < fr_[:, 2] + half + .06).any()
+put_ = [q for q in put_ if not over(q)]; print(n0 - len(put_), 'hung over a front: taken away')
 D_ = np.dtype([('m', 'u1'), ('cat', 'u1'), ('room', 'u1'), ('long', 'u1'), ('x', '<i2'), ('y', '<i2'), ('z', '<i2'), ('yaw', '<i2'), ('t', 'u1', 3), ('u', 'u1', 3), ('l', 'u1'), ('o', 'u1'), ('r', '<u2', 4)]); assert D_.itemsize == 28
 sq = {}
 for q in put_: sq.setdefault((int(q[4] // 64), int(q[5] // 64)), []).append(q)
