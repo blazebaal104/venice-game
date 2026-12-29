@@ -13,6 +13,14 @@ object Kind { const val WALL = 0f; const val ROOF = 1f; const val QUAY = 2f; con
 
 class TileMeshes(val facade: FloatArray, val generic: FloatArray, val detail: FloatArray, val vegetation: FloatArray, val hasGround: Boolean, val hasMarsh: Boolean)
 
+/** What tools/town/place.py puts down from its own models in the centre, and the map's mesh leaves out */
+internal object TownKeeps {
+    /** in the centre the lamps, benches, wells, bins and fountains are the town's own models (tools/town/place.py, render/TownKit): here only the lamps' light */
+    fun town(x: Float, y: Float) = x in -1492f..632f && y in -512f..1072f
+    /** a news-stand or a ticket booth of the centre: a model of the town's too, no box of plaster */
+    fun kiosk(b: BuildingData, t: TileData): Boolean { if (b.height > 4.01f) return false; val n = b.ringSizes[0]; var a = 0f; var j = n - 1; for (i in 0 until n) { a += b.xy[j * 2] * b.xy[i * 2 + 1] - b.xy[i * 2] * b.xy[j * 2 + 1]; j = i }; return abs(a) * 0.5f in 5f..17f && town(t.ox + b.xy[0], t.oy + b.xy[1]) }
+}
+
 object Palette {
     val BRICK = floatArrayOf(1f, 1f, 1f, 100f + L.BRICK0)
     val ISTRIAN = floatArrayOf(1f, 0.99f, 0.95f, 100f + L.ISTRIAN)
@@ -58,8 +66,6 @@ class CityMesher {
     private val det = MeshBuilder(32768)
     // Generated alongside cached and freshly built tiles alike. One batch per quay tile.
     class Waterfront(val vertices: FloatArray, val light: ByteArray, val lamps: Int, val trees: Int, /** where the lamps stand, x y in the tile */ val spots: FloatArray)
-    /** in the centre the lamps, benches, wells, bins and fountains are the town's own models (tools/town/place.py, render/TownKit): here only the lamps' light */
-    private fun town(x: Float, y: Float) = x in -1492f..632f && y in -512f..1072f
     private val quay = MeshBuilder(4096)
 
     fun waterfront(t: TileData): Waterfront? {
@@ -130,7 +136,7 @@ class CityMesher {
             } else {
                 lampX[lamps] = x; lampY[lamps] = y; lamps++
                 pool(x,y)
-                if (town(t.ox + x, t.oy + y)) return
+                if (TownKeeps.town(t.ox + x, t.oy + y)) return
                 m.color(Palette.IRON)
                 m.frustum(x,y,z,0.21f,0.12f,0.55f,6)
                 m.frustum(x,y,z+0.55f,0.10f,0.055f,2.68f,6)
@@ -163,7 +169,7 @@ class CityMesher {
                 val tx = x+nx*4.8f+dx/len*9f
                 val ty = y+ny*4.8f+dy/len*9f
                 // (nobody has put a tree in a tub on the quays of the Grand Canal: there the town's own things stand, tools/town)
-                if (trees < 4 && !town(t.ox + tx, t.oy + ty) && clear(tx,ty,true)) place(tx,ty,true)
+                if (trees < 4 && !TownKeeps.town(t.ox + tx, t.oy + ty) && clear(tx,ty,true)) place(tx,ty,true)
             }
         }
         return light?.let { Waterfront(m.floats(),it,lamps,trees,FloatArray(lamps*2) { i -> if (i % 2 == 0) lampX[i/2] else lampY[i/2] }) }
@@ -181,7 +187,7 @@ class CityMesher {
         fac.clear(); genMain.clear(); veg.clear(); det.clear()
         fun safe(what: String, f: () -> Unit) { try { f() } catch (e: Throwable) { gen = genMain; android.util.Log.w("Venice", "tile ${t.tx},${t.ty}: $what failed", e) } }
         safe("occupancy") { rasterOccupancy(t) }
-        if (!minimal) for ((i, b) in t.buildings.withIndex()) safe("building $i") { building(b, i, t) }
+        if (!minimal) for ((i, b) in t.buildings.withIndex()) if (!TownKeeps.kiosk(b, t)) safe("building $i") { building(b, i, t) }
         fac.style(0f, 0f, 0f, 0f)
         for (w in t.walls) safe("quay") { quay(w) }
         if (!minimal) {
@@ -1640,7 +1646,7 @@ class CityMesher {
         // street furniture OSM puts a few metres into a canal (lamps, benches, bins, trees...) is not built,
         // unless it stands on a pier or pontoon deck
         if (p.type != Feature.BRICOLA && p.type != Feature.STOP && t.solidAt(p.x, p.y) < 0.3f && !onPier(t, p.x, p.y)) return
-        if (onLand && town(t.ox + p.x, t.oy + p.y) && (p.type == Feature.LAMP || p.type == Feature.BENCH || p.type == Feature.WELL || p.type == Feature.BIN || p.type == Feature.FOUNTAIN)) return
+        if (onLand && TownKeeps.town(t.ox + p.x, t.oy + p.y) && (p.type == Feature.LAMP || p.type == Feature.BENCH || p.type == Feature.WELL || p.type == Feature.BIN || p.type == Feature.FOUNTAIN)) return
         val gz = if (onLand) Z.GROUND else 0f
         val s = (p.x * 73.1f + p.y * 19.7f).toInt()
         val dir = if (p.dir >= 0) Math.toRadians(90.0 - p.dir).toFloat() else rnd(s, 7) * PI.toFloat()

@@ -241,10 +241,12 @@ def stall(x, y, colours, rot=0.0):
 
 def erbaria():
     # the stalls themselves are the town's (tools/town/place.py): only the lamps are left here
+    boxp('istria', -0.2, 1.2, QUAY - 0.3, 0.2, 1.6, QUAY - 0.1)        # (under the paving: the piece only marks the place now)
     for x in (-9.0, 9.0): lamp_post(x, 1.4)
     return 19.0, 8.0
 
 def lamp_post(x, y, h=3.8):
+    return        # the town's (tools/town/place.py)
     cyl('iron', (x, y, QUAY), (x, y, QUAY + h), 0.07, segs=8)
     if DET[0]:
         cyl('iron', (x, y, QUAY), (x, y, QUAY + 0.5), 0.14, segs=8, r1=0.09)
@@ -279,6 +281,7 @@ def umbrella(x, y, m, r=1.6):
 
 def riva_vin():
     # cafe tables under cream umbrellas along the quay, planters between them, lamps
+    boxp('istria', -0.2, 1.2, QUAY - 0.3, 0.2, 1.6, QUAY - 0.1)
     for x in (-28.0, -8.0, 12.0, 28.0): lamp_post(x, 1.3)
     if DET[0]:
         # the gondolas' mooring poles along the riva (paline), red and white
@@ -305,6 +308,7 @@ def riva_ferro():
         boxp('glass', 8.6, 1.98, QUAY + 1.0, 10.4, 2.0, QUAY + 2.0)
         boxp('sign', 8.3, 1.95, QUAY + 2.05, 10.7, 1.97, QUAY + 2.35)
         text('GONDOLE', (9.5, 1.94, QUAY + 2.2), '-y', 0.22, 'sign_txt')
+    boxp('istria', -0.2, 1.2, QUAY - 0.3, 0.2, 1.6, QUAY - 0.1)
     for x in (-16.0, 0.0, 16.0): lamp_post(x, 1.2)
     return 21.0, 5.0
 

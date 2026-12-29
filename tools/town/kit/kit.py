@@ -344,6 +344,35 @@ def edicola(k, _):         # the news-stand: green iron, a coppery roof, papers 
     k.mesh([(-.48, -b + .04, 1.0), (.48, -b + .04, 1.0), (.48, -b + .04, 2.2), (-.48, -b + .04, 2.2)], [(0, 1, 2, 3)], kind=ROOM, smooth=0, uv=lambda p, n: (p[0] - 1.6, p[2] - .25)); k.box(-.52, -b - .22, .94, .52, -b + .03, .985, r=.008, **G); k.box(-.50, -b - .01, .78, .50, -b + .03, .95, r=0, **G); [k.box(-.44 + .22 * i, -b - .19, .985, -.26 + .22 * i, -b - .02, 1.02 + .012 * (i % 3), r=0, col=[(.92, .90, .84), (.85, .70, .30), (.88, .87, .84), (.70, .30, .28)][i], upto=1) for i in range(4)]
     k.box(-a - .30, -b - .42, 2.40, a + .30, b + .18, 2.47, r=.02, **G); n = 5; [k.grid(lambda u, v, q=q: ((lambda x, y, t: (x * (1 - .62 * t), y * (1 - .62 * t) - .12, 2.47 + .40 * math.sin(t * 1.45)))(*[(-(a + .28) + 2 * (a + .28) * u, -(b + .28)), ((a + .28), -(b + .28) + 2 * (b + .28) * u), ((a + .28) - 2 * (a + .28) * u, (b + .28)), (-(a + .28), (b + .28) - 2 * (b + .28) * u)][q], v)), 4, 6, layer='ruggine', kind=SATIN, col=(.8, 1.25, 1.1), scale=1.5) for q in range(4)]; k.box(-.72, -.58, 2.84, .72, .34, 2.92, r=.02, **G)
     k.box(-.60, -b - .30, 2.34, .60, -b - .22, 2.385, r=.004, col=(1., .90, .70), kind=LIGHT); k.show = CLOSED; k.box(-.50, -b - .03, .98, .50, -b + .0, 2.35, r=0, layer='serranda', col=(.45, .55, .50), kind=SATIN); [k.box(x - .46, -b - .13, .78, x + .46, -b - .11, 2.36, r=0, layer='serranda', col=(.45, .55, .50), kind=SATIN) for x in (-1, 1)]; k.show = ALWAYS
+@model('bancarella')
+def bancarella(k, _):
+    """the souvenir cart of the Molo: a wooden body on wheels, shelves of small things, straw hats, striped shirts and masks under a canvas. who buys at -y"""
+    W = dict(layer='assi', flag=1, kind=SATIN, scale=1.0); N = dict(layer='noce', kind=SATIN, scale=.8); h = 1.05; k.box(-h, -.50, .28, h, .50, .86, r=.01, **W); [k.box(-h + .03 + .355 * i, -.512, .33, -h + .03 + .355 * i + .31, -.498, .80, r=.008, upto=0, **W) for i in range(6)]
+    for x in (-h + .28, h - .28): [k.tube([(x + .24 * math.cos(a), y, .25 + .24 * math.sin(a)) for a in np.arange(14) * 2 * math.pi / 14], .020, 6, closed=True, col=(.12, .12, .12)) for y in (-.53, .53)]; [k.tube([(x, y, .25), (x + .23 * math.cos(a), y, .25 + .23 * math.sin(a))], .010, 4, upto=0, **N) for y in (-.53,) for a in np.arange(8) * math.pi / 4]
+    [k.tube([(x, y, .86), (x, y, 2.34)], .018, 6, **N) for x in (-h + .03, h - .03) for y in (-.46, .46)]; f = lambda u, v: (-h - .22 + (2 * h + .44) * u, -1.02 + 1.62 * v, 2.22 + .20 * math.sin(math.pi * (.12 + .80 * v)))
+    n = 10
+    for i in range(n): a, b = i / n, (i + 1) / n; fl, c = (3, WHITE) if i % 2 else (0, (.95, .93, .88)); k.grid(lambda u, v, a=a, b=b: f(a + (b - a) * u, v), 1, 8, layer='tela', flag=fl, col=c, kind=CLOTH, scale=.6); k.grid(lambda u, v, a=a, b=b: (lambda q: (q[0], q[1], q[2] - (.012, .02, .04)[k.lv]))(f(b + (a - b) * u, v)), 1, 8, layer='tela', flag=fl, col=tuple(.6 * q for q in c), kind=CLOTH, scale=.6, upto=1); k.grid(lambda u, v, a=a, b=b: (f(a + (b - a) * u, 0)[0], -1.022, f(0, 0)[2] - (.14 + .04 * math.sin(math.pi * u)) * (1 - v)), 4, 1, layer='tela', flag=fl, col=c, kind=CLOTH, scale=.6, par=lambda q: int(80 * max(0, 2.28 - q[2]) / .2))
+    k.show = OPEN; k.mesh([(-h + .04, -.62, .90), (h - .04, -.62, .90), (h - .04, -.12, 1.10), (-h + .04, -.12, 1.10)], [(0, 1, 2, 3)], smooth=0, layer='tela', col=(.26, .13, .14)); R = np.random.default_rng(5)
+    if k.lv < 2:          # rows of small things on the cloth: glass, magnets, little gondolas, boxes
+        for r in range(4):
+            y = -.56 + .115 * r; z = .90 + (y + .62) * .40; x = -h + .09
+            while x < h - .1:
+                c = [(.20, .42, .78), (.86, .22, .22), (.95, .78, .22), (.25, .66, .56), (.92, .90, .86), (.62, .28, .62), (.12, .12, .14), (.90, .50, .20)][int(R.integers(0, 8))]; q = int(R.integers(0, 3)); w = R.uniform(.05, .10)
+                if q == 0 and k.lv == 0: k.turned([(.0, 0), (.022, .004), (.028, .03), (.014, .055), (.020, .075), (.0, .076)], (x + .03, y, z), 8, cap=False, col=c, kind=GLOSS)
+                else: k.box(x, y - .03, z, x + w, y + .03, z + R.uniform(.02, .06), r=0, col=c, kind=SATIN, upto=0 if r % 2 else 1)
+                x += w + .015
+        k.pic([(-h + .10, .112, 1.14), (-.10, .112, 1.14), (-.10, .112, 1.64), (-h + .10, .112, 1.64)], SH.cell('small', 7)); k.box(-h + .08, .12, 1.10, -.08, .20, 1.66, r=0, **N)
+    else: k.pic([(-h + .10, -.50, .97), (h - .1, -.50, .97), (h - .1, -.12, 1.12), (-h + .10, -.12, 1.12)], SH.cell('small', 7))
+    for i, x in enumerate((.12, .42, .72)):          # striped shirts on hangers
+        for r in range(6 if k.lv < 2 else 1): z1 = 1.98 - .10 * r; q = 1. if r == 0 else .72; c = ((.90, .90, .88), [(.75, .12, .12), (.12, .20, .42), (.12, .12, .13)][i])[r % 2] if k.lv < 2 else (.80, .70, .72); k.mesh([(x - .14 * q, -.40, z1 - (.10 if k.lv < 2 else .6)), (x + .14 * q, -.40, z1 - (.10 if k.lv < 2 else .6)), (x + .14 * q, -.40, z1), (x - .14 * q, -.40, z1)], [(0, 1, 2, 3)], smooth=0, layer='tela', kind=CLOTH, col=c, scale=.4, par=30)
+    for i, (x, y, z) in enumerate(((-.95, -.98, 2.02), (-.62, -.98, 2.00), (-.29, -.98, 2.03), (.95, -.98, 2.01))):         # gondoliers' straw hats hanging from the edge
+        a = 1.25; c, s_ = math.cos(a), math.sin(a); r0 = len(k.o); k.turned([(.09, -.002), (.168, .0), (.165, .004), (.092, .008), (.092, .075), (.085, .085), (.0, .085)], (0, 0, 0), 16, cap=False, col=(.93, .82, .55), layer='vimini', scale=.2); k.turned([(.0945, .012), (.0945, .045)], (0, 0, 0), 16, cap=False, col=[(.70, .10, .10), (.10, .16, .40)][i % 2], upto=1)
+        for r in k.o[r0:]:
+            for f_ in ('p', 'n'): p = r[f_].copy(); r[f_][:, 1] = p[:, 1] * c - p[:, 2] * s_; r[f_][:, 2] = p[:, 1] * s_ + p[:, 2] * c
+            r['p'] += (x, y, z)
+    for i, x in enumerate((-.85, -.55, -.25)):          # masks on the back board
+        k.turned([(.0, -.12), (.045, -.09), (.070, -.02), (.072, .03), (.045, .085), (.0, .10)], (x, .10, 1.80), 12, cap=False, col=[(.92, .88, .80), (.80, .62, .22), (.55, .12, .16)][i], kind=GLOSS, sy=.55, upto=1); [k.turned([(.0, -.012), (.014, .0), (.0, .012)], (x + e, .060, 1.815), 6, cap=False, col=(.05, .04, .04), upto=0) for e in (-.028, .028)]
+    k.show = ALWAYS
 @model('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino')
 def cartelli(k, name):         # on the wall, their middle at z 0
     if name == 'nizioleto': k.pic([(-.62, -.006, -.155), (.62, -.006, -.155), (.62, -.006, .155), (-.62, -.006, .155)], flag=2, kind=MATTE)

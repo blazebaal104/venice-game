@@ -81,6 +81,7 @@ for line in open(D + '/houses.txt'):
     if float(h[4]) < 5.5: continue
     area = 0.5 * np.sum(v[:, 0] * np.roll(v[:, 1], -1) - np.roll(v[:, 0], -1) * v[:, 1]); v = v if area > 0 else v[::-1]
     for i in range(len(v)): a, b = v[i], v[(i + 1) % len(v)]; L = math.hypot(*(b - a)); L >= 1.6 and edges.append((a, b, L))
+def rot(l, x, y): t = [q.split() for q in open(ASSETS + '/landmarks/landmarks.txt') if q.startswith(l + ' ')][0]; a = math.radians(float(t[3])); return float(t[1]) + x * math.cos(a) - y * math.sin(a), float(t[2]) + x * math.sin(a) + y * math.cos(a), a
 # what the map itself knows: benches, wells, lamps, bins, fountains, each where it is in the city (CityMesher leaves them to us in here)
 def at_map(k, x, y, d):
     if not (X0 + 8 < x < X0 + 2132 and Y0 + 8 < y < Y0 + 1592): return
@@ -93,6 +94,15 @@ def at_map(k, x, y, d):
     else: put(name, x, y, zz, c, s)
     take(x, y, c, s, hl, hw)
 for l in open(D + '/points.txt'): q = l.split(); k = int(q[0]); k in (1, 2, 5, 8, 9) and at_map(k, float(q[1]), float(q[2]), float(q[3]))
+for q in ([('rialto_erbaria', x, 1.4) for x in (-9., 9.)] + [('rialto_rivavin', x, 1.3) for x in (-28., -8., 12., 28.)] + [('rialto_rivaferro', x, 1.2) for x in (-16., 0., 16.)]): x, y, a = rot(*q); at_map(5, x, y, -1)
+# the news-stands and booths of the map (CityMesher.kiosk leaves them out by the same rule), and the souvenir carts of the Molo
+nk = 0
+for line in open(D + '/houses.txt'):
+    h, t = line.split(':'); h = h.split(); n = int(h[5][1:]); v = np.array(t.split(), float).reshape(-1, 2)[:n]; ar = abs(.5 * np.sum(v[:, 0] * np.roll(v[:, 1], -1) - np.roll(v[:, 0], -1) * v[:, 1]))
+    if float(h[4]) > 4.01 or not 5 <= ar <= 17 or not (-1492 <= v[0, 0] <= 632 and -512 <= v[0, 1] <= 1072): continue
+    if n > 6 or not all(land[ij(*(v.mean(0) + (a_, b_)))] for a_ in (-1.7, 1.7) for b_ in (-1.7, 1.7)): continue         # (the round ones half over the water: gone)
+    e = max(((v[(i + 1) % n] - v[i]) for i in range(n)), key=lambda d: math.hypot(*d)); L = math.hypot(*e); c, s = e / L; m = v.mean(0); r2 = [float(room[ij(m[0] + k_ * s * 3.2, m[1] - k_ * c * 3.2)]) for k_ in (1, -1)]; (c, s) = (c, s) if r2[0] >= r2[1] else (-c, -s); put('edicola', m[0], m[1], 1.1, c, s, cat=SHOP, room=ROOMS.index('libreria'), long=min(1.25, max(.75, L / 3.1))); nk += 1
+print(nk, 'booths')
 tid = 0; fronts = 0; tables = 0; walls = []
 edges.sort(key=lambda e: (round(e[0][0], 1), round(e[0][1], 1)))
 for a, b, L in edges:
@@ -140,7 +150,6 @@ for a, b, L in edges:
         t += w + .35 + R.random() * (1.0 if q > .6 else 5)
 # the market: more stalls in the Erbaria and before the fish hall, in rows along the quay
 import itertools
-def rot(l, x, y): t = [q.split() for q in open(ASSETS + '/landmarks/landmarks.txt') if q.startswith(l + ' ')][0]; a = math.radians(float(t[3])); return float(t[1]) + x * math.cos(a) - y * math.sin(a), float(t[2]) + x * math.sin(a) + y * math.cos(a), a
 ns = 0
 for i, (lx, ly) in enumerate(itertools.product(np.arange(-22, 24, 3.7), (3.6, 8.4, 13.2, 18.2, 23.2))):
     x, y, a = rot('rialto_erbaria', lx, ly); c, s = math.cos(a), math.sin(a)
@@ -160,8 +169,31 @@ for i in range(6):                                    # Riva del Vin: tables und
         if flat(x, y, c, s, .8, .8): table(x, y, z(x, y), c, s, 3 if (i + (dx > 0)) % 2 else 2, 'tovaglia' if i % 3 == 0 else 'marmo', CLOTHS[i % 3 and 0], ['intreccio', 'bistrot', 'ferro'][i % 3], [WHITE, S('b08a68'), S('5a7a6a')][i % 3], CAFE, tid, int(i % 3 == 0)); take(x, y, c, s, .42, .42); tid += 1; tables += 1
     x, y, a = rot('rialto_rivavin', -26. + i * 10, 3.3); c, s = math.cos(a), math.sin(a); flat(x, y, c, s, .1, .1) and (put('ombrellone', x, y, z(x, y), c, s, tint=S('efe8d8') if i % 2 else S('8a2624'), cat=CAFE), take(x, y, c, s, .3, .3))
     x, y, a = rot('rialto_rivavin', -26. + i * 10 + 4.6, 2.65); c, s = math.cos(a), math.sin(a); flat(x, y, c, s, .5, .2) and (put(['fioriera_ciclamini', 'fioriera_bosso'][i % 2], x, y, z(x, y), c, s), take(x, y, c, s, .52, .18))
+for i in range(17):          # the café under the Libreria: two rows along the Piazzetta, looking at the Palace
+    for j in range(2):
+        x, y = 16 + .365 * (13 + 2.6 * i) + .931 * (2.6 + 2.1 * j), -8 - .931 * (13 + 2.6 * i) + .365 * (2.6 + 2.1 * j); c, s = .365, -.931
+        if flat(x, y, c, s, .8, .8): table(x, y, z(x, y), c, s, 2 if (i + j) % 3 else 3, 'marmo', WHITE, 'intreccio', WHITE, CAFE, tid, 0); take(x, y, c, s, .42, .42); tid += 1; tables += 1
+    if i % 4 == 0: x, y = 16 + .365 * (14.3 + 2.6 * i) + .931 * 3.6, -8 - .931 * (14.3 + 2.6 * i) + .365 * 3.6; flat(x, y, 1, 0, .2, .2) and (put('stufa', x, y, z(x, y), cat=CAFE), take(x, y, 1, 0, .24, .24))
+for e in (11.2, 55.5): x, y = 16 + .365 * e + .931 * 3.6, -8 - .931 * e + .365 * 3.6; flat(x, y, .931, .365, .9, .3) and [(put('fioriera_bosso', x + o_ * .931, y + o_ * .365, z(x, y), .931, .365), take(x + o_ * .931, y + o_ * .365, .931, .365, .5, .18)) for o_ in (-.62, .62)]
 for lx in (-10., -4., 2.):
     x, y, a = rot('rialto_rivaferro', lx, 3.2); c, s = math.cos(a), math.sin(a); flat(x, y, c, s, .9, .4) and (bench(x, y, z(x, y), c, s), take(x, y, c, s, .9, .28))
+spots = []
+for k_ in R.permutation(np.argwhere(seen > 60)):
+    x, y = X0 + k_[1] + .5, Y0 + k_[0] + .5
+    if not (-90 < x < 600 and -200 < y < 40) or len(spots) >= 22: continue
+    r = room[ij(x, y)]
+    if not 9 <= r <= 26 or any(math.hypot(x - p, y - q) < (7 if len(spots) % 3 else 16) for p, q in spots): continue
+    g = np.array([0., 0.])
+    for a in np.arange(16) * math.pi / 8:
+        for d in np.arange(1., 9., 1.):
+            if not land[ij(x + math.cos(a) * d, y + math.sin(a) * d)]: g += np.array([math.cos(a), math.sin(a)]) / d; break
+    l = math.hypot(*g)
+    if l < .3: continue
+    g /= -l; c, s = -g[1], g[0]          # it turns its back to the water
+    if not np.allclose((s, -c), g): c, s = -c, -s
+    if not flat(x, y, c, s, 1.3, 1.1, .5): continue
+    zz = z(x, y); put('bancarella', x, y, zz, c, s, tint=differ('carro', [S('6b4a3a'), S('3f5f55'), S('7a2f2a')]), tint2=differ('tetto', [S('8f2a26'), S('2f4a70'), S('3f6a55')]), cat=SHOP); take(x, y, c, s, 1.1, .62); spots.append((x, y)); yaw = math.atan2(s, c); out.append('seller %.2f %.2f %.2f %.3f %d' % (x + .5 * c - .95 * s, y + .5 * s + .95 * c, zz, yaw - math.pi / 2, 1)); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.25 * s, y + e * s - 1.25 * c, zz, yaw + math.pi / 2)) for e in (-.6, .35)]
+print(len(spots), 'souvenir carts')
 # posters, benches along the water, bins, crates by the doors, news-stands, washing over the narrow streets
 np_ = 0; hung = {}
 def name(x, y):
