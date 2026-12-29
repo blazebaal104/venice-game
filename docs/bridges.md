@@ -20,7 +20,7 @@ Made after photographs: Ponte del Vin, de la Pietà, del Sepolcro, de la Ca' di 
 3. `place.py`: a card for each of the others, shapes shared where they are the same within a hand's breadth (never stretched more than 9 %), the list written.
 4. `kit.py`: the shapes: stone and brick arches, iron and steel arches, girders, wooden bridges, trusses, with their steps, landings, parapets, railings and coping.
 
-`sheet.py` paints the one picture they all use (Blender, no photographs). `look.py` renders cards to look at.
+`sheet.py` paints the one picture they all use (Blender, no photographs); `tools/textures/etc2.py bridge_k_atlas.jpg bridge_k_atlas.etc --soft` packs it (soft: the brick courses of the smaller levels melt together instead of beating with the screen). `look.py` renders cards to look at.
 
 Never put back a bridge made of sections: `tools/place_bridges.py` writes `bridge_todo` for a long footbridge, one line for the whole of it, and the tests refuse a name without a model.
 

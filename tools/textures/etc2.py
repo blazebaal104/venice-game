@@ -5,7 +5,7 @@ blocks (8 bytes each, row-major 4x4 blocks). Full mip chain down to 1x1 (box-fil
 Use:  python3 tools/textures/etc2.py in.jpg out.etc        (or: --check in.jpg  -> PSNR of a round trip)"""
 import sys, struct
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 TABLES = np.array([[2, 8], [5, 17], [9, 29], [13, 42], [18, 60], [24, 80], [33, 106], [47, 183]], np.int32)
 # pixel index (msb, lsb) -> modifier: 0 -> +a, 1 -> +b, 2 -> -a, 3 -> -b
@@ -101,15 +101,15 @@ def encode_image(img):
     for i in range(0, len(blk), 4096): out[i:i + 4096] = encode_blocks(blk[i:i + 4096])
     return out.astype('>u8').tobytes()
 
-def mips(im):
+def mips(im, soft=0.0):
     levels = [im]
     while im.size != (1, 1):
-        im = im.resize((max(1, im.size[0] // 2), max(1, im.size[1] // 2)), Image.BOX); levels.append(im)
+        im = (im.filter(ImageFilter.GaussianBlur(soft)) if soft else im).resize((max(1, im.size[0] // 2), max(1, im.size[1] // 2)), Image.BOX); levels.append(im)
     return levels
 
-def write_etc(src, dst, mipmapped=True):
+def write_etc(src, dst, mipmapped=True, soft=0.0):
     im = Image.open(src).convert('RGB')
-    lv = mips(im) if mipmapped else [im]
+    lv = mips(im, soft) if mipmapped else [im]
     with open(dst, 'wb') as f:
         f.write(b'ETC2' + struct.pack('>iii', im.size[0], im.size[1], len(lv)))
         for l in lv:
@@ -122,4 +122,4 @@ if __name__ == '__main__':
         a = blk.astype(float); mse = ((a - dec) ** 2).mean(); print('PSNR %.1f dB' % (10 * np.log10(255 ** 2 / mse)))
         Image.fromarray(dec.reshape(32, 32, 4, 4, 3).transpose(0, 2, 1, 3, 4).reshape(128, 128, 3)).save('/tmp/etc_check.png')
     else:
-        write_etc(sys.argv[1], sys.argv[2], mipmapped='--nomips' not in sys.argv)
+        write_etc(sys.argv[1], sys.argv[2], mipmapped='--nomips' not in sys.argv, soft=1.1 if '--soft' in sys.argv else 0.0)          # --soft: brick courses melt into one colour instead of beating with the pixels
