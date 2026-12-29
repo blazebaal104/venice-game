@@ -5,11 +5,13 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object BridgeBlocks {
-    /** underside heights below this (m above the water) are solid for a boat: cabin roofs, the hull's sides */
-    const val HEADROOM = 1.7f
+    /** underside heights below this (m above the water) are solid for a boat. What passes nearest the low ends of an arch is
+     *  the hull's side, not the cabin's roof, which stands in from it: with 1.7 m the real arches (tools/bridges), lower
+     *  at their ends than the old models, shut canals a launch does pass */
+    const val HEADROOM = 1.35f
     private const val NB = 48
     /** a boat's way through is at least this wide under any bridge, or as wide as its canal (m) */
-    private const val WAY = 4.4f
+    private const val WAY = 5f
     /** canals up to this wide: no abutments in the water at all (m) */
     private const val NARROW = 7.5f
 
@@ -41,8 +43,9 @@ object BridgeBlocks {
     }
 
     /** d: the bridge mesh (STRIDE floats a vertex), placed at x, y, rotation rot, stretched sx, sy, sz with the vertical
-     *  offset z0; boxes (x, y, rotation, half length, half width) appended to out */
-    fun blocks(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float, out: MutableList<FloatArray>, water: (Float, Float) -> Boolean = { _, _ -> true }) {
+     *  offset z0; boxes (x, y, rotation, half length, half width) appended to out. skew: metres along the bridge for each
+     *  metre across it, for one that crosses its canal at an angle (its ends run with the banks) */
+    fun blocks(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float, out: MutableList<FloatArray>, skew: Float = 0f, water: (Float, Float) -> Boolean = { _, _ -> true }) {
         var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var hw = 0f
         var i = 0
         while (i + 2 < d.size) { minX = min(minX, d[i]); maxX = max(maxX, d[i]); hw = max(hw, abs(d[i + 1])); i += STRIDE }
@@ -95,7 +98,8 @@ object BridgeBlocks {
             var e = k; while (e + 1 < NB && !open[e + 1]) e++
             val a = (minX + k * bin) * sx; val b = (minX + (e + 1) * bin) * sx
             val mid = (a + b) / 2f
-            out.add(floatArrayOf(x + c * mid, y + s * mid, rot, (b - a) / 2f, hw * sy + 0.5f))
+            if (abs(skew) < 0.05f) out.add(floatArrayOf(x + c * mid, y + s * mid, rot, (b - a) / 2f, hw * sy + 0.5f))
+            else { val h = hw * sy; for (q in -1..1) { val v = q * h * 2f / 3f; val u = mid + skew * v; val e = h / 3f + if (q == 0) 0.05f else 0.25f; val w = v + q * 0.2f; out.add(floatArrayOf(x + c * u - s * w, y + s * u + c * w, rot, (b - a) / 2f, e)) } }
             k = e + 1
         }
     }

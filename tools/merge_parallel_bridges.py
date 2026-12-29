@@ -17,8 +17,8 @@ for ln in open(tf):
     if ln.startswith('#') or not ln.strip(): continue
     p = ln.split(); types[p[0]] = dict(L=float(p[1]), W=float(p[2]))
 lines = open(bf).read().split('\n')
-RANK = {'liberta': 5, 'girder': 4, 'bowstring': 3, 'ribbon': 2, 'timber': 1}
-MAXSY = {'liberta': 1.0, 'girder': 1.4, 'ribbon': 1.4, 'timber': 1.3, 'bowstring': 1.4}
+RANK = {'liberta': 5, 'girder': 4, 'bowstring': 3, 'ribbon': 2}
+MAXSY = {'liberta': 1.0, 'girder': 1.4, 'ribbon': 1.4, 'bowstring': 1.4}
 SKIP = ('scalzi', 'guglie', 'costituzione', 'accademia')
 
 # ---- group the lines into bridges: a modular chain _a .. _z, or one model

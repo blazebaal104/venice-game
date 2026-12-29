@@ -87,3 +87,13 @@ val logicTests by tasks.registering(JavaExec::class) {
     outputs.upToDateWhen { false }
     maxHeapSize = "2g"
 }
+
+// the canal bot (baker/CanalBot): the canals reached, the bridges, quays and banks looked at; with -Pfull every canal driven too.
+// Fails on anything that isn't in tools/canals/known.txt. The list, the JSON and the map go to build/canals
+tasks.register<JavaExec>("canalBot") {
+    group = "verification"
+    mainClass.set("baker.CanalBotKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    maxHeapSize = "5g"; jvmArgs("-Xss64m"); workingDir = rootDir
+    args(listOf(rootProject.file("app/src/main/assets").path, rootProject.file("build/canals").path, "gate") + if (project.hasProperty("full")) emptyList() else listOf("quick"))
+}

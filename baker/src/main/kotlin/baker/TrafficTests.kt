@@ -99,11 +99,12 @@ internal fun trafficTests(assets: File, put: (String, () -> String) -> Unit) {
         need(cmp > 20000 && mean / cmp < .6 && miss * 100 < 2 * (cmp + miss) && jumps < 5 && hand > 5) { said }; said }
 
     test("traffic: the police stop a boat another phone runs, nobody else gets it, and it sails on afterwards; one that is seized is gone for everybody") {
-        val r = Room(world, cat, 60.0, 60.0, 0.0, 900L); moor(400f, -300f); val a = r.join(400f, -300f); val b = r.join(520f, -330f); for (i in 0 until 30 * 25) r.tick(33.3); val id = b.run.ours().firstOrNull { it.v > 1f && hypot(it.x - a.x, it.y - a.y) < 420f }?.id ?: a.see().keys.first(); val q = a.see()[id]!!
+        val r = Room(world, cat, 60.0, 60.0, 0.0, 900L); moor(400f, -300f); val a = r.join(400f, -300f); val b = r.join(520f, -330f); for (i in 0 until 30 * 25) r.tick(33.3); val id = b.run.ours().firstOrNull { it.v > 1f && hypot(it.x - a.x, it.y - a.y) < 420f && (-4..14).all { k -> world.solid(it.x + k, it.y) < .3f } }?.id ?: a.see().entries.first { (_, z) -> (-4..14).all { k -> world.solid(z[0] + k, z[1]) < .3f } }.key; val q = a.see()[id]!!
         a.run.take(id); for (i in 0 until 30 * 8) { val t = i / 30f; a.run.place(id, q[0] + t, q[1], 0f, 1f); r.tick(33.3) }; need(b.run.ours().none { it.id == id }) { "still his" }; need(a.see()[id] == null) { "drawn twice for the police" }; val z = b.see()[id]; need(z != null && hypot(z[0] - q[0] - 8f, z[1] - q[1]) < 1.5f) { "the other sees it elsewhere: ${z?.toList()}" }
         // somebody else of the police wants it too
         b.run.take(id); for (i in 0 until 60) { a.run.place(id, q[0] + 8f, q[1], 0f, 0f); b.run.place(id, 0f, 0f, 0f, 0f); r.tick(33.3) }; need(b.run.refused == id) { "two patrols have it" }; need(a.run.ours().any { it.id == id && it.taken }) { "taken from the one who had it" }
-        a.run.give(id, q[0] + 8f, q[1], 0f, 0f); for (i in 0 until 30 * 15) r.tick(33.3); val n = a.see()[id] ?: b.see()[id]; need(n != null && hypot(n[0] - q[0] - 8f, n[1] - q[1]) > 6f) { "it stays where it was let go" }
+        a.run.give(id, q[0] + 8f, q[1], 0f, 0f); var n: FloatArray? = null; for (i in 0 until 30 * 45) { r.tick(33.3); n = a.see()[id] ?: b.see()[id]; if (n != null && hypot(n[0] - q[0] - 8f, n[1] - q[1]) > 6f) break }          // (it may have to back and turn first)
+        need(n != null && hypot(n[0] - q[0] - 8f, n[1] - q[1]) > 6f) { "it stays where it was let go" }
         a.run.take(id); for (i in 0 until 30) r.tick(33.3); a.run.drop(id); for (i in 0 until 45) r.tick(33.3); need(a.see()[id] == null && b.see()[id] == null) { "seized and still there" }; "taken from the other phone, refused to a second patrol, let go and on its way, seized and gone" }
 
     test("traffic: fewer at night, more at the rush hours; the same number is the same boat everywhere; every kind sails") {

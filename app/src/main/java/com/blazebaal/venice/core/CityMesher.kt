@@ -653,6 +653,7 @@ class CityMesher {
                     if (rnd(es + bay.jseed, 42) < 0.4f) woodPole(wx(bay.c + bay.w * 0.25f, off + 0.2f), wy(bay.c + bay.w * 0.25f, off + 0.2f), es + bay.jseed + 5)
                 }
             }
+            if (bay.ground == 3 && water) waterSteps(bay.c, min(bay.w - 0.5f, 2.4f) / 2 + 0.12f, ::wx, ::wy)
             if (bay.ground == 3) {
                 val cols = Palette.PALINA[(rnd(es, 7) * 4).toInt().coerceAtMost(3)]
                 for (side in intArrayOf(-1, 1)) palina(wx(bay.c + side * (min(bay.w - 0.5f, 2.4f) / 2 + 0.5f), 1.3f), wy(bay.c + side * (min(bay.w - 0.5f, 2.4f) / 2 + 0.5f), 1.3f), cols)
@@ -844,6 +845,20 @@ class CityMesher {
     }
 
     /** Striped mooring pole (palina) in front of a palazzo's water door. */
+    /** the steps of a palace's water door, worn Istrian stone going down into the canal: the lowest always wet, green where the tide
+     *  reaches (they stay inside the painted poles, 1.3 m out: no boat gets there) */
+    private fun waterSteps(u: Float, hw: Float, wx: (Float, Float) -> Float, wy: (Float, Float) -> Float) {
+        var z1 = 0.80f; var o0 = 0f
+        for ((i, o1) in floatArrayOf(0.42f, 0.68f, 0.92f, 1.14f).withIndex()) {
+            val z0 = if (i == 3) -0.6f else z1 - 0.25f; val h = hw + i * 0.05f
+            when (i) { 0 -> gen.mat(L.ISTRIAN_WORN, 0.80f, 0.79f, 0.75f); 1 -> gen.mat(L.ISTRIAN_WORN, 0.58f, 0.60f, 0.52f); 2 -> gen.mat(L.ISTRIAN_WORN, 0.34f, 0.40f, 0.27f); else -> gen.mat(L.ISTRIAN_WORN, 0.20f, 0.27f, 0.16f) }
+            fun p(a: Float, o: Float, z: Float) = Vec3(wx(u + a, o), wy(u + a, o), z)
+            gen.quad(p(-h, o0, z1), p(-h, o1, z1), p(h, o1, z1), p(h, o0, z1))
+            gen.quad(p(-h, o1, z0), p(h, o1, z0), p(h, o1, z1), p(-h, o1, z1))
+            gen.quad(p(-h, 0f, z0), p(-h, o1, z0), p(-h, o1, z1), p(-h, 0f, z1)); gen.quad(p(h, o1, z0), p(h, 0f, z0), p(h, 0f, z1), p(h, o1, z1))
+            o0 = o1; z1 = z0
+        }
+    }
     /** a plain timber mooring pole: weathered wood, green slime band at the waterline, dark top */
     private fun woodPole(x: Float, y: Float, seed: Int) {
         // thicker, paler timber + a cream reflective band near the top: plain dark poles were

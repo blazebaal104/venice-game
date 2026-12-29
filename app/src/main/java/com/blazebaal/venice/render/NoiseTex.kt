@@ -20,11 +20,13 @@ object NoiseTex {
     var tex = 0; private set
     @Volatile private var pixels: ByteArray? = null
     private var thread: Thread? = null
+    /** the clouds' pattern for their shade on the ground (core/CloudShade), kept small when the bytes go */
+    @Volatile var clouds: com.blazebaal.venice.core.CloudShade? = null; private set
 
     /** start baking (any thread, once) */
     fun start() {
         if (thread != null || pixels != null) return
-        thread = Thread({ pixels = bake(SIZE, PERIOD) }, "noise-bake").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true; start() }
+        thread = Thread({ pixels = bake(SIZE, PERIOD).also { if (clouds == null) clouds = com.blazebaal.venice.core.CloudShade(it, SIZE) } }, "noise-bake").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true; start() }
     }
 
     /** on the GL thread: wait for the bake if needed, upload, bind on UNIT. 0 if it failed */
