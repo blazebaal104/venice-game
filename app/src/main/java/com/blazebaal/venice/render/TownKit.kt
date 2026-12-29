@@ -54,15 +54,17 @@ class TownKit(private val ctx: Context, private val small: Boolean) {
         if (level < s.levels.size) { glActiveTexture(GL_TEXTURE0); return false }; level = 0; look(first); glActiveTexture(GL_TEXTURE0); return true }
     private fun look(first: Boolean) { val wrap = if (first) GL_REPEAT else GL_CLAMP_TO_EDGE; glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, wrap); if (!small) Aniso.apply(GL_TEXTURE_2D_ARRAY, 4f) }
     /** the second level taken apart by hand (the blocks tools/textures/etc2.py writes: two colours each, no others) */
-    private fun unpacked(s: Sheets) { val l = if (com.blazebaal.venice.SelfTest.on) 0 else min(1, s.levels.size - 1); val w = max(4, s.w shr l); val h = max(4, s.h shr l); val src = s.levels[l]; val step = if (s.alpha) 16 else 8; val out = ByteBuffer.allocateDirect(w * h * 4 * s.n); val c = IntArray(6); src.position(0)
-        for (z in 0 until s.n) for (by in 0 until h / 4) for (bx in 0 until w / 4) {
+    private fun unpacked(s: Sheets) { val l = if (com.blazebaal.venice.SelfTest.on) 0 else min(1, s.levels.size - 1); val w = max(4, s.w shr l); val h = max(4, s.h shr l); val src = s.levels[l]; val step = if (s.alpha) 16 else 8; val out = ByteBuffer.allocateDirect(w * h * 4); val c = IntArray(6); src.position(0)
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, w, h, s.n, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+        for (z in 0 until s.n) { for (by in 0 until h / 4) for (bx in 0 until w / 4) {
             val p = ((z * (h / 4) + by) * (w / 4) + bx) * step; val e = p + step - 8; val f = src.get(e + 3).toInt() and 255
             for (q in 0..2) { val v = src.get(e + q).toInt() and 255; if ((f and 2) != 0) { val a = v shr 3; val d = if ((v and 7) > 3) (v and 7) - 8 else v and 7; val b = a + d; c[q] = (a shl 3) or (a shr 2); c[q + 3] = (b shl 3) or (b shr 2) } else { c[q] = (v shr 4) * 17; c[q + 3] = (v and 15) * 17 } }
             val hi = ((src.get(e + 4).toInt() and 255) shl 8) or (src.get(e + 5).toInt() and 255); val lo = ((src.get(e + 6).toInt() and 255) shl 8) or (src.get(e + 7).toInt() and 255); var ai = 0L; var ab = 255; var am = 0; var at = 0
             if (s.alpha) { ab = src.get(p).toInt() and 255; val m = src.get(p + 1).toInt() and 255; am = m shr 4; at = m and 15; for (k in 2..7) ai = (ai shl 8) or (src.get(p + k).toLong() and 255L) }
-            for (x in 0..3) for (y in 0..3) { val i = x * 4 + y; val part = if ((f and 1) == 0) x / 2 else y / 2; val t = if (part == 0) f shr 5 else (f shr 2) and 7; val m = MODS[t * 2 + ((lo shr i) and 1)] * (if (((hi shr i) and 1) == 0) 1 else -1); val o = ((z * h + by * 4 + y) * w + bx * 4 + x) * 4
+            for (x in 0..3) for (y in 0..3) { val i = x * 4 + y; val part = if ((f and 1) == 0) x / 2 else y / 2; val t = if (part == 0) f shr 5 else (f shr 2) and 7; val m = MODS[t * 2 + ((lo shr i) and 1)] * (if (((hi shr i) and 1) == 0) 1 else -1); val o = ((by * 4 + y) * w + bx * 4 + x) * 4
                 for (q in 0..2) out.put(o + q, (c[part * 3 + q] + m).coerceIn(0, 255).toByte()); out.put(o + 3, (if (s.alpha) (ab + ALPHA[at * 8 + ((ai shr (45 - 3 * i)) and 7L).toInt()] * am).coerceIn(0, 255) else 255).toByte()) } }
-        out.position(0); glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, w, h, s.n, 0, GL_RGBA, GL_UNSIGNED_BYTE, out); glGenerateMipmap(GL_TEXTURE_2D_ARRAY) }
+            out.position(0); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, z, w, h, 1, GL_RGBA, GL_UNSIGNED_BYTE, out) }      // a layer at a time: no block of memory as large as the whole
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY) }
 
     private fun dist(f: Files, k: Int, x: Float, y: Float): Float { val cx = f.at[k * 3] * 64f; val cy = f.at[k * 3 + 1] * 64f; return hypot(max(0f, max(cx - x, x - cx - 64f)), max(0f, max(cy - y, y - cy - 64f))) }
     /** the squares come and go with who looks */
