@@ -8,7 +8,7 @@ import java.nio.*
 import kotlin.math.*
 
 object TownDump {
-    const val X0 = -1500f; const val Y0 = -760f; const val X1 = 640f; const val Y1 = 1560f
+    /** which of core/TownAreas: -Darea=name */ val AREA = TownAreas.ALL.first { it.name == (System.getProperty("area") ?: "centro") }; val X0 = AREA.x0; val Y0 = AREA.y0; val X1 = AREA.x0 + AREA.w; val Y1 = AREA.y0 + AREA.h
     fun world(assets: File): WorldMap { val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
         val e = MapEdits.parse(File(assets, "map_edits.txt").takeIf { it.isFile }?.readText() ?: ""); if (e.objects.isNotEmpty()) w.edits = e
         Exclusions.zones = Exclusions.of(File(assets, "landmarks/landmarks.txt").readLines(), e); return w }

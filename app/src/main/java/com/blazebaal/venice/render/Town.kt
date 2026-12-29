@@ -11,7 +11,7 @@ import kotlin.math.*
 
 class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val small: Boolean) {
     private class Body(val name: String, val skel: Int, val skin: FloatArray, val hair: FloatArray); private class Raw(val v: ByteBuffer, val i: ByteBuffer, val n: Int); private class Thing(val name: String, val bone: Int, val hang: FloatArray, val m: Array<Raw>)
-    private class Files(val clipFirst: IntArray, val clipLen: IntArray, val clips: List<Pair<String, Float>>, val frames: Int, val bones: ByteBuffer, val rows: Int, val bodies: List<Body>, val near: List<Raw>, val far: List<Raw>, val things: List<Thing>, val sheet: Etc.Data, val plan: TownPlan, val flocks: Array<FloatArray>)
+    private class Files(val clipFirst: IntArray, val clipLen: IntArray, val clips: List<Pair<String, Float>>, val frames: Int, val bones: ByteBuffer, val rows: Int, val bodies: List<Body>, val near: List<Raw>, val far: List<Raw>, val things: List<Thing>, val sheet: Etc.Data, val clipNames: Int = 0)
     @Volatile private var files: Files? = null; @Volatile private var dead = false; private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "town").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 2 } }
     private fun buf(a: ByteArray, o: Int, n: Int): ByteBuffer = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder()).put(a, o, n).also { it.position(0) }
     init { worker.execute { try { files = read() } catch (e: Throwable) { android.util.Log.e("Venice", "town files", e) } } }
@@ -20,8 +20,12 @@ class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val
         val rows = 2 * nf; val cols = (rows + 2047) / 2048; val tex = ByteBuffer.allocateDirect(cols * 44 * 2048 * 8).order(ByteOrder.nativeOrder()); val line = ByteArray(44 * 8); for (r in 0 until rows) { b.get(line); tex.position(((r % 2048) * cols * 44 + (r / 2048) * 44) * 8); tex.put(line) }; tex.position(0)
         val bodies = List(b.int) { val n = name(8); val s = b.int; b.float; Body(n, s, FloatArray(3) { b.float }, FloatArray(3) { b.float }) }; fun raw(size: Int): Raw { val nv = b.int; val ni = b.int; val v = buf(d, b.position(), nv * size); b.position(b.position() + nv * size); val i = buf(d, b.position(), ni * 2); b.position(b.position() + ni * 2 + ni % 2 * 2); return Raw(v, i, ni) }
         val near = List(bodies.size * 9) { raw(20) }; val far = List(6) { raw(20) }; val things = List(b.int) { val n = name(16); val j = b.int; val up = b.int; val h = FloatArray(8); for (k in 0..5) h[k + k / 3] = b.float; h[3] = up.toFloat(); h[7] = up.toFloat(); Thing(n, j, h, Array(2) { raw(16) }) }
-        val plan = ctx.assets.open("town/plan.bin").use { TownPlan(it) }; ctx.assets.open("town/stops.bin").use { plan.readExits(it) }; kit.read()
-        return Files(first, len, clips, nf, tex, rows, bodies, near, far, things, Etc.read(ctx, "town/people.etc")!!, plan, plan.flocks) }
+        kit.read()
+        return Files(first, len, clips, nf, tex, rows, bodies, near, far, things, Etc.read(ctx, "town/people.etc")!!) }
+    // who walks where: one part of the lagoon at a time (core/TownAreas), read when one comes near
+    private var here: TownAreas.Area? = null; @Volatile private var came: Pair<TownAreas.Area, TownPlan>? = null; private var clips: List<Pair<String, Float>>? = null
+    private fun area(x: Float, y: Float) { val c = clips ?: return; val a = TownAreas.near(x, y, 400f); if (a !== here && a != null) { here = a; life = null; birds = null; worker.execute { if (!dead) try { val p = ctx.assets.open("town/plan_${a.name}.bin").use { TownPlan(it) }; ctx.assets.open("town/stops_${a.name}.bin").use { p.readExits(it) }; came = a to p } catch (e: Throwable) { android.util.Log.e("Venice", "town plan ${a.name}", e) } } }
+        came?.let { (n, p) -> came = null; if (n === here) { birds = TownBirds(p.flocks); life = TownLife(p, c) } } }
     private val kit = TownKit(ctx, small)
 
     // ---- on the GPU
@@ -39,7 +43,7 @@ class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val
         2 -> if (!kit.build()) step--
         in 3 until 3 + f.bodies.size -> { val b = s - 3; if (b == 0) tmp = arrayOfNulls(f.near.size); for (k in 0 until 9) tmp!![b * 9 + k] = mesh(f.near[b * 9 + k], false) }
         3 + f.bodies.size -> { near = Array(f.near.size) { tmp!![it]!! }; tmp = null; far = Array(6) { mesh(f.far[it], false) }; worn = Array(f.things.size) { k -> Array(2) { mesh(f.things[k].m[it], true) } }; val t = IntArray(1); glGenBuffers(1, t, 0); inst = t[0] }
-        else -> { first = f.clipFirst; len = f.clipLen; frames = f.frames; skel = IntArray(f.bodies.size) { f.bodies[it].skel }; bone = IntArray(f.things.size) { f.things[it].bone }; hang = Array(f.things.size) { f.things[it].hang }; thingAt = f.things.withIndex().associate { it.value.name to it.index }; skins = FloatArray(48) { f.bodies.getOrNull(it / 3)?.skin?.get(it % 3) ?: 0.5f }; manes = FloatArray(48) { f.bodies.getOrNull(it / 3)?.hair?.get(it % 3) ?: 0.1f }; birds = TownBirds(f.flocks); life = TownLife(f.plan, f.clips); files = null } } }
+        else -> { first = f.clipFirst; len = f.clipLen; frames = f.frames; skel = IntArray(f.bodies.size) { f.bodies[it].skel }; bone = IntArray(f.things.size) { f.things[it].bone }; hang = Array(f.things.size) { f.things[it].hang }; thingAt = f.things.withIndex().associate { it.value.name to it.index }; skins = FloatArray(48) { f.bodies.getOrNull(it / 3)?.skin?.get(it % 3) ?: 0.5f }; manes = FloatArray(48) { f.bodies.getOrNull(it / 3)?.hair?.get(it % 3) ?: 0.1f }; clips = f.clips; files = null } } }
     private var tmp: Array<M?>? = null; private var first = IntArray(0); private var len = IntArray(0); private var frames = 0; private var skel = IntArray(0); private var bone = IntArray(0); private var hang = emptyArray<FloatArray>(); private var thingAt = emptyMap<String, Int>(); private var skins = FloatArray(48); private var manes = FloatArray(48)
     // ---- every frame
     /** how far people are drawn, how many at once, how near the finest, the second and the third; how far the shops and their small things; within how many metres each of those is drawn from its own model, and the finest */ var reach = 220f; var most = 260; var fine = 9f; var middle = 24f; var third = 70f; var wide = 260f; var detail = 90f; var models = 40f; var finest = 12f
@@ -47,7 +51,7 @@ class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val
     fun level(simple: Boolean, tight: Boolean, quality: Float) { val l = life; if (simple) { reach = if (small) 120f else 160f; most = if (small) 64 else 120; fine = if (small) 0f else 5f; middle = if (small) 9f else 13f; third = if (small) 26f else 40f; wide = if (small) 170f else 210f; detail = if (small) 45f else 60f; models = if (small) 0f else 15f; finest = 0f } else { reach = 220f; most = 260; fine = 9f; middle = 24f; third = 70f; wide = 280f; detail = 95f; models = 27f; finest = 9f }
         if (tight) { reach *= 0.75f; most = most * 2 / 3; wide *= 0.75f }; l?.share = quality * (if (small) 0.6f else if (simple) 0.8f else 1f) }
     fun update(now: Double, dt: Float, x: Float, y: Float, seen: (Float, Float, Float) -> Boolean, night: Float, boatX: Float, boatY: Float, boatV: Float) {
-        val f = files; if (life == null) { if (f != null) build(f); if (life == null) return }; val l = life!!; kit.stream(x, y, wide, worker) { dead }; l.update(now, dt, x, y, reach, most, seen)
+        val f = files; if (clips == null) { if (f != null) build(f); if (clips == null) return }; area(x, y); if (life == null) return; val l = life!!; kit.stream(x, y, wide, worker) { dead }; l.update(now, dt, x, y, reach, most, seen)
         moversN = 0; for (s in l.shown) if (moversN < 62 && s.beat == TownPlan.MOVE && s.d < 90f) { movers[moversN * 3] = s.x; movers[moversN * 3 + 1] = s.y; movers[moversN * 3 + 2] = 1.2f; moversN++ }; if (boatV > 4f) { movers[moversN * 3] = boatX; movers[moversN * 3 + 1] = boatY; movers[moversN * 3 + 2] = boatV; moversN++ }
         dusk = night; birds?.update(dt, x, y, if (small) 45f else 80f, small, night > 0.6f, l.raining, movers, moversN) }
     private val ib = ByteBuffer.allocateDirect(36 * MAXI).order(ByteOrder.nativeOrder()); private var ni = 0; private val from = IntArray(128); private val many = IntArray(128)
