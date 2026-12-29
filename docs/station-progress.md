@@ -50,3 +50,5 @@
 6c291a12 passed tests and APK compilation (52421260828). Emulator run 52421253850 captured the hall, arcade, shops, platforms, express, night and four bridge views. The aerial station shot was missing. Retained the newer town shadows, reflection handling and canal camera tests when merging main 616ae371.
 
 Photo review on 52421253850 showed a column over the platform number, unlit canopies and a blunt express cab. Suspended signs closer to the concourse, added canopy and saloon strips, aisle display cases and a swept red cab. Shifted fast sets, boarding paths and sound origins four metres to preserve buffer clearance.
+
+The full Canal bot on 616ae371 plus the first bridge found 17 open mototopo stops, mostly on the shoulder of overlapping rail foundations. Replaced the second row of 221 wet footings with braced crossheads on the existing piers. Regenerated the seven bridge meshes and LODs, reran station_place, verified unrelated decompressed meshes identical. Distant silhouettes now cost 450–736 triangles per chunk.

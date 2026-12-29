@@ -1180,12 +1180,10 @@ def brick_viaduct(w, lod, start, end):
         p, t, n = at_s(RAIL, s); rot = math.atan2(t[1], t[0]); zt = top_z(s) + 0.05; zb = -2.3
         tx,ty=p[0]-11.5*n[0],p[1]-11.5*n[1]
         w.concrete()
-        if s in (2014,2052):
-            # Crosshead cantilever over the navigable channel.
-            w.box(tx,ty,zt-.35,1.6,6.1,.55,rot)
-        else:
-            w.box(tx,ty,(zt+zb)/2,1.45,5.72,(zt-zb)/2,rot)
-            if not lod: BLOCKS.append((tx,ty,math.degrees(rot),1.45,5.72,zt))
+        # A continuous crosshead carries the second deck from the masonry
+        # pier. No overlapping rows of footings in the turning channel.
+        w.box(tx,ty,zt-.35,1.6,6.1,.55,rot)
+        w.beam(pt(s,-4.7,zt-2.95),pt(s,-14.5,zt-.31),2.6,.88)
         if 1976<=s<=2280:
             w.pier_pair(p,t,n,3.6,rail_z(s)-1.7,r=1.0,block=not lod,clearance=rail_z(s)-1.7)
             continue
