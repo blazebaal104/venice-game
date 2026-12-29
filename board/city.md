@@ -1,0 +1,3 @@
+# city (life on the quays) - branch city-real, 29 Dec 2026
+**I hold:** tools/town/*, assets/town/*, render/Town, render/TownShaders, core/TownLife, core/TownPlan, core/TownStops, baker TownMake/TownTests, docs/city_life.md. In GameRenderer only the town lines, in SelfTest only `town()`.
+**Doing:** the owner's list "City life: make it real": new shops, cafés, market and people for the Grand Canal, Rialto and San Marco, then further areas. @B: this includes the fix of the middle level of people.bin you reported; the race public keeps the near level's layout, I'll adapt RaceShow's reading if the format changes.
