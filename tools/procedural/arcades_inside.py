@@ -1,4 +1,4 @@
-"""What one sees through the arches of the Libreria and of the Prigioni on the Molo: walls of stone and plaster with pilasters, doors and shop windows, ribs under the ceiling, lanterns -
+"""Bare faces of three older models given what belongs there. What one sees through the arches of the Libreria and of the Prigioni on the Molo: walls of stone and plaster with pilasters, doors and shop windows, ribs under the ceiling, lanterns -
 in place of the bare grey boxes of the two models. Changes assets/landmarks/{piazza,ducale}*.mesh in place, once (a mesh already done is left alone). Usage: python3 arcades_inside.py ASSETS"""
 import sys, os, math, struct, zlib, numpy as np
 A = os.path.join(sys.argv[1], 'landmarks'); MARK = .7331      # in the uv of what is added here
@@ -49,4 +49,21 @@ for name in ('ducale.mesh', 'ducale_lod.mesh', 'ducale_lod2.mesh', 'ducale_lod3.
         if full:
             if not door: [box(o, u, -v, c - hw + (j + .5) * hw / 3 - .02, c - hw + (j + .5) * hw / 3 + .02, .16, .20, z0, z1, -1.3, (.05, .045, .04), out) for j in range(6)]; [box(o, u, -v, c - hw, c + hw, .16, .21, z0 + j * .42, z0 + j * .42 + .04, -1.3, (.05, .045, .04), out) for j in (1, 2, 3)]
             box(o, u, -v, c + 2.5 - .3, c + 2.5 + .3, 0, .16, G - .1, 5.9, STONE, (.56, .52, .45), out)
+    a = np.concatenate([a, np.array(out, np.float32)]); write(p, a); print(name, len(out), 'more triangles')
+# ---- the back and the end of the Lido's fuel station, which were bare: metal panels, a door, windows with bars, a cooler, a lamp, notices
+GREY, DARK, GLASS, FRAME = (-1.35, (.55, .56, .56)), (-1.2, (.10, .11, .12)), (-1.9, (.035, .045, .05)), (-1.4, (.13, .20, .26))
+for name in ('fuel_lido.mesh', 'fuel_lido_lod.mesh', 'fuel_lido_lod2.mesh'):
+    p = os.path.join(A, name); a = read(p).copy()
+    if done(a): print(name, 'already done'); continue
+    out = []; full = name == 'fuel_lido.mesh'; Z0, Z1 = .6, 3.6
+    for o, u, v, L, doors, wins in ((np.array([-13., 7.6]), np.array([0., -1.]), np.array([-1., 0.]), 4.4, (.75,), (2.85,)), (np.array([6.8, 7.6]), np.array([-1., 0.]), np.array([0., 1.]), 19.8, (5.0, 14.6), (2.2, 7.9, 11.2, 17.6))):
+        B = lambda u0, u1, d, z0, z1, m: box(o, u, v, u0, u1, 0, d, z0, z1, m[0], m[1], out)
+        B(0, L, .02, Z0, Z0 + .30, (-1.2, (.20, .20, .19))); B(0, L, .03, Z1 - .34, Z1 - .26, FRAME)
+        if full: [B(x - .012, x + .012, .012, Z0 + .3, Z1 - .34, (-1.2, (.34, .35, .35))) for x in np.arange(1.1, L - .3, 1.1)]
+        for x in doors: B(x - .52, x + .52, .05, Z0, Z0 + 2.12, FRAME); B(x - .44, x + .44, .065, Z0 + .04, Z0 + 2.04, (-1.3, (.22, .33, .40))); full and (B(x + .30, x + .38, .11, Z0 + 1.0, Z0 + 1.04, GREY), B(x - .25, x + .25, .072, Z0 + 1.35, Z0 + 1.85, GLASS), B(x - .14, x + .14, .17, Z0 + 2.28, Z0 + 2.40, (-1.2, (.9, .85, .6))))
+        for x in wins:
+            B(x - .80, x + .80, .05, Z0 + 1.05, Z0 + 2.10, FRAME); B(x - .73, x + .73, .06, Z0 + 1.12, Z0 + 2.03, GLASS)
+            if full: [B(x + q - .010, x + q + .010, .10, Z0 + 1.08, Z0 + 2.07, DARK) for q in np.arange(-.65, .7, .13)]; B(x - .84, x + .84, .13, Z0 + .98, Z0 + 1.05, GREY)
+        x = wins[0] + 1.25 if L > 5 else 4.05; full and (B(x - .02, x + .02, .06, Z0 + .3, Z1 - .3, GREY), B(x - .34, x + .30, .32, Z0 + 1.95, Z0 + 2.42, GREY) if L > 5 else B(x - .20, x + .20, .16, Z0 + 1.1, Z0 + 1.65, GREY))
+        full and [B(q - .15, q + .15, .008, Z0 + 1.25, Z0 + 1.68, (-1.1, c)) for q, c in ((1.62, (.72, .69, .60)), (1.62 + (3.4 if L > 5 else 9), (.55, .14, .10))) if q < L]
     a = np.concatenate([a, np.array(out, np.float32)]); write(p, a); print(name, len(out), 'more triangles')

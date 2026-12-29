@@ -68,7 +68,7 @@ class Trees(private val gen: MeshBuilder, private val thick: Boolean = false) {
                 val f = Vec3(d.x * 0.55f + cos(b) * 0.55f, d.y * 0.55f + sin(b) * 0.55f, d.z * 0.62f + 0.32f).norm(); val fl = h * (0.17f + 0.08f * r(k++))
                 gen.color(0.118f * t, 0.100f * t, 0.080f * t); branch(p, f, fl, r0 * (if (j == 0) 0.29f else 0.22f), r0 * 0.07f, 3)
                 gen.color(0.100f * t, 0.082f * t, 0.066f * t)
-                for (w in 0 until 7) {
+                for (w in 0 until (if (thick) 4 else 7)) {
                     val u = 0.25f + 0.75f * (w + r(k++)) / 7f; val g = b + (r(k++) - 0.5f) * 3.4f; val tl = h * (0.07f + 0.07f * r(k++)) * (1.2f - 0.4f * u)
                     val q = Vec3(p.x + f.x * fl * u, p.y + f.y * fl * u, p.z + f.z * fl * u); val dx = f.x * 0.5f + cos(g) * 0.7f; val dy = f.y * 0.5f + sin(g) * 0.7f; val dz = f.z * 0.55f + 0.25f
                     val tw = 0.016f + 0.0016f * h
