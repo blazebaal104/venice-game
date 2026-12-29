@@ -74,6 +74,17 @@ def hall(fine):
             for u in (-2,2): box(ink,x+u,35,5.1,.04,.04,1.56)
         for x in (-20.7,92.65): box(stone,x,25.5,3,.24,39,6)
     else:
+        # Recessed display cabinets facing the central aisle. Fixtures sit inside the walls.
+        for x,side in ((40,1),(53,-1)):
+            for y in (18,21,27,30):
+                box(ink,x,y,2.04,.09,2.58,3.76)
+                box(teal,x+side*.05,y,2.18,.025,2.36,3.17)
+                box((.84,.64,.34,1.54),x+side*.07,y,3.65,.025,2.26,.056)
+                for k in range(3):
+                    box(stone,x+side*.07,y,1.02+k*.87,.028,2.32,.052)
+                    for j in range(4):
+                        box((rust,brass,warm,ink)[(j+k+y)%4],x+side*.08,y+(j-1.5)*.51,
+                            1.24+k*.87,.032,.31,.39)
         for i in range(9):
             for y in (10,38):
                 box((.9,.85,.6,.6),5+9.4*i,y,5.78,4,.45,.08)
@@ -165,8 +176,8 @@ def hall(fine):
 
 def rolling(kind,low):
     w=W(kind+('_far' if low else ''),(0,0),low)
-    body = (.62,.63,.61)
-    band = rust if kind=='fast' else (.03,.19,.34)
+    body = (.35,.013,.012) if kind=="fast" else (.62,.63,.61)
+    band = (.35,.013,.012) if kind=='fast' else (.03,.19,.34)
     # Half length 11.9 m. Leave true openings at both vestibules.
     w.steel_dark()
     w.box(0,0,.62,11.86,1.39,.12)
@@ -178,10 +189,15 @@ def rolling(kind,low):
             w.box(x,side*1.39,1.23,dx,.05,.51)
             w.col(*body)
             w.box(x,side*1.39,3.26,dx,.05,.33)
+            if kind=='fast':
+                w.col(.52,.54,.56,.47)
+                w.box(x,side*1.445,1.32,dx,.012,.073)
             if low or x:
                 w.col(.018,.031,.051,1.1)
                 w.box(x,side*1.39,2.335,dx,.05,.595)
             else:
+                w.col(.59,.51,.35,1.56)
+                w.box(0,side*.95,3.54,7,.082,.043)
                 for k in range(-4,5):
                     w.col(*ink)
                     w.box(1.78*k,side*1.39,2.335,.094,.05,.595)
@@ -215,11 +231,15 @@ def nose(kind):
     # One end module, rotated at the opposite end of the formation.
     w=W(kind+'_cab',(0,0))
     express=kind=='fast'
-    band=rust if express else (.03,.19,.34)
-    length=2.28 if express else 1.15
+    band=(.35,.013,.012) if express else (.03,.19,.34)
+    length=5.1 if express else 1.15
     # z, extension beyond the gangway, half width
     layers=[(.49,.74,.96),(.86,1,1.17),(1.4,.94,1.26),(1.65,.91,1.28),
             (1.84,.85,1.28),(2.15,.74,1.25),(3.25,.25,1.12),(3.54,.12,1.02),(3.85,0,.91)]
+    if express:
+        # Rounded point, dipping belt and swept visor on the fast set.
+        layers=[(.49,.81,.82),(.78,.97,1.05),(1.05,1,1.12),(1.21,.98,1.17),
+                (1.36,.93,1.22),(1.82,.64,1.28),(3.18,.19,1.16),(3.44,.105,1.09),(3.85,0,.91)]
     def ring(layer):
         z,f,r=layer
         return [(11.77,-1.408,z)]+[(11.99+length*f*cos(a*pi/12),r*sin(a*pi/12),z) for a in range(-6,7)]+[(11.77,1.408,z)]
@@ -232,13 +252,13 @@ def nose(kind):
                 w.col(.9,.85,.6,.6)
             elif k==0:
                 w.steel_dark()
-            elif k in (3,6):
+            elif k==3 or (k==6 and not express):
                 w.col(.59,.61,.6)
             else:
                 w.col(*band)
             w.quad(p[j],p[j+1],q[j+1],q[j])
     w.steel_dark()
-    w.box(12.04+length,0,.82,.16,.34,.15)
+    if not express: w.box(12.04+length,0,.82,.16,.34,.15)
     save(w)
 
 
@@ -297,11 +317,24 @@ def platforms():
     w.col(*rust)
     w.box(x,y,2.83,.56,1.37,.64,atan2(t[1],t[0]))
     labels=['23' ,'21   20','19   18','17   16','15','13   12','11   10','9   8','7   6','5   4','3   2','1','14','1 NORD']
-    for (off,_,_,end,_),label in zip(ST_PLATFORMS+[(-28.97,2.88,288,457,True),(76.6,4.4,290,404,True)],labels):
-        p,t,n=station_frame(end-13)
+    for (off,width,start,end,covered),label in zip(ST_PLATFORMS+[(-28.97,2.88,288,457,True),(76.6,4.4,290,404,True)],labels):
+        if covered:
+            # Warm strips on both edges under the canopy, aligned with its supports.
+            for u in range(start+4,end-10,14):
+                for edge in (-1,1):
+                    d=off+edge*(width*.5-.55)
+                    a,b=point(u,d),point(u+6,d)
+                    w.steel_dark()
+                    w.beam((*a,7.53),(*b,7.53),.31,.14)
+                    w.col(.9,.85,.6,.6)
+                    w.beam((*a,7.42),(*b,7.42),.235,.095)
+        p,t,n=station_frame(end-7)
         first=len(w.m.v)
         w.steel_dark()
-        w.cyl(0,0,2.92,6.35,.067,8)
+        if covered:
+            for u in (-.98,.98): w.cyl(u,0,6.32,8.48,.036,6)
+        else:
+            w.cyl(0,0,2.92,6.35,.067,8)
         w.col(.012,.036,.14)
         w.box(0,0,5.91,1.36,.083,.46)
         sign(w,label,0,-.091,5.91,2.36,.56)

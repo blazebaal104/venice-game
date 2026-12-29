@@ -48,3 +48,5 @@
 
 ## Integration
 6c291a12 passed tests and APK compilation (52421260828). Emulator run 52421253850 captured the hall, arcade, shops, platforms, express, night and four bridge views. The aerial station shot was missing. Retained the newer town shadows, reflection handling and canal camera tests when merging main 616ae371.
+
+Photo review on 52421253850 showed a column over the platform number, unlit canopies and a blunt express cab. Suspended signs closer to the concourse, added canopy and saloon strips, aisle display cases and a swept red cab. Shifted fast sets, boarding paths and sound origins four metres to preserve buffer clearance.

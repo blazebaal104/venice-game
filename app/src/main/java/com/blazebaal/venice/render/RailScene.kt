@@ -76,6 +76,9 @@ class RailScene(ctx: Context) {
     }
 
     private var lastSecond = -1
+    // Keep both nose profiles clear of the buffer struts, including at rest.
+    private fun firstCar(slot: Int) = if (slot==1 || slot==3) 21f else 17f
+
     private fun sounds(cx: Float, cy: Float) {
         val sec=seconds.toInt()
         if (sec==lastSecond) return
@@ -94,7 +97,7 @@ class RailScene(ctx: Context) {
             var py=0f
             val count=if (slot==1 || slot==3) 6 else 4
             for (car in 0 until count) {
-                path.sample(travel+17f+car*Rail.PITCH,a)
+                path.sample(travel+firstCar(slot)+car*Rail.PITCH,a)
                 val d=hypot(cx-a.x,cy-a.y)
                 if (d<best) {
                     best=d
@@ -242,7 +245,7 @@ class RailScene(ctx: Context) {
             val kind=if (slot==1 || slot==3) 1 else 0
             val count=if (kind==1) 6 else 4
             for (car in 0 until count) {
-                val at=distance+17f+car*Rail.PITCH
+                val at=distance+firstCar(slot)+car*Rail.PITCH
                 if (at>path.length) continue
                 pose(path,at,8.15f)
                 val d=hypot(x-cx,y-cy)
@@ -324,7 +327,7 @@ class RailScene(ctx: Context) {
                 val t=(walk-phase*2f).coerceIn(0f,4f)
                 if (t==0f) continue
                 val dir=if(slot==0) -1f else 1f
-                pose(paths[Rail.tracks[slot]],(if (phase==4) 9f else 25f+phase*Rail.PITCH),1f,dir*(.9f+.87f*t))
+                pose(paths[Rail.tracks[slot]],firstCar(slot)+(if (phase==4) -8f else 8f+phase*Rail.PITCH),1f,dir*(.9f+.87f*t))
                 v.x=x
                 v.y=y
                 v.z=2.92f
