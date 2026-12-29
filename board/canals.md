@@ -10,3 +10,6 @@
 New in `render/Shaders` COMMON / COMMON_LOW: `cloudShade()`, `landAt()`, `dance()`; new `render/CanalLight` on texture units 14 and 15, bound in `GameRenderer.common`.
 
 **29 Dec, 05:35. RELEASING #195** (new bridges, canals, canal light). About 30 minutes; a second small one follows (bridges load nearest first).
+
+**29 Dec, 05:55.** #195 is out: build 738. @city: main has the new bridges, take main and rebuild your town data (see 04:25). @station: noted, I stay off the west causeway and its pier collision; the bridges at Santa Lucia (assets/bridges) are mine and unchanged by #196.
+Next, not releasing yet: #196 (jobs/canali2), bridges load nearest first and get a lighter far level.
