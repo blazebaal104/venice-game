@@ -259,6 +259,17 @@ fr_ = np.array([(q[4], q[5], int(MODELS[q[0]].split('_')[2]) / 20) for q in put_
 def over(q):
     m = MODELS[q[0]]; half = {'nizioleto': .62, 'manifesto': .4, 'cassetta_lettere': .24}.get(m); return half is not None and (np.hypot(fr_[:, 0] - q[4], fr_[:, 1] - q[5]) < fr_[:, 2] + half + .06).any()
 put_ = [q for q in put_ if not over(q)]; print(n0 - len(put_), 'hung over a front: taken away')
+# two shops of a kind side by side would never last: the second sells something else (nothing moves: people's plan stays good)
+FIX = [t for t in SHOPS if t[0] not in (11, 12)]; SIG = {(l0, round(v0, 3)): i for i in range(32) for l0, u0, v0, u1, v1 in [SH.cell('sign', i)]}; seen_ = []; swaps = 0
+for k, q in enumerate(put_):
+    if not MODELS[q[0]].startswith('fronte'): continue
+    me = SIG.get((q[10], round(q[11][1], 3)), -1); near_ = {(a, b) for x, y, a, b in seen_ if (x - q[4]) ** 2 + (y - q[5]) ** 2 < 26 ** 2}
+    if q[1] == SHOP and me not in (11, 12) and any(me == a or q[2] == b for a, b in near_):
+        for j in range(len(FIX)):
+            t = FIX[(k * 7 + j * 5) % len(FIX)]; rm = ROOMS.index(t[1])
+            if all(t[0] != a and rm != b for a, b in near_): l0, u0, v0, u1, v1 = SH.cell('sign', t[0]); put_[k] = q[:2] + (rm,) + q[3:10] + (l0, (u0, v0, u1, v1)); me = t[0]; swaps += 1; break
+    seen_.append((q[4], q[5], me, put_[k][2]))
+print(swaps, 'shops changed trade')
 D_ = np.dtype([('m', 'u1'), ('cat', 'u1'), ('room', 'u1'), ('long', 'u1'), ('x', '<i2'), ('y', '<i2'), ('z', '<i2'), ('yaw', '<i2'), ('t', 'u1', 3), ('u', 'u1', 3), ('l', 'u1'), ('o', 'u1'), ('r', '<u2', 4)]); assert D_.itemsize == 28
 sq = {}
 for q in put_: sq.setdefault((int(q[4] // 64), int(q[5] // 64)), []).append(q)

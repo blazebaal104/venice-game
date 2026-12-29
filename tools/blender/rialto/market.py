@@ -113,6 +113,8 @@ def lancet(x, y, z0, w, h, frame='istria', glass='glass', depth=0.25):
     pts = arch_pts(x - w / 2, x + w / 2, z0 + h - w * 0.75, w * 0.75, 6 if DET[0] else 2, k=0.85)
     outline = [(x - w / 2, z0)] + pts + [(x + w / 2, z0)]
     poly(glass, [(px, y - 0.02, pz) for (px, pz) in outline][::-1])
+    if DET[0] and frame == 'istria':      # leaded casements: a post, three bars
+        boxp('wood', x - .035, y - .055, z0, x + .035, y - .021, z0 + h - .10); [boxp('wood', x - w / 2, y - .05, z0 + q * h - .022, x + w / 2, y - .021, z0 + q * h + .022) for q in (.26, .50, .70)]
     if DET[0]:
         for (x0, za), (x1, zb) in zip(outline, outline[1:]):
             # a frame strip outside the opening

@@ -127,6 +127,18 @@ void main() {
         "o = vec4(fog(light(alb, n, vW, rough, ao, f0) + own + lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n), vW), 1.0);")
 
     /** a pigeon: walking with its head going, pecking, or in the air */
+    /** the soft dark under whatever stands on the ground: a quad a thing, multiplied on the paving */
+    const val DARK_VS = """#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aAt;
+uniform mat4 uVP; uniform mat4 uMirror; uniform highp vec3 uCam; uniform float uSpread;      // the parasols: 1 open
+out mediump vec3 vAt;
+void main() { vAt = vec3(aAt.xy, (aAt.z < 0.0 ? -aAt.z * uSpread : aAt.z) * clamp((62.0 - distance(aPos, uCam)) / 20.0, 0.0, 1.0)); gl_Position = uVP * uMirror * vec4(aPos, 1.0); }
+"""
+    const val DARK_FS = """#version 300 es
+precision mediump float;
+in mediump vec3 vAt; out vec4 o;
+void main() { float r = dot(vAt.xy, vAt.xy), k = max(1.0 - r, 0.0); o = vec4(0.0, 0.0, 0.0, vAt.z * k * k * (3.0 - 2.0 * k)); }
+"""
     const val BIRD_VS = """#version 300 es
 precision highp float;
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 iAt; layout(location=2) in vec4 iHow;
