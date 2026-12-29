@@ -31,7 +31,7 @@ for li, l in enumerate(open(assets + '/bridges/bridges.txt')):
                 if best is None or q > best[0]: best = (q, ex, ey)
     if best is None: print('no view of line', li, k[0], round(x), round(y)); continue
     _, ex, ey = best; out.append(('p%03d' % li, 'p', ex, ey, 1.9, x, y, 2.0)); eyes.append((ex, ey))
-for n, *v in [('p900', 88.0, -52.0, 2.0, 79.5, -17.0, 2.6), ('p901', 79.6, 8.0, 1.9, 79.5, -17.0, 2.4)]: out.append((n, 'p', *v)); eyes.append(tuple(v[:2]))      # the Ponte della Paglia (part of the Doge's Palace), from the Bacino and from the rio
+for n, *v in [('p900', 160.5, -62.0, 2.0, 157.0, -35.0, 2.6), ('p901', 150.5, -8.0, 1.9, 157.0, -35.0, 2.4)]: out.append((n, 'p', *v)); eyes.append(tuple(v[:2]))      # the Ponte della Paglia (part of the Doge's Palace), from the Bacino and from the rio
 np.random.seed(7)
 ridge = (D * P > 1.6) & (D * P < 13) & (D >= cv2.dilate(D, np.ones((7, 7), np.uint8)) * .97)
 ys, xs = np.nonzero(ridge); o = np.random.permutation(len(ys)); taken = {}
