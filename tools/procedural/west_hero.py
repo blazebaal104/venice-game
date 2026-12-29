@@ -1166,6 +1166,13 @@ def brick_viaduct(w, lod, start, end):
         chain.extend(last+(stop-last)*i/count for i in range(1,count+1))
         chain[-1]=stop
     assert len(chain)==223
+    # Mototopo needs a wider turning envelope at the throat bend and
+    # three oblique approaches. Spring a double-length arch from the
+    # two neighbouring abutments instead of a pier in the fairway.
+    for crossing in (266,654,1120,2993):
+        pier=min(chain,key=lambda u:abs(u-crossing))
+        assert abs(pier-crossing)<1
+        chain.remove(pier)
     pier_s = [u for u in chain if start <= u < end or u == end == ROAD_L]
     def top_z(s): return rail_z(s) - 1.50                      # wall top, tucked into the deck slab
     def arch_z(sa, sb, u):

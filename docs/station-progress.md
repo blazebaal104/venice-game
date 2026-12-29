@@ -52,3 +52,5 @@
 Photo review on 52421253850 showed a column over the platform number, unlit canopies and a blunt express cab. Suspended signs closer to the concourse, added canopy and saloon strips, aisle display cases and a swept red cab. Shifted fast sets, boarding paths and sound origins four metres to preserve buffer clearance.
 
 The full Canal bot on 616ae371 plus the first bridge found 17 open mototopo stops, mostly on the shoulder of overlapping rail foundations. Replaced the second row of 221 wet footings with braced crossheads on the existing piers. Regenerated the seven bridge meshes and LODs, reran station_place, verified unrelated decompressed meshes identical. Distant silhouettes now cost 450–736 triangles per chunk.
+
+52560966892 reduced the open stops to four. Combined adjacent bays into wider arches at chainages 266, 654, 1120 and 2993 m. These four deviations from the historical reference bring the mapped layout to 218 spans including the navigation section. Distant mesh count now 440–726 per section. Full canal gate unchanged.
