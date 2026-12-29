@@ -126,17 +126,17 @@ def hull(a, n=48):
         if hi[k] < lo[k]: lo[k], hi[k] = lo[k - 1], hi[k - 1]
         x = x0 + (x1 - x0) * k / (n - 1); v += [(x, y, z, 0, 0, 1, 0, 0, 277, 1, 1, 1) for y, z in ((-hw, lo[k]), (hw, lo[k]), (0, hi[k]))]
     return np.array(v, np.float32)
-tot = [0, 0, 0]; cards_ = []
+tot = [0, 0, 0, 0]; cards_ = []
 for i, (c, l, own) in enumerate(models):
     n = os.path.join(out, 'bridge_k_%03d' % i)
     was = 1 << 30
-    for d, suf in enumerate(('', '_lod', '_lod2')):
+    for d, suf in enumerate(('', '_lod', '_lod2', '_lod3')):
         a = kit.build(c, d); tot[d] += len(a) // 3; write(n + suf + '.mesh', a)
         if len(a) >= was: sys.exit('model %d (%s): level %d is not lighter than the one before' % (i, c['kind'], d))
         was = len(a)
-    write(n + '_hull.mesh', hull(kit.build(c, 1))); open(n + '.lods', 'w').write('levels 60 230\n'); cards_.append(dict(model=i, name=own, used=len(l), card=c))
+    write(n + '_hull.mesh', hull(kit.build(c, 1))); open(n + '.lods', 'w').write('levels 60 160 420\n'); cards_.append(dict(model=i, name=own, used=len(l), card=c))
 json.dump(cards_, open(os.path.join(os.path.dirname(svy), 'cards.json'), 'w'))
 # the types file: length and width of every model, for tools
 T = [l for l in open(os.path.join(out, 'bridge_types.txt')) if not l.startswith('k_') and not l.startswith('timber')]; T += ['k_%03d %.2f %.2f\n' % (i, m[0]['a'] + m[0].get('b', m[0]['a']), m[0]['W']) for i, m in enumerate(models)]; open(os.path.join(out, 'bridge_types.txt'), 'w').writelines(T)
-print(len(res) + len(new), 'bridges on', len(models), 'models;', len(dead), 'lines gone; triangles near/mid/far', tot); print(collections.Counter(m[0]['kind'] + ' ' + str(m[0].get('face', '')) + ' ' + str(m[0].get('para', '')) for m in models for _ in m[1]).most_common(40)); print('skewed', sum(abs(k) > .04 for *_, k in report))
+print(len(res) + len(new), 'bridges on', len(models), 'models;', len(dead), 'lines gone; triangles at each level', tot); print(collections.Counter(m[0]['kind'] + ' ' + str(m[0].get('face', '')) + ' ' + str(m[0].get('para', '')) for m in models for _ in m[1]).most_common(40)); print('skewed', sum(abs(k) > .04 for *_, k in report))
 for li, w in sorted(dead.items()): print('gone', li, lines[li].split()[0:3], w)

@@ -28,7 +28,7 @@ Never put back a bridge made of sections: `tools/place_bridges.py` writes `bridg
 `mesh x y rotDeg sx sy sz [lift] [skew]`. **Line numbers never change**: the map editor knows a bridge by its line. A bridge that goes becomes a comment, a new one is added at the end. `skew`: metres along the bridge for each metre across it.
 
 ## Distances
-Near, from 60 m, from 230 m (`bridge_k_NNN.mesh`, `_lod`, `_lod2`): 2,216, 1,063 and 294 triangles on average. Only the farthest one is always in memory; the others come and go with the boat (`GameRenderer.streamKit`), each shape once however many bridges have it. `_hull` is what boats run into (`core/BridgeBlocks`).
+Near, from 60, 160 and 420 m (`bridge_k_NNN.mesh`, `_lod`, `_lod2`, `_lod3`; in Semplice at seven tenths of that, on small phones at half): 2,216, 1,063, 294 and 62 triangles on average. Only the two farthest are always in memory; the others come and go with the boat (`GameRenderer.streamKit`, the nearest first), each shape once however many bridges have it. `_hull` is what boats run into (`core/BridgeBlocks`).
 
 ## Not as in reality
 - The ground is 1.1 m above the water everywhere, so both quays of a bridge are always level.
