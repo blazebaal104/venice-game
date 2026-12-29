@@ -294,7 +294,7 @@ object SelfTest {
         l += Step("mem-fine", 5f, { Log.i(TAG, "TOP MEM peak $top MB") }) { true }
         return l
     }
-    private fun stationSurvey(): List<Step> {
+    private fun stationSurvey(bridge: Boolean): List<Step> {
         val steps = ArrayList<Step>()
         var captured = 0L
         steps += Step("station-start", 120f, {
@@ -325,13 +325,20 @@ object SelfTest {
                 captured != 0L && System.nanoTime() - captured > 2_500_000_000L
             }
         }
-        view("hall", 12f, -1395f,796.5f,5f, -1417.6f,814.6f,5.5f)
-        view("shops", 12f, -1399.3f,842.2f,5f, -1442.5f,788.4f,5f)
-        view("platform", 12f, -1450f,801f,5f, -1550f,871f,5f)
-        view("arches", 16f, -2080f,1390f,1.9f, -2110f,1375f,4f)
-        view("lagoon", 10f, -2520f,1750f,29f, -2730f,1860f,6f)
-        view("night", 21f, -1450f,801f,5f, -1550f,871f,5f)
-        view("yard", 14f, -1380f,740f,50f, -1580f,907f,1f)
+        if (bridge) {
+            view("road", 16.08f, -2586.54f,1753.21f,8.15f, -2621.76f,1781.22f,8.15f)
+            view("arches", 16f, -2113f,1368f,1.9f, -2154f,1427.75f,4f)
+            view("lagoon", 10.026f, -2470f,1865f,29f, -2636.8f,1832f,6f)
+            view("span", 10.026f, -2063f,1426f,2.4f, -2154f,1427.75f,4f)
+        } else {
+            view("hall", 12f, -1395f,796.5f,5f, -1417.6f,814.6f,5.5f)
+            view("arcade", 12.1f, -1454.99f,772.78f,5f, -1428.73f,805.56f,5.24f)
+            view("express", 12.1f, -1451.16f,796.63f,4.56f, -1484.1f,821.4f,4.9f)
+            view("shops", 12f, -1399.3f,842.2f,5f, -1442.5f,788.4f,5f)
+            view("platform", 12f, -1450f,801f,5f, -1550f,871f,5f)
+            view("night", 21f, -1450f,801f,5f, -1550f,871f,5f)
+            view("yard", 14f, -1380f,740f,50f, -1580f,907f,1f)
+        }
         steps += Step("station-end", 10f, {
             zoom = 0f
             Bench.skip = HashSet()
@@ -684,7 +691,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "vita") return lifecycle()
-        if (only == "station") return stationSurvey()
+        if (only == "station" || only == "liberta") return stationSurvey(only == "liberta")
         if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
         if (only == "pioggia" || only == "pioggias") return rain(only == "pioggias")

@@ -83,6 +83,10 @@ def hall(fine):
             for k in range(24):
                 a=k*pi/12
                 box((.24,.135,.062),x+.49*cos(a),42.7+.49*sin(a),2.95,.056,.056,5.75)
+        # Backlit fictional posters in the high frieze above the shops.
+        for x,brand,col in ((18,'RIVA  /  1932',rust),(60,'LAGUNA  /  VETRO',teal),(75,'EDIZIONI  ISOLE',ink)):
+            box(col,x,32.14,5.08,7.4,.08,1.08)
+            sign(w,brand,x,32.2,floor+5.08,6.6,.46,1)
     # Two double-sided islands and the ticket office. Preserve the central sightline.
     for x,span,name,colour in [(-10,16,'BIGLIETTI',rust),(18,15,'CAFFE RIVA',teal),
                                (33,14,'VETRO',ink),(60,14,'LAGUNA',rust),
@@ -265,10 +269,35 @@ def vehicles():
 
 
 def platforms():
-    from west_hero import ST_PLATFORMS, station_frame
+    from west_hero import ST_PLATFORMS, station_frame, track, wire
     w=W('platforms',(0,0))
-    labels=['23','21   20','19   18','17   16','15','13   12','11   10','9   8','7   6','5   4','3   2','1']
-    for (off,_,_,end,_),label in zip(ST_PLATFORMS,labels):
+    # The west face of 14 fits between the rail and the Sala Blu wall.
+    def point(u,d):
+        p,t,n=station_frame(u)
+        return p[0]+d*n[0]+1450,p[1]+d*n[1]-800
+    walkway=[point(u,-28.97) for u in range(288,462,10)]
+    w.deck(walkway,2.88,2.92,.94,top_mat=lambda:w.col(.335,.32,.295))
+    w.col(.88,.63,.03)
+    w.strip(walkway,1.02,.16,2.934)
+    for u in range(300,457,14):
+        px,py=point(u,-29.85)
+        w.steel_dark()
+        w.cyl(px,py,2.92,7.36,.1,8)
+    w.deck(walkway,3.55,7.6,.24)
+    # 1 Nord is a shorter track on the far side of the eastern platform.
+    branch=[]
+    for u in range(276,405,4):
+        t=min(1.,(u-276)/48)
+        branch.append(point(u,72.7+7.86*t*t*(3-2*t)))
+    track(w,branch,2.1,flat_sleepers=True)
+    wire(w,branch,lambda u:7.55)
+    x,y=branch[-1]
+    _,t,_=station_frame(404)
+    from math import atan2
+    w.col(*rust)
+    w.box(x,y,2.83,.56,1.37,.64,atan2(t[1],t[0]))
+    labels=['23' ,'21   20','19   18','17   16','15','13   12','11   10','9   8','7   6','5   4','3   2','1','14','1 NORD']
+    for (off,_,_,end,_),label in zip(ST_PLATFORMS+[(-28.97,2.88,288,457,True),(76.6,4.4,290,404,True)],labels):
         p,t,n=station_frame(end-13)
         first=len(w.m.v)
         w.steel_dark()
@@ -276,7 +305,7 @@ def platforms():
         w.col(.012,.036,.14)
         w.box(0,0,5.91,1.36,.083,.46)
         sign(w,label,0,-.091,5.91,2.36,.56)
-        sign(w,'   '.join(label.split()[::-1]),0,.091,5.91,2.36,.56,1)
+        sign(w,label if label=='1 NORD' else '   '.join(label.split()[::-1]),0,.091,5.91,2.36,.56,1)
         # baggage trolley, nested tray and push bar
         w.steel()
         w.box(.5,3,3.16,.33,.51,.035)

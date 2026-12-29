@@ -35,13 +35,14 @@ class RailScene(ctx: Context) {
     private var tick = -1
     private var loaded = false
 
-    fun stream(x: Float, y: Float, z: Float, override: Float, available: Boolean,
-               upload: (LmModel, Boolean, Boolean, Boolean) -> Boolean) {
+    private val priority=intArrayOf(5,0,1,14,15,12,2,3,4,6,7,9,10,8,11,13)
+    fun stream(x: Float, y: Float, z: Float, override: Float,
+               upload: (LmModel, Boolean, Boolean, Boolean) -> Boolean): Boolean {
         val d = hypot(x+1430f,y-817f)
         near = d < 650f || x in -4850f..-1570f && abs(y+0.805f*x+354f)<540f
-        if (!near && !loaded) return
+        if (!near && !loaded) return false
         val now = if (Wire.shared) Wire.now().toLong() else System.currentTimeMillis()
-        seconds = if (override.isFinite()) override.toDouble()*3600.0 else
+        seconds = if (override.isFinite() && !Wire.shared) override.toDouble()*3600.0 else
             ((now + zone.getOffset(now)) % 86400000L)/1000.0
         val u=(x+1418.3f)*c+(y-756.2f)*s
         val v=-(x+1418.3f)*s+(y-756.2f)*c
@@ -56,8 +57,8 @@ class RailScene(ctx: Context) {
             tick=-1
         }
         detailed = !Settings.simple || d<145f
-        var can = available
-        for (i in parts.indices) {
+        var can = true
+        for (i in priority) {
             val need = when(i) {
                 12 -> d<235f
                 13 -> hall && winter
@@ -71,6 +72,7 @@ class RailScene(ctx: Context) {
         }
         if (near) sounds(x,y)
         loaded=near
+        return !can
     }
 
     private var lastSecond = -1
@@ -304,8 +306,8 @@ class RailScene(ctx: Context) {
             v.beat=TownPlan.HOLD
             if (i%4==0) {
                 if (!hall) continue
-                val localX=4f+i*2.15f
-                val localY=11.4f
+                val localX= -6f+i*2.45f
+                val localY=if(i%12==0) 11.4f else 38.3f+(i%3)*.51f
                 v.x=-1418.3f+c*localX-s*localY
                 v.y=756.2f+s*localX+c*localY
                 v.z=plan.floor(localX,localY)

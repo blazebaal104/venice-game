@@ -37,3 +37,11 @@
   with the model, queried by waiting passengers. No player walk mode.
 - Rebuild tools/audio/rail_bank.py with eSpeak NG 1.52, SciPy and NumPy.
   Italian station voice is synthetic. No change to water events or banks.
+- APK 52418238214, comparison at the same three camera locations: arcade
+  now visible with the columns, cross passage and shops. First hall view
+  still waited on the distant landmark queue. Prioritize visible rail parts,
+  retaining the single pending decoder and existing transfer cap. Separate
+  station and liberta surveys so a stalled aerial cannot hide the bridge.
+- Added side platform 14, the short 1 Nord track, high shop frieze ads and
+  matching camera directions. 321 hall blockers. 421 samples through the
+  centre aisle, door and column probes and eight rail audio clips verified.

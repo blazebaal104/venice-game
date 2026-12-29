@@ -442,7 +442,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the lighter levels of a model many places share (stops, bridges): small, always there */
     private fun lowMeshes(asset: String): List<Mesh?> = lowOf.getOrPut(asset) { val s = lodSteps(asset); if (s == null) emptyList() else List(max(0, s.at.size - 1)) { loadMesh(asset + LodSteps.file(it + 2) + ".mesh") } }
     private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
-        var uploaded = false
+        // Camera inside the concourse gets its floor before distant scenery.
+        var uploaded = railway?.stream(fx,fy,camZ,GameState.hourOverride,::stream) == true
         // At most one bounded transfer and at most one newly decoded model held at a time.
         // Far versions are requested before details so a turn never waits for a huge detailed mesh.
         for (pass in 0..1) for (i in landmarks.indices) {
@@ -465,7 +466,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
             }
         }
-        railway?.stream(fx,fy,camZ,GameState.hourOverride,!uploaded,::stream)
     }
     /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
     private fun stream(m:LmModel,need:Boolean,keep:Boolean,mayUpload:Boolean):Boolean {
