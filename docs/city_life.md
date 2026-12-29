@@ -13,6 +13,8 @@ The city is seen from the water, nobody gets off to walk about. Done: the whole 
 | Where everything stands | `tools/town/place.py` (`art.py` holds the list of signs) | `things.bin`: 6700 things, 28 bytes each |
 | Bodies, clothes, movements (Mixamo, converted) | `tools/town/clips.py`, `moves.py`, `crowd.py` | `people.bin`, `people.etc` |
 | Everybody's ten minutes: ways, halts, tables, waiters, trolleys; no two in one place | `baker.TownMake DIR ASSETS` with `-Darea=NAME` (the centre 35 minutes, 3.5 GB) | `plan_NAME.bin` |
+| Those who just stand there, on quays nobody can reach unseen | `baker.TownMake DIR ASSETS stand` (a minute) | the same file |
+| Customers at the market | `baker.TownBuy DIR ASSETS 0.55` (seconds) | the same file |
 | More life where the city's heart is: buyers, people at the windows, passers-by, groups | `baker.TownMake DIR ASSETS more 1.35` (20 minutes) | the same file |
 | From the vaporetto stops to the streets | `baker.TownMake DIR ASSETS stops` | `stops_NAME.bin` |
 | Sounds | `tools/audio/town_bank.py` | `town.bank` |
