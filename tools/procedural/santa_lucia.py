@@ -1,0 +1,221 @@
+"""Santa Lucia in ferrovia's local metres. Never write the front or its atlas."""
+from pathlib import Path
+from math import sin, cos, pi
+from PIL import Image, ImageFont, ImageDraw
+from west_hero import W, ASSETS, car, coach, tram
+from meshlib import ISTRIAN_WORN, PLANKS
+
+OUT = Path(ASSETS)/'rail'
+OUT.mkdir(exist_ok=True)
+floor = 3.34
+ink = (.018,.034,.057)
+warm = (.85,.65,.32)
+brass = (.37,.23,.09)
+stone = (.53,.50,.42)
+rust = (.42,.05,.024)
+teal = (.025,.19,.19)
+light = (.88,.85,.73)
+
+
+def save(w):
+    print(w.name, len(w.m.v)//3)
+    w.m.write(str(OUT/(w.name+'.mesh')))
+
+
+def sign(w, text, x, y, z, width, height, side=-1, colour=light):
+    """Ink runs on an opaque enamel panel. Side points towards the reader."""
+    font = ImageFont.load_default(size=13)
+    a,b,c,d = font.getbbox(text)
+    im = Image.new('L',(c-a,d-b))
+    ImageDraw.Draw(im).text((-a,-b),text,255,font=font)
+    scale = min(height/im.height,width/im.width)
+    def pt(i,j):
+        return x-side*(i-im.width*.5)*scale, y, z+(.5*im.height-j)*scale
+    w.col(*colour)
+    for j in range(im.height):
+        start = None
+        for i in range(im.width+1):
+            if i<im.width and im.getpixel((i,j))>96:
+                if start is None: start=i
+            elif start is not None:
+                w.quad(pt(start,j+1),pt(i,j+1),pt(i,j),pt(start,j))
+                start=None
+
+
+def hall(fine):
+    w=W('hall_detail' if fine else 'hall',(0,0))
+    def box(col,x,y,h,sx,sy,sz):
+        w.col(*col)
+        w.box(x,y,floor+h,sx/2,sy/2,sz/2)
+    if not fine:
+        w.mat(ISTRIAN_WORN,.62,.62,.60)
+        w.box(36,25.4,3.22,56.9,19.4,.12)
+        # ramp meets the staggered buffer concourse
+        w.quad((-20.9,44.8,3.34),(92.9,44.8,3.34),(92.9,54,2.92),(-20.9,49,2.92))
+        w.col(.38,.37,.31)
+        w.quad((-21,6,9.35),(-21,44.8,9.35),(93,44.8,9.35),(93,6,9.35))
+        for x in range(-20,94,2): box(stone,x,25.4,5.91,.145,38.8,.2)
+        for y in range(6,45,2): box(stone,36,y,5.91,114,.145,.2)
+        for x in range(-14,93,10):
+            w.col(*brass)
+            w.cyl(x,42.7,floor,9.35,.49,16)
+            for h in (.2,1.05,1.16,5.7):
+                w.steel_dark()
+                w.cyl(x,42.7,floor+h,floor+h+.07,.525,16)
+        for x in (4,46,87):
+            box(ink,x,35,3.85,7,.21,1)
+            sign(w,'BINARI  >',x,34.887,7.19,6,.47,colour=warm)
+            sign(w,'USCITA',x,35.113,7.19,6,.47,1)
+            for u in (-2,2): box(ink,x+u,35,5.1,.04,.04,1.56)
+        for x in (-20.7,92.65): box(stone,x,25.5,3,.24,39,6)
+    else:
+        for i in range(9):
+            for y in (10,38):
+                box((1.6,1.35,.9),5+9.4*i,y,5.78,4,.45,.08)
+        for y in range(7,45,2): box((.15,.14,.12),36,y,.003,113,.025,.005)
+        for x in range(-20,93,2): box((.16,.15,.13),x,25,.004,.025,38,.006)
+        for x in range(-14,93,10):
+            for k in range(24):
+                a=k*pi/12
+                box((.24,.135,.062),x+.49*cos(a),42.7+.49*sin(a),2.95,.056,.056,5.75)
+    # Two double-sided islands and the ticket office. Preserve the central sightline.
+    for x,span,name,colour in [(-10,16,'BIGLIETTI',rust),(18,15,'CAFFE RIVA',teal),
+                               (33,14,'VETRO',ink),(60,14,'LAGUNA',rust),
+                               (75,15,'LIBRI',teal),(89,6,'WC',ink)]:
+        if not fine:
+            box(stone,x,24,2.92,span,1,5.84)
+            for side in (-1,1):
+                y=24+side*8
+                box(colour,x,y,3.94,span,.22,1.02)
+                sign(w,name,x,y+side*.12,floor+3.94,span*.82,.54,side)
+                box((.17,.23,.24),x,y,5.08,span,.16,1.25)
+                for k in range(5): box(ink,x+span*(k/4-.5),y,4.63,.085,.24,2.32)
+                for k in (-1,1):
+                    box(stone,x+k*(span/2-.11),24+side*4,2.9,.2,8,5.8)
+                    box((.08,.14,.16),x+k*span*.32,y,1.75,span*.34,.13,3.5)
+                if name!='WC':
+                    box(colour,x,24+side*4,.51,span*.68,.95,1.02)
+                    box(stone,x,24+side*4,1.08,span*.70,1.06,.12)
+        else:
+            for side in (-1,1):
+                for h in (.5,1.1,1.7,2.3):
+                    box(brass,x,24+side*.96,h,span*.8,.58,.07)
+                    for k in range(11):
+                        box((rust,teal,warm,stone)[(k+int(10*h))%4],x+(k-5)*span*.068,24+side*.98,h+.23,.42,.3,.38)
+                for k in (-1,1):
+                    box(ink,x+k*1.35,24+side*4,1.41,.61,.15,.5)
+                    box(light,x+k*1.35,24+side*4.09,1.4,.52,.025,.36)
+    if not fine:
+        for x in (-16,-14,-12,-10,-8,-6):
+            box(rust,x,13,.96,1.04,.74,1.92)
+            box(ink,x,12.61,1.23,.84,.09,.74)
+            box((.2,.43,.57),x,12.55,1.28,.65,.05,.42)
+            box(ink,x,12.52,.62,.53,.2,.17)
+            box(light,x,12.59,1.77,.68,.05,.09)
+        for x in [9,20,31,61,72,83]:
+            for y in (9,36):
+                for u in (-1.25,1.25): box(ink,x+u,y,.22,.11,.52,.44)
+                for k in range(5):
+                    box(brass,x+(k-2)*.62,y,.46,.59,.56,.09)
+                    box(brass,x+(k-2)*.62,y+.27,.78,.59,.09,.59)
+                w.steel()
+                w.cyl(x+2.25,y,floor,floor+.92,.32)
+                w.glass()
+                w.cyl(x+2.25,y,floor+.92,floor+.94,.23)
+        for k in range(12): box(stone,-19,16+k*.34,.08*(k+1),2,.34,.16*(k+1))
+        box(stone,-19,23,2,2.9,3.5,4)
+        for u in (-.52,.52): box((.25,.27,.29),-19+u,21.2,1.3,1,.1,2.6)
+        for x in range(8,90,8):
+            box(ink,x,41,.55,.13,.15,1.1)
+            box((.2,.42,.1),x,41,1.22,.34,.28,.5)
+            box(ink,x,40.849,1.27,.23,.04,.13)
+        for x in (4,46,87):
+            w.col(*ink)
+            w.m.tube([(x,35.1,8.35),(x,34.9,8.35)],.59,24)
+            w.white()
+            w.m.tube([(x,34.89,8.35),(x,34.88,8.35)],.53,24)
+            w.steel_dark()
+            for a in range(12):
+                box(ink,x+.44*sin(a*pi/6),34.865,5.01+.44*cos(a*pi/6),.04,.02,.07)
+            w.beam((x,34.85,8.35),(x+.28,34.85,8.54),.04,.04)
+            box(ink,x,34.85,5.21,.04,.03,.4)
+    save(w)
+
+
+def rolling(kind,low):
+    w=W(kind+('_far' if low else ''),(0,0),low)
+    body = (.62,.63,.61)
+    band = rust if kind=='fast' else (.03,.19,.34)
+    # Half length 11.9 m. Leave true openings at both vestibules.
+    w.steel_dark()
+    w.box(0,0,.62,11.86,1.39,.12)
+    w.col(*body)
+    w.box(0,0,3.72,11.8,1.41,.14)
+    for side in (-1,1):
+        for x,dx in [(-10.31,1.5),(0,7.2),(10.31,1.5)]:
+            w.col(*band)
+            w.box(x,side*1.39,1.23,dx,.05,.51)
+            w.col(*body)
+            w.box(x,side*1.39,3.26,dx,.05,.33)
+            if low or x:
+                w.glass()
+                w.box(x,side*1.39,2.335,dx,.05,.595)
+            else:
+                for k in range(-4,5):
+                    w.col(*ink)
+                    w.box(1.78*k,side*1.39,2.335,.094,.05,.595)
+                for k in range(-5,6):
+                    w.col(*band)
+                    w.box(k*1.24,side*.88,.99,.33,.41,.22)
+                    w.box(k*1.24+.32,side*.88,1.37,.07,.41,.41)
+            if low:
+                w.col(*band)
+                w.box(8*side,0,2.17,.81,1.41,1.43)
+        w.col(*band)
+        w.box(side*11.83,0,2.15,.08,1.38,1.48)
+        w.glass()
+        w.box(side*11.93,0,2.56,.025,1.19,.55)
+        w.col(*ink)
+        w.box(side*8.15,0,.425,1.98,1.1,.225)
+        if not low:
+            for u in (-1.24,1.24):
+                w.steel()
+                xx=side*8.15+u
+                w.m.tube([(xx,-1.16,.42),(xx,1.16,.42)],.42,12)
+            for u in (-.93,.93):
+                w.col(1.8,1.6,1.2)
+                w.box(side*11.94,u,1.45,.03,.19,.1)
+            w.steel_dark()
+            w.box(side*6,0,4,.96,.8,.14)
+    save(w)
+
+
+def vehicles():
+    for k in ('fast','regional'):
+        for low in (False,True): rolling(k,low)
+    for fn in (tram,coach,car):
+        w=W(fn.__name__,(0,0))
+        fn(w,0,0,0,0)
+        save(w)
+    w=W('collector',(0,0))
+    w.steel_dark()
+    for side in (-.39,.39):
+        w.beam((-1,side,3.86),(.51,side,4.58),.08,.08)
+        w.beam((.51,side,4.58),(-.54,side,5.37),.064,.064)
+    w.beam((-.54,-1,5.4),(-.54,1,5.4),.065,.055)
+    save(w)
+    for signum in (-1,1):
+        w=W('door'+str(signum),(0,0))
+        for x in (-8,8):
+            for y in (-1.45,1.45):
+                w.col(.69,.32,.045)
+                w.box(x+signum*.4,y,2.16,.4,.035,1.42)
+                w.glass()
+                w.box(x+signum*.4,y*1.03,2.47,.31,.02,.52)
+        save(w)
+
+
+if __name__=='__main__':
+    hall(False)
+    hall(True)
+    vehicles()
