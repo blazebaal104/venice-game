@@ -86,8 +86,8 @@ def pieces(rest, clips):
         cy = y - .30 + .03 * k; p.add(box((cx, cy, cz), (w, d, h), .006, 1), col); p.add(box((cx, cy, cz + h + .0005), (w * .99, .026, .001), 0), (.80, .72, .54)); p.add(box((cx, cy - d - .0008, cz + h * .55), (.026, .001, h * .42), 0), (.80, .72, .54)); p.add(box((cx + w * .5, cy - d - .001, cz), (.05, .001, .035), 0), (.92, .91, .86))
     o['carrello'] = (-1, p)
     # a wheeled suitcase drawn along behind, held by the right hand
-    p = Piece(); tilt = .56; hd = mid + np.array([-.27, .30, -.60]) + [-.01, .03, -.05]; g0 = np.array([hd[0], hd[1] - .10 - .985 * math.sin(tilt) - .07 * math.cos(tilt), hd[2] - .06 - .985 * math.cos(tilt) + .07 * math.sin(tilt)]); lift = g0[2]; g0[2] = 0; ct, st = math.cos(tilt), math.sin(tilt); at = lambda x, u, v: (g0[0] + x, g0[1] + .10 + u * st + v * ct, .055 + u * ct - v * st + lift * min(1., max(0., u) / .98))
-    def slab(x0, u0, v0, hx, hu, hv, r, col, tint=0): p.add(box(at(x0, u0, v0), (hx, hv, hu), r, 3, (-tilt, 0, 0)), col, tint)
+    p = Piece(); tilt = .56; hd = mid + np.array([-.27, .30, -.60]) + [-.01, .03, -.05]; g0 = np.array([hd[0], hd[1] - .10 - .985 * math.sin(tilt) - .07 * math.cos(tilt), hd[2] - .06 - .985 * math.cos(tilt) + .07 * math.sin(tilt)]); lift = g0[2]; g0[2] = 0; ct, st = math.cos(tilt), math.sin(tilt); at = lambda x, u, v: (g0[0] + x, 2 * hd[1] - (g0[1] + .10 + u * st + v * ct), .055 + u * ct - v * st + lift * min(1., max(0., u) / .98))
+    def slab(x0, u0, v0, hx, hu, hv, r, col, tint=0): p.add(box(at(x0, u0, v0), (hx, hv, hu), r, 3, (tilt, 0, 0)), col, tint)
     slab(0, .30, .0, .185, .275, .105, .035, G(.5), 1); [slab(x, .30, -.106, .008, .24, .003, .002, G(.40), 1) for x in (-.12, -.06, 0, .06, .12)]; slab(0, .30, 0, .187, .277, .006, .003, (.10, .10, .11)); o['valigia'] = (-1, p)
     for s in (-1, 1): p.add(rod(at(s * .075, .56, .07), at(s * .075, .98, .07), .006), (.55, .56, .58)); wheel(p, at(s * .15, .0, .09), .035, .022)
     p.add(rod(at(-.09, .985, .07), at(.09, .985, .07), .013), (.08, .08, .08))

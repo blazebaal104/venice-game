@@ -1,6 +1,7 @@
 """One person of the quays made from a MetaHuman of the game: brought on to the crowd's skeleton, dressed for December in clothes modelled here on the body itself (a jacket or a coat, trousers, shoes: thick shells with
 quilting, lapels, pockets and folds, baked on to a light mesh), the hair as a solid head of hair with its strands baked on. Three levels.
 Usage: python3 folk.py ASSETS NAME OUT.npz [look]     (one body at a time: tools/town/crowd.py puts them together)"""
+from scipy.ndimage import grey_closing
 import bpy, bmesh, sys, os, math, zlib, numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -142,7 +143,12 @@ def upper(D, long, style):
         v = v + n * (fold + wr)[:, None]
     put(o, v); parts = [o]; tree = BVHTree.FromPolygons(v.tolist(), [p.vertices[:] for p in o.data.polygons])
     def on(x, z, lift=0.004, back=False):       # the place on the front at (x, z)
-        h, m, _, _ = tree.ray_cast(Vector((x, 0.6 if back else -0.6, z)), Vector((0, -1 if back else 1, 0))); return (np.array(h) + np.array(m) * lift, np.array(m)) if h else (np.array([x, r[3][1] - .12, z]), np.array([0, -1.0, 0]))
+        h, m, _, _ = tree.ray_cast(Vector((x, 0.6 if back else -0.6, z)), Vector((0, -1 if back else 1, 0)))
+        if h is None and not back:          # above the edge of the neck: back towards it, not out in the air
+            for k in range(1, 14):
+                h, m, _, _ = tree.ray_cast(Vector((x * (1 - .03 * k), -0.6, z - .012 * k)), Vector((0, 1, 0)))
+                if h: h = Vector((x, h[1] + .012 * k * .75, z)); break
+        return (np.array(h) + np.array(m) * lift, np.array(m)) if h else (np.array([x, r[3][1] - .12, z]), np.array([0, -1.0, 0]))
     def strip(pts, wd, th):           # a raised band along points on the front: zips, seams, flaps
         P = []; F = []
         for k, (x, z) in enumerate(pts):
@@ -316,10 +322,10 @@ def make(name, assets, rest):
             w = near(v, 14); a = rest[0][2] + .02 - v[:, 2]; armw = w[:, [7, 8, 9, 15, 16, 17]].sum(1) > .5; g = np.clip(a / .34, 0, 1) * .80; x = np.clip(v[:, 0] / .12, -1, 1); q = np.zeros_like(w); q[:, 0] = 1 - g; q[:, 10] = g * (.5 + .5 * x); q[:, 18] = g * (.5 - .5 * x); k = (sm(0, .08, a) * ~armw)[:, None]; w = w * (1 - k) + q * k
             for h, f in ((9, 8), (17, 16)): w[:, f] += w[:, h]; w[:, h] = 0           # the cuffs go with the forearm
             w[:, 4] += w[:, 5]; w[:, 5] = 0; t = w[:, 4] * .55; w[:, 3] += t; w[:, 4] -= t; return w
-        got, g = dressed(parts, (1500, 460, 230), t_, COAT, cw); x, y, w_, h_ = T[t_]; sheet[y:y + h_, x:x + w_] = np.clip(g * 178, 0, 255)[..., None]; lv = []
+        got, g = dressed(parts, (1500, 460, 230), t_, COAT, cw); g = np.clip(g, .34, None) if STYLE[name][fit] == 'puffer' else np.maximum(g, np.minimum(grey_closing(g, 21), .62)); x, y, w_, h_ = T[t_]; sheet[y:y + h_, x:x + w_] = np.clip(g * 178, 0, 255)[..., None]; lv = []
         for l in range(3):
             legs = tr[l]
-            c = legs[0][legs[5]][..., 2].max(1) < hem + (.13 if fit == 1 else .035); legs = [*legs[:5], legs[5][c]]      # (what the coat hides can't come through it)
+            c = legs[0][legs[5]][..., 2].max(1) < hem + (.13 if fit == 1 else .085); legs = [*legs[:5], legs[5][c]]      # (what the coat hides can't come through it)
             lv.append(plus([heads[l], hands[l], legs, sh[l], got[l]] + ([necks[l]] if necks else []) + ([hairs[l]] if hairs else []) + (es if l == 0 else [])))
         fits.append(lv)
     return fits, sheet, float(max(face[1][:, 2].max(), HV[:, 2].max() if hair else 0)), (skin_c / 255) ** 2.2, (np.asarray(s_hair) / 255) ** 2.2
