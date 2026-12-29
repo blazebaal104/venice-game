@@ -101,7 +101,7 @@ def build(z, body):
     import copy
     def also(name, src, f):
         c, l, r, d = out[src]; c = copy.deepcopy(c)
-        if src == 'idle' and name in ('idleu', 'idlet', 'idlep'): m = 61; c.q = c.q[:m]; c.root = c.root[:m]; c.foot = c.foot[:m]; c.close(12)
+        if src == 'idle' and name in ('idleu', 'idlet', 'idlep', 'idlev', 'idlec'): m = 61; c.q = c.q[:m]; c.root = c.root[:m]; c.foot = c.foot[:m]; c.close(12)
         f(c); out[name] = (c, l, r, d)
     um = lambda c: c.arm(1, (-0.17, -0.27, -0.13), (0.35, 0.35, -1)); 
     for a in ('walk', 'up', 'down', 'idle', 'start', 'stop', 'turnl', 'turnr'): also(a + 'u', a, um)
@@ -124,5 +124,7 @@ def build(z, body):
     also('sweep', 'idle', sweep)
     def carry(c): c.arm(0, (0.19, -0.36, -0.30), (0.6, 0.35, -1)); c.arm(1, (-0.19, -0.36, -0.30), (0.6, 0.35, -1))
     [also(a + 'c', a, carry) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr', 'up', 'down')]
+    def pull(c): c.arm(1, (-0.27, 0.30, -0.60), (0.5, 1.0, -0.2))        # a suitcase behind
+    [also(a + 'v', a, pull) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr', 'up', 'down')]
     [also(a + 'p', a, push) for a in ('idle', 'walk', 'up', 'down', 'start', 'stop', 'turnl', 'turnr')]
     return out

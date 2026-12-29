@@ -86,7 +86,7 @@ def pieces(rest, clips):
         cy = y - .30 + .03 * k; p.add(box((cx, cy, cz), (w, d, h), .006, 1), col); p.add(box((cx, cy, cz + h + .0005), (w * .99, .026, .001), 0), (.80, .72, .54)); p.add(box((cx, cy - d - .0008, cz + h * .55), (.026, .001, h * .42), 0), (.80, .72, .54)); p.add(box((cx + w * .5, cy - d - .001, cz), (.05, .001, .035), 0), (.92, .91, .86))
     o['carrello'] = (-1, p)
     # a wheeled suitcase drawn along behind, held by the right hand
-    p = Piece(); g0 = np.array([-.24, .10, 0]); tilt = .62; ct, st = math.cos(tilt), math.sin(tilt); at = lambda x, u, v: (g0[0] + x, g0[1] + .10 + u * st + v * ct, .06 + u * ct - v * st)
+    p = Piece(); tilt = .56; hd = mid + np.array([-.27, .30, -.60]) + [-.01, .03, -.05]; g0 = np.array([hd[0], hd[1] - .10 - .985 * math.sin(tilt) - .07 * math.cos(tilt), hd[2] - .06 - .985 * math.cos(tilt) + .07 * math.sin(tilt)]); lift = g0[2]; g0[2] = 0; ct, st = math.cos(tilt), math.sin(tilt); at = lambda x, u, v: (g0[0] + x, g0[1] + .10 + u * st + v * ct, .055 + u * ct - v * st + lift * min(1., max(0., u) / .98))
     def slab(x0, u0, v0, hx, hu, hv, r, col, tint=0): p.add(box(at(x0, u0, v0), (hx, hv, hu), r, 3, (-tilt, 0, 0)), col, tint)
     slab(0, .30, .0, .185, .275, .105, .035, G(.5), 1); [slab(x, .30, -.106, .008, .24, .003, .002, G(.40), 1) for x in (-.12, -.06, 0, .06, .12)]; slab(0, .30, 0, .187, .277, .006, .003, (.10, .10, .11)); o['valigia'] = (-1, p)
     for s in (-1, 1): p.add(rod(at(s * .075, .56, .07), at(s * .075, .98, .07), .006), (.55, .56, .58)); wheel(p, at(s * .15, .0, .09), .035, .022)
@@ -95,6 +95,10 @@ def pieces(rest, clips):
     p = Piece(); p.add(box((0.0, 0, 0), (.036, .004, .074), .004, 2), (.07, .07, .08)); p.add(box((0.0, .0045, .002), (.032, .0004, .066), 0), (.45, .55, .68)); 
     q = clips['photo'][0]; hR = B['R Hand']; k = q.q[len(q.q) // 2, hR]; P = q.fk()[len(q.q) // 2]; tgt = (P[B['R Hand']] + P[B['L Hand']]) / 2 + [0, -.03, .055]
     p.p = [tuple(M.qr(M.qc(k), np.array(v) + tgt - P[hR]) + rest[hR]) for v in p.p]; p.n = [tuple(M.qr(M.qc(k), np.array(v))) for v in p.n]; o['telefono'] = (hR, p)
+    for nm_, tg in (('cellulare', None),):
+        q = clips['phone'][0]; hR = B['R Hand']; k = q.q[len(q.q) // 2, hR]; P = q.fk()[len(q.q) // 2]; near = P[5] + (P[hR] - P[5]) * [1, 1, 1]; e = P[5] + np.array([-.098, -.005, .075]); side = -1
+        if np.linalg.norm(P[B['L Hand']] - P[5]) < np.linalg.norm(P[hR] - P[5]): hR = B['L Hand']; k = q.q[len(q.q) // 2, hR]; e = P[5] + np.array([.098, -.005, .075])
+        p = Piece(); p.add(box((0, 0, 0), (.0045, .035, .073), .004, 2, (.35, 0, 0)), (.08, .08, .09)); p.p = [tuple(M.qr(M.qc(k), np.array(v) + e - P[hR]) + rest[hR]) for v in p.p]; p.n = [tuple(M.qr(M.qc(k), np.array(v))) for v in p.n]; o[nm_] = (hR, p)
     # a broom held upright, its brush on the ground: hangs from the right hand
     p = Piece(); z0 = -(mid[2] - .30) + .02; p.add(rod((0, -.02, .62), (0, -.02, z0 + .13), .012), (.62, .47, .30)); rows = [[(.03 * math.cos(a), -.02 + .025 * math.sin(a), z0 + .17) for a in np.arange(12) * math.pi / 6], [(.10 * math.cos(a), -.02 + .035 * math.sin(a), z0 + .11) for a in np.arange(12) * math.pi / 6], [(.17 * math.cos(a), -.02 + .055 * math.sin(a), z0 - .005 + .01 * (i % 2)) for i, a in enumerate(np.arange(12) * math.pi / 6)]]; p.add(loft(rows, 12), (.60, .52, .24)); p.add(loft([[(v[0] * 1.03, -.02 + (v[1] + .02) * 1.1, v[2] + .012) for v in rows[1]], [(v[0] * 1.03, -.02 + (v[1] + .02) * 1.1, v[2] - .008) for v in rows[1]]], 12, cap=False), (.55, .12, .10)); o['scopa'] = (B['R Hand'], p); p.up = hand('R')
     # a crate carried before the belly

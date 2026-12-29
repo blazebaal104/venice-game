@@ -313,13 +313,13 @@ def make(name, assets, rest):
     for fit in (0, 1):
         t_ = ('jacket', 'coat')[fit]; parts, hem, nk = upper(D, fit == 1, STYLE[name][fit])
         def cw(v):
-            w = near(v, 14); a = rest[0][2] + .02 - v[:, 2]; armw = w[:, [7, 8, 9, 15, 16, 17]].sum(1) > .5; g = np.clip(a / .42, 0, 1) * .62; x = np.clip(v[:, 0] / .12, -1, 1); q = np.zeros_like(w); q[:, 0] = 1 - g; q[:, 10] = g * (.5 + .5 * x); q[:, 18] = g * (.5 - .5 * x); k = (sm(0, .08, a) * ~armw)[:, None]; w = w * (1 - k) + q * k
+            w = near(v, 14); a = rest[0][2] + .02 - v[:, 2]; armw = w[:, [7, 8, 9, 15, 16, 17]].sum(1) > .5; g = np.clip(a / .34, 0, 1) * .80; x = np.clip(v[:, 0] / .12, -1, 1); q = np.zeros_like(w); q[:, 0] = 1 - g; q[:, 10] = g * (.5 + .5 * x); q[:, 18] = g * (.5 - .5 * x); k = (sm(0, .08, a) * ~armw)[:, None]; w = w * (1 - k) + q * k
             for h, f in ((9, 8), (17, 16)): w[:, f] += w[:, h]; w[:, h] = 0           # the cuffs go with the forearm
             w[:, 4] += w[:, 5]; w[:, 5] = 0; t = w[:, 4] * .55; w[:, 3] += t; w[:, 4] -= t; return w
         got, g = dressed(parts, (1500, 460, 230), t_, COAT, cw); x, y, w_, h_ = T[t_]; sheet[y:y + h_, x:x + w_] = np.clip(g * 178, 0, 255)[..., None]; lv = []
         for l in range(3):
             legs = tr[l]
-            if fit == 1: c = legs[0][legs[5]][..., 2].max(1) < hem + .22; legs = [*legs[:5], legs[5][c]]
+            c = legs[0][legs[5]][..., 2].max(1) < hem + (.13 if fit == 1 else .035); legs = [*legs[:5], legs[5][c]]      # (what the coat hides can't come through it)
             lv.append(plus([heads[l], hands[l], legs, sh[l], got[l]] + ([necks[l]] if necks else []) + ([hairs[l]] if hairs else []) + (es if l == 0 else [])))
         fits.append(lv)
     return fits, sheet, float(max(face[1][:, 2].max(), HV[:, 2].max() if hair else 0)), (skin_c / 255) ** 2.2, (np.asarray(s_hair) / 255) ** 2.2
