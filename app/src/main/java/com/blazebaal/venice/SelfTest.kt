@@ -322,7 +322,7 @@ object SelfTest {
         for (h in if (riva) listOf(11f, 17.2f, 21f) else listOf(11f)) for (v in mine) { val e = FloatArray(6) { v[it + 2].toFloat() }
             // (your boat waits behind the camera, so that it is never in the picture)
             l += Step("canali-${v[0]}-${h.toInt()}", 80f, { look(); n = 0; GameState.hourOverride = h; val a = atan2(e[4] - e[1], e[3] - e[0]); val w = water(e[0] - cos(a) * 14f, e[1] - sin(a) * 14f); go(w[0], w[1], a); com.blazebaal.venice.core.FuelBoats.view = e }) {
-                if (n == 0 && (t > 5f && frames > 20 && GameState.tilesLoaded >= GameState.tilesWanted && !GameState.loading || t > 60f)) { n = 1; at = System.nanoTime(); shot("canali-$part-${v[0]}-${h.toInt()}") }; n == 1 && System.nanoTime() - at > 1_400_000_000L } }
+                if (n == 0 && (t > 7f && frames > 60 && GameState.tilesLoaded >= GameState.tilesWanted && !GameState.loading || t > 60f)) { n = 1; at = System.nanoTime(); shot("canali-$part-${v[0]}-${h.toInt()}") }; n == 1 && System.nanoTime() - at > 1_400_000_000L } }
         l += Step("canali-fine", 10f, { Bench.skip = HashSet(); com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     /** the lines of assets/selftest/canali.txt, set by the renderer */
     @Volatile var canalViews: (() -> List<List<String>>)? = null

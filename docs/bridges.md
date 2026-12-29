@@ -1,6 +1,6 @@
 # The bridges
 
-491 canal bridges in 248 shapes, from the real ones (29 Dec 2026). Before: 12 generic models stretched to fit, and a sectioned wooden one where they were too short.
+490 canal bridges in 260 shapes, from the real ones (29 Dec 2026). Before: 12 generic models stretched to fit, and a sectioned wooden one where they were too short.
 
 ## Where a bridge's shape comes from
 | What | Source |
@@ -28,7 +28,7 @@ Never put back a bridge made of sections: `tools/place_bridges.py` writes `bridg
 `mesh x y rotDeg sx sy sz [lift] [skew]`. **Line numbers never change**: the map editor knows a bridge by its line. A bridge that goes becomes a comment, a new one is added at the end. `skew`: metres along the bridge for each metre across it.
 
 ## Distances
-Near, from 60 m, from 230 m (`bridge_k_NNN.mesh`, `_lod`, `_lod2`): 2,190, 1,060 and 306 triangles on average. Only the farthest one is always in memory; the others come and go with the boat (`GameRenderer.streamKit`), each shape once however many bridges have it. `_hull` is what boats run into (`core/BridgeBlocks`).
+Near, from 60 m, from 230 m (`bridge_k_NNN.mesh`, `_lod`, `_lod2`): 2,216, 1,063 and 294 triangles on average. Only the farthest one is always in memory; the others come and go with the boat (`GameRenderer.streamKit`), each shape once however many bridges have it. `_hull` is what boats run into (`core/BridgeBlocks`).
 
 ## Not as in reality
 - The ground is 1.1 m above the water everywhere, so both quays of a bridge are always level.

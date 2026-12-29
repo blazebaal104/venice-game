@@ -42,7 +42,6 @@ EXACT = {
     228: ex('bridge, Giudecca', (-488.3, -607.0, -470.0, -599.6, 3.3, 15.8), kind='steelarch', S=12.6, W=4.6, H=2.7, top=3.4, face='brick', para='bars'),
     844: ex('bridge at Sacca Serenella', (1241.4, 2903.4, 1264.3, 2916.2, 5.0, 19.5), kind='steelarch', S=14.6, W=2.4, H=2.5, top=3.1, face='brick', para='bars', ends=2.75, zs=1.0),
     244: dict(name='gangway to the light of San Giorgio', x=563.6, y=-521.0, rot=79.3, skew=0.0, lift=0.0, card=dict(kind='truss', a=8.6, b=8.6, W=1.7, top=1.5, end=1.35, n=3, arched=False, para='bars')),
-    41: dict(name='walkway on the wall, Giudecca', x=-1607.8, y=-694.7, rot=70.6, skew=0.0, lift=0.0, card=dict(kind='truss', a=9.2, b=9.2, W=1.9, top=1.32, end=1.3, n=3, arched=False, para='bars', mat='wood', railmat='iron')),
 }
 NEW = [
     ex('Ponte dei Greci (north and south)', (410.6, 187.9, 413.2, 201.6, 3.4, 8.6), kind='arch', S=5.2, a=5.2, b=5.2, W=2.8, H=2.2, face='brick', para='bars'),
@@ -62,5 +61,5 @@ NEW = [
     dict(name='Ponte dei Tre Ponti (west)', x=P[0] - 2.2, y=P[1] + .3, rot=171.8, card=dict(kind='stair', a=0.0, b=13.2, W=3.6, top=TOP, face='brick', para='scroll', posts='stone', high='a')),
 ]
 # lines that stand for nothing real, looked at one by one
-GONE = {1: 'a gangway of three metres on the open shore, not a bridge', 446: 'a landing stage, not a bridge', 447: 'a landing stage, not a bridge', 874: 'a road bridge on the sea wall: the game has open sea there'}
+GONE = {41: 'a walkway along the sea wall of the Giudecca, whose wall the game does not have: it stood alone in the water', 1: 'a gangway of three metres on the open shore, not a bridge', 446: 'a landing stage, not a bridge', 447: 'a landing stage, not a bridge', 874: 'a road bridge on the sea wall: the game has open sea there'}
 NOWALL = ('Ponte Chiodo', 'Ponte del Diavolo')          # the bridges without a parapet

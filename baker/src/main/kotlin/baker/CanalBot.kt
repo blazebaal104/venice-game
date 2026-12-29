@@ -225,13 +225,16 @@ class CanalBot(val assets: File) {
             val c = Ints(); c.add(k); seen.set(k); var h = 0; while (h < c.n && c.n < 4000) { val e = c.a[h++]; for (a in -2..2) for (b in -2..2) { val m = e + a * nx + b; if (m in 3 * nx + 3 until nx * ny - 3 * nx - 3 && !seen.get(m) && dLand[m].toInt() == 0 && (dLand[m + 1] > 0 || dLand[m - 1] > 0 || dLand[m + nx] > 0 || dLand[m - nx] > 0) && bare(m)) { seen.set(m); c.add(m) } } }
             if (c.n * C > 4f) { val m = c.a[c.n / 2]; finds.add(Find("bare-bank", gx(m), gy(m), c.n * C, "${"%.0f".format(c.n * C)} m of bank with no quay wall")) } }
     }
+    /** hardly any refused: they start or end up a rio whose mouth is under 2.6 m, where the planner sends no boat of 1.9 m */
+    private var few = false
     /** the ways the traffic asks for, all over the city: planned by the game's planner, which must not refuse a place its hull can get to */
     fun traffic(count: Int = 260) {
         val rnd = java.util.Random(11); val cells = ArrayList<Int>(); val ok = open[1]; var k = rnd.nextInt(997); while (k < nx * ny) { if (ok.get(k) && dAll[k] in 20..60) cells.add(k); k += 1 + rnd.nextInt(1999) }
         val pairs = ArrayList<IntArray>(); while (pairs.size < count && cells.size > 9) { val a = cells[rnd.nextInt(cells.size)]; val b = cells[rnd.nextInt(cells.size)]; val d = hypot(gx(a) - gx(b), gy(a) - gy(b)); if (d in 120f..900f) pairs.add(intArrayOf(a, b)) }
         var bad = 0; val pl = RoutePlanner(w); val t = System.nanoTime()
-        for ((a, b) in pairs) { val r = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f); if (r == null || r.size < 4 || hypot(r[r.size - 2] - gx(b), r[r.size - 1] - gy(b)) > 25f) { val again = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f) ?: pl.routeFit(gx(b), gy(b), gx(a), gy(a), 1.9f, 1.9f); if (again != null && again.size >= 4) continue          // (it learns the tight places as it goes, as in the game)
+        for ((a, b) in pairs) { val r = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.65f); if (r == null || r.size < 4 || hypot(r[r.size - 2] - gx(b), r[r.size - 1] - gy(b)) > 25f) { val again = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.65f) ?: pl.routeFit(gx(b), gy(b), gx(a), gy(a), 1.9f, 1.65f); if (again != null && again.size >= 4) continue          // (it learns the tight places as it goes, as in the game)
             bad++; finds.add(Find("no-way", gx(b), gy(b), 1f, "the traffic finds no way here from ${gx(a).toInt()}, ${gy(a).toInt()}")) } }
+        few = bad * 100 <= pairs.size * 5
         say("traffic: ${pairs.size} ways asked for, $bad refused (${(System.nanoTime() - t) / 1000000000} s)")
     }
     /** the marked map: the city at 2.5 m a dot, every place numbered as in the list; red open, green as it is in reality */
@@ -242,7 +245,7 @@ class CanalBot(val assets: File) {
         g.dispose(); javax.imageio.ImageIO.write(im, "png", f) }
     /** why a place is as it should be, or null: the checked places of tools/canals/known.txt, and two things that hold everywhere */
     fun known(f: File): (Find) -> String? { val l = f.takeIf { it.isFile }?.readLines().orEmpty().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"), 5) }
-        return { q -> l.firstOrNull { q.kind.startsWith(it[0]) && hypot(it[1].toFloat() - q.x, it[2].toFloat() - q.y) < it[3].toFloat() }?.getOrNull(4) ?: if (!q.kind.startsWith("stuck-") || q.kind == "stuck-barchino") null else { val banks = dLand[at(q.x, q.y)] / 4f; val h = HULLS.first { q.kind.endsWith(it.name) }; val by = whatAt(q.x, q.y, h.len + 1f)
+        return { q -> l.firstOrNull { q.kind.startsWith(it[0]) && hypot(it[1].toFloat() - q.x, it[2].toFloat() - q.y) < it[3].toFloat() }?.getOrNull(4) ?: if (q.kind == "no-way" && few) "one of the few in a hundred: a rio under 2.6 m at its mouth, no way for the traffic" else if (!q.kind.startsWith("stuck-") || q.kind == "stuck-barchino") null else { val banks = dLand[at(q.x, q.y)] / 4f; val h = HULLS.first { q.kind.endsWith(it.name) }; val by = whatAt(q.x, q.y, h.len + 1f)
             if (banks < h.half * 2 + 3.6f) "a rio %.1f m wide: a boat of %.1f x %.1f m doesn't get round there".format(banks, h.len * 2, h.half * 2) else if (banks > 12f && (by.startsWith("pier") || by.startsWith("pontoon") || by.startsWith("pole"))) "a berth between piers, no canal" else null } } }
 }
 

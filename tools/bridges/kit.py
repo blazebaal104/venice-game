@@ -228,21 +228,22 @@ def iron(o, D, W, det, h=1.0, kind='bars', mat='iron', kerb=True, every=1.7, ins
             lo = .17
         for x0, z0, x1, z1 in B:
             Z = lambda x: z0 + (z1 - z0) * (x - x0) / (x1 - x0)
-            if det == 2: o.quad([(x0, y, z0 + h - .07), (x1, y, z1 + h - .07), (x1, y, z1 + h), (x0, y, z0 + h)], mat, [(x0, 0), (x1, 0), (x1, .07), (x0, .07)], (0, e, 0)); continue
-            o.beam((x0, y, z0 + h - .02), (x1, y, z1 + h - .02), .05, .035, mat)
-            o.beam((x0, y, z0 + lo + .07), (x1, y, z1 + lo + .07), .025, .025, mat)
-            if kind == 'scroll' or kind == 'cross': o.beam((x0, y, z0 + h - .16), (x1, y, z1 + h - .16), .02, .02, mat)
+            if det == 2: o.quad([(x0, y, z0 + h - .12), (x1, y, z1 + h - .12), (x1, y, z1 + h), (x0, y, z0 + h)], mat, [(x0, 0), (x1, 0), (x1, .07), (x0, .07)], (0, e, 0)); continue
+            # (thicker further off: a member thinner than a pixel comes and goes as one moves)
+            o.beam((x0, y, z0 + h - .02), (x1, y, z1 + h - .02), .055, .045 if det == 0 else .08, mat)
+            o.beam((x0, y, z0 + lo + .07), (x1, y, z1 + lo + .07), .03, .03 if det == 0 else .06, mat)
+            if kind == 'scroll' or kind == 'cross': o.beam((x0, y, z0 + h - .16), (x1, y, z1 + h - .16), .025, .028 if det == 0 else .05, mat)
             if det == 1:
-                if kind != 'rect': o.beam((x0, y, z0 + (h + lo) / 2), (x1, y, z1 + (h + lo) / 2), .02, .02, mat)
+                o.beam((x0, y, z0 + (h + lo) / 2), (x1, y, z1 + (h + lo) / 2), .03, .06, mat)
                 continue
             L = x1 - x0
             if kind == 'bars':
                 n = max(2, round(L / .135))
-                for i in range(1, n): x = x0 + L * i / n; o.quad([(x - .009, y, Z(x) + lo + .07), (x + .009, y, Z(x) + lo + .07), (x + .009, y, Z(x) + h - .03), (x - .009, y, Z(x) + h - .03)], mat, [(0, 0), (.02, 0), (.02, .8), (0, .8)], (0, e, 0)); 
+                for i in range(1, n): x = x0 + L * i / n; o.quad([(x - .013, y, Z(x) + lo + .07), (x + .013, y, Z(x) + lo + .07), (x + .013, y, Z(x) + h - .03), (x - .013, y, Z(x) + h - .03)], mat, [(0, 0), (.02, 0), (.02, .8), (0, .8)], (0, e, 0)); 
             elif kind == 'cross':
                 n = max(1, round(L / .85))
                 for i in range(n):
-                    a, b = x0 + L * i / n, x0 + L * (i + 1) / n; o.beam((a, y, Z(a) + lo + .07), (b, y, Z(b) + h - .16), .016, .016, mat); o.beam((a, y, Z(a) + h - .16), (b, y, Z(b) + lo + .07), .016, .016, mat)
+                    a, b = x0 + L * i / n, x0 + L * (i + 1) / n; o.beam((a, y, Z(a) + lo + .07), (b, y, Z(b) + h - .16), .024, .024, mat); o.beam((a, y, Z(a) + h - .16), (b, y, Z(b) + lo + .07), .024, .024, mat)
                     if i: o.beam((a, y, Z(a) + lo), (a, y, Z(a) + h), .02, .02, mat)
             elif kind == 'scroll':
                 n = max(1, round(L / .42)); w = L / n; m = (h - .16 + lo + .07) / 2; r = min(w * .48, (h - .23 - lo) / 4 * 1.05)
@@ -250,14 +251,14 @@ def iron(o, D, W, det, h=1.0, kind='bars', mat='iron', kerb=True, every=1.7, ins
                     x = x0 + w * (i + .5); f = 1 if i % 2 else -1; scroll(o, x, y, Z(x) + m + r, r, mat, f * 1.4, start=0 if f > 0 else math.pi); scroll(o, x, y, Z(x) + m - r, r, mat, f * 1.4, start=math.pi if f > 0 else 0)
                     q = x0 + w * (i + .5); o.quad([(q + (-w / 4), y, Z(q) + h - .16), (q + w / 4, y, Z(q) + h - .16), (q + w / 4, y, Z(q) + h - .14), (q - w / 4, y, Z(q) + h - .14)], mat, [(0, 0), (w / 2, 0), (w / 2, .02), (0, .02)], (0, e, 0))
             elif kind == 'rect':
-                for f in (.18, .42, .58, .82): x = x0 + L * f; o.beam((x, y, Z(x) + lo), (x, y, Z(x) + h - .03), .018, .018, mat)
+                for f in (.18, .42, .58, .82): x = x0 + L * f; o.beam((x, y, Z(x) + lo), (x, y, Z(x) + h - .03), .026, .026, mat)
                 m = x0 + L / 2; zc = Z(m) + (h + lo) / 2; 
-                for g in (-1, 1): o.beam((m - .22, y, zc - g * .2), (m + .22, y, zc + g * .2), .015, .015, mat); o.beam((x0, y, z0 + lo + (h - lo) * (.24 if g < 0 else .78)), (x1, y, z1 + lo + (h - lo) * (.24 if g < 0 else .78)), .018, .018, mat)
+                for g in (-1, 1): o.beam((m - .22, y, zc - g * .2), (m + .22, y, zc + g * .2), .015, .015, mat); o.beam((x0, y, z0 + lo + (h - lo) * (.24 if g < 0 else .78)), (x1, y, z1 + lo + (h - lo) * (.24 if g < 0 else .78)), .026, .026, mat)
         xs = [(b[0], b[1]) for b in B] + [(B[-1][2], B[-1][3])]
         if det < 2:
             for i, (x, z) in enumerate(xs):
                 if posts == 'stone': o.box(x - .13, x + .13, y - .13, y + .13, z - .05, z + h + .05, 'stone', top=False); o.quad([(x - .13, y - .13, z + h + .05), (x + .13, y - .13, z + h + .05), (x + .02, y, z + h + .16), (x - .02, y, z + h + .16)], 'stone', [(0, 0), (.26, 0), (.15, .15), (.1, .15)], (0, -1, 1)); o.quad([(x - .13, y + .13, z + h + .05), (x + .13, y + .13, z + h + .05), (x + .02, y, z + h + .16), (x - .02, y, z + h + .16)], 'stone', [(0, 0), (.26, 0), (.15, .15), (.1, .15)], (0, 1, 1)); 
-                else: o.beam((x, y, z), (x, y, z + h + .02), .04, .04, mat)
+                else: o.beam((x, y, z), (x, y, z + h + .02), *((.045, .045) if det == 0 else (.075, .075)), mat)
 
 def rail_wood(o, D, W, det, mat='woodred', h=1.08, every=2.1, y_=None, kind='cross'):
     B = spans(D, every)
