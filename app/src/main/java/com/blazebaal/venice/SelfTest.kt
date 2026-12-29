@@ -294,6 +294,53 @@ object SelfTest {
         l += Step("mem-fine", 5f, { Log.i(TAG, "TOP MEM peak $top MB") }) { true }
         return l
     }
+    private fun stationSurvey(): List<Step> {
+        val steps = ArrayList<Step>()
+        var captured = 0L
+        steps += Step("station-start", 120f, {
+            Settings.character = Look("rb_m01").encode()
+            Settings.damage = false
+            Settings.applyMode(false)
+            Settings.online = false
+            Controls.screen = Screen.NONE
+            Bench.skip = hashSetOf("hud")
+            Bench.scaleLock = 1f
+            helm(0f, 0f)
+        }) { frames > 25 && !GameState.loading }
+        fun view(label: String, hour: Float, vararg eye: Float) {
+            steps += Step("station-$label", 300f, {
+                captured = 0L
+                GameState.hourOverride = hour
+                com.blazebaal.venice.live.Weather.override = 1
+                val w = water(eye[0], eye[1])
+                go(w[0], w[1], atan2(eye[4] - eye[1], eye[3] - eye[0]))
+                com.blazebaal.venice.core.FuelBoats.view = eye
+                zoom = 58f
+            }) {
+                if (captured == 0L && frames > 45 && t > 14f &&
+                    (GameState.tilesLoaded >= GameState.tilesWanted || t > 90f)) {
+                    shot("station-$label")
+                    captured = System.nanoTime()
+                }
+                captured != 0L && System.nanoTime() - captured > 2_500_000_000L
+            }
+        }
+        view("hall", 12f, -1395f,796.5f,5f, -1417.6f,814.6f,5.5f)
+        view("shops", 12f, -1399.3f,842.2f,5f, -1442.5f,788.4f,5f)
+        view("platform", 12f, -1450f,801f,5f, -1550f,871f,5f)
+        view("yard", 14f, -1380f,740f,105f, -1580f,907f,1f)
+        view("arches", 16f, -2080f,1390f,1.9f, -2110f,1375f,4f)
+        view("lagoon", 10f, -2520f,1750f,29f, -2730f,1860f,6f)
+        view("night", 21f, -1450f,801f,5f, -1550f,871f,5f)
+        steps += Step("station-end", 10f, {
+            zoom = 0f
+            Bench.skip = HashSet()
+            Bench.scaleLock = Float.NaN
+            com.blazebaal.venice.core.FuelBoats.view = null
+        }) { frames > 3 }
+        return steps
+    }
+
     /** the app sent away and called back everywhere (tools/selftest/cockpit.sh does it when it reads LIFE): as it is, with its GL context lost, and
      *  with the page itself thrown away and made again, while driving, in a station, at a job, online */
     /** the life of the quays from a boat: by day, in the evening, at night, in the rain, at dawn; and stretches of film, five pictures a second of the people's own time */
@@ -637,6 +684,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "vita") return lifecycle()
+        if (only == "station") return stationSurvey()
         if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
         if (only == "pioggia" || only == "pioggias") return rain(only == "pioggias")
