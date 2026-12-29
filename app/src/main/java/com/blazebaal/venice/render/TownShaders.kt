@@ -109,7 +109,7 @@ void main() {
         highp vec2 dx = dFdx(vUv), dy = dFdy(vUv); vec3 pic = textureGrad(uPic, vec3(clamp(q.x * 2.0 - half_, 0.002, 0.998), q.y, 37.0 + vKind.w * 2.0 + half_), dx * vec2(0.25, 0.25) * 1.4, dy * vec2(0.25, 0.25) * 1.4).rgb; pic *= edge > 0.0 ? 0.6 * exp(-edge * 0.8) : 1.0;
         vec4 f = textureGrad(uGoods, vec3(clamp(g, vec2(0.001), vec2(0.999)), vKind.w), dx * vec2(0.18, 0.36) * 1.2, dy * vec2(0.18, 0.36) * 1.2); if (g.x < 0.0 || g.x > 1.0 || g.y < 0.0 || g.y > 1.0) f.a = 0.0; pic = mix(pic, f.rgb, f.a); pic *= pic;
         // open: its own lamps; shut: dark. On the glass the sky, and the dark houses across the water below it
-        float fr = 0.045 + 0.85 * pow(1.0 - into, 5.0); highp vec3 r = reflect(e, n); float sky = smoothstep(0.16, 0.24, r.z + 0.035 * sin(vW.x * 0.9 + r.x * 21.0) + 0.02 * sin(vW.y * 2.1 + r.y * 37.0)); vec3 env = mix(uFogCol * vec3(0.30, 0.25, 0.21), mix(uFogCol, uSkyZenith, 0.35), sky);
+        float fr = 0.045 + 0.85 * pow(max(1.0 - into, 0.0), 5.0); highp vec3 r = reflect(e, n); float sky = smoothstep(0.16, 0.24, r.z + 0.035 * sin(vW.x * 0.9 + r.x * 21.0) + 0.02 * sin(vW.y * 2.1 + r.y * 37.0)); vec3 env = mix(uFogCol * vec3(0.30, 0.25, 0.21), mix(uFogCol, uSkyZenith, 0.35), sky);
         alb = pic * 0.12; own = pic * (vKind.y > 0.5 ? mix(0.62, 1.15, uDark) : 0.05 * (1.0 - uDark)) * LAMPK * vec3(1.0, 0.93, 0.82) * (1.0 - fr) + env * fr * 0.9; rough = 1.0; f0 = 0.0;
     } else {
         vec3 t = texture(uPic, vec3(vUv, vKind.z)).rgb; alb *= t * t;

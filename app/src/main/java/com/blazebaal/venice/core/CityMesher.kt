@@ -630,7 +630,7 @@ class CityMesher {
         for (bay in bays) {
             if (bay.kind == 2) continue
             // ---- ground floor: paline in front of water doors, awnings over shops
-            if (bay.ground == 1 && !water && rnd(es + bay.jseed, 13) < 0.22f) {
+            if (bay.ground == 1 && !water && rnd(es + bay.jseed, 13) < 0.22f && !TownKeeps.town(tileX + wx(bay.c, 0f), tileY + wy(bay.c, 0f))) {
                 // potted shrubs either side of a front door (vegetation mesh: shorter draw distance, dither fade)
                 val saved = gen; gen = veg
                 for (side in intArrayOf(-1, 1)) {
