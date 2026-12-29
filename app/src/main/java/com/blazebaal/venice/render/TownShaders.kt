@@ -45,7 +45,7 @@ void main() {
     if (w < 0.985) { vec3 P1, N1; posed(int(aBone.y + 0.5), p, aNrm, P1, N1); P = mix(P1, P, w); N = mix(N1, N, w); }
 #endif
     // what it is made of: 0 skin, 1 what they wear above, 2 below, 3 shoes, 4 hair, 5 the coat
-    float k = aPos.w; vUv = aUv; vec3 c = k < 0.5 ? (aShade < 0.01 ? uSkin[int(body)] : vec3(1.0)) : k < 1.5 || k > 4.5 ? iUp.rgb * iUp.rgb : k < 2.5 ? iLow.rgb * iLow.rgb : k < 3.5 ? (aShade < 0.01 ? vec3(0.035, 0.03, 0.028) : vec3(1.0)) : hair(int(iLow.a * 255.0 + 0.5), int(body)) * (aShade < 0.01 ? 1.0 : 4.35);
+    float k = aPos.w; vUv = aUv; vec3 c = k < 0.5 ? (aShade < 0.01 ? uSkin[int(body)] : vec3(1.0)) : k < 1.5 || k > 4.5 ? iUp.rgb * iUp.rgb : k < 2.5 ? iLow.rgb * iLow.rgb : k < 3.5 ? (aShade < 0.01 ? vec3(0.018, 0.015, 0.013) : vec3(0.22, 0.17, 0.14)) : hair(int(iLow.a * 255.0 + 0.5), int(body)) * (aShade < 0.01 ? 1.0 : 4.35);
     vTint = c; vK = vec2(aShade < 0.01 ? -1.0 : k < 0.5 || k > 2.5 && k < 4.5 ? 0.0 : 1.0 / (aShade * aShade), body);
 #endif
     float s = iUp.a * 2.0; P *= s; float cs = cos(iAt.w), sn = sin(iAt.w);
@@ -109,7 +109,7 @@ void main() {
         highp vec2 dx = dFdx(vUv), dy = dFdy(vUv); vec3 pic = textureGrad(uPic, vec3(clamp(q.x * 2.0 - half_, 0.002, 0.998), q.y, 37.0 + vKind.w * 2.0 + half_), dx * vec2(0.25, 0.25) * 1.4, dy * vec2(0.25, 0.25) * 1.4).rgb; pic *= edge > 0.0 ? 0.6 * exp(-edge * 0.8) : 1.0;
         vec4 f = textureGrad(uGoods, vec3(clamp(g, vec2(0.001), vec2(0.999)), vKind.w), dx * vec2(0.18, 0.36) * 1.2, dy * vec2(0.18, 0.36) * 1.2); if (g.x < 0.0 || g.x > 1.0 || g.y < 0.0 || g.y > 1.0) f.a = 0.0; pic = mix(pic, f.rgb, f.a); pic *= pic;
         // open: its own lamps; shut: dark. On the glass the sky, and the dark houses across the water below it
-        float fr = 0.095 + 0.80 * pow(max(1.0 - into, 0.0), 5.0); highp vec3 r = reflect(e, n); float sky = smoothstep(0.16, 0.24, r.z + 0.035 * sin(vW.x * 0.9 + r.x * 21.0) + 0.02 * sin(vW.y * 2.1 + r.y * 37.0)); vec3 env = mix(uFogCol * vec3(0.30, 0.25, 0.21), mix(uFogCol, uSkyZenith, 0.35), sky);
+        float fr = 0.15 + 0.78 * pow(max(1.0 - into, 0.0), 5.0); highp vec3 r = reflect(e, n); float sky = smoothstep(0.16, 0.24, r.z + 0.035 * sin(vW.x * 0.9 + r.x * 21.0) + 0.02 * sin(vW.y * 2.1 + r.y * 37.0)); float far_ = step(0.42, fract(vW.x * 0.31 + vW.y * 0.27 + r.x * 3.1 + r.y * 2.7)) * step(fract(r.z * 9.0 + vW.z * 0.25), 0.62); vec3 env = mix(uFogCol * mix(vec3(0.50, 0.39, 0.29), vec3(0.16, 0.17, 0.18), far_), mix(uFogCol, uSkyZenith, 0.35), sky);      // the houses across the water, their windows, the sky over them
         alb = pic * 0.12; own = pic * (vKind.y > 0.5 ? mix(0.62, 0.90, uDark) : 0.05 * (1.0 - uDark)) * LAMPK * vec3(1.0, 0.93, 0.82) * (1.0 - fr) + env * fr * 0.9; rough = 1.0; f0 = 0.0;
     } else {
         vec3 t = texture(uPic, vec3(vUv, vKind.z)).rgb; alb *= t * t;

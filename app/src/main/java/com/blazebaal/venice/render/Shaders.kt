@@ -698,12 +698,12 @@ void main() {
 #endif
         {
 #ifdef FAR
-            const float a_brick = 0.6;
+            const float a_brick = 0.6, a_rag = 0.0;
 #else
-            float a_brick = fract(vUv.y * 13.3) < 0.22 ? 1.1 : a.g * 0.9;
+            float a_brick = fract(vUv.y * 13.3) < 0.22 ? 1.1 : a.g * 0.9, a_rag = (a.g - 0.5) * 0.12;
 #endif
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.012 + clamp(0.21 - 0.055 * vUv.y, 0.0, 0.21) + fOld.z;
-            alb = gone > 0.616 ? vec3(0.255, 0.112, 0.068) * (0.55 + 0.7 * a_brick) : gone > 0.600 ? vec3(0.40, 0.33, 0.26) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.23 - 0.055 * vUv.y, 0.0, 0.23) + fOld.z + a_rag;
+            alb = gone > 0.616 ? vec3(0.255, 0.112, 0.068) * ((0.35 + 1.3 * old.g) * (0.55 + 0.7 * a_brick)) : gone > 0.600 ? vec3(0.40, 0.33, 0.26) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
         }
 #ifndef FAR
         float x = vXF.x;
@@ -745,6 +745,7 @@ void main() {
                 } lit *= fLit.w;
                 if (closed && !tall) alb = fLeaf * (lx < 0.02 ? 0.4 : SLAT);
                 else if (ifl == 0 && (gk == 1 || gk == 3)) alb = vec3(0.066, 0.038, 0.020) * (lx < 0.02 ? 0.5 : 1.0);
+                else if (ifl == 0 && gk == 2 && uShopLit < 0.01) alb = vec3(0.085, 0.080, 0.070) * SLAT;
 #ifdef NIGHT
                 else { bool shop = ifl == 0 && gk == 2;
                     if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
@@ -1592,13 +1593,8 @@ void main() {
         vec2 uv = vec2(u, z);
         vec3 tint = paintWest(seed, vW.x);
         float lsel = hash11(seed * 5.77);
-        float layer = matC == 0 ? floor(lsel * 6.0) : (matC == 1 ? 6.0 + floor(lsel * 5.0) : (matC == 2 ? 11.0 + floor(lsel * 4.0) : 15.0));
+        float layer = matC == 0 ? floor(lsel * 6.0) : (matC == 1 ? floor(hash11(seed * 29.1) * 3.0) : (matC == 2 ? 11.0 + floor(lsel * 4.0) : 15.0));
         vec4 m = matSample(uv / layerScale(layer), layer, tint, tn);
-        if (matC == 1) {
-            vec3 tnP; vec4 pl = matSample(uv / layerScale(0.0), floor(hash11(seed * 29.1) * 3.0), tint, tnP);
-            float zone = smoothstep(0.5, 0.62, fbm(uv * 0.12 + seed * 13.0) + smoothstep(5.0, 0.0, rel) * 0.2);
-            m = mix(pl, m, zone); tn = mix(tnP, tn, zone);
-        }
         alb = m.rgb; rough = m.a;
         // a century of salt and rain: old repairs and faded fields, streaks, and the brick where the plaster has let go -
         // the lower the more. (The fast walls, WALL_FS, read the same two pictures in the same places)
@@ -1607,10 +1603,10 @@ void main() {
             float grey = dot(alb, vec3(0.333));
             alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
             alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.012 + 0.21 * smoothstep(3.8, 0.0, rel);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + 0.23 * smoothstep(4.2, 0.0, rel) + (matC == 1 ? 0.035 : 0.0) + (noise(uv * 5.0) - 0.5) * 0.034;
             float bare = smoothstep(0.610, 0.622, gone);
-            if (bare > 0.0 && matC == 0) { alb = mix(alb, linT(texture(uAlb, vec3(uv / 1.5, 11.0)).rgb) * vec3(1.30, 0.96, 0.84), bare); rough = 0.85; }
-            if (matC == 0) alb = mix(alb, vec3(0.42, 0.37, 0.30), 0.55 * smoothstep(0.590, 0.603, gone) * (1.0 - bare));      // the lime under the paint, where it breaks off       // the edge of it, damp and lifting
+            if (bare > 0.0) { alb = mix(alb, linT(texture(uAlb, vec3(uv / 1.5, 11.0)).rgb) * vec3(1.30, 0.96, 0.84) * (0.50 + 1.0 * noise(uv * vec2(1.3, 2.6) + 9.0)) * (0.78 + 0.44 * step(0.24, fract(uv.y * 6.7))), bare); rough = 0.85; }
+            alb = mix(alb, vec3(0.42, 0.37, 0.30), 0.55 * smoothstep(0.590, 0.603, gone) * (1.0 - bare));      // the lime under the paint, where it breaks off       // the edge of it, damp and lifting
         }
         float streak = noise(vec2(u * 1.9 + seed * 40.0, z * 0.07)) * smoothstep(0.2, 0.9, fbm(vec2(u * 0.4, z * 0.15) + 3.0));
         alb *= 1.0 - 0.34 * streak;
@@ -1909,6 +1905,8 @@ void main() {
             {   // the Piazza and the Piazzetta: Istrian lines laid in long rectangles along the square (Tirali, 1723)
                 vec2 c = vec2(dot(q, vec2(0.927, 0.375)), dot(q, vec2(-0.375, 0.927))); float inSq = step(length(q - vec2(20.0, -18.0)), 92.0) * step(q.y, 60.0);
                 vec2 g2 = abs(fract(c / vec2(5.2, 15.6)) - 0.5) * vec2(5.2, 15.6); float ln = max(smoothstep(0.24, 0.20, g2.x), smoothstep(0.24, 0.20, g2.y)) * inSq;
+                // and the Riva degli Schiavoni's: a line along the water every few metres, one across it every twenty
+                vec2 rv = vec2(dot(q, vec2(0.994, 0.109)), dot(q, vec2(-0.109, 0.994))); float onR = step(118.0, q.x) * step(q.x, 560.0) * step(abs(rv.y + 52.0), 46.0); vec2 g3 = abs(fract(rv / vec2(19.0, 6.4)) - 0.5) * vec2(19.0, 6.4); ln = max(ln, max(smoothstep(0.24, 0.19, g3.x), smoothstep(0.20, 0.16, g3.y)) * onR);
                 alb = mix(alb, vec3(0.40, 0.375, 0.32) * (0.7 + 0.5 * fbm(q * 0.7)), ln * 0.9); }
             alb = mix(alb, alb * vec3(1.16, 1.05, 0.90), smoothstep(0.35, 0.65, fbm(q * 0.031 + 21.0)) * 0.8);
             // the edge of every quay: long blocks of Istrian stone, white and rubbed
