@@ -8,6 +8,9 @@ import kit
 from cards import EXACT, GONE, NEW, NOWALL
 svy, old, out = sys.argv[1:4]; S = json.load(open(svy)); lines = open(old).read().split('\n'); G = kit.G
 rnd = lambda li, k: int(hashlib.md5(('%d %s' % (li, k)).encode()).hexdigest()[:8], 16) / 2 ** 32
+# a race goes under these with this much air (assets/race/routes.txt, and the referee's copy on the server): a little higher than measured
+# 783, 26: the only ways in for the police launch (2.45 m of air) to two places it is called to
+RACES = {793: 3.4, 820: 3.4, 430: 2.45, 842: 2.45, 783: 2.6, 26: 2.7}
 def card(r):
     """what the real bridge is, on the game's canal: S, a, b, W, H ... and where its middle and its skew are"""
     li = r['line']; w0, w1 = r['water']; W = r['W']; wd = r['wd'] or {}
@@ -23,15 +26,15 @@ def card(r):
     if ha and ha + mid > span / 2 + .3: a = min(a, max(ha + mid, span / 2 + .45 + slack))
     if hb and hb - mid > span / 2 + .3: b = min(b, max(hb - mid, span / 2 + .45 + slack))
     m = wd.get('m') or []; q = rnd(li, 'face'); p = rnd(li, 'para'); H = wd.get('h')
-    if not H or not 1.6 < H < 5: H = min(3.4, 1.77 + .087 * span)
-    if li == 842: H = 2.4                                 # Murano: a race goes under it with 2.3 m of air (assets/race/routes.txt)
+    if not H or not 1.6 < H < 5: H = min(3.5, max(2.6, 1.95 + .095 * span))      # nobody measured it: as high as the police launch needs (2.45 m)
     H = max(1.75, min(H, span * .5 + 1.35, 1.1 + min(a, b) * .52))          # room for the steps
+    H = max(H, RACES.get(li, 0))
     # both flights alike where they nearly are, sizes in steps of a hand's breadth: neighbours in size can share a model
     if abs(a - b) < 1.3 and not (ha or hb): a = b = max(a, b)
     c = dict(kind='arch', S=span + .1, a=a, b=b, W=W, H=H)
     wood = any(x in ('legno', 'legname') for x in m) or 'wood' in (r['surface'] or []); ferro = 'ferro' in m or 'acciaio' in m; stone = "pietra d'Istria" in m or 'pietra' in m; brick = 'mattone' in m
     if r['road']:                                  # the Lido's streets: no steps, a gentle hump
-        W = max(W, 5.0); H = max(1.75, min(2.2, 1.6 + .04 * span)); return dict(kind='arch', S=span + .1, a=max(a, span / 2 + 4.0), b=max(b, span / 2 + 4.0), W=W, H=H, ramp=1, zs=min(H - .35, 1.0), face='brick' if q < .5 else 'istria', para='bars' if p < .6 else 'wall'), mid, k
+        W = max(W, 5.0); H = max(1.75, min(2.2, 1.6 + .04 * span), RACES.get(li, 0)); run = 4.0 if H < 2.4 else 7.0; return dict(kind='arch', S=span + .1, a=max(a, span / 2 + run), b=max(b, span / 2 + run), W=W, H=H, ramp=1, zs=min(H - .35, 1.0), face='brick' if q < .5 else 'istria', para='bars' if p < .6 else 'wall'), mid, k
     if wood and span > 7 and W > 1.8: c = dict(kind='woodarch', S=span + .1, a=max(a, span / 2 + 1.2), b=max(b, span / 2 + 1.2), W=W, H=H, top=H + .55)
     elif span > 17 and not stone and not brick: c.update(kind='steelarch', top=H + .7, face='brick', para='bars', a=max(a, span / 2 + 1), b=max(b, span / 2 + 1))
     elif (ferro and not brick and not stone and W < 3.2 and span < 13 and p < .6) or (wood) or (W < 1.75 and span < 9 and not brick and not stone): c = dict(kind='girder', S=span + .1, a=max(a, span / 2 + .9), b=max(b, span / 2 + .9), W=W, top=H + .3, para='cross' if p < .3 else 'bars', face='brick' if q < .6 else 'istria')
@@ -71,6 +74,7 @@ def add(c, li, exact=None, free=None, at=None):
         best = None
         for i, (m, n, own) in enumerate(models):
             if own: continue
+            if li in RACES and m.get('H', m.get('top')) < c.get('H', c.get('top')) - .02: continue
             f = fits(m, c, free)
             if not f: continue
             d = min([math.hypot(at[0] - q[0], at[1] - q[1]) for q in where.get(i, ())] or [900]); g = abs(math.log(f[0])) * 6 + abs(math.log(f[1])) * 3 + len(n) * .02 + (1.5 if d < 90 else 0)      # not twice the same side by side

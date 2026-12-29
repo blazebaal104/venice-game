@@ -73,7 +73,7 @@ vec3 dance(vec3 alb, vec3 n, highp vec3 w) {
     float under = smoothstep(-0.25, -0.75, n.z);
     highp vec2 foot = w.xy + n.xy * (0.9 + 0.35 * max(w.z, 0.0)); float wet = 1.0 - landAt(foot); if (wet < 0.05) return vec3(0.0);
     vec2 side = normalize(vec2(-n.y, n.x) + 1e-4); highp vec2 q = mix(vec2(dot(w.xy, side), w.z * 0.55), w.xy, step(0.5, under));
-    vec2 warp = vec2(noise(q * 0.9 + uTime * 0.21), noise(q * 0.9 + 9.0 - uTime * 0.17)) - 0.5;
+    vec2 warp = vec2(sin(float(q.y) * 1.7 + uTime * 0.9) + sin(float(q.x) * 0.8 - uTime * 0.5), sin(float(q.x) * 1.9 - uTime * 0.7) + sin(float(q.y) * 0.7 + uTime * 0.6)) * 0.16;
     float a = noise(q * 1.9 + warp * 1.3 + vec2(uTime * 0.33, uTime * 0.12)), b = noise(q * 2.3 - warp * 1.1 + vec2(17.0 - uTime * 0.26, 5.0 + uTime * 0.19));
     float t = 1.0 - smoothstep(0.0, 0.16, abs(a - b)); t *= t;
     float lit = sunShadow(vec3(foot - uSunDir.xy * 0.3, 0.1), vec3(0.0, 0.0, 1.0));

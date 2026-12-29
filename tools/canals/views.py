@@ -27,10 +27,11 @@ for li, l in enumerate(open(assets + '/bridges/bridges.txt')):
             for dist in (ln * .55 + 7, ln * .4 + 5, ln * .3 + 4, 6):
                 a = r + side * math.pi / 2 + turn; ex, ey = x + math.cos(a) * dist, y + math.sin(a) * dist; c = clear(ex, ey)
                 if c < .9 or not sight(ex, ey, x + math.cos(a) * 1.5, y + math.sin(a) * 1.5): continue
-                q = min(c, 3) * .5 - abs(turn) * 2 + min(dist, ln * .55 + 7) * .25
+                q = min(c, 3) * .5 - abs(turn) * 2 + min(dist, ln * .55 + 7) * .25 + (1.2 if ey < y - 2 else 0)          # (from the sunny side where one can choose)
                 if best is None or q > best[0]: best = (q, ex, ey)
     if best is None: print('no view of line', li, k[0], round(x), round(y)); continue
     _, ex, ey = best; out.append(('p%03d' % li, 'p', ex, ey, 1.9, x, y, 2.0)); eyes.append((ex, ey))
+for n, *v in [('p900', 160.5, -62.0, 2.0, 157.0, -35.0, 2.6), ('p901', 150.5, -8.0, 1.9, 157.0, -35.0, 2.4)]: out.append((n, 'p', *v)); eyes.append(tuple(v[:2]))      # the Ponte della Paglia (part of the Doge's Palace), from the Bacino and from the rio
 np.random.seed(7)
 ridge = (D * P > 1.6) & (D * P < 13) & (D >= cv2.dilate(D, np.ones((7, 7), np.uint8)) * .97)
 ys, xs = np.nonzero(ridge); o = np.random.permutation(len(ys)); taken = {}

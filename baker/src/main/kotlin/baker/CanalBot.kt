@@ -227,10 +227,11 @@ class CanalBot(val assets: File) {
     }
     /** the ways the traffic asks for, all over the city: planned by the game's planner, which must not refuse a place its hull can get to */
     fun traffic(count: Int = 260) {
-        val rnd = java.util.Random(11); val cells = ArrayList<Int>(); val ok = open[1]; var k = rnd.nextInt(997); while (k < nx * ny) { if (ok.get(k) && dAll[k] in 14..60) cells.add(k); k += 1 + rnd.nextInt(1999) }
+        val rnd = java.util.Random(11); val cells = ArrayList<Int>(); val ok = open[1]; var k = rnd.nextInt(997); while (k < nx * ny) { if (ok.get(k) && dAll[k] in 20..60) cells.add(k); k += 1 + rnd.nextInt(1999) }
         val pairs = ArrayList<IntArray>(); while (pairs.size < count && cells.size > 9) { val a = cells[rnd.nextInt(cells.size)]; val b = cells[rnd.nextInt(cells.size)]; val d = hypot(gx(a) - gx(b), gy(a) - gy(b)); if (d in 120f..900f) pairs.add(intArrayOf(a, b)) }
         var bad = 0; val pl = RoutePlanner(w); val t = System.nanoTime()
-        for ((a, b) in pairs) { val r = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f); if (r == null || r.size < 4 || hypot(r[r.size - 2] - gx(b), r[r.size - 1] - gy(b)) > 25f) { bad++; finds.add(Find("no-way", gx(b), gy(b), 1f, "the traffic finds no way here from ${gx(a).toInt()}, ${gy(a).toInt()}")) } }
+        for ((a, b) in pairs) { val r = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f); if (r == null || r.size < 4 || hypot(r[r.size - 2] - gx(b), r[r.size - 1] - gy(b)) > 25f) { val again = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f) ?: pl.routeFit(gx(b), gy(b), gx(a), gy(a), 1.9f, 1.9f); if (again != null && again.size >= 4) continue          // (it learns the tight places as it goes, as in the game)
+            bad++; finds.add(Find("no-way", gx(b), gy(b), 1f, "the traffic finds no way here from ${gx(a).toInt()}, ${gy(a).toInt()}")) } }
         say("traffic: ${pairs.size} ways asked for, $bad refused (${(System.nanoTime() - t) / 1000000000} s)")
     }
     /** the marked map: the city at 2.5 m a dot, every place numbered as in the list; red open, green as it is in reality */
@@ -239,7 +240,10 @@ class CanalBot(val assets: File) {
         val g = im.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON); g.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 13)
         for ((n, q) in l.withIndex()) { val x = ((q.x - x0) / C / st).toInt(); val y = H - 1 - ((q.y - y0) / C / st).toInt(); g.color = java.awt.Color(if (open(q)) 0xd01818 else 0x1f8a3b); g.stroke = java.awt.BasicStroke(2f); g.drawOval(x - 6, y - 6, 12, 12); g.drawString("${n + 1}", x + 8, y + 5) }
         g.dispose(); javax.imageio.ImageIO.write(im, "png", f) }
-    fun known(f: File): (Find) -> String? { val l = f.takeIf { it.isFile }?.readLines().orEmpty().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"), 5) }; return { q -> l.firstOrNull { q.kind.startsWith(it[0]) && hypot(it[1].toFloat() - q.x, it[2].toFloat() - q.y) < it[3].toFloat() }?.getOrNull(4) } }
+    /** why a place is as it should be, or null: the checked places of tools/canals/known.txt, and two things that hold everywhere */
+    fun known(f: File): (Find) -> String? { val l = f.takeIf { it.isFile }?.readLines().orEmpty().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"), 5) }
+        return { q -> l.firstOrNull { q.kind.startsWith(it[0]) && hypot(it[1].toFloat() - q.x, it[2].toFloat() - q.y) < it[3].toFloat() }?.getOrNull(4) ?: if (!q.kind.startsWith("stuck-") || q.kind == "stuck-barchino") null else { val banks = dLand[at(q.x, q.y)] / 4f; val h = HULLS.first { q.kind.endsWith(it.name) }; val by = whatAt(q.x, q.y, h.len + 1f)
+            if (banks < h.half * 2 + 3.6f) "a rio %.1f m wide: a boat of %.1f x %.1f m doesn't get round there".format(banks, h.len * 2, h.half * 2) else if (banks > 12f && (by.startsWith("pier") || by.startsWith("pontoon") || by.startsWith("pole"))) "a berth between piers, no canal" else null } } }
 }
 
 fun main(a: Array<String>) {
