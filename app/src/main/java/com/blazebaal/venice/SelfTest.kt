@@ -326,7 +326,7 @@ object SelfTest {
         l += Step("canali-fine", 10f, { Bench.skip = HashSet(); com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
     /** the lines of assets/selftest/canali.txt, set by the renderer */
     @Volatile var canalViews: (() -> List<List<String>>)? = null
-    private val REAL = setOf("p388", "p432", "p836", "p900", "p901")
+    private val REAL = setOf("p900", "p901")
     /** rain: a quay by the Rialto and a narrow canal, at 15:00 and at 22:00, dry, in light and in heavy rain and half dry again, always from the same place;
      *  the sky and the fog for their bands; then two films, a boat going slowly in heavy rain at night, and one going under a bridge */
     private fun rain(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var at = 0L; val W = com.blazebaal.venice.live.Weather; val tag = if (simple) "s" else "r"
