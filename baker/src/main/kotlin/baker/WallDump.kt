@@ -12,6 +12,9 @@ object WallDump {
         fun at(d: FloatArray, s: Int, t: TileData): FloatArray { val r = d.copyOf(); var i = 0; while (i < r.size) { r[i] += t.ox; r[i + 1] += t.oy; i += s }; return r }
         val f = ArrayList<FloatArray>(); val g = ArrayList<FloatArray>(); val l = ArrayList<FloatArray>()
         for (ty in u0..u1) for (tx in t0..t1) { val t = w.tile(tx, ty) ?: continue; val q = m.build(t); f.add(at(q.facade, FSTRIDE, t)); g.add(at(q.generic, STRIDE, t)); g.add(at(q.detail, STRIDE, t)); m.waterfront(t)?.let { g.add(at(it.vertices, STRIDE, t)) }; l.add(at(CityLod.build(t), FSTRIDE, t)) }
+        // the landmarks built in the city's own layers (the Rialto market)
+        for (line in File(a[0], "landmarks/landmarks.txt").readLines()) { if (!line.startsWith("rialto_") && !line.startsWith("libreria_")) continue; val q = line.trim().split(Regex("\\s+")); val d = FleetBake.readMesh(File(a[0], "landmarks/${q[0]}.mesh").inputStream())!!; val r = Math.toRadians(q[3].toDouble()); val c = kotlin.math.cos(r).toFloat(); val n = kotlin.math.sin(r).toFloat(); var i = 0
+            while (i < d.size) { val x = d[i]; val y = d[i + 1]; d[i] = q[1].toFloat() + x * c - y * n; d[i + 1] = q[2].toFloat() + x * n + y * c; val u = d[i + 3]; val v = d[i + 4]; d[i + 3] = u * c - v * n; d[i + 4] = u * n + v * c; i += STRIDE }; g.add(d) }
         File(a[1], "noise.bin").writeBytes(NoiseBake.bake(1024, 64)); save("fac.bin", f); save("gen.bin", g); save("faclod.bin", l); println("${f.sumOf { it.size } / 48} ${g.sumOf { it.size } / 36} ${l.sumOf { it.size } / 48} triangles")
     }
 }

@@ -349,8 +349,8 @@ void main() {
         if (vW.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.02, 0.94, 0.88), 0.55);  // QA3 west roofs not orange
         }
     } else if (kind > 1.5 && kind < 2.5) {
-        // quay wall: brick, the Istrian stone course, the green tide line
-        alb = lin(vec3(0.52, 0.30, 0.22));
+        // quay wall: old stone, the Istrian stone course, the green tide line
+        alb = lin(vec3(0.72, 0.69, 0.61));
         alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), step(0.52, vW.z) * step(vW.z, 0.72));
         alb = mix(alb, lin(vec3(0.16, 0.20, 0.12)), step(vW.z, 0.25));
     } else if (kind > 3.5) {
@@ -604,7 +604,7 @@ void main() {
     fA = vec4(1.0); fB = vec4(0.0); fC = vec4(0.0); fD = vec4(0.0);
     if (kind > 0.5) {
         if (kind < 1.5) fAlb = vec4(lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), hash11(seed * 3.3))), -1.0);
-        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vUv.y = w.z; }
+        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.72, 0.69, 0.61)), -2.0); vUv.y = w.z; }
         else if (kind > 3.5) fAlb = vec4(lin(vec3(0.56, 0.30, 0.22)), -3.0);
         else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
     } else {
@@ -618,6 +618,8 @@ void main() {
     pn = ((c1 >> 12) & 1) == 1; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02; blank = w7 == 2;
     // closed where (job * 5 + floor * 11) % 7 < 2: every seventh floor and the second after it, from where this bay begins
     bits = ((shut != 0 ? (0x50a14285 >> ((job * 10) % 7)) & 0x3ffe : 0) | ((w7 == 1 ? (c2 >> 20) & 15 : 0) << 14) | (shut << 18)) | (gk << 20);
+    int mat = (c1 >> 13) & 3; bool rust = ((c1 >> 17) & 1) == 1; if (rust) bits |= 1 << 23;      // what the wall is made of, as the full shader has it: plaster, peeling plaster (+ 0.25), brick, stone
+    if (mat == 1) fAlb.w = floor(hash11(seed * 29.1) * 3.0) + 0.25; else if (mat == 2) fAlb.w = 11.0 + floor(hash11(seed * 5.77) * 4.0); else if (mat == 3) fAlb.w = 15.0;
     if (!blank) fC.xyz = groundBox(gk, winW, bayW, groundH); fD.x = float(job) + seed * 17.0;
 #endif
     fD.y = float(bits);                   // whole numbers under 2^24: a float carries them exactly
@@ -657,13 +659,18 @@ void main() {
     vec3 alb = fAlb.rgb; vec3 lit = fLit.rgb; vec3 emit = vec3(0.0);
     if (fAlb.w > -0.5) {
         // the same old wall the full shader paints (FACADE_FS): faded fields, and the brick where the plaster has let go
-        highp vec2 wuv = vUv + vec2(0.0, 1.1); vec4 old = texture(uNoise, wuv * vec2(0.0060, 0.0044) + fC2 * vec2(7.3, 3.1));
-        alb = mix(alb, dot(alb, vec3(0.333)) * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r)) * (0.74 + 0.52 * smoothstep(0.28, 0.72, old.g));
-        float gone = old.r * 0.6 + texture(uNoise, (wuv * 0.9 + fC2 * 5.0) * 0.015625).r * 0.4 + 0.17 * smoothstep(3.6, 0.2, float(vUv.y));
-        float bare = smoothstep(0.608, 0.630, gone); alb = mix(alb * (1.0 - 0.38 * smoothstep(0.575, 0.612, gone)), vec3(0.235, 0.105, 0.066) * (0.7 + 0.6 * old.b), bare);
+        highp vec2 wuv = vUv + vec2(0.0, 1.1); vec4 old = texture(uNoise, wuv * vec2(0.0060, 0.0044) + fC2 * vec2(7.3, 3.1)); float bare = 0.0;
+        if (fAlb.w < 5.5) {
+            alb = mix(alb, dot(alb, vec3(0.333)) * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
+            float gone = old.r * 0.6 + texture(uNoise, (wuv * 0.9 + fC2 * 5.0) * 0.015625).r * 0.4 + 0.17 * smoothstep(3.6, 0.2, float(vUv.y)) + (fract(fAlb.w) > 0.1 ? 0.035 : 0.0);
+            bare = smoothstep(0.608, 0.630, gone); alb *= (0.74 + 0.52 * smoothstep(0.28, 0.72, old.g)) * (1.0 - 0.38 * smoothstep(0.575, 0.612, gone));
+        }
 #ifndef FAR
-        vec4 a = texture(uAlb, vec3((vUv + vec2(0.0, 1.1)) / 2.6, fAlb.w));
-        alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.8 + 0.2;
+        vec4 a = texture(uAlb, vec3(wuv / (fAlb.w < 5.5 ? 2.6 : (fAlb.w < 14.5 ? 1.5 : 1.8)), fAlb.w)); alb *= mix(a.rgb * a.rgb, a.rgb * 2.0, a.a);
+        if (((int(fD.y) >> 23) & 1) == 1 && vUv.y < fA.x - 0.12) { vec4 st = texture(uAlb, vec3(wuv / 1.8, 17.0)); alb = st.rgb * st.rgb * 0.95; bare = 0.0; }      // the dressed base of a palazzo
+#endif
+        alb = mix(alb, vec3(0.235, 0.105, 0.066) * (0.7 + 0.6 * old.b), bare);
+#ifndef FAR
         float x = vXF.x;
 #else
         // which of up to eight bays, and what is on its ground floor
@@ -872,7 +879,10 @@ void main() {
     }
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
         alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
-    if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
+    if (uMarshPass < 0.5 && c < 1.5) {      // blocks of many ages, and the quays' edge of white Istrian stone (GROUND_FS)
+        alb *= 0.80 + 0.40 * hash21(floor(vW.xy * vec2(0.76923, 1.53846)) + 7.0);
+        alb = mix(alb, vec3(0.50, 0.46, 0.38) * (0.7 + 0.6 * a.r), smoothstep(0.80, 0.76, cov));
+    }
     // the rain on flat stone: darker, and one cheap glance of the sky, stronger the lower you look; after dark the nearest lamp's too
     vec3 shine = vec3(0.0); float wk = uWet * uWetK;
     if (wk > 0.004 && uMarshPass < 0.5 && (c < 1.5 || c > 3.5) && !(c > 5.5 && c < 6.5)) {
@@ -1833,8 +1843,12 @@ void main() {
             float layer = z1 > 0.62 ? 23.0 : (z2 > 0.66 ? 24.0 : (z2 < 0.3 ? 25.0 : 22.0));
             vec4 g = matSample(q / layerScale(layer), layer, vec3(1.0), tn);
             alb = g.rgb * (0.72 + 0.22 * fbm(q * 0.05)); rough = g.a; joint = smoothstep(0.055, 0.135, dot(g.rgb, vec3(0.3, 0.59, 0.11)));
-            float wet = smoothstep(0.8, 0.55, cov);
-            alb = mix(alb, alb * 0.55, wet); rough = mix(rough, 0.15, wet);
+            // no two courses alike: blocks relaid at different times, paths worn pale by feet, dark where water stands; seen from the water it is what tells stone from a grey sheet
+            alb *= (0.80 + 0.40 * hash21(floor(q * vec2(0.76923, 1.53846)) + 7.0)) * (0.78 + 0.44 * smoothstep(0.30, 0.70, fbm(q * 0.17 + 2.3)));
+            alb = mix(alb, alb * vec3(1.16, 1.05, 0.90), smoothstep(0.35, 0.65, fbm(q * 0.031 + 21.0)) * 0.8);
+            // the edge of every quay: long blocks of Istrian stone, white and rubbed
+            float edge = smoothstep(0.80, 0.77, cov);
+            if (edge > 0.0) { vec3 tnE; vec4 is = matSample(q / 1.8, 15.0, vec3(0.98), tnE); alb = mix(alb, is.rgb * (0.78 + 0.22 * fbm(q * 0.8)) * (1.0 - 0.45 * smoothstep(0.022, 0.012, abs(cov - 0.785))), edge); rough = mix(rough, is.a, edge); tn = mix(tn, tnE, edge); joint = mix(joint, 1.0, edge); }
         }
     }
     // the rain on it: the joints fill first and dry last, the backs of the stones the other way round; where the ground dips

@@ -721,10 +721,7 @@ class CityMesher {
                     det.color(0.45f, 0.25f, 0.18f, 0f)
                     val zz = Z.GROUND + fs + sill
                     det.box(wx(cu, 0.17f), wy(cu, 0.17f), zz + 0.08f, ow / 2, 0.11f, 0.08f, rot)
-                    det.color(0.22f, 0.40f, 0.14f, 0f)
-                    det.box(wx(cu, 0.17f), wy(cu, 0.17f), zz + 0.22f, ow / 2 - 0.03f, 0.13f, 0.08f, rot)
-                    det.color(0.85f, 0.20f, 0.25f, 0f)
-                    det.box(wx(cu + ow * 0.2f, 0.22f), wy(cu + ow * 0.2f, 0.22f), zz + 0.31f, 0.07f, 0.06f, 0.04f, rot)
+                    plant(wx(cu - ow * 0.24f, 0.17f), wy(cu - ow * 0.24f, 0.17f), zz + 0.16f, 0.22f, es + fl * 5, true); plant(wx(cu + ow * 0.24f, 0.17f), wy(cu + ow * 0.24f, 0.17f), zz + 0.16f, 0.21f, es + fl * 9, true)
                 }
             }
         }
@@ -832,10 +829,18 @@ class CityMesher {
                 if (rnd(seed, 8 + side) < 0.3f) continue
                 val f = side * (hw - 0.22f); val p = front(f, d / 2)
                 det.color(0.55f, 0.30f, 0.20f, 0.05f); det.frustum(p[0], p[1], z + 0.01f, 0.13f, 0.17f, 0.25f, 6)
-                det.color(0.20f + rnd(seed, 9) * 0.1f, 0.38f, 0.14f, 0f); det.box(p[0], p[1], z + 0.42f, 0.2f, 0.17f, 0.18f, rot + rnd(seed, 10))
-                if (rnd(seed, 11 + side) < 0.5f) { det.color(0.85f, 0.15f, 0.2f, 0f); det.box(p[0], p[1], z + 0.6f, 0.13f, 0.1f, 0.05f, rot) }
+                plant(p[0], p[1], z + 0.24f, 0.26f, seed + side * 31, rnd(seed, 11 + side) < 0.5f)
             }
         }
+    }
+
+    /** a pot plant: leaves that lean out every way, a few hanging, small heads of flowers if it blooms (geraniums) */
+    private fun plant(x: Float, y: Float, z: Float, r: Float, seed: Int, blooms: Boolean) {
+        for (k in 0 until 16) { val a = k * 2.399f + rnd(seed, 70 + k); val out = r * (0.35f + 0.75f * rnd(seed, 90 + k)); val up = r * (1.5f - 1.9f * (out / r) + 0.5f * rnd(seed, 110 + k)); val c = cos(a); val s = sin(a); val w = r * (0.20f + 0.14f * rnd(seed, 130 + k)); val d = 0.75f + 0.5f * rnd(seed, 150 + k)
+            det.color(0.17f * d, 0.27f * d, 0.12f * d, 0f); val mx = x + c * out * 0.6f; val my = y + s * out * 0.6f; val mz = z + max(up, 0f) * 0.75f + r * 0.18f
+            det.quad(Vec3(x + c * out * 0.12f, y + s * out * 0.12f, z), Vec3(mx + s * w, my - c * w, mz), Vec3(x + c * out * 1.1f, y + s * out * 1.1f, z + up), Vec3(mx - s * w, my + c * w, mz)) }
+        if (blooms) for (k in 0 until 6) { val a = k * 2.1f + rnd(seed, 170 + k) * 2f; val o = r * (0.2f + 0.6f * rnd(seed, 180 + k)); val h = r * (0.95f + 0.5f * rnd(seed, 190 + k)); val q = r * 0.16f; if (rnd(seed, 12) < 0.6f) det.color(0.62f, 0.13f, 0.13f, 0f) else det.color(0.72f, 0.36f, 0.44f, 0f)
+            det.box(x + cos(a) * o, y + sin(a) * o, z + h, q, q * 0.8f, q * 0.6f, a) }
     }
 
     /** A washing line along the facade under a window, with a few clothes pegged on it. */

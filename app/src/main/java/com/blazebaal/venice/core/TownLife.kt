@@ -62,6 +62,13 @@ class TownLife(val plan: TownPlan, /** the movements there are (tools/town/moves
     /** somebody who is in no plan (core/TownStops) */
     fun newcomer(seed: Int): Who { val w = Who(); val sd = hash(seed, 77L); dress(w, sd, u(sd, 50) < 0.48f, if (u(sd, 51) < 0.2f) TownPlan.L_BAG else 0, 0); w.here = true; return w }
     fun gaits(m: Int) = base[m]
+    // ---- aboard the traffic's boats: the same people, in their own colours, where the far figures were
+    private val riders = HashMap<Int, Who>(); private var ridersAt = 0
+    /** somebody aboard boat [id], the [k]th: [z] is where their feet are; the colours are the boat people's own (jobs/NpcPeople), so that nobody changes on the way */
+    fun aboard(id: Int, k: Int, x: Float, y: Float, z: Float, yaw: Float, stands: Boolean, d: Float, own: IntArray?, now: Double, dt: Float) {
+        val w = riders.getOrPut(id * 16 + k) { if (riders.size > 160) riders.clear(); newcomer(id * 16 + k).also { w -> w.worn = w.worn and (CAP or SCARF); w.umb = 0f; own?.let { c -> w.up = c[0]; w.low = c[1] } } }
+        val s = take(); s.who = w; s.x = x; s.y = y; s.z = z; s.yaw = yaw; s.d = d; s.w = 0f; s.holds = 0; s.up = false; s.beat = TownPlan.HOLD
+        if (stands) { s.a = stand[0]; s.fa = loop(s.a, w.seed) } else act(s, w, TownPlan.BENCH, (now % 100000.0).toFloat(), now, 0, dt); shown.add(s) }
     private val waiting = arrayOf("idle", "text", "phone", "bored", "look", "text", "think", "idle").map { ix(it) }.toIntArray(); private var clock = 0.0
     fun waits(s: Shown, k: Int, wet: Boolean) { val c = if (wet) stand[1] else waiting[k % waiting.size]; s.a = c; s.fa = loop(c, s.who.seed) }
     fun waits2(s: Shown, k: Int, w: Float) { val c = waiting[k % waiting.size]; s.b = c; s.fb = loop(c, s.who.seed); s.w = w * w * (3f - 2f * w) }

@@ -313,9 +313,18 @@ def pila(k, name):        # crates and boxes put down by a door
         else: h = [.30, .24, .34][i % 3]; w = [.24, .27, .21][i % 3]; k.box(-w, -.17, 0, w, .17, h, r=.004, col=(.76, .60, .42)); k.box(-w, -.025, h, w, .025, h + .001, r=0, col=(.84, .74, .56), upto=1)
         for r in k.o[r0:]: p = r['p'].copy(); c, s = math.cos(a), math.sin(a); r['p'][:, 0] = p[:, 0] * c - p[:, 1] * s + x; r['p'][:, 1] = p[:, 0] * s + p[:, 1] * c + y; r['p'][:, 2] = p[:, 2] + z[q]; n = r['n'].copy(); r['n'][:, 0] = n[:, 0] * c - n[:, 1] * s; r['n'][:, 1] = n[:, 0] * s + n[:, 1] * c
         z[q] += h + .002
-@model('tenda_pescheria')
-def tenda_pescheria(k, _):       # the red canvas of the fish hall's arches, drawn half up: 3 m wide, hangs from z 0 down
-    k.grid(lambda u, v: (-1.5 + 3 * u, .05 * math.sin(2 * math.pi * 9 * u) * (1 - .5 * v) + .02 * math.sin(14 * u + 5 * v), -1.55 * (1 - v) - .10 * abs(math.sin(math.pi * 3 * u)) * (1 - v)), 72, 6, layer='tela', col=(.60, .10, .09), kind=CLOTH, scale=.9, par=lambda p: int(min(60, -40 * p[2]))); k.grid(lambda u, v: (1.5 - 3 * u, .015 + .05 * math.sin(2 * math.pi * 9 * (1 - u)) * (1 - .5 * v) + .02 * math.sin(14 * (1 - u) + 5 * v), -1.55 * (1 - v) - .10 * abs(math.sin(math.pi * 3 * u)) * (1 - v)), 72, 6, layer='tela', col=(.46, .07, .07), kind=CLOTH, scale=.9, par=lambda p: int(min(60, -40 * p[2]))); k.tube([(-1.55, .02, .03), (1.55, .02, .03)], .02, 6, col=DARK, kind=METAL)
+@model('tenda_pescheria', 'pesce_tenda_alta', 'pesce_tenda_legata')
+def tenda_pescheria(k, name):       # the red canvas of the fish hall's arches, sun and salt have eaten its colour: 3 m wide, hangs from z 0 down. half up, gathered high, or drawn aside and tied
+    kd = name[12:] if name[:5] == 'pesce' else ''; drop = {'': 1.62, 'alta': .78, 'legata': 2.35}[kd]; rg = np.random.default_rng(len(name)); ph = rg.uniform(0, 6.28, 4)
+    def f(u, v, back):          # v 1 at the rod
+        d = 1 - v; w = .5 * math.sin(6.283 * 7.3 * u + ph[0] + .8 * math.sin(9 * u)) + .3 * math.sin(6.283 * 13.1 * u + ph[1]) + .2 * math.sin(6.283 * 3.1 * u + ph[2] + 2 * d); x = -1.5 + 3 * u
+        if kd == 'legata': g = math.sin(min(1, d / .78) * math.pi / 2) ** 1.6; x = -1.5 + 3 * u * (1 - .84 * g) + (.10 * g if d > .78 else 0) * u; w *= 1 + .5 * g
+        z = -drop * d * (1 + .05 * math.sin(6.283 * 1.5 * u + ph[3])) - (.16 * math.sin(math.pi * u) ** 2 * d if kd != 'legata' else 0)
+        if kd == 'alta': z = -drop * d + .05 * math.sin(d * 19 + 3 * u); w += .8 * math.sin(d * 19 + 1)
+        return (x, .055 * w * (.35 + .65 * d) + .012 * back, z)
+    for back, c in ((0, (.47, .20, .17)), (1, (.36, .15, .13))): k.grid(lambda u, v: f(u if not back else 1 - u, v, back), 64, 10, layer='tela', col=c, kind=CLOTH, scale=.9, par=lambda p: int(min(60, max(0, -26 * p[2]))))
+    if kd == 'legata': k.tube([(-1.50, .08, -1.83), (-1.25, -.10, -1.85), (-1.0, .06, -1.83)], .014, 5, col=(.72, .64, .50), upto=1)
+    k.tube([(-1.55, .02, .03), (1.55, .02, .03)], .02, 6, col=DARK, kind=METAL); [k.turned([(.032, -.008), (.032, .008)], (-1.5 + .25 * i, .02, .03), 8, col=(.45, .42, .36), kind=METAL, upto=0) for i in range(13)]
 # ---- the street
 @model('panchina')
 def panchina(k, _):         # slats on cast iron: looks to -y
@@ -347,8 +356,8 @@ def edicola(k, _):         # the news-stand: green iron, a coppery roof, papers 
 @model('bancarella')
 def bancarella(k, _):
     """the souvenir cart of the Molo: a wooden body on wheels, shelves of small things, straw hats, striped shirts and masks under a canvas. who buys at -y"""
-    W = dict(layer='assi', flag=1, kind=SATIN, scale=1.0); N = dict(layer='noce', kind=SATIN, scale=.8); h = 1.05; k.box(-h, -.50, .28, h, .50, .86, r=.01, **W); [k.box(-h + .03 + .355 * i, -.512, .33, -h + .03 + .355 * i + .31, -.498, .80, r=.008, upto=0, **W) for i in range(6)]
-    for x in (-h + .28, h - .28): [k.tube([(x + .24 * math.cos(a), y, .25 + .24 * math.sin(a)) for a in np.arange(14) * 2 * math.pi / 14], .020, 6, closed=True, col=(.12, .12, .12)) for y in (-.53, .53)]; [k.tube([(x, y, .25), (x + .23 * math.cos(a), y, .25 + .23 * math.sin(a))], .010, 4, upto=0, **N) for y in (-.53,) for a in np.arange(8) * math.pi / 4]
+    W = dict(layer='assi', flag=1, kind=MATTE, scale=1.0); N = dict(layer='noce', kind=SATIN, scale=.8); h = 1.05; k.box(-h, -.50, .28, h, .50, .86, r=.01, **W); [k.box(-h + .03 + .355 * i, -.512, .33, -h + .03 + .355 * i + .31, -.498, .80, r=.008, upto=0, **W) for i in range(6)]
+    for x in (-h + .28, h - .28): [k.tube([(x + .24 * math.cos(a), y, .25 + .24 * math.sin(a)) for a in np.arange(18) * 2 * math.pi / 18], .026, 6, closed=True, **N) for y in (-.53, .53)]; [k.tube([(x + .266 * math.cos(a), y, .25 + .266 * math.sin(a)) for a in np.arange(18) * 2 * math.pi / 18], .010, 4, closed=True, col=(.10, .10, .10), upto=0) for y in (-.53, .53)]; [k.turned([(.0, -.02), (.05, -.018), (.05, .018), (.0, .02)], (x, y, .25), 10, col=IRON, kind=METAL, upto=1) if False else k.box(x - .045, y - .03, .205, x + .045, y + .03, .295, r=.02, upto=1, **N) for y in (-.53, .53)]; [k.tube([(x, y, .25), (x + .23 * math.cos(a), y, .25 + .23 * math.sin(a))], .014, 5, upto=1, **N) for y in (-.53,) for a in np.arange(8) * math.pi / 4]
     [k.tube([(x, y, .86), (x, y, 2.34)], .018, 6, **N) for x in (-h + .03, h - .03) for y in (-.46, .46)]; f = lambda u, v: (-h - .22 + (2 * h + .44) * u, -1.02 + 1.62 * v, 2.22 + .20 * math.sin(math.pi * (.12 + .80 * v)))
     n = 10
     for i in range(n): a, b = i / n, (i + 1) / n; fl, c = (3, WHITE) if i % 2 else (0, (.95, .93, .88)); k.grid(lambda u, v, a=a, b=b: f(a + (b - a) * u, v), 1, 8, layer='tela', flag=fl, col=c, kind=CLOTH, scale=.6); k.grid(lambda u, v, a=a, b=b: (lambda q: (q[0], q[1], q[2] - (.012, .02, .04)[k.lv]))(f(b + (a - b) * u, v)), 1, 8, layer='tela', flag=fl, col=tuple(.6 * q for q in c), kind=CLOTH, scale=.6, upto=1); k.grid(lambda u, v, a=a, b=b: (f(a + (b - a) * u, 0)[0], -1.022, f(0, 0)[2] - (.14 + .04 * math.sin(math.pi * u)) * (1 - v)), 4, 1, layer='tela', flag=fl, col=c, kind=CLOTH, scale=.6, par=lambda q: int(80 * max(0, 2.28 - q[2]) / .2))
@@ -357,21 +366,35 @@ def bancarella(k, _):
         for r in range(4):
             y = -.56 + .115 * r; z = .90 + (y + .62) * .40; x = -h + .09
             while x < h - .1:
-                c = [(.20, .42, .78), (.86, .22, .22), (.95, .78, .22), (.25, .66, .56), (.92, .90, .86), (.62, .28, .62), (.12, .12, .14), (.90, .50, .20)][int(R.integers(0, 8))]; q = int(R.integers(0, 3)); w = R.uniform(.05, .10)
+                c = [(.17, .27, .46), (.56, .16, .15), (.70, .56, .24), (.20, .42, .38), (.80, .77, .70), (.38, .19, .36), (.12, .12, .14), (.62, .36, .18)][int(R.integers(0, 8))]; q = int(R.integers(0, 3)); w = R.uniform(.05, .10)
                 if q == 0 and k.lv == 0: k.turned([(.0, 0), (.022, .004), (.028, .03), (.014, .055), (.020, .075), (.0, .076)], (x + .03, y, z), 8, cap=False, col=c, kind=GLOSS)
                 else: k.box(x, y - .03, z, x + w, y + .03, z + R.uniform(.02, .06), r=0, col=c, kind=SATIN, upto=0 if r % 2 else 1)
                 x += w + .015
-        k.pic([(-h + .10, .112, 1.14), (-.10, .112, 1.14), (-.10, .112, 1.64), (-h + .10, .112, 1.64)], SH.cell('small', 7)); k.box(-h + .08, .12, 1.10, -.08, .20, 1.66, r=0, **N)
+        k.pic([(-h + .10, .112, 1.14), (-.10, .112, 1.14), (-.10, .112, 1.64), (-h + .10, .112, 1.64)], SH.cell('small', 7)); k.box(-h + .05, .115, 1.08, -.02, .15, 2.18, r=.004, **N); [k.box(-h + .05, .100, zq, -.02, .118, zq + .03, r=0, upto=0, **N) for zq in (1.08, 1.68, 2.15)]
     else: k.pic([(-h + .10, -.50, .97), (h - .1, -.50, .97), (h - .1, -.12, 1.12), (-h + .10, -.12, 1.12)], SH.cell('small', 7))
-    for i, x in enumerate((.12, .42, .72)):          # striped shirts on hangers
-        for r in range(6 if k.lv < 2 else 1): z1 = 1.98 - .10 * r; q = 1. if r == 0 else .72; c = ((.90, .90, .88), [(.75, .12, .12), (.12, .20, .42), (.12, .12, .13)][i])[r % 2] if k.lv < 2 else ((.86, .50, .48), (.52, .58, .74), (.55, .55, .55))[i]; k.mesh([(x - .14 * q, -.40, z1 - (.10 if k.lv < 2 else .6)), (x + .14 * q, -.40, z1 - (.10 if k.lv < 2 else .6)), (x + .14 * q, -.40, z1), (x - .14 * q, -.40, z1)], [(0, 1, 2, 3)], smooth=0, layer='tela', kind=CLOTH, col=c, scale=.4, par=30)
+    for i, x in enumerate((.16, .50, .84)):          # gondoliers' jerseys on hangers: shoulders, sleeves, folds, knitted stripes
+        stripe = [(.62, .11, .11), (.09, .15, .32), (.10, .10, .12)][i]; nr = [13, 7, 1][k.lv]; yaw = (-.10, .06, -.04)[i]; pale = (.86, .85, .81)
+        def cloth(u, v, x=x, i=i, yaw=yaw): q = 1 - v; w = .150 + .012 * math.sin(3 * q + i) - .035 * max(0, 1 - q * 9); X = (2 * u - 1) * w; return (x + X * math.cos(yaw), -.38 + X * math.sin(yaw) - .022 * math.cos(math.pi * (u - .5)) - .014 * math.sin(9 * u + 2 * i) * q, 2.02 - .60 * q - .055 * abs(2 * u - 1) ** 1.5 * max(0, 1 - q * 1.6) - (.022 * math.exp(-((u - .5) / .13) ** 2) if q < .02 else 0))
+        for r in range(nr): c = (pale if r % 2 == 0 else stripe) if k.lv < 2 else tuple((a_ + b_) / 2 for a_, b_ in zip(pale, stripe)); k.grid(lambda u, v, r=r: cloth(u, 1 - (r + 1 - v) / nr), 10 if k.lv == 0 else 5 if k.lv == 1 else 1, 1, layer='tela', kind=CLOTH, col=c, scale=.35, par=40)
+        for sg in (-1, 1):
+            for r in range(6 if k.lv == 0 else 3 if k.lv == 1 else 0): m = 6 if k.lv == 0 else 3; k.grid(lambda u, v, r=r: (lambda t, e: (x + sg * (.142 + .13 * t + .035 * (e - .5) * 2 * (1 - .2 * t)), -.385 - .018 * math.sin(math.pi * e), 1.965 - .27 * t + .038 * (e - .5) * 2))((r + v) / m, u if sg < 0 else u), 3, 1, both=True, layer='tela', kind=CLOTH, col=pale if r % 2 else stripe, scale=.35, par=40, upto=1)
+        k.tube([(x - .13, -.37, 1.955), (x, -.37, 2.03), (x + .13, -.37, 1.955)], .006, 5, upto=0, **N); k.tube([(x, -.37, 2.03), (x + .012, -.37, 2.10), (x, -.37, 2.14)], .003, 4, col=(.6, .6, .6), kind=METAL, upto=0)
     for i, (x, y, z) in enumerate(((-.95, -.98, 2.02), (-.62, -.98, 2.00), (-.29, -.98, 2.03), (.95, -.98, 2.01))):         # gondoliers' straw hats hanging from the edge
         a = 1.25; c, s_ = math.cos(a), math.sin(a); r0 = len(k.o); k.turned([(.09, -.002), (.168, .0), (.165, .004), (.092, .008), (.092, .075), (.085, .085), (.0, .085)], (0, 0, 0), 16, cap=False, col=(.93, .82, .55), layer='vimini', scale=.2); k.turned([(.0945, .012), (.0945, .045)], (0, 0, 0), 16, cap=False, col=[(.70, .10, .10), (.10, .16, .40)][i % 2], upto=1)
         for r in k.o[r0:]:
             for f_ in ('p', 'n'): p = r[f_].copy(); r[f_][:, 1] = p[:, 1] * c - p[:, 2] * s_; r[f_][:, 2] = p[:, 1] * s_ + p[:, 2] * c
             r['p'] += (x, y, z)
-    for i, x in enumerate((-.85, -.55, -.25)):          # masks on the back board
-        k.turned([(.0, -.12), (.045, -.09), (.070, -.02), (.072, .03), (.045, .085), (.0, .10)], (x, .10, 1.80), 12, cap=False, col=[(.92, .88, .80), (.80, .62, .22), (.55, .12, .16)][i], kind=GLOSS, sy=.55, upto=1); [k.turned([(.0, -.012), (.014, .0), (.0, .012)], (x + e, .060, 1.815), 6, cap=False, col=(.05, .04, .04), upto=0) for e in (-.028, .028)]
+    for i, (x, z, half) in enumerate(((-.88, 1.86, 0), (-.62, 1.79, 1), (-.36, 1.87, 1), (-.12, 1.80, 0), (-.75, 2.06, 1), (-.24, 2.05, 1))):          # papier-mache masks on the back board: whole faces and half ones, gilded
+        c = [(.88, .84, .75), (.60, .44, .16), (.42, .08, .11), (.86, .82, .74), (.10, .20, .30), (.80, .76, .68)][i]; z0, z1 = (-.045, .075) if half else (-.115, .10)
+        def face(u, v, x=x, z=z, z0=z0, z1=z1, half=half):
+            zz = z0 + (z1 - z0) * v; w = (.092 + (.018 * (2 * v - 1) if half else 0)) * math.sqrt(max(.02, 1 - ((zz - .015) / (.150 if not half else .20)) ** 2)); a_ = (u - .5) * 2; X = a_ * w; nose = .030 * math.exp(-(X / .014) ** 2 - ((zz + .022) / .032) ** 2); brow = .008 * math.exp(-((zz - .032) / .014) ** 2) * abs(math.sin(a_ * 3.1)); lips = .010 * math.exp(-(X / .024) ** 2 - ((zz + .072) / .012) ** 2)
+            if half: zz += (.022 * abs(a_) ** 2 * v) - (.018 * math.exp(-(X / .018) ** 2) * (1 - v) * -1)
+            return (x + X, .105 - .062 * math.sqrt(max(0, 1 - .92 * a_ * a_)) - nose - brow - lips, z + zz)
+        k.grid(face, 16 if k.lv == 0 else 6, 14 if k.lv == 0 else 5, col=c, kind=SATIN, upto=1)
+        for e in (-1, 1): E = [(x + e * .034 + .017 * math.cos(t), .040 + .010 * abs(math.cos(t)) + .004 * (1 if e * math.cos(t) > 0 else 0), z + .016 + .0075 * math.sin(t) + .003 * e * math.cos(t)) for t in np.arange(10) * 2 * math.pi / 10]; k.mesh(E, [tuple(range(10))], smooth=0, col=(.03, .025, .025), upto=0); k.tube([(q[0], q[1] - .001, q[2]) for q in E], .0024, 4, closed=True, col=(.78, .60, .24), kind=METAL, upto=0)
+        k.tube([face(u, 1) for u in np.linspace(0, 1, 13)], .005, 5, col=(.78, .60, .24), kind=METAL, upto=0)
+        if i in (1, 4): [k.tube([(x + .02 * j, .06, z + z1), (x + .034 * j, .07, z + z1 + .06), (x + .058 * j, .085, z + z1 + .10 - .01 * abs(j))], (.008, .012, .003), 5, col=[(.42, .08, .11), (.12, .20, .30)][i // 4], kind=CLOTH, upto=0) for j in (-2, -1, 0, 1, 2)]
+    if k.lv < 2: [k.tube([(-.98 + .055 * i, .0, 1.62), (-.98 + .055 * i + .01, -.01, 1.40), (-.98 + .055 * i, .0, 1.18 + .03 * (i % 3))], .022, 5, layer='tela', kind=CLOTH, scale=.3, col=[(.50, .10, .12), (.12, .22, .36), (.70, .56, .30), (.16, .30, .22), (.62, .58, .52)][i % 5], upto=1) for i in range(15)]      # scarves in a row
     k.show = ALWAYS
 @model('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino')
 def cartelli(k, name):         # on the wall, their middle at z 0
@@ -426,7 +449,7 @@ def bucato(k, name):
         for a in ((x + .04), (x + w - .04)): k.box(a - .006, -.01, sag(a) - .05, a + .006, .01, sag(a) + .03, r=0, col=(.80, .62, .40), upto=0)
         x += w + .07
     k.show = ALWAYS
-WALL = ('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino', 'tenda_pescheria', 'cartello', 'bucato')
+WALL = ('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino', 'tenda_pescheria', 'pesce_tenda_alta', 'pesce_tenda_legata', 'cartello', 'bucato')
 def pack(names):
     out = {}
     for n in names:

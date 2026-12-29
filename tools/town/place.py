@@ -175,7 +175,7 @@ if not ISLE:
         cx = -17 + (i + .5) * 34 / 6
         for ly, t in ((5.2, 0), (10.8, math.pi)):
             x, y, a = rot('rialto_pescheria', cx + (.3 if i % 2 else -.3), ly); a += t; c, s = math.cos(a), math.sin(a); zz = z(x, y); zz = zz if 1. < zz < 1.4 else 1.1; fishcounter(x, y, zz, c, s); take(x, y, c, s, 1.75, .62); ns += 1
-        if i % 3 != 1: x, y, a = rot('rialto_pescheria', cx, 1.9); put('tenda_pescheria', x, y, 4.45, math.cos(a), math.sin(a), long=4.86 / 3.1)
+        x, y, a = rot('rialto_pescheria', cx, 1.9); put(('tenda_pescheria', 'pesce_tenda_legata', 'pesce_tenda_alta')[(0, 1, 2, 0, 2, 1)[i]], x, y, 4.45, math.cos(a), math.sin(a), long=4.86 / 3.1)
     for i in range(6):                                    # Riva del Vin: tables under parasols along the water
         for dx, dy in ((-1.2, 3.2), (1.2, 3.4)):
             x, y, a = rot('rialto_rivavin', -26. + i * 10 + dx, dy); c, s = math.cos(a), math.sin(a)
@@ -205,7 +205,7 @@ for k_ in R.permutation(np.argwhere(seen > 60)):
     g /= -l; c, s = -g[1], g[0]          # it turns its back to the water
     if not np.allclose((s, -c), g): c, s = -c, -s
     if not flat(x, y, c, s, 1.3, 1.1, .5): continue
-    zz = z(x, y); put('bancarella', x, y, zz, c, s, tint=differ('carro', [S('6b4a3a'), S('3f5f55'), S('7a2f2a')]), tint2=differ('tetto', [S('8f2a26'), S('2f4a70'), S('3f6a55')]), cat=SHOP); take(x, y, c, s, 1.1, .62); spots.append((x, y)); yaw = math.atan2(s, c); out.append('seller %.2f %.2f %.2f %.3f %d' % (x + .5 * c - .95 * s, y + .5 * s + .95 * c, zz, yaw - math.pi / 2, 1)); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.25 * s, y + e * s - 1.25 * c, zz, yaw + math.pi / 2)) for e in (-.6, .35)]
+    zz = z(x, y); put('bancarella', x, y, zz, c, s, tint=differ('carro', [S('5c4436'), S('3c5149'), S('5e342c')]), tint2=differ('tetto', [S('7c2f2a'), S('33486a'), S('42604f')]), cat=SHOP); take(x, y, c, s, 1.1, .62); spots.append((x, y)); yaw = math.atan2(s, c); out.append('seller %.2f %.2f %.2f %.3f %d' % (x + .5 * c - .95 * s, y + .5 * s + .95 * c, zz, yaw - math.pi / 2, 1)); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.25 * s, y + e * s - 1.25 * c, zz, yaw + math.pi / 2)) for e in (-.6, .35)]
 print(len(spots), 'souvenir carts')
 # posters, benches along the water, bins, crates by the doors, news-stands, washing over the narrow streets
 np_ = 0; hung = {}

@@ -68,12 +68,43 @@ def arch_bay(m, xa, xb, z0, rise, ztop, y0, y1, n):
         quad(m, (x1, y1, zb), (x0, y1, za), (x0, y1, ztop), (x1, y1, ztop))          # back face
         quad(m, (x0, y0, za), (x0, y1, za), (x1, y1, zb), (x1, y0, zb))              # soffit (down)
 
+def ringed_bay(xa, xb, z0, rise, ztop, y0, y1, n, side=0.42):
+    """as arch_bay, in brick with a moulded ring of Istrian stone round the arch, a hand proud of the wall (Rupolo's hall)"""
+    pts = arch_pts(xa, xb, z0, rise, n); cx = (xa + xb) / 2; w = .30
+    def out(i, d):
+        a = pts[max(0, i - 1)]; b = pts[min(len(pts) - 1, i + 1)]; tx, tz = b[0] - a[0], b[1] - a[1]
+        if i in (0, len(pts) - 1): return (pts[i][0] + (-d if i == 0 else d), z0)
+        L = math.hypot(tx, tz) or 1; return (pts[i][0] - tz / L * d, pts[i][1] + tx / L * d)
+    arch = [out(i, w) for i in range(len(pts))]
+    apex = max(q[1] for q in pts) + w * 1.45; k = len(arch) // 2; arch[k] = (cx, apex)
+    for face, yy, sg in ((0, y0, -1), (1, y1, 1)):
+        f = lambda *v: quad(*v) if sg < 0 else quad(v[0], *v[1:][::-1])
+        for i in range(len(pts) - 1):
+            (x0, za), (x1, zb) = pts[i], pts[i + 1]; (u0, wa), (u1, wb) = arch[i], arch[i + 1]; yp = yy + sg * .07
+            f('istria', (x0, yp, za), (x1, yp, zb), (u1, yp, wb), (u0, yp, wa))
+            if DET[0]:
+                f('istria', (u0, yp, wa), (u1, yp, wb), (u1, yy, wb), (u0, yy, wa)); ym = yy + sg * .115; g = lambda i, d: out(i, d) if i != k else (cx, max(q[1] for q in pts) + d * 1.45)
+                a, b, c, d = g(i, .20), g(i + 1, .20), g(i + 1, .29), g(i, .29); f('istria', (a[0], ym, a[1]), (b[0], ym, b[1]), (c[0], ym, c[1]), (d[0], ym, d[1])); f('istria', (a[0], yp, a[1]), (b[0], yp, b[1]), (b[0], ym, b[1]), (a[0], ym, a[1])); f('istria', (d[0], ym, d[1]), (c[0], ym, c[1]), (c[0], yp, c[1]), (d[0], yp, d[1]))
+            f('brick', (u0, yy, wa), (u1, yy, wb), (u1, yy, ztop), (u0, yy, ztop))
+        for q, e in ((xa - w, xa - side), (xb + side, xb + w)): f('brick', (min(q, e), yy, z0), (max(q, e), yy, z0), (max(q, e), yy, ztop), (min(q, e), yy, ztop))
+    for (x0, za), (x1, zb) in zip(pts, pts[1:]): quad('istria', (x0, y0 - .07, za), (x0, y1 + .07, za), (x1, y1 + .07, zb), (x1, y0 - .07, zb))
+
+def capital(x, y, z0, r):
+    """a Gothic capital: a ring, a bell with two rows of leaves turned over at the tips, a moulded abacus"""
+    cyl('istria', (x, y, z0), (x, y, z0 + .06), r * 1.14, segs=14); cyl('istria', (x, y, z0 + .06), (x, y, z0 + .46), r * 1.0, segs=14, r1=r * 1.34)
+    for row, (zb, zt, rb, rt, n) in enumerate(((.06, .27, 1.02, 1.36, 8), (.20, .45, 1.12, 1.60, 8))):
+        for k in range(n):
+            a = 2 * math.pi * (k + .5 * row) / n; c, s_ = math.cos(a), math.sin(a); hw = r * .34
+            P = lambda rr, w, z: (x + c * rr * r - s_ * w, y + s_ * rr * r + c * w, z0 + z)
+            quad('istria', P(rb, -hw * .8, zb), P(rb, hw * .8, zb), P(rb * 1.12, hw, (zb + zt) / 2), P(rb * 1.12, -hw, (zb + zt) / 2))
+            quad('istria', P(rb * 1.12, -hw, (zb + zt) / 2), P(rb * 1.12, hw, (zb + zt) / 2), P(rt, hw * .55, zt), P(rt, -hw * .55, zt)); quad('istria', P(rt, -hw * .55, zt), P(rt, hw * .55, zt), P(rt * 1.02, hw * .3, zt - .07), P(rt * 1.02, -hw * .3, zt - .07))
+    boxp('istria', x - r * 1.45, y - r * 1.45, z0 + .46, x + r * 1.45, y + r * 1.45, z0 + .53); boxp('istria', x - r * 1.62, y - r * 1.62, z0 + .53, x + r * 1.62, y + r * 1.62, z0 + .64)
+
 def column(x, y, z0, h, r, m='istria'):
     if DET[0]:
         boxp(m, x - r * 1.35, y - r * 1.35, z0, x + r * 1.35, y + r * 1.35, z0 + 0.28)            # plinth
-        cyl(m, (x, y, z0 + 0.28), (x, y, z0 + h - 0.45), r, segs=12)
-        cyl(m, (x, y, z0 + h - 0.45), (x, y, z0 + h - 0.12), r * 1.05, segs=12, r1=r * 1.45)    # the bell of the capital
-        boxp(m, x - r * 1.6, y - r * 1.6, z0 + h - 0.12, x + r * 1.6, y + r * 1.6, z0 + h)         # abacus
+        cyl(m, (x, y, z0 + 0.28), (x, y, z0 + 0.36), r * 1.26, segs=14); cyl(m, (x, y, z0 + 0.36), (x, y, z0 + 0.44), r * 1.12, segs=14)      # the base's two rings
+        cyl(m, (x, y, z0 + 0.44), (x, y, z0 + h - 0.64), r, segs=14, r1=r * .93); capital(x, y, z0 + h - 0.64, r * .93)
     else:
         boxp(m, x - r, y - r, z0, x + r, y + r, z0 + h)
 
@@ -106,10 +137,9 @@ def pescheria():
             column(X0 + i * bw, yy, Z0, ZS - Z0, 0.34)
         for i in range(bays):
             xa = X0 + i * bw + 0.42; xb = X0 + (i + 1) * bw - 0.42
-            arch_bay('istria', xa, xb, ZS, RISE, ZF - 0.5, yy - 0.35, yy + 0.35, nseg)
+            ringed_bay(xa, xb, ZS, RISE, ZF - 0.5, yy - 0.35, yy + 0.35, nseg)
             # the bit of wall over the column between two arches
-            boxp('istria', xb, yy - 0.35, ZS, xb + 0.84, yy + 0.35, ZF - 0.5)
-        boxp('istria', X0 - 0.42, yy - 0.35, ZS, X0 + 0.42, yy + 0.35, ZF - 0.5)
+        boxp('brick', X0 - 0.42, yy - 0.35, ZS, X0, yy + 0.35, ZF - 0.5); boxp('brick', X1, yy - 0.35, ZS, X1 + 0.42, yy + 0.35, ZF - 0.5)
     ends = 3; ew = (Y1 - Y0) / ends
     for xx in (X0, X1):
         for i in range(1, ends):
@@ -120,10 +150,10 @@ def pescheria():
             pts = arch_pts(ya, yb, ZS, RISE * 0.8, nseg)
             for (y0_, za), (y1_, zb) in zip(pts, pts[1:]):
                 xo = xx + (0.35 if xx > 0 else -0.35); xi = xx - (0.35 if xx > 0 else -0.35)
-                quad('istria', (xo, y0_, za), (xo, y1_, zb), (xo, y1_, ZF - 0.5), (xo, y0_, ZF - 0.5))
-                quad('istria', (xi, y1_, zb), (xi, y0_, za), (xi, y0_, ZF - 0.5), (xi, y1_, ZF - 0.5))
+                quad('brick', (xo, y0_, za), (xo, y1_, zb), (xo, y1_, ZF - 0.5), (xo, y0_, ZF - 0.5))
+                quad('brick', (xi, y1_, zb), (xi, y0_, za), (xi, y0_, ZF - 0.5), (xi, y1_, ZF - 0.5))
                 quad('istria', (xo, y0_, za), (xi, y0_, za), (xi, y1_, zb), (xo, y1_, zb))
-            boxp('istria', xx - 0.35, yb, ZS, xx + 0.35, yb + 0.84, ZF - 0.5)
+            boxp('brick', xx - 0.35, yb, ZS, xx + 0.35, yb + 0.84, ZF - 0.5)
     # the string course between the storeys and the first floor's slab
     boxp('istria_worn', X0 - 0.6, Y0 - 0.6, ZF - 0.5, X1 + 0.6, Y1 + 0.6, ZF)
     boxp('planks_old', X0, Y0, ZF - 0.75, X1, Y1, ZF - 0.5)                   # the loggia's timber ceiling
@@ -174,8 +204,7 @@ def pescheria():
             poly('istria', [(xx + 0.45, Y0 + 0.45, ZC + 2.0), (xx - 0.45, Y0 + 0.45, ZC + 2.0), (xx, Y0, ZC + 3.0)])
             poly('istria', [(xx - 0.45, Y0 + 0.45, ZC + 2.0), (xx - 0.45, Y0 - 0.45, ZC + 2.0), (xx, Y0, ZC + 3.0)])
         # the sign over the middle arch
-        boxp('sign', -3.0, Y0 - 0.45, ZS + RISE + 0.15, 3.0, Y0 - 0.38, ZS + RISE + 0.85)
-        text('PESCHERIA', (0, Y0 - 0.47, ZS + RISE + 0.5), '-y', 0.55, 'sign_txt')
+        text('PESCHERIA', (0, Y0 - 0.612, ZF - 0.25), '-y', 0.34, 'sign_txt')      # cut in the string course and painted, no board
         # (the fishmongers' counters are the town's: tools/town/place.py) hanging lamps
         for i in range(bays):
             cx = X0 + (i + 0.5) * bw
@@ -341,11 +370,75 @@ def write_ext(path, objs):
     print('EXPORT', os.path.basename(path), len(a) // 3, 'tris', flush=True)
     return len(a) // 3
 
+def libreria_end():
+    """the water end of Sansovino's Libreria on the Molo, that the Piazza's model leaves blank: three bays as along the Piazzetta - a Doric arcade, an Ionic storey of windows
+    between little columns, the garlanded frieze, the balustrade. Local x along the wall towards the Piazzetta, y into it, half a metre proud of it"""
+    W = 15.2; n = 3; b = W / n; G = QUAY; D = DET[0]; seg = 14 if D else 4; T = .55; St = 'istria'
+    def half(x, z0, h, r, kind):          # an engaged column: base, shaft, capital
+        if not D: boxp(St, x - r, -r, z0, x + r, 0, z0 + h); return
+        boxp(St, x - r * 1.4, -r * 1.4, z0, x + r * 1.4, 0, z0 + r * .5); cyl(St, (x, 0, z0 + r * .5), (x, 0, z0 + r * .95), r * 1.22, segs=16); cyl(St, (x, 0, z0 + r * .95), (x, 0, z0 + h - r * 1.1), r, segs=16, r1=r * .86)
+        cyl(St, (x, 0, z0 + h - r * 1.1), (x, 0, z0 + h - r * .95), r * 1.0, segs=16); cyl(St, (x, 0, z0 + h - r * .8), (x, 0, z0 + h - r * .4), r * .9, segs=16, r1=r * 1.25); boxp(St, x - r * 1.35, -r * 1.35, z0 + h - r * .4, x + r * 1.35, 0, z0 + h)
+        if kind == 'ion':
+            for sg in (-1, 1): cyl(St, (x + sg * r * 1.12, -r * 1.3, z0 + h - r * .62), (x + sg * r * 1.12, 0, z0 + h - r * .62), r * .36, segs=10)
+    def arch_wall(x0, x1, z0, z1, xa, xb, zs, open_):       # a wall with a round arch in it, moulded; imposts, keystone; the reveal and what is behind
+        pts = arch_pts(xa, xb, zs, 9, seg, k=.5); quad(St, (x0, 0, z0), (xa, 0, z0), (xa, 0, z1), (x0, 0, z1)); quad(St, (xb, 0, z0), (x1, 0, z0), (x1, 0, z1), (xb, 0, z1))
+        for (u, a), (v, c) in zip(pts, pts[1:]): quad(St, (u, 0, a), (v, 0, c), (v, 0, z1), (u, 0, z1)); quad(St, (u, 0, a), (u, T, a), (v, T, c), (v, 0, c))
+        quad(St, (xa, 0, z0), (xa, 0, zs), (xa, T, zs), (xa, T, z0)); quad(St, (xb, 0, z0), (xb, T, z0), (xb, T, zs), (xb, 0, zs)); cx = (xa + xb) / 2; rr = (xb - xa) / 2
+        if D:
+            for r0, r1, y in ((1.0, 1.10, -.05), (1.10, 1.19, -.09)):
+                for (u, a), (v, c) in zip(pts, pts[1:]):
+                    P = lambda q, w, k, yy: (cx + (q - cx) * k, yy, zs + (w - zs) * k); quad(St, P(u, a, r0, y), P(v, c, r0, y), P(v, c, r1, y), P(u, a, r1, y)); quad(St, P(u, a, r1, y), P(v, c, r1, y), P(v, c, r1, 0), P(u, a, r1, 0))
+            boxp(St, cx - .17, -.17, zs + rr * .97, cx + .17, 0, zs + rr * 1.27); sphere(St, (cx, -.19, zs + rr * 1.13), .13, segs=8, rings=5)
+            for x, sg in ((xa, -1), (xb, 1)): boxp(St, min(x, x + sg * .5) - .0, -.08, zs - .22, max(x, x + sg * .5), T, zs)
+            for sg in (-1, 1): sphere(St, (cx + sg * rr * .98, -.02, zs + rr * .88), .24, segs=8, rings=4, squash=.45)      # a figure lying in each spandrel, as far as one sees from the water
+        if not open_: poly('dark', [(xa, T, z0), (xb, T, z0)] + [(x, T, z) for x, z in pts[::-1]])
+    z1 = G + 5.55; z2 = G + 7.8; z3 = z2 + 5.0; z4 = z2 + 6.6
+    for i in range(n):
+        x0 = i * b; x1 = x0 + b; cx = x0 + b / 2; w = 1.42
+        arch_wall(x0, x1, G, z1, cx - w, cx + w, G + 3.5, i == n - 1)
+        if D and i < n - 1:       # a gate of iron and glass in the closed arches
+            for k in range(-3, 4): boxp('iron', cx + k * w / 3.5 - .02, T - .08, G, cx + k * w / 3.5 + .02, T - .04, G + 3.5)
+            for z in (G + .9, G + 2.2, G + 3.5): boxp('iron', cx - w, T - .09, z - .03, cx + w, T - .03, z + .03)
+        # above: the great window between small columns, its balustrade
+        w2 = 1.12; arch_wall(x0, x1, z2, z3, cx - w2, cx + w2, z2 + 3.05, False)
+        if D:
+            for sg in (-1, 1): half(cx + sg * (w2 + .20), z2 + 1.0, 2.05, .13, 'ion'); boxp(St, cx + sg * (w2 + .2) - .2, -.2, z2, cx + sg * (w2 + .2) + .2, 0, z2 + 1.0)
+            boxp(St, cx - w2, -.14, z2 + .86, cx + w2, .12, z2 + 1.0); boxp(St, cx - w2, -.12, z2, cx + w2, .1, z2 + .12)
+            for k in range(9): x = cx - w2 + (k + .5) * 2 * w2 / 9; cyl(St, (x, -.01, z2 + .12), (x, -.01, z2 + .46), .05, segs=6, r1=.085); cyl(St, (x, -.01, z2 + .46), (x, -.01, z2 + .86), .085, segs=6, r1=.045)
+            for k in (-1, 0, 1): boxp('wood', cx + k * w2 * .5 - .035, T - .1, z2 + 1.0, cx + k * w2 * .5 + .035, T - .04, z2 + 3.1 + (1.05 if k == 0 else .85))
+            for z in (z2 + 2.1, z2 + 3.05): boxp('wood', cx - w2, T - .1, z - .035, cx + w2, T - .04, z + .035)
+    for i in range(n + 1): x = min(max(i * b, .34), W - .34); half(x, G, 5.55, .36, 'dor'); half(x, z2, 5.0, .31, 'ion')
+    # the Doric entablature with its triglyphs and roundels; the Ionic one with garlands held by children, oval windows between; the balustrade
+    boxp(St, -.05, -.40, z1, W + .05, T, z1 + .5); boxp(St, -.02, -.36, z1 + .5, W + .02, T, z1 + 1.45); boxp(St, -.2, -.62, z1 + 1.45, W + .2, T, z1 + 1.62); boxp(St, -.35, -.88, z1 + 1.62, W + .35, T, z1 + 1.85); boxp(St, -.1, -.42, z1 + 1.85, W + .1, T, z2)
+    boxp(St, -.05, -.34, z3, W + .05, T, z3 + .32); boxp(St, -.02, -.30, z3 + .32, W + .02, T, z3 + 1.25); boxp(St, -.2, -.58, z3 + 1.25, W + .2, T, z3 + 1.40); boxp(St, -.35, -.92, z3 + 1.40, W + .35, T, z4)
+    if D:
+        m = 21
+        for k in range(m):
+            x = (k + .5) * W / m
+            if k % 2 == 0: [boxp(St, x + q - .055, -.42, z1 + .52, x + q + .055, -.36, z1 + 1.43) for q in (-.16, 0, .16)]
+            else: cyl(St, (x, -.36, z1 + .98), (x, -.41, z1 + .98), .27, segs=14); cyl(St, (x, -.41, z1 + .98), (x, -.45, z1 + .98), .13, segs=10)
+        for k in range(int(W / .34)): x = (k + .5) * .34 + .1; boxp(St, x - .07, -.74, z1 + 1.50, x + .07, -.62, z1 + 1.62); boxp(St, x - .07, -.74, z3 + 1.28, x + .07, -.58, z3 + 1.40)
+        for i in range(n):
+            cx = (i + .5) * b; N = 14; pts = [(cx + .36 * math.cos(2 * math.pi * q / N), z3 + .79 + .27 * math.sin(2 * math.pi * q / N)) for q in range(N)]; poly('dark', [(x, -.305, z) for x, z in pts])
+            for (u, a), (v, c) in zip(pts, pts[1:] + pts[:1]): k = 1.25; quad(St, (u, -.36, a), (v, -.36, c), (cx + (v - cx) * k, -.36, z3 + .79 + (c - z3 - .79) * k), (cx + (u - cx) * k, -.36, z3 + .79 + (a - z3 - .79) * k))
+            for sg in (-1, 1):
+                for q in range(9): t = q / 8; sphere(St, (cx + sg * (.72 + 1.45 * t), -.33, z3 + 1.02 - .46 * math.sin(math.pi * t)), .105 + .04 * math.sin(math.pi * t), segs=6, rings=4)
+                boxp(St, cx + sg * 2.3 - .09, -.42, z3 + .45, cx + sg * 2.3 + .09, -.3, z3 + .95); sphere(St, (cx + sg * 2.3, -.40, z3 + 1.06), .11, segs=8, rings=5)
+        boxp(St, 0, -.45, z4, W, -.2, z4 + .14); boxp(St, 0, -.47, z4 + .92, W, -.18, z4 + 1.06)
+        for k in range(int(W / .30)):
+            x = (k + .5) * .30 + .05
+            if min(abs(x - j * b) for j in range(n + 1)) > .3: cyl(St, (x, -.32, z4 + .14), (x, -.32, z4 + .48), .05, segs=6, r1=.095); cyl(St, (x, -.32, z4 + .48), (x, -.32, z4 + .92), .095, segs=6, r1=.045)
+        for i in range(n + 1): x = min(max(i * b, .3), W - .3); boxp(St, x - .3, -.55, z4, x + .3, -.05, z4 + 1.14)
+    else: boxp(St, 0, -.45, z4, W, -.2, z4 + 1.06)
+    return W / 2, 1
+
 # where each piece goes (the canal edge, from the map's land mask; see docs/rialto.md): name, builder, x, y, rot deg
 PIECES = [('rialto_pescheria', pescheria, -349.15, 644.96, 140.3),
           ('rialto_erbaria', erbaria, -253.0, 540.0, 112.0),
           ('rialto_rivavin', riva_vin, -305.0, 420.0, 42.3),
-          ('rialto_rivaferro', riva_ferro, -241.0, 420.0, 233.0)]
+          ('rialto_rivaferro', riva_ferro, -241.0, 420.0, 233.0),
+          ('libreria_molo', libreria_end, 31.75, -89.09, 23.3)]
+if len(sys.argv) > 2: PIECES = [q for q in PIECES if q[0] in sys.argv[1:-1]]
 lines = []; stats = []
 for name, fn, x, y, rot in PIECES:
     tri = []
