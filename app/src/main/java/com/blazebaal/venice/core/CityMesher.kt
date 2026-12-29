@@ -1534,14 +1534,14 @@ class CityMesher {
             val wx = t.ox + x; val wy = t.oy + y
             // sparse lawns outside the big gardens
             if (spacing > 13f && rnd(s, 3) < 0.45f) continue
-            tree(x, y, Z.GROUND, treeKind(wx, wy, s), s)
+            tree(x, y, Z.GROUND, treeKind(wx, wy, s), s, spacing < 11f)
         }
     }
 
-    private fun tree(x: Float, y: Float, gz: Float, kind: Int, s: Int) {
+    private fun tree(x: Float, y: Float, gz: Float, kind: Int, s: Int, thick: Boolean = false) {
         if (veg.count > VEG_MAX) return
         val saved = gen; gen = veg
-        try { Trees(gen).grow(x, y, gz, kind, s) } finally { gen = saved }
+        try { Trees(gen, thick).grow(x, y, gz, kind, s) } finally { gen = saved }
     }
 
     /** Is the tile-local point on a pier deck (line pier within its width, or inside a pier polygon)? */

@@ -4,11 +4,13 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-class Trees(private val gen: MeshBuilder) {
+/** [thick]: a grove, where hundreds stand on a tile: fewer and larger leaves */
+class Trees(private val gen: MeshBuilder, private val thick: Boolean = false) {
     private fun rnd(seed: Int, k: Int): Float { var h = seed * 374761393 + k * 668265263; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xffff) / 65535f }
 
     /** A clump of leaves: a small dark heart with tufts all over its round, each lit as the round is (not as its own little face), dark underneath */
-    private fun leaves(cx: Float, cy: Float, cz: Float, rad: Float, sz: Float, n: Int, size: Float, c: FloatArray, s: Int) {
+    private fun leaves(cx: Float, cy: Float, cz: Float, rad: Float, sz: Float, many: Int, leaf: Float, c: FloatArray, s: Int) {
+        val n = if (thick) many / 2 else many; val size = if (thick) leaf * 1.32f else leaf
         val r = { k: Int -> rnd(s, 400 + k) }
         fun at(nx: Float, ny: Float, nz: Float, k: Float) = Vec3(cx + nx * rad * k, cy + ny * rad * k, cz + nz * rad * sz * k)
         gen.color(c[0] * 0.34f, c[1] * 0.34f, c[2] * 0.34f)
