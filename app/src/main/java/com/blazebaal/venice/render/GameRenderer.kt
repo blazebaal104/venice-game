@@ -342,7 +342,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
         used = true; ready = false; bootStep = 0; routesThread = null
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost(); canalLight.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null; eyeMeter = null; eyeBad = false
@@ -4366,6 +4366,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (camShot < 0 && Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
         if (camShot < 0 && Settings.shadows && !Settings.simple && !noBoat && Bench.on("boatshadow")) renderBoatShadow(bm)
+        lightCanals()
 
         Bench.sec(8)
         // The mobile mirror uses elapsed time as well as motion. Reproject from the
@@ -4620,7 +4621,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         NoiseTex.bind(); sky.i("uNoise", NoiseTex.UNIT)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
         sky.f("uHazeH", (34f / drawDist).coerceIn(0.02f, 0.25f))
-        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); sky.vec2("uWind", w[0] * 0.4f, w[1] * 0.4f) } else sky.vec2("uWind", 1f, 0.375f)
+        sky.vec2("uCloudQ", camX * com.blazebaal.venice.core.CloudShade.PER_M + canalLight.driftX, camY * com.blazebaal.venice.core.CloudShade.PER_M + canalLight.driftY)
         skyTri?.draw()
         glDepthMask(true)
     }
@@ -4655,6 +4656,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         a?.copyInto(shelter, 0); b?.copyInto(shelter, 8)
     }
 
+    // ---- the canals' own light: cloud shade, the sun dancing on walls, the water's dark edge (render/CanalLight)
+    private val canalLight = CanalLight(); private val cloudWind = FloatArray(2); private var lightT = Float.NaN; private val lightCam = FloatArray(2)
+    private fun lightCanals() {
+        val dt = if (lightT.isNaN()) 0f else (time - lightT).coerceIn(0f, 0.5f); lightT = time
+        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); cloudWind[0] = w[0] * 0.4f; cloudWind[1] = w[1] * 0.4f } else { cloudWind[0] = 1f; cloudWind[1] = 0.375f }
+        lightCam[0] = camX; lightCam[1] = camY; val cover = if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f
+        canalLight.update(dt, world, lightCam, sunDir, sunCol[1], cloudWind, cover, DayCycle.night, wet, Settings.canalLight && !Settings.simple && Bench.on("canallight")) { NoiseTex.clouds }
+    }
+
     private fun lowK() = if (scene?.isHdr == false) LOW_K * (1f + 2f * DayCycle.night) else 1f
     private fun common(p: Program, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean = true) {
         p.mat4("uVP", vp); p.mat4("uMirror", mir)
@@ -4669,7 +4679,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
         glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[1]); p.i("uNrm", 4)
-        NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT)
+        NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT); canalLight.bind(p)
         setBoatLights(p, k)
         p.mat4("uLightVP", lightVP); p.mat4("uLightVPB", lightVPB); p.f("uShadowOn", if (shadows && Settings.shadows && !Settings.simple && cityShadow.tex != 0) 1f else 0f)
     }

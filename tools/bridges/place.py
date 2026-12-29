@@ -24,6 +24,7 @@ def card(r):
     if hb and hb - mid > span / 2 + .3: b = min(b, max(hb - mid, span / 2 + .45 + slack))
     m = wd.get('m') or []; q = rnd(li, 'face'); p = rnd(li, 'para'); H = wd.get('h')
     if not H or not 1.6 < H < 5: H = min(3.4, 1.77 + .087 * span)
+    if li == 842: H = 2.4                                 # Murano: a race goes under it with 2.3 m of air (assets/race/routes.txt)
     H = max(1.75, min(H, span * .5 + 1.35, 1.1 + min(a, b) * .52))          # room for the steps
     # both flights alike where they nearly are, sizes in steps of a hand's breadth: neighbours in size can share a model
     if abs(a - b) < 1.3 and not (ha or hb): a = b = max(a, b)
@@ -124,7 +125,11 @@ def hull(a, n=48):
 tot = [0, 0, 0]; cards_ = []
 for i, (c, l, own) in enumerate(models):
     n = os.path.join(out, 'bridge_k_%03d' % i)
-    for d, suf in enumerate(('', '_lod', '_lod2')): a = kit.build(c, d); tot[d] += len(a) // 3; write(n + suf + '.mesh', a)
+    was = 1 << 30
+    for d, suf in enumerate(('', '_lod', '_lod2')):
+        a = kit.build(c, d); tot[d] += len(a) // 3; write(n + suf + '.mesh', a)
+        if len(a) >= was: sys.exit('model %d (%s): level %d is not lighter than the one before' % (i, c['kind'], d))
+        was = len(a)
     write(n + '_hull.mesh', hull(kit.build(c, 1))); open(n + '.lods', 'w').write('levels 60 230\n'); cards_.append(dict(model=i, name=own, used=len(l), card=c))
 json.dump(cards_, open(os.path.join(os.path.dirname(svy), 'cards.json'), 'w'))
 # the types file: length and width of every model, for tools

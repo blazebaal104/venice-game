@@ -407,7 +407,10 @@ def build(sp, det=0):
     elif k == 'wooden': wooden(o, sp['a'] * 2, sp['W'], sp['top'], sp['spans'], det, sp.get('mat', 'woodred'))
     elif k == 'truss': truss(o, sp['a'] * 2, sp['W'], sp['top'], sp['n'], det, sp.get('mat', 'irondark'), piles=sp.get('piles', True), railmat=sp.get('railmat'), rail=sp.get('para', 'bars'), arched=sp.get('arched', True), rise=sp.get('rise', 1.0), end=sp.get('end', G + .15))
     elif k == 'woodarch': woodarch(o, sp, det)
-    elif k == 'pier': f = FACES[sp['face']]; W = sp['W'] / 2; o.box(-sp['a'], sp['a'], -W, W, -.6, sp['top'] - .001, f[0], top=False); o.box(-sp['a'] - .05, sp['a'] + .05, -W - .05, W + .05, sp['top'] - .16, sp['top'], 'stone', top=False, bottom=True); o.box(-sp['a'], sp['a'], -W, W, sp['top'] - .02, sp['top'] - .012, 'paving')
+    elif k == 'pier':
+        f = FACES[sp['face']]; W = sp['W'] / 2; A = sp['a']; o.box(-A, A, -W, W, -.6, sp['top'] - .001, f[0], top=False)
+        if det < 2: o.box(-A - .05, A + .05, -W - .05, W + .05, sp['top'] - .16, sp['top'], 'stone', top=False, bottom=det == 0)
+        o.quad([(-A, -W, sp['top'] - .012), (A, -W, sp['top'] - .012), (A, W, sp['top'] - .012), (-A, W, sp['top'] - .012)], 'paving', [(-A, -W), (A, -W), (A, W), (-A, W)], (0, 0, 1))
     elif k == 'stair': stair(o, sp, det)
     return o.array()
 

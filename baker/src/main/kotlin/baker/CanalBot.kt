@@ -183,8 +183,9 @@ class CanalBot(val assets: File) {
             if (part.matches(s.name)) { if (s.name.startsWith("timber")) finds.add(Find("timber", s.x, s.y, L, "$id: a piece of the sectioned wooden bridge")); continue }
             if (wet < 1f) { finds.add(Find("over-nothing", s.x, s.y, L, "$id: no water under it")); continue }
             // both feet on the bank, the whole width of them
-            for (e in 0..1) { val end = if (e == 0) s.a + 0.35f else s.b - 0.35f; val dir = if (e == 0) -1f else 1f; var worst = 0f
-                for (v in floatArrayOf(-0.8f, 0f, 0.8f)) { var q = 0f; while (q < 9f && water(px(end + dir * q, v * s.hw), py(end + dir * q, v * s.hw))) q += 0.25f; worst = max(worst, q) }
+            for (e in 0..1) { val end = if (e == 0) s.a + 0.35f else s.b - 0.35f; val dir = if (e == 0) -1f else 1f; val gaps = FloatArray(3)
+                for ((g, v) in floatArrayOf(-0.8f, 0f, 0.8f).withIndex()) { var q = 0f; while (q < 9f && water(px(end + dir * q, v * s.hw), py(end + dir * q, v * s.hw))) q += 0.25f; gaps[g] = q }
+                val worst = gaps.sorted()[1]                 // (one corner may stand on the quay's corner; the middle and the other one may not miss it)
                 if (worst > 0.5f) finds.add(Find("misses-bank", px(end, 0f), py(end, 0f), worst, "$id: its ${if (e == 0) "first" else "second"} end is ${"%.1f".format(worst)} m short of the bank")) }
             // too long: a stair standing out over the paving, over one that would do
             val mid = (0..47).filter { val q = s.a + (it + 0.5f) / 48 * L; water(px(q, 0f), py(q, 0f)) }; if (mid.isNotEmpty()) { val k0 = mid.first(); val k1 = mid.last(); val m = (s.a + ((k0 + k1) / 2 + 0.5f) / 48 * L); val cx = px(m, 0f); val cy = py(m, 0f); var narrow = 99f; var na = 0f
@@ -194,8 +195,8 @@ class CanalBot(val assets: File) {
                     if (top - HIGH < 1.2f) finds.add(Find("low", cx, cy, top, "$id: ${"%.2f".format(top)} m of headroom in the middle, ${"%.2f".format(top - HIGH)} at high tide, over ${"%.1f".format(narrow)} m of canal")) } }
             val st = max(s.sx, 1f / s.sx) / max(0.01f, 1f); if (st > 1.16f || s.sy > 1.16f || s.sy < 0.86f) finds.add(Find("stretched", s.x, s.y, st, "$id: stretched ${"%.2f".format(s.sx)} x ${"%.2f".format(s.sy)} x ${"%.2f".format(s.sz)}"))
             // houses in it
-            val (tx, ty) = w.tileCoords(s.x, s.y); var hit = 0f; var q = s.a + 0.5f; while (q < s.b - 0.4f) { val x = px(q, 0f); val y = py(q, 0f); for (dx in -1..1) for (dy in -1..1) { val t = w.tile(tx + dx, ty + dy) ?: continue; for (h in t.buildings) { if (h.height < 1.5f) continue; val m = h.ringSizes[0]; if (inside(h.xy.copyOf(m * 2), x - t.ox, y - t.oy)) hit += 0.5f } }; q += 0.5f }
-            if (hit > 0.9f) finds.add(Find("in-house", s.x, s.y, hit, "$id: ${"%.1f".format(hit)} m of its walkway is inside a house"))
+            val (tx, ty) = w.tileCoords(s.x, s.y); var hit = 0f; val wetFrom = if (mid.isEmpty()) 0f else s.a + mid.first() / 48f * L; val wetTo = if (mid.isEmpty()) 0f else s.a + (mid.last() + 1) / 48f * L; var q = wetFrom; while (q < wetTo) { val x = px(q, 0f); val y = py(q, 0f); for (dx in -1..1) for (dy in -1..1) { val t = w.tile(tx + dx, ty + dy) ?: continue; for (h in t.buildings) { if (h.height < 1.5f) continue; val m = h.ringSizes[0]; if (inside(h.xy.copyOf(m * 2), x - t.ox, y - t.oy)) hit += 0.5f } }; q += 0.5f }
+            if (hit > 1.4f) finds.add(Find("in-house", s.x, s.y, hit, "$id: ${"%.1f".format(hit)} m of its walkway over the water is inside a house"))
         }
         for (i in spans.indices) for (j in i + 1 until spans.size) { val a = spans[i]; val b = spans[j]; if (abs(a.x - b.x) > 70f || abs(a.y - b.y) > 70f || (part.matches(a.name) && part.matches(b.name) && a.name.dropLast(2) == b.name.dropLast(2)) || a.name.startsWith("accademia")) continue
             var over = 0; var all = 0; val ca = cos(a.rot); val sa = sin(a.rot); val cb = cos(b.rot); val sb = sin(b.rot); for (u in 1..19) for (v in -2..2) { val lu = a.a + (a.b - a.a) * u / 20; val lv = a.hw * v / 2.3f; val x = a.x + lu * ca - lv * sa; val y = a.y + lu * sa + lv * ca; val dx = x - b.x; val dy = y - b.y; val bu = dx * cb + dy * sb; all++; if (bu > b.a && bu < b.b && abs(-dx * sb + dy * cb) < b.hw) over++ }
@@ -213,6 +214,17 @@ class CanalBot(val assets: File) {
                 for (e in 0 until n) { val x = q[k * 2] + dx * (e + 0.5f) / n + t.ox; val y = q[k * 2 + 1] + dy * (e + 0.5f) / n + t.oy; if (w.solid(x - dy / l * 1.2f, y + dx / l * 1.2f) < 0.3f && w.solid(x + dy / l * 1.2f, y - dx / l * 1.2f) < 0.3f && w.solid(x, y) < 0.45f) { if (run == 0f) { sx = x; sy = y }; run += l / n } else { if (run > 3f) finds.add(Find("quay-in-water", sx, sy, run, "${"%.0f".format(run)} m of quay wall with water on both sides")); run = 0f } } }
                 if (run > 3f) finds.add(Find("quay-in-water", sx, sy, run, "${"%.0f".format(run)} m of quay wall with water on both sides")) } }
     }
+    /** banks a boat passes with no quay wall under them: the pavement's edge hangs in the air over the water */
+    fun banks() { val WC = 1f; val W = (w.map.tilesX * TILE_SIZE / WC).toInt(); val H = (w.map.tilesY * TILE_SIZE / WC).toInt(); val wall = BitSet2(W * H)
+        fun mark(x: Float, y: Float) { val i = ((x - x0) / WC).toInt(); val j = ((y - y0) / WC).toInt(); for (a in -1..1) for (b in -1..1) if (i + a in 0 until W && j + b in 0 until H) wall.set((j + b) * W + i + a) }
+        fun line(q: FloatArray, n: Int, ox: Float, oy: Float, shut: Boolean) { for (k in 0 until (if (shut) n else n - 1)) { val e = (k + 1) % n; val ax = q[k * 2] + ox; val ay = q[k * 2 + 1] + oy; val dx = q[e * 2] + ox - ax; val dy = q[e * 2 + 1] + oy - ay; val m = ceil(hypot(dx, dy) / 0.5f).toInt().coerceAtLeast(1); for (i in 0..m) mark(ax + dx * i / m, ay + dy * i / m) } }
+        for (ty in 0 until w.map.tilesY) for (tx in 0 until w.map.tilesX) { val t = w.tile(tx, ty) ?: continue; for (q in t.walls) line(q, q.size / 2, t.ox, t.oy, false); for (h in t.buildings) if (h.height > 1.5f) line(h.xy, h.ringSizes[0], t.ox, t.oy, true) }
+        val seen = BitSet2(nx * ny); fun bare(k: Int): Boolean { if (kind[k].toInt() != LAND || !(open[0].get(k + 3) || open[0].get(k - 3) || open[0].get(k + 3 * nx) || open[0].get(k - 3 * nx))) return false; val x = gx(k); val y = gy(k); if (w.solid(x, y) <= 0.5f) return false          // (salt marsh has no wall)
+            val i = ((x - x0) / WC).toInt(); val j = ((y - y0) / WC).toInt(); return i in 0 until W && j in 0 until H && !wall.get(j * W + i) }
+        for (k in 3 * nx + 3 until nx * ny - 3 * nx - 3) { if (seen.get(k) || dLand[k].toInt() != 0 || !(dLand[k + 1] > 0 || dLand[k - 1] > 0 || dLand[k + nx] > 0 || dLand[k - nx] > 0) || !bare(k)) continue
+            val c = Ints(); c.add(k); seen.set(k); var h = 0; while (h < c.n && c.n < 4000) { val e = c.a[h++]; for (a in -2..2) for (b in -2..2) { val m = e + a * nx + b; if (m in 3 * nx + 3 until nx * ny - 3 * nx - 3 && !seen.get(m) && dLand[m].toInt() == 0 && (dLand[m + 1] > 0 || dLand[m - 1] > 0 || dLand[m + nx] > 0 || dLand[m - nx] > 0) && bare(m)) { seen.set(m); c.add(m) } } }
+            if (c.n * C > 4f) { val m = c.a[c.n / 2]; finds.add(Find("bare-bank", gx(m), gy(m), c.n * C, "${"%.0f".format(c.n * C)} m of bank with no quay wall")) } }
+    }
     /** the ways the traffic asks for, all over the city: planned by the game's planner, which must not refuse a place its hull can get to */
     fun traffic(count: Int = 260) {
         val rnd = java.util.Random(11); val cells = ArrayList<Int>(); val ok = open[1]; var k = rnd.nextInt(997); while (k < nx * ny) { if (ok.get(k) && dAll[k] in 14..60) cells.add(k); k += 1 + rnd.nextInt(1999) }
@@ -221,14 +233,23 @@ class CanalBot(val assets: File) {
         for ((a, b) in pairs) { val r = pl.routeFit(gx(a), gy(a), gx(b), gy(b), 1.9f, 1.9f); if (r == null || r.size < 4 || hypot(r[r.size - 2] - gx(b), r[r.size - 1] - gy(b)) > 25f) { bad++; finds.add(Find("no-way", gx(b), gy(b), 1f, "the traffic finds no way here from ${gx(a).toInt()}, ${gy(a).toInt()}")) } }
         say("traffic: ${pairs.size} ways asked for, $bad refused (${(System.nanoTime() - t) / 1000000000} s)")
     }
+    /** the marked map: the city at 2.5 m a dot, every place numbered as in the list; red open, green as it is in reality */
+    fun picture(f: File, l: List<Find>, open: (Find) -> Boolean) { val st = 5; val W = nx / st; val H = ny / st; val im = java.awt.image.BufferedImage(W, H, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (j in 0 until H) for (i in 0 until W) { val k = (j * st + 2) * nx + i * st + 2; im.setRGB(i, H - 1 - j, when (kind[k].toInt()) { 0 -> if (this.open[0].get(k)) 0x3f7ba6 else 0x2c5877; LAND -> 0xd9cfba; BRIDGE -> 0x7a3b20; MOORED -> 0x8fb6cf; else -> 0x9a8f78 }) }
+        val g = im.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON); g.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 13)
+        for ((n, q) in l.withIndex()) { val x = ((q.x - x0) / C / st).toInt(); val y = H - 1 - ((q.y - y0) / C / st).toInt(); g.color = java.awt.Color(if (open(q)) 0xd01818 else 0x1f8a3b); g.stroke = java.awt.BasicStroke(2f); g.drawOval(x - 6, y - 6, 12, 12); g.drawString("${n + 1}", x + 8, y + 5) }
+        g.dispose(); javax.imageio.ImageIO.write(im, "png", f) }
     fun known(f: File): (Find) -> String? { val l = f.takeIf { it.isFile }?.readLines().orEmpty().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"), 5) }; return { q -> l.firstOrNull { q.kind.startsWith(it[0]) && hypot(it[1].toFloat() - q.x, it[2].toFloat() - q.y) < it[3].toFloat() }?.getOrNull(4) } }
 }
 
 fun main(a: Array<String>) {
     val assets = File(a[0]); val out = File(a.getOrElse(1) { "build/canals" }).also { it.mkdirs() }; val quick = "quick" in a
-    val b = CanalBot(assets); b.grid(); b.reach(); b.bridges(); b.standing(); b.traffic(if (quick) 60 else 260); if (!quick) b.driveAll()
+    val b = CanalBot(assets); b.grid(); b.reach(); b.bridges(); b.standing(); b.banks(); b.traffic(if (quick) 60 else 260); if (!quick) b.driveAll()
     val known = b.known(File(assets.parentFile.parentFile.parentFile.parentFile, "tools/canals/known.txt").takeIf { it.isFile } ?: File("tools/canals/known.txt")); val l = b.finds.sortedWith(compareBy({ it.kind }, { -it.size })); val open = l.filter { known(it) == null }
     File(out, "problems.txt").printWriter().use { p -> p.println(b.log); for ((k, v) in l.groupBy { it.kind }) p.println("$k: ${v.size}, open ${v.count { it in open }}"); for ((i, f) in l.withIndex()) p.println("${i + 1}\t${f.kind}\t${"%.1f".format(f.x)}\t${"%.1f".format(f.y)}\t${"%.1f".format(f.size)}\t${f.text}\t${known(f)?.let { "as it is: $it" } ?: ""}") }
+    fun q(t: String) = "\"" + t.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    File(out, "problems.json").writeText(l.withIndex().joinToString(",\n", "[\n", "\n]\n") { (i, f) -> "{\"n\":${i + 1},\"kind\":${q(f.kind)},\"x\":${"%.1f".format(java.util.Locale.ROOT, f.x)},\"y\":${"%.1f".format(java.util.Locale.ROOT, f.y)},\"size\":${"%.1f".format(java.util.Locale.ROOT, f.size)},\"text\":${q(f.text)},\"known\":${known(f)?.let { q(it) } ?: "null"}}" })
+    val oset = open.toHashSet(); if (!quick) b.picture(File(out, "map.png"), l) { it in oset }
     println(l.groupBy { it.kind }.map { (k, v) -> "$k ${v.size} (open ${v.count { it in open }})" }.joinToString("\n")); println("open: ${open.size}")
     if (open.isNotEmpty() && "gate" in a) { for (f in open.take(60)) println("OPEN ${f.kind} ${f.x} ${f.y} ${f.text}"); kotlin.system.exitProcess(1) }
 }

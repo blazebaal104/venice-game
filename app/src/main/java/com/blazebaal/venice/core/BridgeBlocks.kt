@@ -5,11 +5,13 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object BridgeBlocks {
-    /** underside heights below this (m above the water) are solid for a boat: cabin roofs, the hull's sides */
-    const val HEADROOM = 1.7f
+    /** underside heights below this (m above the water) are solid for a boat. What passes nearest the low ends of an arch is
+     *  the hull's side, not the cabin's roof, which stands in from it: with 1.7 m the real arches (tools/bridges), lower
+     *  at their ends than the old models, shut canals a launch does pass */
+    const val HEADROOM = 1.35f
     private const val NB = 48
     /** a boat's way through is at least this wide under any bridge, or as wide as its canal (m) */
-    private const val WAY = 4.4f
+    private const val WAY = 5f
     /** canals up to this wide: no abutments in the water at all (m) */
     private const val NARROW = 7.5f
 

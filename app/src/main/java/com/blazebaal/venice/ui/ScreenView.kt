@@ -994,6 +994,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.wetWater = gui.toggle(row(x, y, w, "Pioggia sull'acqua", if (Settings.simple) "Con la pioggia i riflessi nei canali si sfocano" else "Cerchi delle gocce vicino alla barca, riflessi sfocati più lontano"), Settings.wetWater); y += ROW
         Settings.dither = gui.toggle(row(x, y, w, "Sfumature senza gradini", "Una grana invisibile che toglie le bande dal cielo scuro e dalla nebbia"), Settings.dither); y += ROW
         if (!Settings.simple) {
+            Settings.canalLight = gui.toggle(row(x, y, w, "Luce dei canali", "Il sole riflesso dall'acqua che balla sui muri e sotto i ponti, le ombre delle nuvole sulla città"), Settings.canalLight); y += ROW
             Settings.eye = gui.toggle(row(x, y, w, "L'occhio si abitua alla luce", "Sotto un ponte l'immagine si schiarisce; uscendo al sole abbaglia un attimo"), Settings.eye); y += ROW
             val hs = com.blazebaal.venice.render.HdrScreen
             val hdr = gui.toggle(row(x, y, w, "Schermo HDR (prova)", if (!hs.can) "Questo telefono non può: serve uno schermo HDR e Android 15"
