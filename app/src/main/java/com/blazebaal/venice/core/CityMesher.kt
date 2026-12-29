@@ -35,7 +35,7 @@ object Palette {
     val ACTV_YELLOW = floatArrayOf(0.95f, 0.75f, 0.10f, 0.2f)
     val BRONZE = floatArrayOf(0.25f, 0.30f, 0.22f, 0.5f)
     // shutters (persiane): Venetian green, brown, dove grey; awnings; palina stripe colours
-    val SHUTTER = arrayOf(floatArrayOf(0f, 0f, 0f), floatArrayOf(0.30f, 0.62f, 0.40f), floatArrayOf(0.62f, 0.42f, 0.30f), floatArrayOf(0.82f, 0.82f, 0.78f))
+    val SHUTTER = arrayOf(floatArrayOf(0f, 0f, 0f), floatArrayOf(0.20f, 0.34f, 0.26f), floatArrayOf(0.40f, 0.28f, 0.20f), floatArrayOf(0.58f, 0.58f, 0.54f))
     val AWNING = arrayOf(floatArrayOf(0.55f, 0.12f, 0.10f), floatArrayOf(0.15f, 0.30f, 0.20f), floatArrayOf(0.80f, 0.74f, 0.60f), floatArrayOf(0.20f, 0.25f, 0.42f))
     val PALINA = arrayOf(floatArrayOf(0.85f, 0.10f, 0.10f), floatArrayOf(0.10f, 0.20f, 0.55f), floatArrayOf(0.10f, 0.40f, 0.20f), floatArrayOf(0.90f, 0.70f, 0.10f))
 }

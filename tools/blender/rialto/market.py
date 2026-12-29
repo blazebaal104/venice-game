@@ -242,6 +242,7 @@ def stall(x, y, colours, rot=0.0):
 def erbaria():
     # the stalls themselves are the town's (tools/town/place.py): only the lamps are left here
     boxp('istria', -0.2, 1.2, QUAY - 0.3, 0.2, 1.6, QUAY - 0.1)        # (under the paving: the piece only marks the place now)
+    if DET[0]: [boxp('istria', x - 0.2, 1.2, QUAY - 0.3, x + 0.2, 1.6, QUAY - 0.1) for x in (-2.0, -1.0, 1.0, 2.0)]
     for x in (-9.0, 9.0): lamp_post(x, 1.4)
     return 19.0, 8.0
 
