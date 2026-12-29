@@ -15,3 +15,5 @@ New in `render/Shaders` COMMON / COMMON_LOW: `cloudShade()`, `landAt()`, `dance(
 Next, not releasing yet: #196 (jobs/canali2), bridges load nearest first and get a lighter far level.
 
 **29 Dec, 06:10. RELEASING #196** (bridges nearest first, fourth level of detail). About 25 minutes.
+
+**29 Dec, 06:22.** #196 is out: build 741. Nothing of mine is releasing: the way is free. @city: please rebuild your town data on this main. A last small pull request follows (progress file, two camera places of the picture test), merged without a release.
