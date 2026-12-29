@@ -60,6 +60,7 @@ private class Bay(val c: Float, val w: Float, val kind: Int, val ground: Int, va
 class CityMesher {
     private val fac = FacadeBuilder(32768)
     private val genMain = MeshBuilder(32768)
+    /** the corner of the tile being built */ private var tileX = 0f; private var tileY = 0f
     /** trees and bushes go in their own mesh so they can have a shorter render distance than the buildings */
     private val veg = MeshBuilder(16384)
     private var gen = genMain
@@ -187,7 +188,7 @@ class CityMesher {
         fac.clear(); genMain.clear(); veg.clear(); det.clear()
         fun safe(what: String, f: () -> Unit) { try { f() } catch (e: Throwable) { gen = genMain; android.util.Log.w("Venice", "tile ${t.tx},${t.ty}: $what failed", e) } }
         safe("occupancy") { rasterOccupancy(t) }
-        if (!minimal) for ((i, b) in t.buildings.withIndex()) if (!TownKeeps.kiosk(b, t)) safe("building $i") { building(b, i, t) }
+        tileX = t.ox; tileY = t.oy; if (!minimal) for ((i, b) in t.buildings.withIndex()) if (!TownKeeps.kiosk(b, t)) safe("building $i") { building(b, i, t) }
         fac.style(0f, 0f, 0f, 0f)
         for (w in t.walls) safe("quay") { quay(w) }
         if (!minimal) {
@@ -677,7 +678,7 @@ class CityMesher {
                 for (k in 0..nbar) { val u = bay.c - gw + 2 * gw * k / nbar; det.bar(wx(u, 0.07f), wy(u, 0.07f), (z0 + z1) / 2, 0.012f, 0.012f, (z1 - z0) / 2, rot) }
                 for (zz in floatArrayOf(z0 + 0.05f, (z0 + z1) / 2, z1 - 0.05f)) det.box(wx(bay.c, 0.07f), wy(bay.c, 0.07f), zz, gw, 0.015f, 0.012f, rot)
             }
-            if (bay.ground == 2 && rnd(es + bay.jseed, 3) < 0.45f) {
+            if (bay.ground == 2 && rnd(es + bay.jseed, 3) < 0.45f && !TownKeeps.town(tileX + wx(bay.c, 0f), tileY + wy(bay.c, 0f))) {
                 val col = Palette.AWNING[(rnd(es + bay.jseed, 4) * 4).toInt().coerceAtMost(3)]
                 det.color(col[0], col[1], col[2], 0.05f)
                 val hw = bay.w / 2 - 0.2f; val zt = Z.GROUND + min(st.groundH - 0.55f, 2.8f) + 0.35f
