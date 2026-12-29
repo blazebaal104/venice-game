@@ -1,0 +1,1023 @@
+00:11:39 | INFO: Data are loaded, start creating Blender stuff
+00:11:39 | INFO: Blender create Mesh node Folding_Chair_Wood
+00:11:39 | INFO: Blender create Mesh node Folding_Table_Wood.001
+00:11:39 | INFO: Blender create Mesh node Folding_Chair_Wood.001
+00:11:39 | INFO: glTF import finished in 0.03s
+ERROR Draco is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_draco_bridge.so
+ERROR MeshOptimizer is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_meshopt_bridge.so
+00:11:39 | INFO: Starting glTF 2.0 export
+00:11:39 | INFO: Extracting primitive: Folding_Chair_Wood
+00:11:40 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:40 | INFO: Primitives created: 1
+00:11:40 | INFO: Extracting primitive: Folding_Chair_Wood.001
+00:11:40 | INFO: Primitives created: 1
+00:11:40 | INFO: Extracting primitive: Folding_Table_Wood.001
+00:11:40 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:40 | INFO: Primitives created: 1
+00:11:40 | INFO: Finished glTF 2.0 export in 0.18238520622253418 s
+
+ok outdoor_table_chair_set_01 9828 tris 3 parts [0.74, 1.72, 0.86] 620 KB
+/home/runner/work/venice-game/venice-game/tools/town/kit/fetch.py:41: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  s = bpy.context.scene; s.render.engine = 'BLENDER_WORKBENCH' if False else 'CYCLES'; s.cycles.samples = 12; s.cycles.use_denoising = False; s.render.resolution_x = s.render.resolution_y = 220; w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.9, .93, 1, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.1
+00:01.676  render           | Saved: 'blend-out/look_outdoor_table_chair_set_01.png'
+00:11:40 | INFO: Data are loaded, start creating Blender stuff
+00:11:40 | INFO: Blender create Mesh node chair.001
+00:11:40 | INFO: glTF import finished in 0.01s
+00:11:40 | INFO: Starting glTF 2.0 export
+00:11:40 | INFO: Extracting primitive: chair.001
+00:11:40 | INFO: Primitives created: 1
+00:11:40 | INFO: Finished glTF 2.0 export in 0.06038236618041992 s
+
+ok painted_wooden_chair_02 1246 tris 1 parts [0.64, 0.66, 1.26] 145 KB
+00:02.393  render           | Saved: 'blend-out/look_painted_wooden_chair_02.png'
+00:11:41 | INFO: Data are loaded, start creating Blender stuff
+00:11:41 | INFO: Blender create Mesh node Box.041
+00:11:41 | INFO: glTF import finished in 0.01s
+00:11:41 | INFO: Starting glTF 2.0 export
+00:11:41 | INFO: Extracting primitive: Box.041
+00:11:41 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:41 | INFO: Primitives created: 1
+00:11:41 | INFO: Finished glTF 2.0 export in 0.08283615112304688 s
+
+ok painted_wooden_chair_01 724 tris 1 parts [0.43, 0.54, 0.96] 142 KB
+00:03.055  render           | Saved: 'blend-out/look_painted_wooden_chair_01.png'
+00:11:42 | INFO: Data are loaded, start creating Blender stuff
+00:11:42 | INFO: Blender create Mesh node Cube.054
+00:11:42 | INFO: glTF import finished in 0.04s
+00:11:42 | INFO: Starting glTF 2.0 export
+00:11:42 | INFO: Extracting primitive: Cube.054
+00:11:42 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:42 | INFO: Primitives created: 1
+00:11:42 | INFO: Finished glTF 2.0 export in 0.137772798538208 s
+
+ok dining_chair_02 22013 tris 1 parts [0.43, 0.58, 0.97] 315 KB
+00:03.998  render           | Saved: 'blend-out/look_dining_chair_02.png'
+00:11:43 | INFO: Data are loaded, start creating Blender stuff
+00:11:43 | INFO: Blender create Mesh node Cube.001
+00:11:43 | INFO: glTF import finished in 0.04s
+00:11:43 | INFO: Starting glTF 2.0 export
+00:11:43 | INFO: Extracting primitive: Cube.001
+00:11:43 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:43 | INFO: Primitives created: 1
+00:11:43 | INFO: Finished glTF 2.0 export in 0.12175917625427246 s
+
+ok WoodenChair_01 19992 tris 1 parts [0.69, 0.66, 2.27] 388 KB
+00:04.859  render           | Saved: 'blend-out/look_WoodenChair_01.png'
+00:11:44 | INFO: Data are loaded, start creating Blender stuff
+00:11:44 | INFO: Blender create Mesh node Cubo
+00:11:44 | INFO: glTF import finished in 0.06s
+00:11:44 | INFO: Starting glTF 2.0 export
+00:11:44 | INFO: Extracting primitive: Cubo
+00:11:44 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:44 | INFO: Primitives created: 1
+00:11:44 | INFO: Finished glTF 2.0 export in 0.11511373519897461 s
+
+ok bar_chair_round_01 14373 tris 1 parts [0.48, 0.49, 0.75] 788 KB
+00:05.828  render           | Saved: 'blend-out/look_bar_chair_round_01.png'
+00:11:44 | INFO: Data are loaded, start creating Blender stuff
+00:11:44 | INFO: Blender create Mesh node Plane
+00:11:44 | INFO: glTF import finished in 0.02s
+00:11:45 | INFO: Starting glTF 2.0 export
+00:11:45 | INFO: Extracting primitive: Plane
+00:11:45 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:45 | INFO: Primitives created: 1
+00:11:45 | INFO: Finished glTF 2.0 export in 0.09346437454223633 s
+
+ok folding_wooden_stool 6324 tris 1 parts [0.53, 0.55, 0.44] 302 KB
+00:06.626  render           | Saved: 'blend-out/look_folding_wooden_stool.png'
+00:11:45 | INFO: Data are loaded, start creating Blender stuff
+00:11:45 | INFO: Blender create Mesh node Cylinder
+00:11:45 | INFO: Blender create Mesh node Cylinder.007
+00:11:45 | INFO: glTF import finished in 0.02s
+00:11:46 | INFO: Starting glTF 2.0 export
+00:11:46 | INFO: Extracting primitive: Cylinder
+00:11:46 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:46 | INFO: Primitives created: 1
+00:11:46 | INFO: Extracting primitive: Cylinder.007
+00:11:46 | INFO: Primitives created: 1
+00:11:46 | INFO: Finished glTF 2.0 export in 0.08323884010314941 s
+
+ok round_wooden_table_01 8640 tris 2 parts [1.4, 1.4, 1.01] 308 KB
+00:07.537  render           | Saved: 'blend-out/look_round_wooden_table_01.png'
+00:11:46 | INFO: Data are loaded, start creating Blender stuff
+00:11:46 | INFO: Blender create Mesh node Plane.006
+00:11:46 | INFO: glTF import finished in 0.01s
+00:11:46 | INFO: Starting glTF 2.0 export
+00:11:46 | INFO: Extracting primitive: Plane.006
+00:11:46 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:46 | INFO: Primitives created: 1
+00:11:46 | INFO: Finished glTF 2.0 export in 0.09221386909484863 s
+
+ok round_wooden_table_02 4254 tris 1 parts [0.8, 0.8, 0.75] 236 KB
+00:08.255  render           | Saved: 'blend-out/look_round_wooden_table_02.png'
+00:11:47 | INFO: Data are loaded, start creating Blender stuff
+00:11:47 | INFO: Blender create Mesh node Mesh
+00:11:47 | INFO: glTF import finished in 0.01s
+00:11:47 | INFO: Starting glTF 2.0 export
+00:11:47 | INFO: Extracting primitive: Mesh
+00:11:47 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:47 | INFO: Primitives created: 1
+00:11:47 | INFO: Finished glTF 2.0 export in 0.08228778839111328 s
+
+ok WoodenTable_02 1514 tris 1 parts [0.3, 0.3, 0.42] 148 KB
+00:08.942  render           | Saved: 'blend-out/look_WoodenTable_02.png'
+00:11:48 | INFO: Data are loaded, start creating Blender stuff
+00:11:48 | INFO: Blender create Mesh node Plane.002
+00:11:48 | INFO: glTF import finished in 0.01s
+00:11:48 | INFO: Starting glTF 2.0 export
+00:11:48 | INFO: Extracting primitive: Plane.002
+00:11:48 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:48 | INFO: Primitives created: 1
+00:11:48 | INFO: Finished glTF 2.0 export in 0.09016013145446777 s
+
+ok plastic_monobloc_chair_01 3356 tris 1 parts [0.64, 0.63, 0.88] 244 KB
+00:09.738  render           | Saved: 'blend-out/look_plastic_monobloc_chair_01.png'
+00:11:48 | INFO: Data are loaded, start creating Blender stuff
+00:11:48 | INFO: Blender create Mesh node Cube.021
+00:11:48 | INFO: glTF import finished in 0.03s
+00:11:49 | INFO: Starting glTF 2.0 export
+00:11:49 | INFO: Extracting primitive: Cube.021
+00:11:49 | INFO: Primitives created: 1
+00:11:49 | INFO: Finished glTF 2.0 export in 0.08077430725097656 s
+
+ok gallinera_chair 11560 tris 1 parts [0.58, 0.6, 1.03] 402 KB
+00:10.562  render           | Saved: 'blend-out/look_gallinera_chair.png'
+00:11:49 | INFO: Data are loaded, start creating Blender stuff
+00:11:49 | INFO: Blender create Mesh node Cube.005
+00:11:49 | INFO: Blender create Mesh node Cube.001
+00:11:49 | INFO: Blender create Mesh node Cube.002
+00:11:49 | INFO: glTF import finished in 0.02s
+00:11:49 | INFO: Starting glTF 2.0 export
+00:11:49 | INFO: Extracting primitive: Cube.005
+00:11:49 | INFO: Primitives created: 1
+00:11:49 | INFO: Extracting primitive: Cube.001
+00:11:49 | INFO: Primitives created: 1
+00:11:49 | INFO: Extracting primitive: Cube.002
+00:11:49 | INFO: Primitives created: 1
+00:11:49 | INFO: Finished glTF 2.0 export in 0.0706334114074707 s
+
+ok gallinera_table 5528 tris 3 parts [0.83, 0.52, 0.49] 274 KB
+00:11.324  render           | Saved: 'blend-out/look_gallinera_table.png'
+00:11:50 | INFO: Data are loaded, start creating Blender stuff
+00:11:50 | INFO: Blender create Mesh node Vert.001
+00:11:50 | INFO: glTF import finished in 0.04s
+00:11:50 | INFO: Starting glTF 2.0 export
+00:11:50 | INFO: Extracting primitive: Vert.001
+00:11:50 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:50 | INFO: Primitives created: 1
+00:11:50 | INFO: Finished glTF 2.0 export in 0.1365797519683838 s
+
+ok wicker_basket_01 22276 tris 1 parts [0.38, 0.3, 0.12] 405 KB
+00:12.334  render           | Saved: 'blend-out/look_wicker_basket_01.png'
+00:11:51 | INFO: Data are loaded, start creating Blender stuff
+00:11:51 | INFO: Blender create Mesh node mesh
+00:11:51 | INFO: Blender create Mesh node mesh.001
+00:11:51 | INFO: glTF import finished in 0.03s
+00:11:51 | INFO: Starting glTF 2.0 export
+00:11:51 | INFO: Extracting primitive: mesh
+00:11:51 | INFO: Primitives created: 1
+00:11:51 | INFO: Extracting primitive: mesh.001
+00:11:51 | INFO: Primitives created: 1
+00:11:51 | INFO: Finished glTF 2.0 export in 0.09815120697021484 s
+
+ok wicker_basket_02 17850 tris 2 parts [0.35, 0.25, 0.2] 372 KB
+00:13.336  render           | Saved: 'blend-out/look_wicker_basket_02.png'
+00:11:52 | INFO: Data are loaded, start creating Blender stuff
+00:11:52 | INFO: Blender create Mesh node Cube.005
+00:11:52 | INFO: Blender create Mesh node Cube.020
+00:11:52 | INFO: Blender create Mesh node Cube.001
+00:11:52 | INFO: glTF import finished in 0.02s
+00:11:52 | INFO: Starting glTF 2.0 export
+00:11:52 | INFO: Extracting primitive: Cube.020
+00:11:52 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:52 | INFO: Primitives created: 1
+00:11:52 | INFO: Extracting primitive: Cube.001
+00:11:52 | INFO: Primitives created: 1
+00:11:52 | INFO: Extracting primitive: Cube.005
+00:11:52 | INFO: Primitives created: 1
+00:11:52 | INFO: Finished glTF 2.0 export in 0.08919572830200195 s
+
+ok wooden_crate_01 6576 tris 3 parts [0.83, 0.41, 0.35] 293 KB
+00:14.050  render           | Saved: 'blend-out/look_wooden_crate_01.png'
+00:11:53 | INFO: Data are loaded, start creating Blender stuff
+00:11:53 | INFO: Blender create Mesh node Cube.006
+00:11:53 | INFO: Blender create Mesh node Cube.008
+00:11:53 | INFO: glTF import finished in 0.01s
+00:11:53 | INFO: Starting glTF 2.0 export
+00:11:53 | INFO: Extracting primitive: Cube.006
+00:11:53 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:53 | INFO: Primitives created: 1
+00:11:53 | INFO: Extracting primitive: Cube.008
+00:11:53 | INFO: Primitives created: 1
+00:11:53 | INFO: Finished glTF 2.0 export in 0.09387540817260742 s
+
+ok wooden_crate_02 5176 tris 2 parts [0.53, 1.17, 0.46] 259 KB
+00:14.816  render           | Saved: 'blend-out/look_wooden_crate_02.png'
+00:11:53 | INFO: Data are loaded, start creating Blender stuff
+00:11:53 | INFO: Blender create Mesh node Cube.047
+00:11:53 | INFO: glTF import finished in 0.05s
+00:11:54 | INFO: Starting glTF 2.0 export
+00:11:54 | INFO: Extracting primitive: Cube.047
+00:11:54 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:54 | INFO: Primitives created: 1
+00:11:54 | INFO: Finished glTF 2.0 export in 0.13795757293701172 s
+
+ok plastic_crate_01 18320 tris 1 parts [0.3, 0.41, 0.26] 614 KB
+00:15.805  render           | Saved: 'blend-out/look_plastic_crate_01.png'
+00:11:54 | INFO: Data are loaded, start creating Blender stuff
+00:11:54 | INFO: Blender create Mesh node Cube.002
+00:11:54 | INFO: glTF import finished in 0.02s
+00:11:55 | INFO: Starting glTF 2.0 export
+00:11:55 | INFO: Extracting primitive: Cube.002
+00:11:55 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:55 | INFO: Primitives created: 1
+00:11:55 | INFO: Finished glTF 2.0 export in 0.0832986831665039 s
+
+ok plastic_crate_02 5840 tris 1 parts [0.51, 0.41, 0.25] 578 KB
+00:16.647  render           | Saved: 'blend-out/look_plastic_crate_02.png'
+00:11:55 | INFO: Data are loaded, start creating Blender stuff
+00:11:55 | INFO: Blender create Mesh node Cube.001
+00:11:55 | INFO: glTF import finished in 0.06s
+00:11:56 | INFO: Starting glTF 2.0 export
+00:11:56 | INFO: Extracting primitive: Cube.001
+00:11:56 | INFO: Primitives created: 1
+00:11:56 | INFO: Finished glTF 2.0 export in 0.11950397491455078 s
+
+ok plastic_crate_03 21740 tris 1 parts [0.48, 0.26, 0.27] 599 KB
+00:17.758  render           | Saved: 'blend-out/look_plastic_crate_03.png'
+00:11:56 | INFO: Data are loaded, start creating Blender stuff
+00:11:56 | INFO: Blender create Mesh node cardboard_box_01
+00:11:56 | INFO: glTF import finished in 0.03s
+00:11:57 | INFO: Starting glTF 2.0 export
+00:11:57 | INFO: Extracting primitive: cardboard_box_01
+00:11:57 | INFO: Primitives created: 1
+00:11:57 | INFO: Finished glTF 2.0 export in 0.09551215171813965 s
+
+ok cardboard_box_01 16952 tris 1 parts [0.39, 0.52, 0.34] 289 KB
+00:18.619  render           | Saved: 'blend-out/look_cardboard_box_01.png'
+00:11:57 | INFO: Data are loaded, start creating Blender stuff
+00:11:57 | INFO: Blender create Mesh node DiameterSmall.012
+00:11:57 | INFO: Blender create Mesh node Cylinder.014
+00:11:57 | INFO: Blender create Mesh node Plane.006
+00:11:57 | INFO: Blender create Mesh node DiameterSmall.004
+00:11:57 | INFO: glTF import finished in 0.03s
+00:11:57 | INFO: Starting glTF 2.0 export
+00:11:57 | INFO: Extracting primitive: Plane.006
+00:11:58 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:58 | INFO: Primitives created: 1
+00:11:58 | INFO: Extracting primitive: DiameterSmall.004
+00:11:58 | INFO: Primitives created: 1
+00:11:58 | INFO: Extracting primitive: Cylinder.014
+00:11:58 | INFO: Primitives created: 1
+00:11:58 | INFO: Extracting primitive: DiameterSmall.012
+00:11:58 | INFO: Primitives created: 1
+00:11:58 | INFO: Finished glTF 2.0 export in 0.09879541397094727 s
+
+ok wine_barrel_01 10820 tris 4 parts [0.74, 0.76, 0.87] 466 KB
+00:19.518  render           | Saved: 'blend-out/look_wine_barrel_01.png'
+00:11:59 | INFO: Data are loaded, start creating Blender stuff
+00:11:59 | INFO: Blender create Mesh node Circle
+00:11:59 | INFO: Blender create Mesh node Circle.005
+00:11:59 | INFO: Blender create Mesh node Circle.008
+00:11:59 | INFO: Blender create Mesh node Circle.012
+00:11:59 | INFO: glTF import finished in 0.06s
+00:11:59 | INFO: Starting glTF 2.0 export
+00:11:59 | INFO: Extracting primitive: Circle.005
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:11:59 | INFO: Primitives created: 4
+00:11:59 | INFO: Extracting primitive: Circle
+00:11:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | INFO: Primitives created: 4
+00:12:00 | INFO: Extracting primitive: Circle.008
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | INFO: Primitives created: 4
+00:12:00 | INFO: Extracting primitive: Circle.012
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:00 | INFO: Primitives created: 4
+00:12:00 | INFO: Finished glTF 2.0 export in 0.7496433258056641 s
+
+ok wine_bottles_01 28848 tris 4 parts [0.68, 0.08, 0.33] 728 KB
+00:21.844  render           | Saved: 'blend-out/look_wine_bottles_01.png'
+00:12:01 | INFO: Data are loaded, start creating Blender stuff
+00:12:01 | INFO: Blender create Mesh node brass_goblet_01
+00:12:01 | INFO: Blender create Mesh node brass_goblet_02
+00:12:01 | INFO: Blender create Mesh node brass_goblet_03
+00:12:01 | INFO: glTF import finished in 0.03s
+00:12:01 | INFO: Starting glTF 2.0 export
+00:12:01 | INFO: Extracting primitive: brass_goblet_01
+00:12:01 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:01 | INFO: Primitives created: 1
+00:12:01 | INFO: Extracting primitive: brass_goblet_02
+00:12:01 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:01 | INFO: Primitives created: 1
+00:12:01 | INFO: Extracting primitive: brass_goblet_03
+00:12:02 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Finished glTF 2.0 export in 0.2601664066314697 s
+
+ok brass_goblets 9600 tris 3 parts [0.45, 0.3, 0.27] 529 KB
+00:23.498  render           | Saved: 'blend-out/look_brass_goblets.png'
+00:12:02 | INFO: Data are loaded, start creating Blender stuff
+00:12:02 | INFO: Blender create Mesh node Circle.009
+00:12:02 | INFO: Blender create Mesh node Circle.012
+00:12:02 | INFO: Blender create Mesh node Circle.022
+00:12:02 | INFO: Blender create Mesh node Circle.023
+00:12:02 | INFO: Blender create Mesh node Circle.027
+00:12:02 | INFO: Blender create Mesh node Circle.001
+00:12:02 | INFO: Blender create Mesh node Circle.003
+00:12:02 | INFO: Blender create Mesh node Circle.002
+00:12:02 | INFO: Blender create Mesh node Circle.004
+00:12:02 | INFO: Blender create Mesh node Circle.005
+00:12:02 | INFO: glTF import finished in 0.08s
+00:12:02 | INFO: Starting glTF 2.0 export
+00:12:02 | INFO: Extracting primitive: Circle.012
+00:12:02 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.003
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.023
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.009
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.022
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.002
+00:12:02 | INFO: Primitives created: 1
+00:12:02 | INFO: Extracting primitive: Circle.027
+00:12:02 | INFO: Primitives created: 1
+00:12:03 | INFO: Extracting primitive: Circle.004
+00:12:03 | INFO: Primitives created: 1
+00:12:03 | INFO: Extracting primitive: Circle.001
+00:12:03 | INFO: Primitives created: 1
+00:12:03 | INFO: Extracting primitive: Circle.005
+00:12:03 | INFO: Primitives created: 1
+00:12:03 | INFO: Finished glTF 2.0 export in 0.17696261405944824 s
+
+ok tea_set_01 40296 tris 10 parts [0.92, 0.48, 0.16] 314 KB
+00:24.471  render           | Saved: 'blend-out/look_tea_set_01.png'
+00:12:03 | INFO: Data are loaded, start creating Blender stuff
+00:12:03 | INFO: Blender create Mesh node Croissant_croissant_10M_textured.001
+00:12:03 | INFO: glTF import finished in 0.01s
+00:12:03 | INFO: Starting glTF 2.0 export
+00:12:03 | INFO: Extracting primitive: Croissant_croissant_10M_textured.001
+00:12:03 | INFO: Primitives created: 1
+00:12:03 | INFO: Finished glTF 2.0 export in 0.05983591079711914 s
+
+ok croissant 1990 tris 1 parts [0.2, 0.08, 0.06] 148 KB
+00:25.100  render           | Saved: 'blend-out/look_croissant.png'
+00:12:04 | INFO: Data are loaded, start creating Blender stuff
+00:12:04 | INFO: Blender create Mesh node carrot_cake_Model_3.001
+00:12:04 | INFO: glTF import finished in 0.03s
+00:12:04 | INFO: Starting glTF 2.0 export
+00:12:04 | INFO: Extracting primitive: carrot_cake_Model_3.001
+00:12:04 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:04 | INFO: Primitives created: 1
+00:12:04 | INFO: Finished glTF 2.0 export in 0.11022686958312988 s
+
+ok carrot_cake 13790 tris 1 parts [0.23, 0.23, 0.1] 434 KB
+00:25.979  render           | Saved: 'blend-out/look_carrot_cake.png'
+00:12:05 | INFO: Data are loaded, start creating Blender stuff
+00:12:05 | INFO: Blender create Mesh node suklaakakku_low_unwrapped.004
+00:12:05 | INFO: glTF import finished in 0.04s
+00:12:05 | INFO: Starting glTF 2.0 export
+00:12:05 | INFO: Extracting primitive: suklaakakku_low_unwrapped.004
+00:12:05 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:05 | INFO: Primitives created: 1
+00:12:05 | INFO: Finished glTF 2.0 export in 0.15811944007873535 s
+
+ok strawberry_chocolate_cake 27054 tris 1 parts [0.24, 0.24, 0.08] 407 KB
+00:27.124  render           | Saved: 'blend-out/look_strawberry_chocolate_cake.png'
+00:12:06 | INFO: Data are loaded, start creating Blender stuff
+00:12:06 | INFO: Blender create Mesh node mesh.024
+00:12:06 | INFO: Blender create Mesh node mesh.023
+00:12:06 | INFO: Blender create Mesh node mesh.022
+00:12:06 | INFO: glTF import finished in 0.02s
+00:12:06 | INFO: Starting glTF 2.0 export
+00:12:06 | INFO: Extracting primitive: mesh.024
+00:12:06 | INFO: Primitives created: 1
+00:12:06 | INFO: Extracting primitive: mesh.023
+00:12:06 | INFO: Primitives created: 1
+00:12:06 | INFO: Extracting primitive: mesh.022
+00:12:06 | INFO: Primitives created: 1
+00:12:06 | INFO: Finished glTF 2.0 export in 0.07946419715881348 s
+
+ok hamburger_buns 11588 tris 3 parts [0.4, 0.11, 0.06] 297 KB
+00:27.868  render           | Saved: 'blend-out/look_hamburger_buns.png'
+00:12:07 | INFO: Data are loaded, start creating Blender stuff
+00:12:07 | INFO: Blender create Mesh node mesh.012
+00:12:07 | INFO: Blender create Mesh node mesh.007
+00:12:07 | INFO: Blender create Mesh node mesh.010
+00:12:07 | INFO: Blender create Mesh node mesh.009
+00:12:07 | INFO: Blender create Mesh node mesh.011
+00:12:07 | INFO: glTF import finished in 0.07s
+00:12:07 | INFO: Starting glTF 2.0 export
+00:12:07 | INFO: Extracting primitive: mesh.009
+00:12:07 | INFO: Primitives created: 1
+00:12:07 | INFO: Extracting primitive: mesh.011
+00:12:07 | INFO: Primitives created: 1
+00:12:07 | INFO: Extracting primitive: mesh.012
+00:12:07 | INFO: Primitives created: 1
+00:12:07 | INFO: Extracting primitive: mesh.007
+00:12:07 | INFO: Primitives created: 1
+00:12:07 | INFO: Extracting primitive: mesh.010
+00:12:07 | INFO: Primitives created: 1
+00:12:07 | INFO: Finished glTF 2.0 export in 0.17215347290039062 s
+
+ok bananas 46868 tris 5 parts [0.6, 0.24, 0.18] 296 KB
+00:28.949  render           | Saved: 'blend-out/look_bananas.png'
+00:12:08 | INFO: Data are loaded, start creating Blender stuff
+00:12:08 | INFO: Blender create Mesh node lemon_01
+00:12:08 | INFO: glTF import finished in 0.01s
+00:12:08 | INFO: Starting glTF 2.0 export
+00:12:08 | INFO: Extracting primitive: lemon_01
+00:12:08 | INFO: Primitives created: 1
+00:12:08 | INFO: Finished glTF 2.0 export in 0.062279701232910156 s
+
+ok lemon 4012 tris 1 parts [0.07, 0.07, 0.1] 176 KB
+00:29.625  render           | Saved: 'blend-out/look_lemon.png'
+00:12:08 | INFO: Data are loaded, start creating Blender stuff
+00:12:08 | INFO: Blender create Mesh node apple_50k_uv.001
+00:12:08 | INFO: glTF import finished in 0.01s
+00:12:08 | INFO: Starting glTF 2.0 export
+00:12:08 | INFO: Extracting primitive: apple_50k_uv.001
+00:12:08 | INFO: Primitives created: 1
+00:12:08 | INFO: Finished glTF 2.0 export in 0.0632486343383789 s
+
+ok food_apple_01 7012 tris 1 parts [0.1, 0.1, 0.09] 234 KB
+00:30.225  render           | Saved: 'blend-out/look_food_apple_01.png'
+00:12:09 | INFO: Data are loaded, start creating Blender stuff
+00:12:09 | INFO: Blender create Mesh node kiwi_lores.001
+00:12:09 | INFO: glTF import finished in 0.02s
+00:12:09 | INFO: Starting glTF 2.0 export
+00:12:09 | INFO: Extracting primitive: kiwi_lores.001
+00:12:09 | INFO: Primitives created: 1
+00:12:09 | INFO: Finished glTF 2.0 export in 0.056900739669799805 s
+
+ok food_kiwi_01 7748 tris 1 parts [0.07, 0.07, 0.09] 282 KB
+00:30.865  render           | Saved: 'blend-out/look_food_kiwi_01.png'
+00:12:09 | INFO: Data are loaded, start creating Blender stuff
+00:12:09 | INFO: Blender create Mesh node lime_50k_uv.001
+00:12:09 | INFO: glTF import finished in 0.02s
+00:12:09 | INFO: Starting glTF 2.0 export
+00:12:09 | INFO: Extracting primitive: lime_50k_uv.001
+00:12:10 | INFO: Primitives created: 1
+00:12:10 | INFO: Finished glTF 2.0 export in 0.055084943771362305 s
+
+ok food_lime_01 8100 tris 1 parts [0.06, 0.06, 0.08] 261 KB
+00:31.478  render           | Saved: 'blend-out/look_food_lime_01.png'
+00:12:10 | INFO: Data are loaded, start creating Blender stuff
+00:12:10 | INFO: Blender create Mesh node pomegranate_50k_uv.001
+00:12:10 | INFO: glTF import finished in 0.02s
+00:12:10 | INFO: Starting glTF 2.0 export
+00:12:10 | INFO: Extracting primitive: pomegranate_50k_uv.001
+00:12:10 | INFO: Primitives created: 1
+00:12:10 | INFO: Finished glTF 2.0 export in 0.057814598083496094 s
+
+ok food_pomegranate_01 8142 tris 1 parts [0.11, 0.12, 0.11] 268 KB
+00:32.105  render           | Saved: 'blend-out/look_food_pomegranate_01.png'
+00:12:11 | INFO: Data are loaded, start creating Blender stuff
+00:12:11 | INFO: Blender create Mesh node food_pears_asian_01b
+00:12:11 | INFO: Blender create Mesh node food_pears_asian_01c
+00:12:11 | INFO: Blender create Mesh node food_pears_asian_01e
+00:12:11 | INFO: Blender create Mesh node food_pears_asian_01d
+00:12:11 | INFO: Blender create Mesh node food_pears_asian_01a
+00:12:11 | INFO: glTF import finished in 0.03s
+00:12:11 | INFO: Starting glTF 2.0 export
+00:12:11 | INFO: Extracting primitive: food_pears_asian_01a
+00:12:11 | INFO: Primitives created: 1
+00:12:11 | INFO: Extracting primitive: food_pears_asian_01b
+00:12:11 | INFO: Primitives created: 1
+00:12:11 | INFO: Extracting primitive: food_pears_asian_01c
+00:12:11 | INFO: Primitives created: 1
+00:12:11 | INFO: Extracting primitive: food_pears_asian_01d
+00:12:11 | INFO: Primitives created: 1
+00:12:11 | INFO: Extracting primitive: food_pears_asian_01e
+00:12:11 | INFO: Primitives created: 1
+00:12:11 | INFO: Finished glTF 2.0 export in 0.08790397644042969 s
+
+ok food_pears_asian_01 12572 tris 5 parts [0.13, 0.17, 0.07] 280 KB
+00:32.886  render           | Saved: 'blend-out/look_food_pears_asian_01.png'
+00:12:12 | INFO: Data are loaded, start creating Blender stuff
+00:12:12 | INFO: Blender create Mesh node mesh.001
+00:12:12 | INFO: glTF import finished in 0.01s
+00:12:12 | INFO: Starting glTF 2.0 export
+00:12:12 | INFO: Extracting primitive: mesh.001
+00:12:12 | INFO: Primitives created: 1
+00:12:12 | INFO: Finished glTF 2.0 export in 0.06533551216125488 s
+
+ok yellow_onion 5444 tris 1 parts [0.07, 0.07, 0.09] 209 KB
+00:33.623  render           | Saved: 'blend-out/look_yellow_onion.png'
+00:12:12 | INFO: Data are loaded, start creating Blender stuff
+00:12:12 | INFO: Blender create Mesh node sweet_potato
+00:12:12 | INFO: glTF import finished in 0.01s
+00:12:12 | INFO: Starting glTF 2.0 export
+00:12:12 | INFO: Extracting primitive: sweet_potato
+00:12:12 | INFO: Primitives created: 1
+00:12:12 | INFO: Finished glTF 2.0 export in 0.0609433650970459 s
+
+ok sweet_potato 2042 tris 1 parts [0.06, 0.06, 0.1] 111 KB
+00:34.306  render           | Saved: 'blend-out/look_sweet_potato.png'
+00:12:13 | INFO: Data are loaded, start creating Blender stuff
+00:12:13 | INFO: Blender create Mesh node potted_plant_01_base_low
+00:12:13 | INFO: Blender create Mesh node Circle.008
+00:12:13 | INFO: Blender create Mesh node Circle.002
+00:12:13 | INFO: Blender create Mesh node Plane.070
+00:12:13 | INFO: glTF import finished in 0.31s
+00:12:14 | INFO: Starting glTF 2.0 export
+00:12:15 | INFO: Extracting primitive: Plane.070
+00:12:15 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:15 | INFO: Primitives created: 1
+00:12:15 | INFO: Extracting primitive: Circle.008
+00:12:15 | INFO: Primitives created: 1
+00:12:15 | INFO: Extracting primitive: Circle.002
+00:12:15 | INFO: Primitives created: 1
+00:12:15 | INFO: Extracting primitive: potted_plant_01_base_low
+00:12:15 | INFO: Primitives created: 1
+00:12:15 | INFO: Finished glTF 2.0 export in 0.9281251430511475 s
+
+ok potted_plant_01 176226 tris 4 parts [0.59, 0.63, 1.35] 911 KB
+00:37.785  render           | Saved: 'blend-out/look_potted_plant_01.png'
+00:12:17 | INFO: Data are loaded, start creating Blender stuff
+00:12:17 | INFO: Blender create Mesh node Circle
+00:12:17 | INFO: Blender create Mesh node Circle.001
+00:12:17 | INFO: Blender create Mesh node low.008
+00:12:17 | INFO: glTF import finished in 0.11s
+00:12:17 | INFO: Starting glTF 2.0 export
+00:12:17 | INFO: Extracting primitive: low.008
+00:12:17 | INFO: Primitives created: 1
+00:12:17 | INFO: Extracting primitive: Circle.001
+00:12:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:17 | INFO: Primitives created: 1
+00:12:17 | INFO: Extracting primitive: Circle
+00:12:17 | INFO: Primitives created: 1
+00:12:17 | INFO: Finished glTF 2.0 export in 0.36287736892700195 s
+
+ok potted_plant_02 69806 tris 3 parts [0.7, 0.66, 0.84] 803 KB
+00:39.605  render           | Saved: 'blend-out/look_potted_plant_02.png'
+00:12:18 | INFO: Data are loaded, start creating Blender stuff
+00:12:18 | INFO: Blender create Mesh node HaworthiaScan_Model_2.001
+00:12:18 | INFO: Blender create Mesh node Plane.118
+00:12:18 | INFO: Blender create Mesh node Plane.116
+00:12:18 | INFO: Blender create Mesh node Mesh
+00:12:18 | INFO: glTF import finished in 0.02s
+00:12:18 | INFO: Starting glTF 2.0 export
+00:12:18 | INFO: Extracting primitive: Plane.118
+00:12:18 | INFO: Primitives created: 1
+00:12:18 | INFO: Extracting primitive: HaworthiaScan_Model_2.001
+00:12:18 | INFO: Primitives created: 1
+00:12:18 | INFO: Extracting primitive: Plane.116
+00:12:18 | INFO: Primitives created: 1
+00:12:18 | INFO: Extracting primitive: Mesh
+00:12:18 | INFO: Primitives created: 1
+00:12:18 | INFO: Finished glTF 2.0 export in 0.07436323165893555 s
+
+ok potted_plant_04 8929 tris 4 parts [0.17, 0.18, 0.27] 357 KB
+00:40.394  render           | Saved: 'blend-out/look_potted_plant_04.png'
+00:12:19 | INFO: Data are loaded, start creating Blender stuff
+00:12:19 | INFO: Blender create Mesh node Plane.003
+00:12:19 | INFO: glTF import finished in 0.02s
+00:12:19 | INFO: Starting glTF 2.0 export
+00:12:19 | INFO: Extracting primitive: Plane.003
+00:12:20 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:20 | INFO: Primitives created: 1
+00:12:20 | INFO: Finished glTF 2.0 export in 0.09243106842041016 s
+
+ok planter_box_01 8094 tris 1 parts [0.91, 0.41, 0.42] 358 KB
+00:41.499  render           | Saved: 'blend-out/look_planter_box_01.png'
+00:12:20 | INFO: Data are loaded, start creating Blender stuff
+00:12:20 | INFO: Blender create Mesh node Plane.001
+00:12:20 | INFO: glTF import finished in 0.02s
+00:12:20 | INFO: Starting glTF 2.0 export
+00:12:20 | INFO: Extracting primitive: Plane.001
+00:12:20 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:20 | INFO: Primitives created: 1
+00:12:20 | INFO: Finished glTF 2.0 export in 0.10115337371826172 s
+
+ok planter_box_02 10944 tris 1 parts [1.25, 0.47, 0.45] 415 KB
+00:42.333  render           | Saved: 'blend-out/look_planter_box_02.png'
+00:12:21 | INFO: Data are loaded, start creating Blender stuff
+00:12:21 | INFO: Blender create Mesh node Planter_Pot_01
+00:12:21 | INFO: glTF import finished in 0.01s
+00:12:21 | INFO: Starting glTF 2.0 export
+00:12:21 | INFO: Extracting primitive: Planter_Pot_01
+00:12:21 | INFO: Primitives created: 1
+00:12:21 | INFO: Finished glTF 2.0 export in 0.06124138832092285 s
+
+ok planter_pot_clay 3080 tris 1 parts [0.27, 0.26, 0.22] 152 KB
+00:43.061  render           | Saved: 'blend-out/look_planter_pot_clay.png'
+00:12:22 | INFO: Data are loaded, start creating Blender stuff
+00:12:22 | INFO: Blender create Mesh node Cylinder.009
+00:12:22 | INFO: glTF import finished in 0.02s
+00:12:22 | INFO: Starting glTF 2.0 export
+00:12:22 | INFO: Extracting primitive: Cylinder.009
+00:12:22 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:22 | INFO: Primitives created: 1
+00:12:22 | INFO: Finished glTF 2.0 export in 0.08878707885742188 s
+
+ok ceramic_vase_01 10296 tris 1 parts [0.2, 0.2, 0.4] 279 KB
+00:43.706  render           | Saved: 'blend-out/look_ceramic_vase_01.png'
+00:12:22 | INFO: Data are loaded, start creating Blender stuff
+00:12:22 | INFO: Blender create Mesh node Cube.001
+00:12:22 | INFO: glTF import finished in 0.02s
+00:12:22 | INFO: Starting glTF 2.0 export
+00:12:22 | INFO: Extracting primitive: Cube.001
+00:12:22 | INFO: Primitives created: 1
+00:12:22 | INFO: Finished glTF 2.0 export in 0.07338595390319824 s
+
+ok ceramic_vase_03 11136 tris 1 parts [0.11, 0.11, 0.41] 324 KB
+00:44.419  render           | Saved: 'blend-out/look_ceramic_vase_03.png'
+00:12:23 | INFO: Data are loaded, start creating Blender stuff
+00:12:23 | INFO: Blender create Mesh node Cylinder.006
+00:12:23 | INFO: glTF import finished in 0.02s
+00:12:23 | INFO: Starting glTF 2.0 export
+00:12:23 | INFO: Extracting primitive: Cylinder.006
+00:12:23 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:23 | INFO: Primitives created: 1
+00:12:23 | INFO: Finished glTF 2.0 export in 0.0848684310913086 s
+
+ok antique_ceramic_vase_01 9408 tris 1 parts [0.26, 0.26, 0.44] 274 KB
+00:45.065  render           | Saved: 'blend-out/look_antique_ceramic_vase_01.png'
+00:12:24 | INFO: Data are loaded, start creating Blender stuff
+00:12:24 | INFO: Blender create Mesh node Circle.001
+00:12:24 | INFO: glTF import finished in 0.03s
+00:12:24 | INFO: Starting glTF 2.0 export
+00:12:24 | INFO: Extracting primitive: Circle.001
+00:12:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:24 | INFO: Primitives created: 1
+00:12:24 | INFO: Finished glTF 2.0 export in 0.11484050750732422 s
+
+ok brass_vase_01 21440 tris 1 parts [0.23, 0.23, 0.69] 277 KB
+00:45.880  render           | Saved: 'blend-out/look_brass_vase_01.png'
+00:12:24 | INFO: Data are loaded, start creating Blender stuff
+00:12:24 | INFO: Blender create Mesh node Cube.026
+00:12:24 | INFO: Blender create Mesh node Cube.035
+00:12:24 | INFO: Blender create Mesh node Cube.020
+00:12:24 | INFO: Blender create Mesh node Cube.033
+00:12:24 | INFO: glTF import finished in 0.01s
+00:12:25 | INFO: Starting glTF 2.0 export
+00:12:25 | INFO: Extracting primitive: Cube.026
+00:12:25 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:25 | INFO: Primitives created: 1
+00:12:25 | INFO: Extracting primitive: Cube.033
+00:12:25 | INFO: Primitives created: 1
+00:12:25 | INFO: Extracting primitive: Cube.020
+00:12:25 | INFO: Primitives created: 1
+00:12:25 | INFO: Extracting primitive: Cube.035
+00:12:25 | INFO: Primitives created: 1
+00:12:25 | INFO: Finished glTF 2.0 export in 0.0870969295501709 s
+
+ok wooden_display_shelves_01 3174 tris 4 parts [0.37, 1.08, 1.56] 183 KB
+00:46.608  render           | Saved: 'blend-out/look_wooden_display_shelves_01.png'
+00:12:25 | INFO: Data are loaded, start creating Blender stuff
+00:12:25 | INFO: Blender create Mesh node Cube.009
+00:12:25 | INFO: glTF import finished in 0.02s
+00:12:25 | INFO: Starting glTF 2.0 export
+00:12:25 | INFO: Extracting primitive: Cube.009
+00:12:25 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:25 | INFO: Primitives created: 1
+00:12:25 | INFO: Finished glTF 2.0 export in 0.10024738311767578 s
+
+ok wooden_bookshelf_worn 10106 tris 1 parts [1.37, 0.58, 2.06] 372 KB
+00:47.448  render           | Saved: 'blend-out/look_wooden_bookshelf_worn.png'
+00:12:26 | INFO: Data are loaded, start creating Blender stuff
+00:12:26 | INFO: Blender create Mesh node Cube.004
+00:12:26 | INFO: Blender create Mesh node Cube.049
+00:12:26 | INFO: Blender create Mesh node Cube.050
+00:12:26 | INFO: Blender create Mesh node Cube.051
+00:12:26 | INFO: Blender create Mesh node Cube.052
+00:12:26 | INFO: Blender create Mesh node Cube.053
+00:12:26 | INFO: Blender create Mesh node Cube.054
+00:12:26 | INFO: Blender create Mesh node Cube.055
+00:12:26 | INFO: Blender create Mesh node Cube.056
+00:12:26 | INFO: Blender create Mesh node Cube.057
+00:12:26 | INFO: Blender create Mesh node Cube.058
+00:12:26 | INFO: Blender create Mesh node Cube.059
+00:12:26 | INFO: Blender create Mesh node Cube.060
+00:12:26 | INFO: Blender create Mesh node Cube.061
+00:12:26 | INFO: Blender create Mesh node Cube.062
+00:12:26 | INFO: Blender create Mesh node Cube.063
+00:12:26 | INFO: Blender create Mesh node Cube.064
+00:12:26 | INFO: Blender create Mesh node Cube.065
+00:12:26 | INFO: Blender create Mesh node Cube.066
+00:12:26 | INFO: Blender create Mesh node Cube.067
+00:12:26 | INFO: glTF import finished in 0.18s
+00:12:27 | INFO: Starting glTF 2.0 export
+00:12:27 | INFO: Extracting primitive: Cube.004
+00:12:27 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.049
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.050
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.051
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.052
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.053
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.054
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.055
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.056
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.057
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.058
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.059
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.060
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.061
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.062
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.063
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.064
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.065
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.066
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Extracting primitive: Cube.067
+00:12:27 | INFO: Primitives created: 2
+00:12:27 | INFO: Finished glTF 2.0 export in 0.31352996826171875 s
+
+ok book_encyclopedia_set_01 67306 tris 20 parts [0.55, 0.16, 0.24] 748 KB
+00:49.041  render           | Saved: 'blend-out/look_book_encyclopedia_set_01.png'
+NO decorative_book_set_01 KeyError('gltf')
+00:12:28 | INFO: Data are loaded, start creating Blender stuff
+00:12:28 | INFO: Blender create Mesh node Cube.001
+00:12:28 | INFO: glTF import finished in 0.00s
+00:12:28 | INFO: Starting glTF 2.0 export
+00:12:28 | INFO: Extracting primitive: Cube.001
+00:12:28 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:28 | INFO: Primitives created: 1
+00:12:28 | INFO: Finished glTF 2.0 export in 0.07711243629455566 s
+
+ok Shelf_01 182 tris 1 parts [1.0, 0.26, 2.08] 111 KB
+00:49.779  render           | Saved: 'blend-out/look_Shelf_01.png'
+00:12:29 | INFO: Data are loaded, start creating Blender stuff
+00:12:29 | INFO: Blender create Mesh node Plane.056
+00:12:29 | INFO: Blender create Mesh node Plane.004
+00:12:29 | INFO: Blender create Mesh node Plane.001
+00:12:29 | INFO: Blender create Mesh node Plane.002
+00:12:29 | INFO: Blender create Mesh node Plane.003
+00:12:29 | INFO: Blender create Mesh node Plane.005
+00:12:29 | INFO: Blender create Mesh node Plane.006
+00:12:29 | INFO: Blender create Mesh node Plane.007
+00:12:29 | INFO: glTF import finished in 0.13s
+00:12:29 | INFO: Starting glTF 2.0 export
+00:12:29 | INFO: Extracting primitive: Plane.056
+00:12:29 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:29 | INFO: Primitives created: 2
+00:12:29 | INFO: Extracting primitive: Plane.001
+00:12:29 | WARNING: glTF specification does not allow this case (multiple materials with different Vertex Color)
+00:12:29 | INFO: Primitives created: 2
+00:12:29 | INFO: Extracting primitive: Plane.004
+00:12:29 | INFO: Primitives created: 1
+00:12:29 | INFO: Extracting primitive: Plane.002
+00:12:29 | WARNING: glTF specification does not allow this case (multiple materials with different Vertex Color)
+00:12:29 | INFO: Primitives created: 2
+00:12:29 | INFO: Extracting primitive: Plane.003
+00:12:29 | WARNING: glTF specification does not allow this case (multiple materials with different Vertex Color)
+00:12:29 | INFO: Primitives created: 2
+00:12:29 | INFO: Extracting primitive: Plane.005
+00:12:29 | INFO: Primitives created: 1
+00:12:29 | INFO: Extracting primitive: Plane.006
+00:12:29 | INFO: Primitives created: 1
+00:12:29 | INFO: Extracting primitive: Plane.007
+00:12:29 | INFO: Primitives created: 1
+00:12:29 | INFO: Finished glTF 2.0 export in 0.32180070877075195 s
+
+ok vintage_cabinet_01 61096 tris 8 parts [2.02, 0.67, 2.24] 664 KB
+00:51.498  render           | Saved: 'blend-out/look_vintage_cabinet_01.png'
+00:12:30 | INFO: Data are loaded, start creating Blender stuff
+00:12:30 | INFO: Blender create Mesh node Plane.021
+00:12:30 | INFO: Blender create Mesh node Plane.001
+00:12:30 | INFO: glTF import finished in 0.04s
+00:12:30 | INFO: Starting glTF 2.0 export
+00:12:30 | INFO: Extracting primitive: Plane.021
+00:12:30 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:30 | INFO: Primitives created: 1
+00:12:30 | INFO: Extracting primitive: Plane.001
+00:12:31 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:31 | INFO: Primitives created: 1
+00:12:31 | INFO: Finished glTF 2.0 export in 0.22291326522827148 s
+
+ok mantel_clock_01 25721 tris 2 parts [0.34, 0.13, 0.16] 774 KB
+00:52.547  render           | Saved: 'blend-out/look_mantel_clock_01.png'
+00:12:31 | INFO: Data are loaded, start creating Blender stuff
+00:12:31 | INFO: Blender create Mesh node Cube.012
+00:12:31 | INFO: glTF import finished in 0.01s
+00:12:32 | INFO: Starting glTF 2.0 export
+00:12:32 | INFO: Extracting primitive: Cube.012
+00:12:32 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:32 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:32 | INFO: Primitives created: 2
+00:12:32 | INFO: Finished glTF 2.0 export in 0.1590430736541748 s
+
+ok standing_chalkboard_01 2372 tris 1 parts [0.92, 0.76, 1.51] 232 KB
+00:53.646  render           | Saved: 'blend-out/look_standing_chalkboard_01.png'
+00:12:32 | INFO: Data are loaded, start creating Blender stuff
+00:12:32 | INFO: Blender create Mesh node hand_truck
+00:12:32 | INFO: glTF import finished in 0.03s
+00:12:32 | INFO: Starting glTF 2.0 export
+00:12:33 | INFO: Extracting primitive: hand_truck
+00:12:33 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:33 | INFO: Primitives created: 1
+00:12:33 | INFO: Finished glTF 2.0 export in 0.10511922836303711 s
+
+ok hand_truck 13220 tris 1 parts [0.59, 0.69, 1.4] 559 KB
+00:54.528  render           | Saved: 'blend-out/look_hand_truck.png'
+00:12:33 | INFO: Data are loaded, start creating Blender stuff
+00:12:33 | INFO: Blender create Mesh node Cylinder.003
+00:12:33 | INFO: glTF import finished in 0.02s
+00:12:33 | INFO: Starting glTF 2.0 export
+00:12:33 | INFO: Extracting primitive: Cylinder.003
+00:12:33 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:33 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:33 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:33 | INFO: Primitives created: 3
+00:12:33 | INFO: Finished glTF 2.0 export in 0.2270221710205078 s
+
+ok modern_ceiling_lamp_01 5602 tris 1 parts [0.43, 0.43, 0.95] 206 KB
+00:55.325  render           | Saved: 'blend-out/look_modern_ceiling_lamp_01.png'
+00:12:34 | INFO: Data are loaded, start creating Blender stuff
+00:12:34 | INFO: Blender create Mesh node Cylinder
+00:12:34 | INFO: glTF import finished in 0.02s
+00:12:34 | INFO: Starting glTF 2.0 export
+00:12:34 | INFO: Extracting primitive: Cylinder
+00:12:34 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:34 | INFO: Primitives created: 2
+00:12:34 | INFO: Finished glTF 2.0 export in 0.14319515228271484 s
+
+ok hanging_industrial_lamp 9530 tris 1 parts [0.55, 0.55, 1.36] 468 KB
+00:56.348  render           | Saved: 'blend-out/look_hanging_industrial_lamp.png'
+00:12:35 | INFO: Data are loaded, start creating Blender stuff
+00:12:35 | INFO: Blender create Mesh node Mesh
+00:12:35 | INFO: Blender create Mesh node Mesh.002
+00:12:35 | INFO: glTF import finished in 0.05s
+00:12:35 | INFO: Starting glTF 2.0 export
+00:12:35 | INFO: Extracting primitive: Mesh
+00:12:35 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:35 | INFO: Primitives created: 1
+00:12:35 | INFO: Extracting primitive: Mesh.002
+00:12:35 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:35 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:35 | INFO: Primitives created: 1
+00:12:35 | INFO: Finished glTF 2.0 export in 0.25057101249694824 s
+
+ok Lantern_01 33902 tris 2 parts [0.12, 0.1, 0.29] 719 KB
+00:57.515  render           | Saved: 'blend-out/look_Lantern_01.png'
+00:12:36 | INFO: Data are loaded, start creating Blender stuff
+00:12:36 | INFO: Blender create Mesh node Plane.004
+00:12:36 | INFO: Blender create Mesh node Plane.008
+00:12:36 | INFO: Blender create Mesh node Plane.007
+00:12:36 | INFO: Blender create Mesh node Plane.001
+00:12:36 | INFO: Blender create Mesh node Plane.000
+00:12:36 | INFO: glTF import finished in 0.04s
+00:12:36 | INFO: Starting glTF 2.0 export
+00:12:36 | INFO: Extracting primitive: Plane.004
+00:12:36 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:36 | INFO: Primitives created: 1
+00:12:36 | INFO: Extracting primitive: Plane.000
+00:12:36 | INFO: Primitives created: 1
+00:12:36 | INFO: Extracting primitive: Plane.001
+00:12:36 | INFO: Primitives created: 1
+00:12:36 | INFO: Extracting primitive: Plane.007
+00:12:36 | INFO: Primitives created: 1
+00:12:36 | INFO: Extracting primitive: Plane.008
+00:12:36 | INFO: Primitives created: 1
+00:12:36 | INFO: Finished glTF 2.0 export in 0.11406493186950684 s
+
+ok GothicCabinet_01 12170 tris 5 parts [1.72, 1.12, 2.36] 493 KB
+00:58.346  render           | Saved: 'blend-out/look_GothicCabinet_01.png'
+00:12:37 | INFO: Data are loaded, start creating Blender stuff
+00:12:37 | INFO: Blender create Mesh node Cylinder.001
+00:12:37 | INFO: glTF import finished in 0.01s
+00:12:37 | INFO: Starting glTF 2.0 export
+00:12:37 | INFO: Extracting primitive: Cylinder.001
+00:12:37 | INFO: Primitives created: 1
+00:12:37 | INFO: Finished glTF 2.0 export in 0.06667757034301758 s
+
+ok metal_jug 6040 tris 1 parts [0.2, 0.2, 0.29] 208 KB
+00:59.071  render           | Saved: 'blend-out/look_metal_jug.png'
+00:12:38 | INFO: Data are loaded, start creating Blender stuff
+00:12:38 | INFO: Blender create Mesh node wood_root_bowl_50k_uv.001
+00:12:38 | INFO: glTF import finished in 0.02s
+00:12:38 | INFO: Starting glTF 2.0 export
+00:12:38 | INFO: Extracting primitive: wood_root_bowl_50k_uv.001
+00:12:38 | INFO: Primitives created: 1
+00:12:38 | INFO: Finished glTF 2.0 export in 0.07452058792114258 s
+
+ok wooden_bowl_01 14122 tris 1 parts [0.31, 0.31, 0.09] 278 KB
+00:59.828  render           | Saved: 'blend-out/look_wooden_bowl_01.png'
+00:12:38 | INFO: Data are loaded, start creating Blender stuff
+00:12:38 | INFO: Blender create Mesh node Cube.003
+00:12:38 | INFO: Blender create Mesh node Cylinder.005
+00:12:38 | INFO: Blender create Mesh node Cylinder.003
+00:12:38 | INFO: glTF import finished in 0.01s
+00:12:38 | INFO: Starting glTF 2.0 export
+00:12:38 | INFO: Extracting primitive: Cylinder.005
+00:12:39 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Extracting primitive: Cylinder.003
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Extracting primitive: Cube.003
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Finished glTF 2.0 export in 0.09363842010498047 s
+
+ok russian_food_cans_01 1348 tris 3 parts [0.14, 0.05, 0.08] 126 KB
+01:00.513  render           | Saved: 'blend-out/look_russian_food_cans_01.png'
+00:12:39 | INFO: Data are loaded, start creating Blender stuff
+00:12:39 | INFO: Blender create Mesh node Cube.003
+00:12:39 | INFO: Blender create Mesh node Cylinder.002
+00:12:39 | INFO: Blender create Mesh node Cylinder.004
+00:12:39 | INFO: Blender create Mesh node Cube.006
+00:12:39 | INFO: glTF import finished in 0.02s
+00:12:39 | INFO: Starting glTF 2.0 export
+00:12:39 | INFO: Extracting primitive: Cylinder.004
+00:12:39 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Extracting primitive: Cube.003
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Extracting primitive: Cube.006
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Extracting primitive: Cylinder.002
+00:12:39 | INFO: Primitives created: 1
+00:12:39 | INFO: Finished glTF 2.0 export in 0.09597659111022949 s
+
+ok long_life_food 4712 tris 4 parts [0.52, 0.11, 0.24] 280 KB
+01:01.264  render           | Saved: 'blend-out/look_long_life_food.png'
+00:12:40 | INFO: Data are loaded, start creating Blender stuff
+00:12:40 | INFO: Blender create Mesh node Bottom_Cart
+00:12:40 | INFO: Blender create Mesh node Top_Cart
+00:12:40 | INFO: Blender create Mesh node Mugs
+00:12:40 | INFO: glTF import finished in 0.06s
+00:12:40 | INFO: Starting glTF 2.0 export
+00:12:40 | INFO: Extracting primitive: Bottom_Cart
+00:12:40 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:40 | INFO: Primitives created: 1
+00:12:40 | INFO: Extracting primitive: Mugs
+00:12:40 | INFO: Primitives created: 1
+00:12:40 | INFO: Extracting primitive: Top_Cart
+00:12:41 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:41 | INFO: Primitives created: 1
+00:12:41 | INFO: Finished glTF 2.0 export in 0.20836734771728516 s
+
+ok CoffeeCart_01 27659 tris 3 parts [2.17, 1.07, 1.72] 599 KB
+01:02.505  render           | Saved: 'blend-out/look_CoffeeCart_01.png'
+00:12:41 | INFO: Data are loaded, start creating Blender stuff
+00:12:41 | INFO: Blender create Mesh node Cylinder.001
+00:12:41 | INFO: glTF import finished in 0.01s
+00:12:41 | INFO: Starting glTF 2.0 export
+00:12:41 | INFO: Extracting primitive: Cylinder.001
+00:12:41 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+00:12:41 | INFO: Primitives created: 1
+00:12:41 | INFO: Finished glTF 2.0 export in 0.08160257339477539 s
+
+ok ArmChair_01 5626 tris 1 parts [0.85, 0.77, 1.07] 257 KB
+01:03.209  render           | Saved: 'blend-out/look_ArmChair_01.png'
+00:12:42 | INFO: Data are loaded, start creating Blender stuff
+00:12:42 | INFO: Blender create Mesh node bench.002
+00:12:42 | INFO: glTF import finished in 0.01s
+00:12:42 | INFO: Starting glTF 2.0 export
+00:12:42 | INFO: Extracting primitive: bench.002
+00:12:42 | INFO: Primitives created: 1
+00:12:42 | INFO: Finished glTF 2.0 export in 0.06058955192565918 s
+
+ok painted_wooden_bench 630 tris 1 parts [1.16, 0.5, 0.89] 106 KB
+01:03.897  render           | Saved: 'blend-out/look_painted_wooden_bench.png'
+00:12:42 | INFO: Data are loaded, start creating Blender stuff
+00:12:42 | INFO: Blender create Mesh node plastic_box
+00:12:42 | INFO: glTF import finished in 0.01s
+00:12:43 | INFO: Starting glTF 2.0 export
+00:12:43 | INFO: Extracting primitive: plastic_box
+00:12:43 | INFO: Primitives created: 1
+00:12:43 | INFO: Finished glTF 2.0 export in 0.06760334968566895 s
+
+ok plastic_container 4070 tris 1 parts [0.9, 0.63, 0.43] 233 KB
+01:04.601  render           | Saved: 'blend-out/look_plastic_container.png'
+00:12:43 | INFO: Data are loaded, start creating Blender stuff
+00:12:43 | INFO: Blender create Mesh node Cube.002
+00:12:43 | INFO: glTF import finished in 0.01s
+00:12:43 | INFO: Starting glTF 2.0 export
+00:12:43 | INFO: Extracting primitive: Cube.002
+00:12:43 | INFO: Primitives created: 1
+00:12:43 | INFO: Finished glTF 2.0 export in 0.06040501594543457 s
+
+ok wooden_cutting_board 3520 tris 1 parts [0.45, 0.25, 0.04] 169 KB
+01:05.265  render           | Saved: 'blend-out/look_wooden_cutting_board.png'
