@@ -6,9 +6,9 @@
 #include <string.h>
 #include <math.h>
 #define X0 (-1500.f)
-#define Y0 (-520.f)
+#define Y0 (-760.f)
 #define NX (2140*4)
-#define NY (1600*4)
+#define NY (2320*4)
 #define C 0.25f
 typedef struct { float lo, hi; int next; unsigned char flat; } Span;
 static int *head; static Span *pool; static int np, cap; static unsigned char *land, *in, *house;
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     #define CH(A) for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { float v = A[j*w+i]; if (i) v = fminf(v, A[j*w+i-1]+1); if (j) { v = fminf(v, A[(j-1)*w+i]+1); if (i) v = fminf(v, A[(j-1)*w+i-1]+1.414f); if (i<w-1) v = fminf(v, A[(j-1)*w+i+1]+1.414f); } A[j*w+i]=v; } for (int j = h-1; j >= 0; j--) for (int i = w-1; i >= 0; i--) { float v = A[j*w+i]; if (i<w-1) v = fminf(v, A[j*w+i+1]+1); if (j<h-1) { v = fminf(v, A[(j+1)*w+i]+1); if (i) v = fminf(v, A[(j+1)*w+i-1]+1.414f); if (i<w-1) v = fminf(v, A[(j+1)*w+i+1]+1.414f); } A[j*w+i]=v; }
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) d[j*w+i] = land[(long)(j*4+2)*NX + i*4+2] ? 0 : 999; CH(d)
     for (int i = 0; i < w * h; i++) d[i] = d[i] > 11 ? 0 : 999; CH(d)
-    for (long j = 0; j < NY; j++) for (long i = 0; i < NX; i++) in[j*NX+i] = d[(j/4)*w + i/4] < 88 || i > (-45+1500)*4 && i < (112+1500)*4 && j > (-140+520)*4 && j < (75+520)*4;
+    for (long j = 0; j < NY; j++) for (long i = 0; i < NX; i++) in[j*NX+i] = d[(j/4)*w + i/4] < 88 || i > (-45+1500)*4 && i < (112+1500)*4 && j > (-140+760)*4 && j < (75+760)*4;
     snprintf(fn, 512, "%s/houses.txt", argv[1]); f = fopen(fn, "r"); static char line[200000]; static float X[4000], Y[4000];
     while (fgets(line, sizeof line, f)) { int rs[64], nr = 0; char *p = line, *c = strchr(line, ':'); if (!c) continue; for (char *r = strchr(p, 'r'); r && r < c; r = strchr(r + 1, 'r')) rs[nr++] = atoi(r + 1); int n = 0; p = c + 1; while (n < 4000) { char *q; float x = strtof(p, &q); if (q == p) break; float y = strtof(q, &p); X[n] = x; Y[n++] = y; }
         float y0 = 1e9, y1 = -1e9; for (int i = 0; i < n; i++) { y0 = fminf(y0, Y[i]); y1 = fmaxf(y1, Y[i]); } for (int j = fmaxf(0, (y0 - Y0) / C); j <= fminf(NY - 1, (y1 - Y0) / C); j++) { float y = Y0 + (j + .5f) * C, xs[256]; int k = 0, s = 0; for (int r = 0; r < nr; r++) { for (int i = 0; i < rs[r]; i++) { int a = s + i, b = s + (i + 1) % rs[r]; if ((Y[a] <= y) != (Y[b] <= y) && k < 256) xs[k++] = X[a] + (y - Y[a]) / (Y[b] - Y[a]) * (X[b] - X[a]); } s += rs[r]; }

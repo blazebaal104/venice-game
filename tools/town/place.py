@@ -2,16 +2,16 @@
 Usage: python3 place.py DIR ASSETS -> ASSETS/town/things.bin (the meshes, in squares of 64 m, each deflated: its large things first, then what is only drawn close by), DIR/places.txt (for plan.cpp: what stands in the way, seats, doors, sellers, buyers) """
 import sys, os, struct, math, zlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import art
-D, ASSETS = sys.argv[-2:]; NX, NY = 8560, 6400; X0, Y0 = -1500.0, -520.0
-floor = np.fromfile(D + '/floor.f32', np.float32).reshape(NY, NX); room = np.fromfile(D + '/room.u8', np.uint8).reshape(NY, NX); seen = np.fromfile(D + '/seen.u8', np.uint8).reshape(1600, 2140); far = np.fromfile(D + '/far.u8', np.uint8).reshape(1600, 2140); house = np.fromfile(D + '/house.u8', np.uint8).reshape(NY, NX); land = np.fromfile(D + '/land.bin', np.uint8).reshape(NY, NX)
+D, ASSETS = sys.argv[-2:]; NX, NY = 8560, 9280; X0, Y0 = -1500.0, -760.0
+floor = np.fromfile(D + '/floor.f32', np.float32).reshape(NY, NX); room = np.fromfile(D + '/room.u8', np.uint8).reshape(NY, NX); seen = np.fromfile(D + '/seen.u8', np.uint8).reshape(2320, 2140); far = np.fromfile(D + '/far.u8', np.uint8).reshape(2320, 2140); house = np.fromfile(D + '/house.u8', np.uint8).reshape(NY, NX); land = np.fromfile(D + '/land.bin', np.uint8).reshape(NY, NX)
 kit_ = zlib.decompress(open(ASSETS + '/town/kit.bin', 'rb').read()); KIT_NAMES = [kit_[16 + i * 68:36 + i * 68].split(b'\0')[0].decode() for i in range(struct.unpack_from('<i', kit_, 4)[0])]
 taken = np.zeros((NY, NX), bool); R = np.random.default_rng(26)
 def ij(x, y): return int((y - Y0) * 4), int((x - X0) * 4)
 def z(x, y): j, i = ij(x, y); return float(floor[j, i]) if 0 <= j < NY and 0 <= i < NX else float('nan')
-def ours(x, y): return not (y > 1080 - .80 * (x - 60) - 190 and x > -180) and not (y < -250 and x < -760 or y < -330 and x < -560) and not (x > 330 and y < -300) and not (x < -1380 and y < 560)
+def ours(x, y): return not (x > 200 and y > 1100) and not (x > 330 and y < -300) and not (x < -1380 and -330 < y < 560) and not (x > 60 and y > 1080 - .80 * (x - 60) - 190 and x > 200)
 def saw(x, y):
     if not ours(x, y): return 0
-    j, i = int(y - Y0), int(x - X0); return int(seen[j, i]) if 0 <= j < 1600 and 0 <= i < 2140 else 0
+    j, i = int(y - Y0), int(x - X0); return int(seen[j, i]) if 0 <= j < 2320 and 0 <= i < 2140 else 0
 def flat(x, y, c, s, hl, hw, m=0.0):
     """a rectangle about (x, y), long side along (c, s): all of it level ground nobody has taken"""
     a = np.arange(-hl - m, hl + m + 0.01, 0.24); b = np.arange(-hw - m, hw + m + 0.01, 0.24); A, B = np.meshgrid(a, b); J = ((y + A * s + B * c - Y0) * 4).astype(int); I = ((x + A * c - B * s - X0) * 4).astype(int)
@@ -73,7 +73,8 @@ def fishcounter(x, y, zz, c, s):
 def edicola(x, y, zz, c, s): put('edicola', x, y, zz, c, s, cat=SHOP, room=ROOMS.index('libreria')); yaw = math.atan2(s, c); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.65 * s, y + e * s - 1.65 * c, zz, yaw + math.pi / 2)) for e in (-.6, .5)]
 def washing(a, b, zz): L = math.hypot(b[0] - a[0], b[1] - a[1]); l = 3 if L < 4 else 5 if L < 6 else 7; put(f'bucato_{l}_{R.integers(0, 2)}', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, zz, (b[0] - a[0]) / L, (b[1] - a[1]) / L, long=L / l)
 # ---- where: the houses' walls that look on ground one sees from the water
-ZONES = [((-300, 418), 62, 1.0, 1), ((-245, 398), 48, .95, 1), ((-258, 530), 50, .75, 1), ((-285, 545), 45, .7, 0), ((-1290, 790), 130, .8, 1), ((-1230, 690), 90, .6, 1), ((-370, 370), 70, .7, 1), ((260, -20), 190, .8, 1), ((440, 10), 200, .7, 1), ((60, -60), 100, .5, 1), ((-150, -140), 80, .5, 1), ((-820, -60), 90, .5, 1), ((-860, -130), 80, .5, 1)]
+# Cannaregio: the canal with its market, the Misericordia and the Ormesini where one drinks by the water; the Zattere, long and sunny; the Fondamente Nove
+ZONES = [((-1250, 1230), 130, .70, 1), ((-1090, 1110), 90, .75, 1), ((-900, 1310), 130, .70, 1), ((-700, 1240), 120, .82, 1), ((-540, 1150), 110, .62, 1), ((-1200, -420), 200, .42, 1), ((-950, -530), 140, .58, 1), ((-780, -570), 120, .42, 1), ((-550, -620), 150, .30, 1), ((60, 1010), 200, .45, 1), ((-1330, -680), 160, .35, 1), ((-300, 418), 62, 1.0, 1), ((-245, 398), 48, .95, 1), ((-258, 530), 50, .75, 1), ((-285, 545), 45, .7, 0), ((-1290, 790), 130, .8, 1), ((-1230, 690), 90, .6, 1), ((-370, 370), 70, .7, 1), ((260, -20), 190, .8, 1), ((440, 10), 200, .7, 1), ((60, -60), 100, .5, 1), ((-150, -140), 80, .5, 1), ((-820, -60), 90, .5, 1), ((-860, -130), 80, .5, 1)]
 def zone(x, y): return max([(q, t) for (c, r, q, t) in ZONES if math.hypot(x - c[0], y - c[1]) < r] or [(.38, 0)])
 edges = []
 for line in open(D + '/houses.txt'):
@@ -84,7 +85,7 @@ for line in open(D + '/houses.txt'):
 def rot(l, x, y): t = [q.split() for q in open(ASSETS + '/landmarks/landmarks.txt') if q.startswith(l + ' ')][0]; a = math.radians(float(t[3])); return float(t[1]) + x * math.cos(a) - y * math.sin(a), float(t[2]) + x * math.sin(a) + y * math.cos(a), a
 # what the map itself knows: benches, wells, lamps, bins, fountains, each where it is in the city (CityMesher leaves them to us in here)
 def at_map(k, x, y, d):
-    if not (X0 + 8 < x < X0 + 2132 and Y0 + 8 < y < Y0 + 1592): return
+    if not (X0 + 8 < x < X0 + 2132 and Y0 + 8 < y < Y0 + 2312): return
     if house[ij(x, y)]: return
     zz = 1.1; q = float(floor[ij(x, y)]); zz = q if 1. < q < 1.4 else 1.1; san = -60 < x < 640 and -260 < y < 60
     if d >= 0: yaw = math.radians(90 - d)
@@ -99,7 +100,7 @@ for q in ([('rialto_erbaria', x, 1.4) for x in (-9., 9.)] + [('rialto_rivavin', 
 nk = 0
 for line in open(D + '/houses.txt'):
     h, t = line.split(':'); h = h.split(); n = int(h[5][1:]); v = np.array(t.split(), float).reshape(-1, 2)[:n]; ar = abs(.5 * np.sum(v[:, 0] * np.roll(v[:, 1], -1) - np.roll(v[:, 0], -1) * v[:, 1]))
-    if float(h[4]) > 4.01 or not 5 <= ar <= 17 or not (-1492 <= v[0, 0] <= 632 and -512 <= v[0, 1] <= 1072): continue
+    if float(h[4]) > 4.01 or not 5 <= ar <= 17 or not (-1492 <= v[0, 0] <= 632 and -752 <= v[0, 1] <= 1552): continue
     if n > 6 or not all(land[ij(*(v.mean(0) + (a_, b_)))] for a_ in (-1.7, 1.7) for b_ in (-1.7, 1.7)): continue         # (the round ones half over the water: gone)
     e = max(((v[(i + 1) % n] - v[i]) for i in range(n)), key=lambda d: math.hypot(*d)); L = math.hypot(*e); c, s = e / L; m = v.mean(0); r2 = [float(room[ij(m[0] + k_ * s * 3.2, m[1] - k_ * c * 3.2)]) for k_ in (1, -1)]; (c, s) = (c, s) if r2[0] >= r2[1] else (-c, -s); put('edicola', m[0], m[1], 1.1, c, s, cat=SHOP, room=ROOMS.index('libreria'), long=min(1.25, max(.75, L / 3.1))); nk += 1
 print(nk, 'booths')
@@ -107,7 +108,7 @@ tid = 0; fronts = 0; tables = 0; walls = []
 edges.sort(key=lambda e: (round(e[0][0], 1), round(e[0][1], 1)))
 for a, b, L in edges:
     c, s = (b - a) / L; nx, ny = s, -c; m = (a + b) / 2       # out of a house whose corners go round to the left: to the right of each side
-    if not (X0 + 8 < m[0] < X0 + 2130 and Y0 + 8 < m[1] < Y0 + 1590) or saw(m[0] + nx * 1.6, m[1] + ny * 1.6) < 5 or far[int(m[1] - Y0), int(m[0] - X0)] > 70: continue
+    if not (X0 + 8 < m[0] < X0 + 2130 and Y0 + 8 < m[1] < Y0 + 2310) or saw(m[0] + nx * 1.6, m[1] + ny * 1.6) < 5 or far[int(m[1] - Y0), int(m[0] - X0)] > 70: continue
     q, busy = zone(*m); t = .35 + R.random() * .5
     while t < L - 2.7:
         w = min(L - t - .3, [3.0, 3.6, 4.4, 5.2][R.integers(0, 4)])
@@ -116,7 +117,7 @@ for a, b, L in edges:
         if R.random() > q or not (1.0 < zz < 1.3) or not flat(x + nx * 1.1, y + ny * 1.1, c, s, w / 2, .45): t += 1.2; walls.append((x, y, c, s, zz)); continue
         dp = 0.
         while dp < 14 and not math.isnan(z(x + nx * (dp + .3), y + ny * (dp + .3))) and not taken[ij(x + nx * (dp + .3), y + ny * (dp + .3))]: dp += .25
-        food = R.random() < (.56 if dp > 4.2 else .28); si, k, st = differ('shop', FOOD if food else SHOPS); st = R.choice(st.split()); cat = CAFE if food else SHOP; col = differ('paint', PAINT); eat = k in ('ristorante', 'forno')
+        food = R.random() < (.56 if dp > 4.2 else .28); si, k, st = differ('shop', ([q_ for q_ in FOOD if q_[1] in ('bacaro', 'ristorante')] if y > 1060 else [q_ for q_ in FOOD if q_[1] in ('gelateria', 'caffe', 'ristorante')] if y < -330 else FOOD) if food else SHOPS); st = R.choice(st.split()); cat = CAFE if food else SHOP; col = differ('paint', PAINT); eat = k in ('ristorante', 'forno')
         aw = ('righe' if R.random() < .22 else 'unita', differ('awn', AWN)) if (food and R.random() < .8 or R.random() < .30) and (dp > 2.6) else None
         front(x, y, c, s, zz, w, si, k, st, col, cat, aw); fronts += 1; take(x + nx * .1, y + ny * .1, c, s, w / 2, .16)
         if si == 11: put('croce', x + c * (w / 2 + .12), y + s * (w / 2 + .12), zz + 2.95, c, s, cat=SHOP)
@@ -138,7 +139,7 @@ for a, b, L in edges:
             px, py = x + c * (w / 2 - .4) + nx * 1.0, y + s * (w / 2 - .4) + ny * 1.0
             if flat(px, py, c, s, .3, .2): put('lavagna', px, py, z(px, py), c, s, cat=CAFE); take(px, py, c, s, .3, .2)
             if rows > 1: px, py = x - c * (w / 2 - .1) + nx * 3.0, y - s * (w / 2 - .1) + ny * 3.0; flat(px, py, c, s, .2, .2) and (put('stufa', px, py, z(px, py), cat=CAFE), take(px, py, c, s, .24, .24))
-        elif k == 'bacaro' and dp > 3.4:          # barrels to stand at
+        elif k == 'bacaro' and dp > (2.7 if y > 1060 else 3.4):          # barrels to stand at
             for u in (-w / 2 + .55, w / 2 - .55):
                 px, py = x + c * u + nx * 1.05, y + s * u + ny * 1.05
                 if flat(px, py, c, s, .42, .42): put('botte', px, py, z(px, py), c, s, cat=CAFE); take(px, py, c, s, .40, .40); [put('sgabello', px + math.cos(q_) * .66, py + math.sin(q_) * .66, z(px, py), math.cos(q_), math.sin(q_), cat=CAFE) for q_ in (math.atan2(ny, nx) + .9, math.atan2(ny, nx) - .9)]
@@ -208,7 +209,7 @@ for x, y, c, s, zz in walls:
     elif u < .55 and lone('nome', 22): put('nizioleto', x + s * .03, y - c * .03, zz + 3.15 + R.random() * .4, c, s, pic=('street', name(x, y))); hung.setdefault('nome', []).append((x, y))
 ji = np.array([q for q in np.argwhere(seen > 8) if ours(X0 + q[1], Y0 + q[0])]); R.shuffle(ji); nb = nr = nc = ne = nw = npz_ = nf = 0; got = []; wells = []; founts = []
 for j, i in ji:
-    x, y = X0 + i + .5, Y0 + j + .5; zz = z(x, y) if 9 < i < 2130 and 9 < j < 1590 else float('nan')
+    x, y = X0 + i + .5, Y0 + j + .5; zz = z(x, y) if 9 < i < 2130 and 9 < j < 2310 else float('nan')
     if not (1. < zz < 1.35): continue
     r = room[ij(x, y)]
     if r < 5: continue
@@ -219,18 +220,18 @@ for j, i in ji:
             J, I = ij(x + math.cos(a) * d, y + math.sin(a) * d)
             if not land[J, I]: g += np.array([math.cos(a), math.sin(a)]) / d; break
     l = math.hypot(*g); lonely = all(math.hypot(x - p, y - q) > 17 for p, q in got)
-    if l > .6 and nb < 70 and lonely:
+    if l > .6 and nb < 130 and lonely:
         g /= l; c, s = -g[1], g[0]        # the bench looks at the water: its -y is g
         c, s = (g[1] * -1, g[0]); 
         if not np.allclose((s, -c), g): c, s = -c, -s
-        if flat(x, y, c, s, 1.0, .9, .9): bench(x, y, zz, c, s); take(x, y, c, s, .9, .28); got.append((x, y)); nb += 1; bx, by = x + c * 1.5, y + s * 1.5; nr < 60 and flat(bx, by, c, s, .3, .3) and (put('cestino', bx, by, zz, c, s), take(bx, by, c, s, .22, .22)); nr += 1
+        if flat(x, y, c, s, 1.0, .9, .9): bench(x, y, zz, c, s); take(x, y, c, s, .9, .28); got.append((x, y)); nb += 1; bx, by = x + c * 1.5, y + s * 1.5; nr < 110 and flat(bx, by, c, s, .3, .3) and (put('cestino', bx, by, zz, c, s), take(bx, by, c, s, .22, .22)); nr += 1
     elif ne < 4 and r > 26 and all(math.hypot(x - p, y - q) > 25 for p, q in got) and zone(x, y)[1]: a = R.random() * 6.28; c, s = math.cos(a), math.sin(a); flat(x, y, c, s, 1.9, 1.7, .8) and (edicola(x, y, zz, c, s), take(x, y, c, s, 1.6, 1.0), got.append((x, y))); ne += (x, y) in got
 for x, y, c, s, zz in walls:
-    if nc < 75 and R.random() < .22: px, py = x + s * .45, y - c * .45; m_ = R.choice(['cassette_vuote', 'casse_plastica', 'cartoni', 'polistirolo', 'carretto', 'carretto', 'carro_rifiuti']); flat(px, py, c, s, .7, .28) and (put(m_, px + s * (.42 if m_ == 'carro_rifiuti' else 0), py - c * (.42 if m_ == 'carro_rifiuti' else 0), z(px, py), *((c, s) if m_[:4] != 'carr' else (-s, c) if m_ == 'carro_rifiuti' else (c, s))), take(px, py, c, s, .7, .26)); nc += bool(taken[ij(px, py)])
+    if nc < 140 and R.random() < .22: px, py = x + s * .45, y - c * .45; m_ = R.choice(['cassette_vuote', 'casse_plastica', 'cartoni', 'polistirolo', 'carretto', 'carretto', 'carro_rifiuti']); flat(px, py, c, s, .7, .28) and (put(m_, px + s * (.42 if m_ == 'carro_rifiuti' else 0), py - c * (.42 if m_ == 'carro_rifiuti' else 0), z(px, py), *((c, s) if m_[:4] != 'carr' else (-s, c) if m_ == 'carro_rifiuti' else (c, s))), take(px, py, c, s, .7, .26)); nc += bool(taken[ij(px, py)])
 lines = []
 hs = house[2::4, 2::4]
 for a, b, L in edges:
-    if L < 5 or nw >= 46 or not (X0 + 14 < (a[0] + b[0]) / 2 < X0 + 2120 and Y0 + 14 < (a[1] + b[1]) / 2 < Y0 + 1580) or max(abs(a - b)) > 60: continue
+    if L < 5 or nw >= 100 or not (X0 + 14 < (a[0] + b[0]) / 2 < X0 + 2120 and Y0 + 14 < (a[1] + b[1]) / 2 < Y0 + 2300) or max(abs(a - b)) > 60: continue
     c, s = (b - a) / L; nx, ny = s, -c
     for t in np.arange(2, L - 1.5, 3.1):
         x, y = a + (b - a) * t / L

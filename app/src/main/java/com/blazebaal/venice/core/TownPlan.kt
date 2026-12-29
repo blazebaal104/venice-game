@@ -72,7 +72,7 @@ class TownPlan(input: InputStream) {
     private fun stand(r: Run, p: Pose, i: Int) { var j = i; while (r.beats[j].toInt() != STOP) j -= 4; r.way.at(r.beats[j + 3], r.off, p.o); p.x = p.o[0]; p.y = p.o[1]; p.z = p.o[2] }
 
     companion object {
-        const val MAGIC = 0x54504C32; const val X0 = -1500f; const val Y0 = -520f
+        const val MAGIC = 0x54504C32; const val X0 = -1500f; const val Y0 = -760f
         /** m/s at an ordinary pace, on steps; metres of two steps; a step's height */ const val PACE = 1.22f; const val CLIMB = 0.62f; const val STRIDE = 1.665f; const val RISE = 0.15f
         const val STOP_M = 1.38f; const val STOP_S = 1.533f; const val START_M = 1.585f; const val START_S = 1.867f; const val SIT_S = 2.233f; /** how far before the seat's middle they stand up */ const val SEAT_OUT = 0.44f
         const val MOVE = 0; const val STOP = 1; const val TURN = 2; const val HOLD = 3; const val START = 4; const val SIT = 5; const val RISE_ = 6; const val GONE = 7

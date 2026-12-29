@@ -16,7 +16,7 @@ class TileMeshes(val facade: FloatArray, val generic: FloatArray, val detail: Fl
 /** What tools/town/place.py puts down from its own models in the centre, and the map's mesh leaves out */
 internal object TownKeeps {
     /** in the centre the lamps, benches, wells, bins and fountains are the town's own models (tools/town/place.py, render/TownKit): here only the lamps' light */
-    fun town(x: Float, y: Float) = x in -1492f..632f && y in -512f..1072f
+    fun town(x: Float, y: Float) = x in -1492f..632f && y in -752f..1552f
     /** a news-stand or a ticket booth of the centre: a model of the town's too, no box of plaster */
     fun kiosk(b: BuildingData, t: TileData): Boolean { if (b.height > 4.01f) return false; val n = b.ringSizes[0]; var a = 0f; var j = n - 1; for (i in 0 until n) { a += b.xy[j * 2] * b.xy[i * 2 + 1] - b.xy[i * 2] * b.xy[j * 2 + 1]; j = i }; return abs(a) * 0.5f in 5f..17f && town(t.ox + b.xy[0], t.oy + b.xy[1]) }
 }
