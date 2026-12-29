@@ -330,9 +330,9 @@ highp float lodThreshold() {
 }
 vec3 paint(float s) {
     vec3 p[10];
-    p[0] = vec3(0.70, 0.33, 0.24); p[1] = vec3(0.82, 0.62, 0.38); p[2] = vec3(0.86, 0.62, 0.55); p[3] = vec3(0.88, 0.58, 0.44);
-    p[4] = vec3(0.90, 0.84, 0.70); p[5] = vec3(0.90, 0.89, 0.85); p[6] = vec3(0.66, 0.40, 0.28); p[7] = vec3(0.86, 0.52, 0.30);
-    p[8] = vec3(0.72, 0.71, 0.62); p[9] = vec3(0.80, 0.45, 0.40);
+    p[0] = vec3(0.66, 0.35, 0.27); p[1] = vec3(0.80, 0.63, 0.43); p[2] = vec3(0.80, 0.60, 0.53); p[3] = vec3(0.82, 0.59, 0.46);
+    p[4] = vec3(0.86, 0.80, 0.67); p[5] = vec3(0.83, 0.80, 0.73); p[6] = vec3(0.66, 0.40, 0.28); p[7] = vec3(0.79, 0.54, 0.37);
+    p[8] = vec3(0.72, 0.71, 0.62); p[9] = vec3(0.72, 0.43, 0.38);
     int i = int(floor(s * 10.0)) % 10;
     return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
 }
@@ -373,8 +373,8 @@ void main() {
         if (vW.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.02, 0.94, 0.88), 0.55);  // QA3 west roofs not orange
         }
     } else if (kind > 1.5 && kind < 2.5) {
-        // quay wall: brick, the Istrian stone course, the green tide line
-        alb = lin(vec3(0.52, 0.30, 0.22));
+        // quay wall: old stone, the Istrian stone course, the green tide line
+        alb = lin(vec3(0.72, 0.69, 0.61));
         alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), step(0.52, vW.z) * step(vW.z, 0.72));
         alb = mix(alb, lin(vec3(0.16, 0.20, 0.12)), step(vW.z, 0.25));
     } else if (kind > 3.5) {
@@ -604,13 +604,15 @@ flat out mediump vec4 fB;              // first floor's window: foot, head ; the
 flat out mediump vec4 fC;              // ground floor's opening: half width, foot, head ; head of a tall opening on the first floor
 flat out highp vec4 fD;                // the bay's own number ; bits: shuttered floors 0-13, balconies 14-17, shutters 18-19, ground floor's kind 20-22 ; head of the other tall openings
                                        // FAR: seed ; bits: style 0-9, balconies 14-17, shutters 18-19 ; - ; the bays' mask. fC: bay's width, window's width
+flat out highp vec4 fOld;            // where this house looks into the noise for its age (xy) ; 1: peeling ; -
+flat out mediump vec3 fLeaf;          // its shutters' paint
 $WALL_PLAN
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }
 // (no table: an array indexed on the fly is where old drivers fall over)
 vec3 paint(float seed) { float i = floor(fract(seed) * 10.0);
-    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
-    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    vec3 a = i < 1.0 ? vec3(0.66, 0.35, 0.27) : (i < 2.0 ? vec3(0.80, 0.63, 0.43) : (i < 3.0 ? vec3(0.80, 0.60, 0.53) : (i < 4.0 ? vec3(0.82, 0.59, 0.46) : vec3(0.86, 0.80, 0.67))));
+    vec3 b = i < 6.0 ? vec3(0.83, 0.80, 0.73) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.79, 0.54, 0.37) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.72, 0.43, 0.38))));
     return i < 5.0 ? a : b; }
 void main() {
     vec4 w = uModel * vec4(aPos, 1.0); vec3 n = normalize(mat3(uModel) * aNrm); gl_Position = uVP * uMirror * w;
@@ -625,12 +627,12 @@ void main() {
     float wetK = 1.0 - uWet * mix(0.2, n.z > 0.7 ? 0.25 : 0.14, uWetK);
     vec3 sun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK * cloudShade(w.xyz)), sky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
     const vec3 L = vec3(0.3, 0.59, 0.11); fLit = vec4(sun + sky, 1.0 - 0.2 * dot(sky, L) / max(dot(sun + sky, L), 1e-4));
-    float seed = aAttr.y, kind = aAttr.z;
+    float seed = aAttr.y, kind = aAttr.z; fOld = vec4(seed * vec2(7.3, 3.1), 0.0, 0.0); fLeaf = vec3(0.0);
     vUv = vec2(aUv.x, aUv.y - 1.1); vXF = vec2(0.0, clamp(f, 0.0, 1.0));
     fA = vec4(1.0); fB = vec4(0.0); fC = vec4(0.0); fD = vec4(0.0);
     if (kind > 0.5) {
         if (kind < 1.5) fAlb = vec4(lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), hash11(seed * 3.3))), -1.0);
-        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vUv.y = w.z; }
+        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.72, 0.69, 0.61)), -2.0); vUv.y = w.z; }
         else if (kind > 3.5) fAlb = vec4(lin(vec3(0.56, 0.30, 0.22)), -3.0);
         else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
     } else {
@@ -644,8 +646,11 @@ void main() {
     pn = ((c1 >> 12) & 1) == 1; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02; blank = w7 == 2;
     // closed where (job * 5 + floor * 11) % 7 < 2: every seventh floor and the second after it, from where this bay begins
     bits = ((shut != 0 ? (0x50a14285 >> ((job * 10) % 7)) & 0x3ffe : 0) | ((w7 == 1 ? (c2 >> 20) & 15 : 0) << 14) | (shut << 18)) | (gk << 20);
+    int mat = (c1 >> 13) & 3; bool rust = ((c1 >> 17) & 1) == 1; if (rust) bits |= 1 << 23;      // what the wall is made of, as the full shader has it: plaster, peeling plaster (+ 0.25), brick, stone
+    if (mat == 1) { fAlb.w = floor(hash11(seed * 29.1) * 3.0); fOld.z = 0.035; } else if (mat == 2) fAlb.w = 11.0 + floor(hash11(seed * 5.77) * 4.0); else if (mat == 3) fAlb.w = 15.0;
     if (!blank) fC.xyz = groundBox(gk, winW, bayW, groundH); fD.x = float(job) + seed * 17.0;
 #endif
+    { int sh = (bits >> 18) & 3; float h = fract(seed * 17.31); vec3 c = sh == 1 ? mix(vec3(0.13, 0.24, 0.18), vec3(0.23, 0.33, 0.27), h) : (sh == 2 ? mix(vec3(0.27, 0.18, 0.13), vec3(0.38, 0.27, 0.19), h) : mix(vec3(0.44, 0.45, 0.43), vec3(0.55, 0.54, 0.49), h)); fLeaf = sh == 0 ? vec3(-1.0) : c * c; }
     fD.y = float(bits);                   // whole numbers under 2^24: a float carries them exactly
     float h1 = floorH * (pn ? 1.22 : 1.0); float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0; fA = vec4(groundH, h1, floorH, hw);
     float s1 = pn ? 0.75 : 0.9, t1 = min(h1 - 0.45, s1 + winH * (h1 / floorH)), t2 = min(floorH - 0.45, 0.9 + winH); if (t1 - s1 < 0.6) t1 = -9.0; if (t2 - 0.9 < 0.6) t2 = -9.0;
@@ -656,6 +661,11 @@ void main() {
     val WALL_FS = """#version 300 es
 precision mediump float; precision highp int;
 $COMMON_LOW
+#if defined(FAR) || defined(MIRROR)
+#define SLAT 0.85
+#else
+#define SLAT (0.62 + 0.38 * step(0.35, float(fract(vUv.y * 6.667))))
+#endif
 #if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
 in highp vec3 vW;
 #endif
@@ -663,6 +673,7 @@ in highp vec3 vW;
 flat in mediump vec3 fN; in mediump float vPool;
 #endif
 in highp vec2 vUv; in mediump vec2 vXF; flat in mediump vec4 fAlb; flat in mediump vec4 fLit; flat in mediump vec4 fA; flat in mediump vec4 fB; flat in mediump vec4 fC; flat in highp vec4 fD;
+flat in highp vec4 fOld; flat in mediump vec3 fLeaf; uniform mediump sampler2D uNoise;
 out vec4 o;
 $WALL_PLAN
 #ifdef SPLIT
@@ -677,9 +688,24 @@ void main() {
 #endif
     vec3 alb = fAlb.rgb; vec3 lit = fLit.rgb; vec3 emit = vec3(0.0);
     if (fAlb.w > -0.5) {
+        // the same old wall the full shader paints (FACADE_FS): faded fields, and the brick where the plaster has let go
+        highp vec2 wuv = vUv + vec2(0.0, 1.1); vec3 old = texture(uNoise, wuv * vec2(0.0060, 0.0044) + fOld.xy).rgb;
 #ifndef FAR
-        vec4 a = texture(uAlb, vec3((vUv + vec2(0.0, 1.1)) / 2.6, fAlb.w));
-        alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
+        bool base = fD.y > 8388607.0 && vUv.y < fA.x - 0.12;                        // the dressed base of a palazzo
+        float lay = base ? 17.0 : fAlb.w; vec4 a = texture(uAlb, vec3(wuv * (lay < 5.5 ? 0.3846 : (lay < 14.5 ? 0.6667 : 0.5556)), lay)); if (base) alb = vec3(0.95);
+        alb *= mix(a.rgb * a.rgb, a.rgb * 2.0, a.a);
+        if (lay < 5.5)
+#endif
+        {
+#ifdef FAR
+            const float a_brick = 0.6, a_rag = 0.0;
+#else
+            vec2 wb = abs(fract(vUv * vec2(1.55, 3.93) + vec2(0.5 * floor(mod(vUv.y * 3.93, 2.0)), 0.0)) - 0.5); float a_brick = (0.35 + a.g * 0.75) * (max(wb.x, wb.y - 0.03) > 0.44 ? 1.45 : 0.92), a_rag = (a.g - 0.5) * 0.12;
+#endif
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.30 - 0.068 * vUv.y, -0.024, 0.30) + fOld.z + a_rag;
+            alb = gone > 0.616 ? vec3(0.225, 0.092, 0.055) * ((0.35 + 1.3 * old.g) * (0.55 + 0.7 * a_brick)) : gone > 0.608 ? vec3(0.36, 0.29, 0.22) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
+        }
+#ifndef FAR
         float x = vXF.x;
 #else
         // which of up to eight bays, and what is on its ground floor
@@ -712,9 +738,14 @@ void main() {
 #else
                 int gk = (bits >> 20) & 7; closed = ifl < 14 && ((bits >> ifl) & 1) == 1;
 #endif
-                alb = mix(vec3(0.0025), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid)); lit *= fLit.w;
-                if (closed && !tall) alb = shut == 1 ? vec3(0.0225, 0.09, 0.04) : (shut == 2 ? vec3(0.1296, 0.0625, 0.0324) : vec3(0.3844, 0.3844, 0.3364));
-                else if (ifl == 0 && (gk == 1 || gk == 3)) alb = vec3(0.04, 0.0256, 0.0121);
+                { float hw_ = hash11(wid); alb = mix(vec3(0.0025), uSkyZenith * 0.4 + uFogCol * 0.2, 0.10 + 0.22 * hw_);
+#if !defined(FAR) && !defined(MIRROR)
+                    if (ifl > 0 && !tall) { if (hw_ > 0.62 && lx > box.x * 0.42) alb += vec3(0.16, 0.145, 0.12); if (lx < 0.025) alb = vec3(0.10, 0.08, 0.06); }       // curtains, the casements' meeting
+#endif
+                } lit *= fLit.w;
+                if (closed && !tall) alb = fLeaf * (lx < 0.02 ? 0.4 : SLAT);
+                else if (ifl == 0 && (gk == 1 || gk == 3)) alb = vec3(0.066, 0.038, 0.020) * (lx < 0.02 ? 0.5 : 1.0);
+                else if (ifl == 0 && gk == 2 && uShopLit < 0.01) alb = vec3(0.085, 0.080, 0.070) * SLAT;
 #ifdef NIGHT
                 else { bool shop = ifl == 0 && gk == 2;
                     if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
@@ -723,7 +754,18 @@ void main() {
                         if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;
                     } }
 #endif
-            } else alb = mix(alb, vec3(0.7396, 0.7056, 0.6084), 0.8);
+            } else alb = mix(alb, vec3(0.62, 0.585, 0.50) * (0.7 + 0.5 * old.g), 0.85);
+        } else if (up >= 0.0 && !tall && box.x > 0.15) {
+            // the open shutters against the wall, and the rain's tears under the sill
+            float lf = lx - box.x - 0.12;
+            if (fLeaf.g > 0.0 && lf > 0.0 && lf < min(box.x, 0.42) && fz >= box.y && fz <= box.z) {
+#ifdef FAR
+                int j2 = ((bits & 15) + (((bits >> 4) & 63) + k) * 7) & 15; bool shutNow = (j2 * 5 + int(fl + 0.5) * 11) % 7 < 2;
+#else
+                bool shutNow = fl < 13.5 && ((bits >> int(fl + 0.5)) & 1) == 1;
+#endif
+                if (!shutNow) alb = fLeaf * SLAT; }
+            else if (fz < box.y && lx < box.x + 0.12) alb *= 0.74 + 0.24 * min(box.y - fz, 1.08);
         }
     } else if (fAlb.w > -1.5) alb *= 0.84 + 0.16 * step(0.5, float(fract(vUv.x * 2.4)));
     else if (fAlb.w > -2.5) { float z = vUv.y; if (z <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (z >= 0.52 && z <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
@@ -875,7 +917,10 @@ void main() {
     }
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
         alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
-    if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
+    if (uMarshPass < 0.5 && c < 1.5) {      // blocks of many ages, and the quays' edge of white Istrian stone (GROUND_FS)
+        alb *= 0.80 + 0.40 * hash21(floor(vW.xy * vec2(0.76923, 1.53846)) + 7.0);
+        alb = mix(alb, vec3(0.50, 0.46, 0.38) * (0.7 + 0.6 * a.r), smoothstep(0.80, 0.76, cov));
+    }
     // the rain on flat stone: darker, and one cheap glance of the sky, stronger the lower you look; after dark the nearest lamp's too
     vec3 shine = vec3(0.0); float wk = uWet * uWetK;
     if (wk > 0.004 && uMarshPass < 0.5 && (c < 1.5 || c > 3.5) && !(c > 5.5 && c < 6.5)) {
@@ -1235,6 +1280,11 @@ highp float lodThreshold() {
     return uLodSplit + 15.0 * (ign - 0.5);
 }
 
+// painted wood, faded by the sun: dark green (Venice's own), brown, grey - no two houses the same tin
+vec3 leafCol(int shut, float seed) {
+    float h = hash11(seed * 13.7); vec3 c = shut == 1 ? mix(vec3(0.13, 0.24, 0.18), vec3(0.23, 0.33, 0.27), h) : (shut == 2 ? mix(vec3(0.27, 0.18, 0.13), vec3(0.38, 0.27, 0.19), h) : mix(vec3(0.44, 0.45, 0.43), vec3(0.55, 0.54, 0.49), h));
+    return lin(c);
+}
 // opening outline: 0 rectangular, 1 round arch, 2 pointed (gothic), 3 ogee (Venetian gothic), 4/5 rectangular with a
 // triangular / segmental pediment, 6 cusped gothic. Returns the height of the opening's top edge at |x| = ax.
 float archTop(int shape, float ax, float hw, float y1) {
@@ -1249,8 +1299,8 @@ float archTop(int shape, float ax, float hw, float y1) {
 // Venetian intonaco palette (sRGB): rosso veneziano, ochre, pink, salmon, cream, white, sienna, orange, grey-green, faded red
 vec3 paint(float s) {
     float i = float(int(floor(s * 10.0)) % 10);
-    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
-    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    vec3 a = i < 1.0 ? vec3(0.66, 0.35, 0.27) : (i < 2.0 ? vec3(0.80, 0.63, 0.43) : (i < 3.0 ? vec3(0.80, 0.60, 0.53) : (i < 4.0 ? vec3(0.82, 0.59, 0.46) : vec3(0.86, 0.80, 0.67))));
+    vec3 b = i < 6.0 ? vec3(0.83, 0.80, 0.73) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.79, 0.54, 0.37) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.72, 0.43, 0.38))));
     return lin((i < 5.0 ? a : b) * (0.92 + 0.16 * hash11(s * 91.7)));
 }
 // west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
@@ -1352,7 +1402,7 @@ void main() {
             float ic = floor(u / 16.0), ih = hash11(ic * 3.17 + 2.0);
             if (ih < 0.14) { float iu = fract(u / 16.0) * 16.0 - 8.0, w0 = 1.2 + 2.6 * hash11(ic + 0.5), drop = (0.25 + 0.55 * noise(vec2(u * 1.7, 60.0)) + 0.25 * noise(vec2(u * 6.0, 71.0))) * smoothstep(w0, w0 * 0.4, abs(iu));
                 float leaf = noise(vec2(u, z) * 15.0), leaf2 = noise(vec2(u, z) * 31.0 + 7.0); float ivy = smoothstep(0.92 - drop - 0.02, 0.92 - drop + 0.10, z) * smoothstep(0.30, 0.42, leaf * 0.6 + leaf2 * 0.4 + 0.12);
-                ivy *= step(0.05, drop); alb = mix(alb, lin(mix(vec3(0.13, 0.22, 0.08), vec3(0.27, 0.38, 0.14), leaf2)) * (0.55 + 0.7 * leaf), ivy); rough = mix(rough, 0.6, ivy); tn = normalize(mix(tn, vec3((leaf - 0.5) * 2.0, (leaf2 - 0.5) * 2.0, 1.0), ivy)); }
+                ivy *= step(0.05, drop); alb = mix(alb, lin(mix(vec3(0.10, 0.15, 0.07), vec3(0.19, 0.25, 0.12), leaf2)) * (0.35 + 1.0 * leaf), ivy); rough = mix(rough, 0.6, ivy); tn = normalize(mix(tn, vec3((leaf - 0.5) * 2.0, (leaf2 - 0.5) * 2.0, 1.0), ivy)); }
         }
     } else if (kind > 3.5) {
         // ---- campanile: brick shaft, stone corner lesene, string courses, belfry arcade under the cornice
@@ -1543,18 +1593,40 @@ void main() {
         vec2 uv = vec2(u, z);
         vec3 tint = paintWest(seed, vW.x);
         float lsel = hash11(seed * 5.77);
-        float layer = matC == 0 ? floor(lsel * 6.0) : (matC == 1 ? 6.0 + floor(lsel * 5.0) : (matC == 2 ? 11.0 + floor(lsel * 4.0) : 15.0));
+        float layer = matC == 0 ? floor(lsel * 6.0) : (matC == 1 ? floor(hash11(seed * 29.1) * 3.0) : (matC == 2 ? 11.0 + floor(lsel * 4.0) : 15.0));
         vec4 m = matSample(uv / layerScale(layer), layer, tint, tn);
-        if (matC == 1) {
-            vec3 tnP; vec4 pl = matSample(uv / layerScale(0.0), floor(hash11(seed * 29.1) * 3.0), tint, tnP);
-            float zone = smoothstep(0.5, 0.62, fbm(uv * 0.12 + seed * 13.0) + smoothstep(5.0, 0.0, rel) * 0.2);
-            m = mix(pl, m, zone); tn = mix(tnP, tn, zone);
-        }
         alb = m.rgb; rough = m.a;
+        // a century of salt and rain: old repairs and faded fields, streaks, and the brick where the plaster has let go -
+        // the lower the more. (The fast walls, WALL_FS, read the same two pictures in the same places)
+        if (matC < 2) {
+            vec4 old = texture(uNoise, uv * vec2(0.0060, 0.0044) + seed * vec2(7.3, 3.1));
+            float grey = dot(alb, vec3(0.333));
+            alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
+            alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + 0.30 * smoothstep(4.4, 0.0, rel) - 0.016 * smoothstep(5.0, 9.0, rel) + (matC == 1 ? 0.035 : 0.0) - 0.012 * smoothstep(4.0, 6.0, rel) + (noise(uv * 3.1) - 0.5) * 0.040 + (noise(uv * 11.0) - 0.5) * 0.030;
+            float bare = smoothstep(0.610, 0.622, gone);
+            if (bare > 0.0) {
+                // small hand-made bricks, each its own red, laid in broken bond; the joints go out where they are smaller than a pixel
+                highp vec2 bk = uv * vec2(4.0, 11.8); float row = floor(bk.y); bk.x += 0.5 * mod(row, 2.0) + 0.13 * hash11(row);
+                float px = max(fwidth(uv.x), fwidth(uv.y)); vec2 jt = abs(fract(bk) - 0.5) * vec2(0.25, 0.0847); float near = 1.0 - smoothstep(0.014, 0.050, px);
+                float mortar = near * max(smoothstep(0.1130 - px * 0.5, 0.1190 + px * 0.5, jt.x), smoothstep(0.0315 - px * 0.5, 0.0375 + px * 0.5, jt.y));
+                float each = hash21(vec2(floor(bk.x), row) + seed * 17.0), lay = noise(uv * vec2(1.3, 2.6) + 9.0);
+                vec3 br = mix(vec3(0.185, 0.068, 0.041), vec3(0.300, 0.128, 0.074), each * near + 0.5 * (1.0 - near)) * (0.55 + 0.90 * lay);
+                // from a boat single bricks are too small to see: what one makes out are the courses in threes, darker and paler lengths of them, the joints washed out between
+                highp vec2 b3 = uv * vec2(1.55, 3.93); float r3 = floor(b3.y); b3.x += 0.5 * mod(r3, 2.0) + 0.4 * hash11(r3 + 3.0); float mid = (1.0 - near) * (1.0 - smoothstep(0.075, 0.17, px));
+                vec2 j3 = abs(fract(b3) - 0.5) * vec2(0.645, 0.254); float m3 = max(smoothstep(0.300 - px * 0.4, 0.312 + px * 0.4, j3.x) * 0.7, smoothstep(0.106 - px * 0.4, 0.118 + px * 0.4, j3.y));
+                br *= mix(1.0, 0.70 + 0.62 * hash21(vec2(floor(b3.x), r3) + seed * 11.0), mid); mortar = max(mortar, m3 * mid * 0.85);
+                br = mix(br, vec3(0.36, 0.30, 0.235) * (0.55 + 0.6 * lay), 0.62 * mortar); br = mix(br, vec3(0.38, 0.31, 0.24), 0.34 * smoothstep(0.62, 0.80, noise(uv * 2.3 + 31.0)));      // rags of lime still on it
+                br *= 1.0 - 0.45 * smoothstep(0.638, 0.618, gone);      // set back behind the thickness of the plaster
+                alb = mix(alb, br, bare); rough = 0.85;
+            }
+            alb = mix(alb, vec3(0.42, 0.37, 0.30), 0.55 * smoothstep(0.578 + 0.022 * noise(uv * 1.7), 0.606, gone) * (1.0 - bare));      // the lime under the paint, where it breaks off
+        }
         float streak = noise(vec2(u * 1.9 + seed * 40.0, z * 0.07)) * smoothstep(0.2, 0.9, fbm(vec2(u * 0.4, z * 0.15) + 3.0));
-        alb *= 1.0 - 0.22 * streak;
+        alb *= 1.0 - 0.34 * streak;
         alb *= 0.88 + 0.24 * fbm(uv * 0.2 + seed * 3.0);
         vec3 tnI; vec4 ist = matSample(uv / layerScale(15.0), 15.0, vec3(1.0), tnI);
+        ist.rgb = mix(ist.rgb, dot(ist.rgb, vec3(0.333)) * vec3(1.10, 1.03, 0.90), 0.85);      // Istrian stone is a warm white, not blue
         if (rust && rel < groundH - 0.12) {
             // rusticated Istrian base (bugnato)
             vec3 tnA; vec4 as2 = matSample(uv / layerScale(17.0), 17.0, vec3(0.95), tnA);
@@ -1597,7 +1669,7 @@ void main() {
         if (y1 - y0 < 0.6) has = false;
         float hw = ow * 0.5;
         float lx = lu - xoff; float ax = abs(lx);
-        float fw = frameT == 3 ? 0.0 : (frameT == 1 ? 0.15 : 0.11);
+        float fw = frameT == 1 ? 0.15 : 0.11;
         float topE = archTop(shape, ax, hw, y1);
         float inside = (has && ax < hw && fz > y0 && fz < topE) ? 1.0 : 0.0;
         float topF = archTop(shape, ax * hw / (hw + fw), hw, y1) + fw;
@@ -1615,7 +1687,20 @@ void main() {
         // polifora columns between the lights
         if (poly && ax > hw && fz > y0 && fz < y1) frame = 1.0;
         float stone = max(max(frame, sill2), ped);
-        vec3 frameCol = frameT == 2 ? alb * 0.8 : (frameT == 0 ? mix(alb, vec3(1.0), 0.35) : ist.rgb * 0.95);
+        if (has && fl >= 1) {
+            // rain off the sills: long dirty tears below the window
+            if (fz < y0 && ax < hw + 0.16) alb *= 1.0 - 0.42 * smoothstep(1.15, 0.0, y0 - fz) * (0.6 + 0.4 * sin(u * 23.0) * sin(u * 9.1));
+            // the open shutters, folded back against the wall
+            if (shut != 0 && !balHere && !poly && (winType == 0 || winType >= 4) && (jseed * 5 + fl * 11) % 7 >= 2) {
+                float in0 = hw + fw + 0.01, lw = min(hw, bayW * 0.5 - in0 - abs(xoff) - 0.04), lf = ax - in0;
+                if (lw > 0.16 && lf > -0.01 && lf < lw + 0.05 && fz > y0 - 0.06 && fz < y1 + 0.02) {
+                    if (lf < lw && fz > y0 - 0.01) { alb = leafCol(shut, seed); float slat = 0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075));
+                        float rail = max(step(lf, 0.05) + step(lw - 0.05, lf), step(abs(fz - (y0 + y1) * 0.5), 0.05) + step(y1 - 0.06, fz) + step(fz, y0 + 0.07)); alb *= mix(slat, 0.95, min(rail, 1.0)); rough = 0.6; tn = vec3(0.0, 0.0, 1.0); }
+                    else ao = 0.55;                                    // its shadow on the plaster
+                }
+            }
+        }
+        vec3 frameCol = frameT == 2 ? alb * 0.8 : ist.rgb * 0.95;
         alb = mix(alb, frameCol, stone); tn = mix(tn, tnI, stone); rough = mix(rough, ist.a, stone);
         if (stone > 0.5 && fz < y0 + 0.02 && sill2 > 0.5) ao = 0.8;
         if (inside > 0.5) {
@@ -1630,17 +1715,21 @@ void main() {
                 // jamb / soffit of the reveal, in shade
                 alb = alb * 0.55; ao = 0.6; rough = 0.9;
             } else if (closed) {
-                vec3 sc2 = shut == 1 ? lin(vec3(0.15, 0.30, 0.20)) : (shut == 2 ? lin(vec3(0.36, 0.25, 0.18)) : lin(vec3(0.62, 0.62, 0.58)));
-                float slat = step(0.5, fract(fz / 0.07));
-                vec3 tnS; vec4 sw = matSample(vec2(lu * 2.0, z) / layerScale(32.0), 32.0, sc2 * 2.2, tnS);
-                alb = sw.rgb * (0.72 + 0.28 * slat); rough = 0.55; tn = tnS;
+                vec3 sc2 = leafCol(shut, seed);
+                alb = sc2 * (0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075))); rough = 0.6; tn = vec3(0.0, 0.0, 1.0);
+                if (hw - abs(lx) < 0.05 || abs(abs(lx) - 0.03) < 0.025 || abs(fz - (y0 + y1) * 0.5) < 0.05 || fz < y0 + 0.07) alb = sc2 * 0.95;
                 if (abs(lx) < 0.015) alb *= 0.4;                          // the two leaves meet
+            } else if (shop && hash11(seed * 23.0 + float(jseed) * 1.7) < 0.62) {
+                // a shop that is shut: the rolling shutter, painted, scuffed at the foot
+                float sh3 = hash11(seed * 31.0 + float(jseed)); vec3 rc = sh3 < 0.4 ? vec3(0.44, 0.45, 0.45) : (sh3 < 0.75 ? vec3(0.17, 0.26, 0.21) : vec3(0.36, 0.25, 0.19));
+                alb = lin(rc) * (0.62 + 0.38 * sin(fz * 78.0)) * (0.6 + 0.4 * smoothstep(0.0, 0.7, fz)); rough = 0.5;
             } else if (door) {
                 // painted wooden door with panels and a stone step
                 vec3 dc = hash11(seed * 7.7 + float(jseed)) > 0.5 ? lin(vec3(0.17, 0.24, 0.18)) : lin(vec3(0.30, 0.18, 0.10));
-                float panel = step(0.08, abs(fract(q.y / 0.7) - 0.5)) * step(0.06, abs(abs(q.x) - hw * 0.5));
-                alb = dc * (0.75 + 0.25 * panel); rough = 0.55;
-                if (abs(q.x) < 0.012) alb *= 0.5;
+                vec2 pn2 = vec2(abs(abs(q.x) - hw * 0.5) - hw * 0.30, abs(fract(q.y / 0.86) - 0.5) * 0.86 - 0.31); float pd = max(pn2.x, pn2.y);      // two leaves, sunk panels
+                alb = dc * (pd < 0.0 ? 0.86 : 1.0) * (abs(pd) < 0.014 ? 0.45 : 1.0) * (0.62 + 0.38 * smoothstep(0.0, 0.5, q.y)); rough = 0.55;
+                if (abs(q.x) < 0.012) alb *= 0.35;
+                if (length(vec2(q.x - 0.07, q.y - 1.02)) < 0.035) { alb = lin(vec3(0.62, 0.48, 0.22)); rough = 0.3; }      // brass knob
             } else if (waterDoor) {
                 // portone da acqua: dark wet boathouse behind an old wooden gate
                 float bars = step(0.85, fract(q.x / 0.22)) * step(fz, y1 - 0.4);
@@ -1652,23 +1741,8 @@ void main() {
                 float wid = float(jseed) + float(fl) * 3.1 + seed * 17.0;
                 vec3 interior = lin(vec3(0.05, 0.045, 0.04)) * (0.6 + 0.8 * noise(vec2(wid, 1.0)));
                 if (hash11(wid) > 0.72) interior = lin(vec3(0.55, 0.50, 0.42)) * 0.35;
-                if (shop) {
-                    // shop window: shelves of separate things behind the glass (one trade a shop: glass, bread and leather,
-                    // books and cloth), each its own shape and colour. From far they melt into their mean
-                    float trade = hash11(wid * 3.7), row = floor(q.y / 0.46), ry = q.y - row * 0.46;
-                    float cw = mix(0.14, 0.30, hash11(row * 5.3 + wid)), ci = floor(q.x / cw), cx = (fract(q.x / cw) - 0.5) * cw;
-                    float id = ci * 1.37 + row * 7.13 + wid * 3.3, h1 = hash11(id), h2 = hash11(id + 11.7), h3 = hash11(id + 23.1);
-                    float tall = 0.13 + 0.22 * h1, half_ = cw * (0.27 + 0.19 * h2);
-                    if (h3 > 0.55 && ry > tall * 0.6) half_ *= trade < 0.35 ? 0.35 : 0.75;          // a neck, a lid
-                    vec3 c1 = trade < 0.35 ? mix(vec3(0.16, 0.36, 0.44), vec3(0.55, 0.20, 0.15), step(0.6, h2)) : (trade < 0.7 ? vec3(0.62, 0.42, 0.24) : vec3(0.44, 0.19, 0.16));
-                    vec3 c2 = trade < 0.35 ? mix(vec3(0.24, 0.42, 0.32), vec3(0.70, 0.56, 0.28), step(0.5, h1)) : (trade < 0.7 ? vec3(0.84, 0.72, 0.50) : vec3(0.24, 0.29, 0.37));
-                    vec3 thing = lin(mix(c1, c2, step(0.5, h3))) * (0.7 + 0.5 * (1.0 - cx * cx / (half_ * half_)));
-                    vec3 back = lin(vec3(0.36, 0.28, 0.20)) * (0.75 - 0.35 * smoothstep(0.28, 0.46, ry));
-                    vec3 seen = mix(back, thing, step(abs(cx), half_) * step(ry, tall) * step(0.12, hash11(id + 5.9)));
-                    if (ry < 0.028) seen = lin(vec3(0.58, 0.46, 0.33));
-                    interior = mix(seen, mix(back, lin(mix(c1, c2, 0.5)), 0.4), smoothstep(16.0, 45.0, length(uCam - vW)));
-                    interior *= 0.42 + 0.30 * smoothstep(0.3, 2.0, q.y);
-                }
+                if (shop) interior = lin(vec3(0.30, 0.23, 0.16)) * (0.25 + 0.55 * smoothstep(0.2, 2.2, q.y));      // a dim room behind clean glass
+                if (shop && q.y < 1.15) interior = lin(vec3(0.62, 0.58, 0.50)) * (0.30 + 0.05 * sin(q.x * 42.0));      // a half curtain on its rod
                 // curtains drawn to the sides of some windows
                 if (!shop && hash11(wid * 1.7) > 0.55 && abs(q.x) > hw * (0.5 + 0.2 * hash11(wid * 3.1))) interior = lin(vec3(0.78, 0.74, 0.66)) * (0.45 + 0.1 * sin(q.x * 60.0));
                 // glazing bars: two casements and a transom; leaded roundels in gothic lights
@@ -1703,15 +1777,14 @@ void main() {
         if (shop && fl == 0 && abs(lu) < hw && fz > y1 + 0.1 && fz < y1 + 0.5) {
             float sh2 = hash11(seed * 3.9 + float(jseed));
             alb = sh2 > 0.66 ? lin(vec3(0.14, 0.22, 0.16)) : (sh2 > 0.33 ? lin(vec3(0.35, 0.10, 0.08)) : lin(vec3(0.85, 0.80, 0.70)));
-            float letters = step(0.5, noise(vec2(lu * 9.0, 3.0))) * step(abs(fz - y1 - 0.3), 0.09) * step(abs(lu), hw * 0.75);
-            alb = mix(alb, sh2 > 0.33 ? lin(vec3(0.9, 0.85, 0.7)) : lin(vec3(0.1)), letters); rough = 0.5;
+            if (abs(fz - y1 - 0.3) > 0.16 || abs(lu) > hw - 0.05) alb *= 0.6; rough = 0.6;      // an old painted board, its name long faded
         }
         // rising damp and salt (efflorescence) at the foot of the walls, algae and the tide line on canal walls
         float tide = 0.2 + 0.15 * noise(vec2(u * 0.6, 1.0));
         float algae = smoothstep(tide + 0.25, tide - 0.05, z);
         alb = mix(alb, lin(vec3(0.10, 0.14, 0.08)), algae); rough = mix(rough, 0.25, algae);
         alb = mix(alb, alb * vec3(0.72, 0.74, 0.65) + 0.04, smoothstep(tide + 1.5, tide + 0.3, z) * 0.6);
-        if (z < 2.7 && z > 0.5) {      // salt only near the foot of the wall (the noise read skipped elsewhere)
+        if (z < 2.7 && z > 0.5 && inside < 0.5) {      // salt only near the foot of the wall (the noise read skipped elsewhere)
             float salt = smoothstep(1.1 + 1.6, 1.1 + 0.4, z) * smoothstep(0.45, 0.7, fbm(uv * vec2(1.3, 2.2) + seed * 7.0));
             alb = mix(alb, lin(vec3(0.82, 0.80, 0.74)), salt * 0.45);
         }
@@ -1841,8 +1914,20 @@ void main() {
             float layer = z1 > 0.62 ? 23.0 : (z2 > 0.66 ? 24.0 : (z2 < 0.3 ? 25.0 : 22.0));
             vec4 g = matSample(q / layerScale(layer), layer, vec3(1.0), tn);
             alb = g.rgb * (0.72 + 0.22 * fbm(q * 0.05)); rough = g.a; joint = smoothstep(0.055, 0.135, dot(g.rgb, vec3(0.3, 0.59, 0.11)));
-            float wet = smoothstep(0.8, 0.55, cov);
-            alb = mix(alb, alb * 0.55, wet); rough = mix(rough, 0.15, wet);
+            // no two courses alike: blocks relaid at different times, paths worn pale by feet, dark where water stands; seen from the water it is what tells stone from a grey sheet
+            highp vec2 sl = q * vec2(0.76923, 1.53846); sl.x += 0.5 * mod(floor(sl.y), 2.0); vec2 sj = abs(fract(sl) - 0.5) * vec2(1.3, 0.65); vec2 sp = max(fwidth(q) * 0.7, vec2(0.004));
+            alb *= 1.0 - 0.42 * max(smoothstep(0.638 - sp.x, 0.644 + sp.x, sj.x) * clamp(0.03 / sp.x, 0.0, 1.0), smoothstep(0.313 - sp.y, 0.319 + sp.y, sj.y) * clamp(0.03 / sp.y, 0.0, 1.0));
+            alb *= (0.70 + 0.60 * hash21(floor(sl) + 7.0)) * (0.66 + 0.68 * smoothstep(0.32, 0.68, fbm(q * 0.13 + 2.3))) * (0.82 + 0.36 * hash21(floor(q * vec2(0.19, 0.23)) + 3.0));
+            {   // the Piazza and the Piazzetta: Istrian lines laid in long rectangles along the square (Tirali, 1723)
+                vec2 c = vec2(dot(q, vec2(0.927, 0.375)), dot(q, vec2(-0.375, 0.927))); float inSq = step(length(q - vec2(20.0, -18.0)), 92.0) * step(q.y, 60.0);
+                vec2 g2 = abs(fract(c / vec2(5.2, 15.6)) - 0.5) * vec2(5.2, 15.6); float ln = max(smoothstep(0.24, 0.20, g2.x), smoothstep(0.24, 0.20, g2.y)) * inSq;
+                // and the Riva degli Schiavoni's: a line along the water every few metres, one across it every twenty
+                vec2 rv = vec2(dot(q, vec2(0.994, 0.109)), dot(q, vec2(-0.109, 0.994))); float onR = step(118.0, q.x) * step(q.x, 560.0) * step(abs(rv.y + 52.0), 46.0); vec2 g3 = abs(fract(rv / vec2(19.0, 6.4)) - 0.5) * vec2(19.0, 6.4); ln = max(ln, max(smoothstep(0.24, 0.19, g3.x), smoothstep(0.20, 0.16, g3.y)) * onR);
+                alb = mix(alb, vec3(0.40, 0.375, 0.32) * (0.7 + 0.5 * fbm(q * 0.7)), ln * 0.9); }
+            alb = mix(alb, alb * vec3(1.16, 1.05, 0.90), smoothstep(0.35, 0.65, fbm(q * 0.031 + 21.0)) * 0.8);
+            // the edge of every quay: long blocks of Istrian stone, white and rubbed
+            float edge = smoothstep(0.80, 0.77, cov);
+            if (edge > 0.0) { vec3 tnE; vec4 is = matSample(q / 1.8, 15.0, vec3(0.98), tnE); alb = mix(alb, is.rgb * (0.78 + 0.22 * fbm(q * 0.8)) * (1.0 - 0.45 * smoothstep(0.022, 0.012, abs(cov - 0.785))), edge); rough = mix(rough, is.a, edge); tn = mix(tn, tnE, edge); joint = mix(joint, 1.0, edge); }
         }
     }
     // the rain on it: the joints fill first and dry last, the backs of the stones the other way round; where the ground dips
