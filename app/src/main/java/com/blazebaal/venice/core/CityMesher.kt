@@ -641,18 +641,15 @@ class CityMesher {
                 }
                 gen = saved
             }
-            if (bay.ground != 3 && st.type == 0 && rnd(es + bay.jseed, 16) < 0.04f) {
-                // ivy climbing the wall from the ground
-                val saved = gen; gen = veg
-                val hgt = 2.5f + rnd(es + bay.jseed, 17) * 4f
-                for (k in 0 until 9) {
-                    val u = bay.c + (rnd(es + k, 18) - 0.5f) * bay.w * 0.9f
-                    val z0 = Z.GROUND + rnd(es + k, 19) * hgt * 0.7f
-                    val sz = 0.5f + rnd(es + k, 20) * 0.7f
-                    gen.color(0.035f + rnd(es + k, 21) * 0.02f, 0.085f + rnd(es + k, 22) * 0.035f, 0.030f, 0.05f)
-                    gen.quad(Vec3(wx(u - sz, 0.06f), wy(u - sz, 0.06f), z0), Vec3(wx(u + sz, 0.06f), wy(u + sz, 0.06f), z0),
-                        Vec3(wx(u + sz * 0.7f, 0.1f), wy(u + sz * 0.7f, 0.1f), z0 + sz * 1.6f), Vec3(wx(u - sz * 0.7f, 0.1f), wy(u - sz * 0.7f, 0.1f), z0 + sz * 1.6f))
-                }
+            if (bay.ground != 3 && bay.ground != 2 && !water && st.type == 0 && rnd(es + bay.jseed, 16) < 0.04f) {
+                // a creeper: three stems up the wall from the ground, small leaves along them that lie on the plaster, thinning out at the top
+                val saved = gen; gen = veg; val hgt = min(relTop - 0.6f, 2.5f + rnd(es + bay.jseed, 17) * 4f); val side = if (rnd(es, 23) < 0.5f) -1f else 1f
+                for (st3 in 0 until 3) { var u = bay.c + side * (bay.w * 0.5f - 0.12f) - side * st3 * 0.10f; val lean = -side * (0.05f + 0.16f * st3); val h3 = hgt * (1f - 0.22f * st3); val n = (h3 / 0.075f).toInt()
+                    for (k in 0 until n) { val f = k / n.toFloat(); u += lean * 0.075f + 0.05f * sin(k * 0.31f + st3 * 2f); val z = Z.GROUND + f * h3
+                        if (k % 6 == 0) { gen.color(0.030f, 0.020f, 0.012f, 0.05f); gen.quad(Vec3(wx(u - 0.012f, 0.02f), wy(u - 0.012f, 0.02f), z), Vec3(wx(u + 0.012f, 0.02f), wy(u + 0.012f, 0.02f), z), Vec3(wx(u + 0.012f + lean * 0.45f, 0.02f), wy(u + 0.012f + lean * 0.45f, 0.02f), z + 0.46f), Vec3(wx(u - 0.012f + lean * 0.45f, 0.02f), wy(u - 0.012f + lean * 0.45f, 0.02f), z + 0.46f)) }
+                        if (rnd(es + k, 24 + st3) < 0.25f + 0.6f * f) continue
+                        val q = u + (rnd(es + k, 30 + st3) - 0.5f) * (0.75f - 0.4f * f); val zz = z + rnd(es + k, 34 + st3) * 0.12f; val w = 0.055f + 0.055f * rnd(es + k, 38 + st3); val d = 0.7f + 0.7f * rnd(es + k, 42 + st3); val t = (rnd(es + k, 46 + st3) - 0.5f) * 1.6f; val c = cos(t) * w; val e = sin(t) * w
+                        gen.color(0.026f * d, 0.050f * d, 0.017f * d, 0.05f); gen.quad(Vec3(wx(q, 0.03f), wy(q, 0.03f), zz + w * 1.1f), Vec3(wx(q - c, 0.05f), wy(q - c, 0.05f), zz - e), Vec3(wx(q, 0.10f), wy(q, 0.10f), zz - w * 1.4f), Vec3(wx(q + c, 0.05f), wy(q + c, 0.05f), zz + e)) } }
                 gen = saved
             }
             if (water && bay.ground != 3) {
@@ -703,20 +700,7 @@ class CityMesher {
                 if (balHere) balcony(wx(cu, 0f), wy(cu, 0f), rot, nx, ny, ow / 2 + 0.28f, Z.GROUND + fs - 0.02f, st.type in 1..3, false, es + bay.jseed * 17 + fl)
                 // washing hung out on a line along the facade (ordinary houses, never on palazzi or over a balcony)
                 if (!balHere && st.type == 0 && fl <= 3 && rnd(es + bay.jseed, 60 + fl) < 0.06f) laundry(::wx, ::wy, rot, cu, Z.GROUND + fs + sill - 0.25f, es + bay.jseed * 3 + fl)
-                val rectish = st.winType == 0 || st.winType >= 4 || (st.type == 0 && st.winType == 1)
-                if (st.shutter != 0 && rectish && (bay.jseed * 5 + fl * 11) % 7 >= 2) {
-                    val col = Palette.SHUTTER[st.shutter]
-                    det.mat(L.SHUTTER, col[0], col[1], col[2])
-                    val h0 = Z.GROUND + fs + sill; val h1 = Z.GROUND + fs + y1
-                    val lw = ow / 2
-                    for (side in intArrayOf(-1, 1)) {
-                        // leaf hinged at the jamb, swung open ~160 degrees, standing 4 cm off the wall
-                        val hu = cu + side * (ow / 2 + 0.06f)
-                        val ang = 0.35f
-                        val eu = hu + side * lw * cos(ang); val eo = 0.04f + lw * sin(ang)
-                        det.quad(Vec3(wx(hu, 0.04f), wy(hu, 0.04f), h0), Vec3(wx(eu, eo), wy(eu, eo), h0), Vec3(wx(eu, eo), wy(eu, eo), h1), Vec3(wx(hu, 0.04f), wy(hu, 0.04f), h1))
-                    }
-                }
+                // (the open leaves of the shutters are the wall's own shader's: render/Shaders, FACADE_FS and WALL_FS)
                 // a few flower boxes on sills
                 if (!balHere && rnd(es + bay.jseed, 30 + fl) < 0.07f) {
                     det.color(0.45f, 0.25f, 0.18f, 0f)
@@ -838,9 +822,9 @@ class CityMesher {
     /** a pot plant: leaves that lean out every way, a few hanging, small heads of flowers if it blooms (geraniums) */
     private fun plant(x: Float, y: Float, z: Float, r: Float, seed: Int, blooms: Boolean) {
         for (k in 0 until 16) { val a = k * 2.399f + rnd(seed, 70 + k); val out = r * (0.35f + 0.75f * rnd(seed, 90 + k)); val up = r * (1.5f - 1.9f * (out / r) + 0.5f * rnd(seed, 110 + k)); val c = cos(a); val s = sin(a); val w = r * (0.20f + 0.14f * rnd(seed, 130 + k)); val d = 0.75f + 0.5f * rnd(seed, 150 + k)
-            det.color(0.17f * d, 0.27f * d, 0.12f * d, 0f); val mx = x + c * out * 0.6f; val my = y + s * out * 0.6f; val mz = z + max(up, 0f) * 0.75f + r * 0.18f
+            det.color(0.075f * d, 0.135f * d, 0.050f * d, 0f); val mx = x + c * out * 0.6f; val my = y + s * out * 0.6f; val mz = z + max(up, 0f) * 0.75f + r * 0.18f
             det.quad(Vec3(x + c * out * 0.12f, y + s * out * 0.12f, z), Vec3(mx + s * w, my - c * w, mz), Vec3(x + c * out * 1.1f, y + s * out * 1.1f, z + up), Vec3(mx - s * w, my + c * w, mz)) }
-        if (blooms) for (k in 0 until 6) { val a = k * 2.1f + rnd(seed, 170 + k) * 2f; val o = r * (0.2f + 0.6f * rnd(seed, 180 + k)); val h = r * (0.95f + 0.5f * rnd(seed, 190 + k)); val q = r * 0.16f; if (rnd(seed, 12) < 0.6f) det.color(0.62f, 0.13f, 0.13f, 0f) else det.color(0.72f, 0.36f, 0.44f, 0f)
+        if (blooms) for (k in 0 until 6) { val a = k * 2.1f + rnd(seed, 170 + k) * 2f; val o = r * (0.2f + 0.6f * rnd(seed, 180 + k)); val h = r * (0.95f + 0.5f * rnd(seed, 190 + k)); val q = r * 0.16f; if (rnd(seed, 12) < 0.6f) det.color(0.42f, 0.030f, 0.035f, 0f) else det.color(0.52f, 0.16f, 0.24f, 0f)
             det.box(x + cos(a) * o, y + sin(a) * o, z + h, q, q * 0.8f, q * 0.6f, a) }
     }
 

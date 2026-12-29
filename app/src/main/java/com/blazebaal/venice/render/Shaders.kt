@@ -697,8 +697,13 @@ void main() {
         if (lay < 5.5)
 #endif
         {
-            float gone = old.r * 0.62 + old.b * 0.38 + clamp(0.18 - 0.05 * vUv.y, 0.0, 0.17) + fOld.z;
-            alb = gone > 0.616 ? vec3(0.235, 0.105, 0.066) * (0.7 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * (clamp(old.g * 1.2 + 0.4, 0.74, 1.26) * (1.0 - clamp(gone * 10.0 - 5.75, 0.0, 0.38)));
+#ifdef FAR
+            const float a_brick = 0.6;
+#else
+            float a_brick = fract(vUv.y * 13.3) < 0.22 ? 1.1 : a.g * 0.9;
+#endif
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.012 + clamp(0.21 - 0.055 * vUv.y, 0.0, 0.21) + fOld.z;
+            alb = gone > 0.616 ? vec3(0.255, 0.112, 0.068) * (0.55 + 0.7 * a_brick) : gone > 0.600 ? vec3(0.40, 0.33, 0.26) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
         }
 #ifndef FAR
         float x = vXF.x;
@@ -1396,7 +1401,7 @@ void main() {
             float ic = floor(u / 16.0), ih = hash11(ic * 3.17 + 2.0);
             if (ih < 0.14) { float iu = fract(u / 16.0) * 16.0 - 8.0, w0 = 1.2 + 2.6 * hash11(ic + 0.5), drop = (0.25 + 0.55 * noise(vec2(u * 1.7, 60.0)) + 0.25 * noise(vec2(u * 6.0, 71.0))) * smoothstep(w0, w0 * 0.4, abs(iu));
                 float leaf = noise(vec2(u, z) * 15.0), leaf2 = noise(vec2(u, z) * 31.0 + 7.0); float ivy = smoothstep(0.92 - drop - 0.02, 0.92 - drop + 0.10, z) * smoothstep(0.30, 0.42, leaf * 0.6 + leaf2 * 0.4 + 0.12);
-                ivy *= step(0.05, drop); alb = mix(alb, lin(mix(vec3(0.13, 0.22, 0.08), vec3(0.27, 0.38, 0.14), leaf2)) * (0.55 + 0.7 * leaf), ivy); rough = mix(rough, 0.6, ivy); tn = normalize(mix(tn, vec3((leaf - 0.5) * 2.0, (leaf2 - 0.5) * 2.0, 1.0), ivy)); }
+                ivy *= step(0.05, drop); alb = mix(alb, lin(mix(vec3(0.10, 0.15, 0.07), vec3(0.19, 0.25, 0.12), leaf2)) * (0.35 + 1.0 * leaf), ivy); rough = mix(rough, 0.6, ivy); tn = normalize(mix(tn, vec3((leaf - 0.5) * 2.0, (leaf2 - 0.5) * 2.0, 1.0), ivy)); }
         }
     } else if (kind > 3.5) {
         // ---- campanile: brick shaft, stone corner lesene, string courses, belfry arcade under the cornice
@@ -1602,10 +1607,10 @@ void main() {
             float grey = dot(alb, vec3(0.333));
             alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
             alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
-            float gone = old.r * 0.62 + old.b * 0.38 + 0.17 * smoothstep(3.6, 0.2, rel);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.012 + 0.21 * smoothstep(3.8, 0.0, rel);
             float bare = smoothstep(0.610, 0.622, gone);
-            if (bare > 0.0 && matC == 0) { alb = mix(alb, linT(texture(uAlb, vec3(uv / 1.5, 11.0)).rgb) * 0.92, bare); rough = 0.85; }
-            alb *= 1.0 - 0.38 * smoothstep(0.575, 0.612, gone) * (1.0 - bare);       // the edge of it, damp and lifting
+            if (bare > 0.0 && matC == 0) { alb = mix(alb, linT(texture(uAlb, vec3(uv / 1.5, 11.0)).rgb) * vec3(1.30, 0.96, 0.84), bare); rough = 0.85; }
+            if (matC == 0) alb = mix(alb, vec3(0.42, 0.37, 0.30), 0.55 * smoothstep(0.590, 0.603, gone) * (1.0 - bare));      // the lime under the paint, where it breaks off       // the edge of it, damp and lifting
         }
         float streak = noise(vec2(u * 1.9 + seed * 40.0, z * 0.07)) * smoothstep(0.2, 0.9, fbm(vec2(u * 0.4, z * 0.15) + 3.0));
         alb *= 1.0 - 0.34 * streak;
@@ -1900,7 +1905,11 @@ void main() {
             vec4 g = matSample(q / layerScale(layer), layer, vec3(1.0), tn);
             alb = g.rgb * (0.72 + 0.22 * fbm(q * 0.05)); rough = g.a; joint = smoothstep(0.055, 0.135, dot(g.rgb, vec3(0.3, 0.59, 0.11)));
             // no two courses alike: blocks relaid at different times, paths worn pale by feet, dark where water stands; seen from the water it is what tells stone from a grey sheet
-            alb *= (0.80 + 0.40 * hash21(floor(q * vec2(0.76923, 1.53846)) + 7.0)) * (0.78 + 0.44 * smoothstep(0.30, 0.70, fbm(q * 0.17 + 2.3)));
+            alb *= (0.72 + 0.56 * hash21(floor(q * vec2(0.76923, 1.53846)) + 7.0)) * (0.66 + 0.68 * smoothstep(0.32, 0.68, fbm(q * 0.13 + 2.3))) * (0.82 + 0.36 * hash21(floor(q * vec2(0.19, 0.23)) + 3.0));
+            {   // the Piazza and the Piazzetta: Istrian lines laid in long rectangles along the square (Tirali, 1723)
+                vec2 c = vec2(dot(q, vec2(0.927, 0.375)), dot(q, vec2(-0.375, 0.927))); float inSq = step(length(q - vec2(20.0, -18.0)), 92.0) * step(q.y, 60.0);
+                vec2 g2 = abs(fract(c / vec2(5.2, 15.6)) - 0.5) * vec2(5.2, 15.6); float ln = max(smoothstep(0.24, 0.20, g2.x), smoothstep(0.24, 0.20, g2.y)) * inSq;
+                alb = mix(alb, vec3(0.40, 0.375, 0.32) * (0.7 + 0.5 * fbm(q * 0.7)), ln * 0.9); }
             alb = mix(alb, alb * vec3(1.16, 1.05, 0.90), smoothstep(0.35, 0.65, fbm(q * 0.031 + 21.0)) * 0.8);
             // the edge of every quay: long blocks of Istrian stone, white and rubbed
             float edge = smoothstep(0.80, 0.77, cov);

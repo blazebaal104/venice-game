@@ -13,7 +13,7 @@ def write(i, c, h, rough, amp):
     while at < len(old):
         l0 = struct.unpack('>i', old[at:at + 4])[0]; q = np.array(m); q = np.pad(q, ((0, max(0, 4 - w)), (0, max(0, 4 - w)), (0, 0)), 'edge'); b = etc2.encode_image(q); assert len(b) == l0, (len(b), l0, w); out += [old[at:at + 4], b]; at += 4 + l0; w = max(1, w // 2); m = m.resize((w, w), Image.BOX)
     open(A + 'n_%02d.etc' % i, 'wb').write(b''.join(out))
-WARM = np.array([196, 188, 170.]); SOOT = np.array([104, 99, 90.])
+WARM = np.array([192, 187, 176.]); SOOT = np.array([104, 99, 90.])
 def stone(seed, dirt):
     s = np.clip(noise(3, seed) * .5 + noise(9, seed + 1, 2.2) * .5 - dirt, 0, 1.3)[..., None] * .5; crack = np.exp(-(noise(6, seed + 2) / .025) ** 2) * (noise(4, seed + 3) > .7)
     return (WARM + g[..., None] * 6 + noise(40, seed + 4)[..., None] * 3.0) * (1 - s) + SOOT * s - crack[..., None] * 38, crack

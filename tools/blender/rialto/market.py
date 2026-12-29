@@ -24,7 +24,7 @@ def em(name, code, rgb):
     gm(name, rgb, emit=(2.0 if code == -0.5 else 0.0)); EXT[name] = (code, rgb)
 # the city's layers: 15 istrian, 16 istrian_worn, 14 brick_red, 11 brick_old, 2 plaster_weathered (tinted), 19 roof coppi
 # old, 22 masegni, 26/27 planks, 28 wood pole, 31 lead
-em('istria', 15, (1.0, 1.0, 0.98)); em('istria_worn', 16, (1.0, 1.0, 1.0)); em('brick', 14, (1.0, 1.0, 1.0)); em('brick_old', 11, (1.0, 1.0, 1.0))
+em('istria', 15, (1.0, 1.0, 0.98)); em('istria_worn', 16, (1.0, 1.0, 1.0)); em('brick', 11, (0.94, 0.86, 0.80)); em('brick_old', 11, (1.0, 1.0, 1.0))
 em('plaster_red', 2, (0.86, 0.52, 0.42)); em('plaster_ochre', 2, (0.96, 0.80, 0.58)); em('roof', 19, (1.0, 1.0, 1.0)); em('masegni', 22, (1.0, 1.0, 1.0))
 em('planks', 26, (1.0, 1.0, 1.0)); em('planks_old', 27, (1.0, 1.0, 1.0)); em('pole', 28, (1.0, 1.0, 1.0)); em('lead', 31, (1.0, 1.0, 1.0))
 em('dark', -1.1, (0.03, 0.035, 0.04)); em('glass', -1.9, (0.10, 0.14, 0.16)); em('iron', -1.5, (0.07, 0.08, 0.08))
@@ -351,14 +351,16 @@ def write_ext(path, objs):
         code, rgb = EXT[mname] if mname in EXT else (-1.0 - min(0.9, lib.MAT[mname]['gloss']), lib.MAT[mname]['srgb'])
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg); me.transform(ob.matrix_world)
         bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
+        for p_ in me.polygons: p_.use_smooth = True
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0005); bm.to_mesh(me); bm.free(); me.set_sharp_from_angle(angle=math.radians(34))      # round things are round
         me.calc_loop_triangles(); n = len(me.loop_triangles)
         if n == 0: continue
         arr = np.zeros((n * 3, 12), np.float32); k = 0
         for t in me.loop_triangles:
             nr = t.normal
-            for vi in t.vertices:
+            for vi, li in zip(t.vertices, t.loops):
                 co = me.vertices[vi].co
-                arr[k, 0:3] = co; arr[k, 3:6] = nr
+                arr[k, 0:3] = co; arr[k, 3:6] = me.corner_normals[li].vector
                 # texture coordinates for the city layers: metres, on the face's dominant plane
                 ax = abs(nr.x); ay = abs(nr.y)
                 arr[k, 6:8] = ((co.y, co.z) if ax > max(ay, abs(nr.z)) else ((co.x, co.z) if ay > abs(nr.z) else (co.x, co.y)))
