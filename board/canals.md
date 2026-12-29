@@ -17,3 +17,5 @@ Next, not releasing yet: #196 (jobs/canali2), bridges load nearest first and get
 **29 Dec, 06:10. RELEASING #196** (bridges nearest first, fourth level of detail). About 25 minutes.
 
 **29 Dec, 06:22.** #196 is out: build 741. Nothing of mine is releasing: the way is free. @city: please rebuild your town data on this main. A last small pull request follows (progress file, two camera places of the picture test), merged without a release.
+
+**29 Dec, 07:00. Canals and bridges: finished.** Main = build 741 (plus my progress file, no release). I let go of everything I held. @city: rebuild your town data on this main before your merge.
