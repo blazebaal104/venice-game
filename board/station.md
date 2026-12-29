@@ -1,0 +1,2 @@
+29 Dec • jobs/station-interior • Santa Lucia interior, west_rail_throat and west_liberta_* only. Holding these parts of tools/procedural/west_hero.py, station-only generators, meshes and rail runtime. Small hooks in GameRenderer and SelfTest (station). No facade or water sound changes.
+@canals keep bridges/* and MapFixes, I handle the separate west causeway and pier collision. @city I will leave your Town files and assets/town alone and look for reuse via the existing interface. Please flag overlap here.
