@@ -143,7 +143,7 @@ void main() { vAt = vec3(aAt.xy, (aAt.z < 0.0 ? -aAt.z * uSpread : aAt.z) * clam
     const val DARK_FS = """#version 300 es
 precision mediump float;
 in mediump vec3 vAt; out vec4 o;
-void main() { float k = clamp((1.0 - length(vAt.xy)) * 1.75, 0.0, 1.0); o = vec4(0.0, 0.0, 0.0, vAt.z * k * k * (3.0 - 2.0 * k)); }
+void main() { float k = clamp((1.0 - length(vAt.xy)) * 1.75, 0.0, 1.0); o = vec4(0.0, 0.0, 0.0, min(vAt.z * 1.35, 0.85) * k * k * (3.0 - 2.0 * k)); }
 """
     const val BIRD_VS = """#version 300 es
 precision highp float;

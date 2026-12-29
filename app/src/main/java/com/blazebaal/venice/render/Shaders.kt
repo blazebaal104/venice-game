@@ -700,10 +700,10 @@ void main() {
 #ifdef FAR
             const float a_brick = 0.6, a_rag = 0.0;
 #else
-            float a_brick = 0.35 + a.g * 0.75, a_rag = (a.g - 0.5) * 0.12;
+            vec2 wb = abs(fract(vUv * vec2(1.55, 3.93) + vec2(0.5 * floor(mod(vUv.y * 3.93, 2.0)), 0.0)) - 0.5); float a_brick = (0.35 + a.g * 0.75) * (max(wb.x, wb.y - 0.03) > 0.44 ? 1.45 : 0.92), a_rag = (a.g - 0.5) * 0.12;
 #endif
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.30 - 0.068 * vUv.y, -0.012, 0.30) + fOld.z + a_rag;
-            alb = gone > 0.616 ? vec3(0.215, 0.086, 0.050) * ((0.35 + 1.3 * old.g) * (0.55 + 0.7 * a_brick)) : gone > 0.608 ? vec3(0.36, 0.29, 0.22) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.30 - 0.068 * vUv.y, -0.024, 0.30) + fOld.z + a_rag;
+            alb = gone > 0.616 ? vec3(0.225, 0.092, 0.055) * ((0.35 + 1.3 * old.g) * (0.55 + 0.7 * a_brick)) : gone > 0.608 ? vec3(0.36, 0.29, 0.22) * (0.6 + 0.6 * old.b) : mix(alb, vec3(alb.g * 1.16, alb.g * 1.06, alb.g * 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
         }
 #ifndef FAR
         float x = vXF.x;
@@ -1603,15 +1603,19 @@ void main() {
             float grey = dot(alb, vec3(0.333));
             alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
             alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + 0.30 * smoothstep(4.4, 0.0, rel) - 0.016 * smoothstep(5.0, 9.0, rel) + (matC == 1 ? 0.035 : 0.0) + (noise(uv * 3.1) - 0.5) * 0.040 + (noise(uv * 11.0) - 0.5) * 0.030;
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + 0.30 * smoothstep(4.4, 0.0, rel) - 0.016 * smoothstep(5.0, 9.0, rel) + (matC == 1 ? 0.035 : 0.0) - 0.012 * smoothstep(4.0, 6.0, rel) + (noise(uv * 3.1) - 0.5) * 0.040 + (noise(uv * 11.0) - 0.5) * 0.030;
             float bare = smoothstep(0.610, 0.622, gone);
             if (bare > 0.0) {
                 // small hand-made bricks, each its own red, laid in broken bond; the joints go out where they are smaller than a pixel
                 highp vec2 bk = uv * vec2(4.0, 11.8); float row = floor(bk.y); bk.x += 0.5 * mod(row, 2.0) + 0.13 * hash11(row);
-                float px = max(fwidth(uv.x), fwidth(uv.y)); vec2 jt = abs(fract(bk) - 0.5) * vec2(0.25, 0.0847); float near = 1.0 - smoothstep(0.012, 0.045, px);
+                float px = max(fwidth(uv.x), fwidth(uv.y)); vec2 jt = abs(fract(bk) - 0.5) * vec2(0.25, 0.0847); float near = 1.0 - smoothstep(0.014, 0.050, px);
                 float mortar = near * max(smoothstep(0.1130 - px * 0.5, 0.1190 + px * 0.5, jt.x), smoothstep(0.0315 - px * 0.5, 0.0375 + px * 0.5, jt.y));
                 float each = hash21(vec2(floor(bk.x), row) + seed * 17.0), lay = noise(uv * vec2(1.3, 2.6) + 9.0);
                 vec3 br = mix(vec3(0.185, 0.068, 0.041), vec3(0.300, 0.128, 0.074), each * near + 0.5 * (1.0 - near)) * (0.55 + 0.90 * lay);
+                // from a boat single bricks are too small to see: what one makes out are the courses in threes, darker and paler lengths of them, the joints washed out between
+                highp vec2 b3 = uv * vec2(1.55, 3.93); float r3 = floor(b3.y); b3.x += 0.5 * mod(r3, 2.0) + 0.4 * hash11(r3 + 3.0); float mid = (1.0 - near) * (1.0 - smoothstep(0.075, 0.17, px));
+                vec2 j3 = abs(fract(b3) - 0.5) * vec2(0.645, 0.254); float m3 = max(smoothstep(0.300 - px * 0.4, 0.312 + px * 0.4, j3.x) * 0.7, smoothstep(0.106 - px * 0.4, 0.118 + px * 0.4, j3.y));
+                br *= mix(1.0, 0.70 + 0.62 * hash21(vec2(floor(b3.x), r3) + seed * 11.0), mid); mortar = max(mortar, m3 * mid * 0.85);
                 br = mix(br, vec3(0.36, 0.30, 0.235) * (0.55 + 0.6 * lay), 0.62 * mortar); br = mix(br, vec3(0.38, 0.31, 0.24), 0.34 * smoothstep(0.62, 0.80, noise(uv * 2.3 + 31.0)));      // rags of lime still on it
                 br *= 1.0 - 0.45 * smoothstep(0.638, 0.618, gone);      // set back behind the thickness of the plaster
                 alb = mix(alb, br, bare); rough = 0.85;

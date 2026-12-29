@@ -192,7 +192,7 @@ def lower(D, female, slim):
 def shoes(D, female):
     r = D.rest; V, W = D.V, D.W; out = []
     for f, t in ((12, 13), (20, 21)):
-        sel = (W[:, [f - 1, f, t]].sum(1) > .5) & (V[:, 2] < r[f][2] + .125); th = np.full(len(V), .010); o = D.shell(sel, th, vox=.007, soft=12); v, _ = arr(o); lo = v[:, 2].min(); x0, x1 = v[:, 0].min(), v[:, 0].max(); y0, y1 = v[:, 1].min(), v[:, 1].max(); v[:, 2] = np.maximum(v[:, 2], .012); put(o, v); cut(o, (0, 0, r[f][2] + .10), (0, 0, 1)); D.skin(o); v, _ = arr(o)
+        sel = (W[:, [f - 1, f, t]].sum(1) > .5) & (V[:, 2] < r[f][2] + .125); th = np.full(len(V), .010); o = D.shell(sel, th, vox=.007, soft=12); v, _ = arr(o); lo = v[:, 2].min(); x0, x1 = v[:, 0].min(), v[:, 0].max(); y0, y1 = v[:, 1].min(), v[:, 1].max(); v[:, 2] = np.maximum(v[:, 2], .012); put(o, v); cut(o, (0, 0, r[f][2] + .045), (0, 0, 1)); D.skin(o); v, _ = arr(o)
         # the sole: the foot's outline, 22 mm
         q = v[v[:, 2] < .05]; from_ = []; c = q.mean(0); n = 26
         for j in range(n): a = 2 * math.pi * j / n; d = np.array([math.cos(a), math.sin(a)]); from_.append(c[:2] + d * ((q[:, :2] - c[:2]) @ d).max() * .945)
