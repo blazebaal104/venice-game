@@ -106,6 +106,13 @@ def hall(fine):
                     box(ink,x+k*1.35,24+side*4,1.41,.61,.15,.5)
                     box(light,x+k*1.35,24+side*4.09,1.4,.52,.025,.36)
     if not fine:
+        box(ink,46,24,4.14,8,.28,3.55)
+        for x in (43,49): box(brass,x,24,5.94,.09,.09,.24)
+        sign(w,'PARTENZE                        BIN.',46,23.84,8.85,7.3,.34,colour=warm)
+        for k,(dest,number) in enumerate(zip(('VERONA','MILANO','TREVISO','ROMA','PADOVA','UDINE'),(13,10,16,8,20,6))):
+            h=8.39-k*.43
+            sign(w,dest,46.6,23.84,h,3.5,.265)
+            sign(w,str(number),49.32,23.84,h,.7,.265,colour=warm)
         for x in (-16,-14,-12,-10,-8,-6):
             box(rust,x,13,.96,1.04,.74,1.92)
             box(ink,x,12.61,1.23,.84,.09,.74)
@@ -168,9 +175,9 @@ def rolling(kind,low):
                     w.col(*band)
                     w.box(k*1.24,side*.88,.99,.33,.41,.22)
                     w.box(k*1.24+.32,side*.88,1.37,.07,.41,.41)
-            if low:
-                w.col(*band)
-                w.box(8*side,0,2.17,.81,1.41,1.43)
+        if low:
+            w.col(*band)
+            w.box(8*side,0,2.17,.81,1.41,1.43)
         w.col(*band)
         w.box(side*11.83,0,2.15,.08,1.38,1.48)
         w.glass()
@@ -207,7 +214,7 @@ def vehicles():
     for signum in (-1,1):
         w=W('door'+str(signum),(0,0))
         for x in (-8,8):
-            for y in (-1.45,1.45):
+            for y in (1.45,):
                 w.col(.69,.32,.045)
                 w.box(x+signum*.4,y,2.16,.4,.035,1.42)
                 w.glass()
@@ -215,7 +222,55 @@ def vehicles():
         save(w)
 
 
+def platforms():
+    from west_hero import ST_PLATFORMS, station_frame
+    w=W('platforms',(0,0))
+    labels=['23','21   20','19   18','17   16','15','13   12','11   10','9   8','7   6','5   4','3   2','1']
+    for (off,_,_,end,_),label in zip(ST_PLATFORMS,labels):
+        p,t,n=station_frame(end-13)
+        first=len(w.m.v)
+        w.steel_dark()
+        w.cyl(0,0,2.92,6.35,.067,8)
+        w.col(.012,.036,.14)
+        w.box(0,0,5.91,1.36,.083,.46)
+        sign(w,label,0,-.091,5.91,2.36,.56)
+        sign(w,'   '.join(label.split()[::-1]),0,.091,5.91,2.36,.56,1)
+        # baggage trolley, nested tray and push bar
+        w.steel()
+        w.box(.5,3,3.16,.33,.51,.035)
+        for a in (.21,.79):
+            w.beam((a,3.41,3.14),(a,3.68,4.01),.04,.04)
+            for b in (2.65,3.36):
+                w.m.tube([(a-.03,b,3.03),(a+.03,b,3.03)],.103,7)
+        w.col(*rust)
+        w.box(.5,3.68,4.01,.31,.033,.035)
+        for j in range(first,len(w.m.v)):
+            x,y,z,a,b,c,*rest=w.m.v[j]
+            w.m.v[j]=(p[0]+n[0]*(off+x)-t[0]*y+1450,p[1]+n[1]*(off+x)-t[1]*y-800,z,
+                      n[0]*a-t[0]*b,n[1]*a-t[1]*b,c,*rest)
+    save(w)
+
+
+def winter():
+    w=W('winter',(0,0))
+    w.col(*brass)
+    w.cyl(36,12,floor,4.1,.24)
+    for k in range(5):
+        h=4+k*.54
+        r=1.36-.21*k
+        for j in range(16):
+            a=j*pi/8
+            b=a+pi/8
+            w.col(.016,.095+.014*(j%3),.04)
+            w.tri((36+r*cos(a),12+r*sin(a),h),(36+r*cos(b),12+r*sin(b),h),(36,12,h+1.3))
+            w.col(*(warm if j%2 else rust))
+            w.box(36+r*cos(a),12+r*sin(a),h,.07,.07,.07)
+    save(w)
+
+
 if __name__=='__main__':
+    winter()
+    platforms()
     hall(False)
     hall(True)
     vehicles()

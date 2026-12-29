@@ -1000,6 +1000,7 @@ void main() {
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
+uniform vec2 uRailWind;
 uniform vec4 uTilt;      // the player's outboard: pivot x, pivot z, angle, 2 + the steering (only while the player's boat is drawn)
 out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vA;
 void main() {
@@ -1013,6 +1014,7 @@ void main() {
         // and it steers about its swivel (w = 2 + how far)
         float y = uTilt.w - 2.0; if (abs(y) < 0.9) { float cy = cos(y), sy = sin(y); vec2 q = ap.xy - vec2(uTilt.x - 0.06, 0.0); ap.xy = vec2(uTilt.x - 0.06, 0.0) + vec2(q.x * cy - q.y * sy, q.x * sy + q.y * cy); an.xy = vec2(an.x * cy - an.y * sy, an.x * sy + an.y * cy); }
     }
+    if (aUv.y == -987.0) ap.xy += uRailWind * aUv.x;
     vec4 w = uModel * vec4(ap, 1.0); vW = w.xyz; vN = mat3(uModel) * an; vUv = aUv; vA = aAttr;
     gl_Position = uVP * uMirror * w;
 }

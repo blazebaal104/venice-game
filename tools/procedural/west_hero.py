@@ -1101,10 +1101,16 @@ def wire(w, path, height, start=0):
             u = a+(b-a)*k/6
             q = point(u)
             if b>a:
+                begin=len(w.m.v)
                 w.quad(prev,q,(*q[:2],q[2]+.046),(*prev[:2],prev[2]+.046))
                 if k%2:
                     x,y,z=q
                     w.quad((x-.02,y,height(u)),(x+.02,y,height(u)),(x+.02,y,z),(x-.02,y,z))
+                for i in range(begin,len(w.m.v)):
+                    v=w.m.v[i]
+                    t=((u if abs(v[2]-q[2]) < .06 else u-(b-a)/6)-base)/46
+                    weight=4*t*(1-t) if v[2]>height(u)+.20 else 0
+                    w.m.v[i]=v[:6]+(weight,-987.)+v[8:]
             prev=q
         base += 46
 
@@ -2861,16 +2867,29 @@ ST_PLATFORMS = [
     (50.0, 6.2, 275, 459, True), (63.8, 6.2, 275, 460, True),
     (76.6, 4.4, 290, 460, True),
 ]
+ST_AXIS = [(-1836,1049),(-1746,1009),(-1666,949),(-1576,879),(-1486,819),(-1436,791)]
+
+
+def station_frame(s):
+    # Interpolate the normal to avoid a lateral jump at a bend on outer tracks.
+    p = at_s(ST_AXIS,s)[0]
+    a = at_s(ST_AXIS,max(0,s-40))[0]
+    b = at_s(ST_AXIS,s+40)[0]
+    length = math.dist(a,b)
+    x,y = (b[0]-a[0])/length,(b[1]-a[1])/length
+    return p,(x,y),(-y,x)
+
+
 def rail_throat():
     name, origin = 'west_rail_throat', (-1680, 1000)
     # station axis: throat convergence (NW) to the concourse behind the buffer stops (SE)
-    axis = [(-1836, 1049), (-1746, 1009), (-1666, 949), (-1576, 879), (-1486, 819), (-1436, 791)]
+    axis = ST_AXIS
     L = plen(axis)
     def P(s, off, z):
-        p, t, n = at_s(axis, s)
+        p, t, n = station_frame(s)
         return (p[0] + n[0] * off, p[1] + n[1] * off, z)
     def frame(s, off):
-        p, t, n = at_s(axis, s)
+        p, t, n = station_frame(s)
         return (p[0] + n[0] * off, p[1] + n[1] * off), t, n, math.atan2(t[1], t[0])
     def end_s(off): return 452.0 + max(0.0, off + 93.0) * 0.072
     def off_at(off, s):

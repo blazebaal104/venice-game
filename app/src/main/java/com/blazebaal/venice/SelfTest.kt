@@ -317,8 +317,8 @@ object SelfTest {
                 com.blazebaal.venice.core.FuelBoats.view = eye
                 zoom = 58f
             }) {
-                if (captured == 0L && frames > 45 && t > 14f &&
-                    (GameState.tilesLoaded >= GameState.tilesWanted || t > 90f)) {
+                if (captured == 0L && frames > 65 && t > 5f &&
+                    (GameState.tilesLoaded >= GameState.tilesWanted || t > 15f)) {
                     shot("station-$label")
                     captured = System.nanoTime()
                 }
@@ -328,10 +328,10 @@ object SelfTest {
         view("hall", 12f, -1395f,796.5f,5f, -1417.6f,814.6f,5.5f)
         view("shops", 12f, -1399.3f,842.2f,5f, -1442.5f,788.4f,5f)
         view("platform", 12f, -1450f,801f,5f, -1550f,871f,5f)
-        view("yard", 14f, -1380f,740f,105f, -1580f,907f,1f)
         view("arches", 16f, -2080f,1390f,1.9f, -2110f,1375f,4f)
         view("lagoon", 10f, -2520f,1750f,29f, -2730f,1860f,6f)
         view("night", 21f, -1450f,801f,5f, -1550f,871f,5f)
+        view("yard", 14f, -1380f,740f,50f, -1580f,907f,1f)
         steps += Step("station-end", 10f, {
             zoom = 0f
             Bench.skip = HashSet()

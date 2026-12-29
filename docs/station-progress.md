@@ -21,3 +21,8 @@
 - Four railway tracks on the lagoon, two on the active approach. 222 historical
   arch bays distributed over the game trace, not individual surveyed piers.
   The six active paths share the generator's geometry. Timings are illustrative.
+- Baseline emulator 52417027548 produced three images. ADB disconnected on
+  station-yard. Moved the aerial last. First PR APK built successfully.
+- Rebuilt the fan with continuous offset normals, ran station_place again and
+  regenerated the LODs. Added wind weights, platform signs, trolleys, Advent
+  tree, departure clock, and doors which open only towards the platform.

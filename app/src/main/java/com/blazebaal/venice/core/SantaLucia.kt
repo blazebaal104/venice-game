@@ -11,7 +11,7 @@ object SantaLucia {
     // Path index in rail/paths.bin. Alternate approaches so the simultaneous
     // inbound and outbound occupy different tracks on the lagoon.
     val tracks = intArrayOf(0, 1, 4, 2, 5, 3)
-    val platforms = intArrayOf(9, 12, 7, 14, 3, 16)
+    val platforms = intArrayOf(13, 10, 16, 8, 20, 6)
     val destinations = arrayOf("VERONA", "MILANO", "TREVISO", "ROMA", "PADOVA", "UDINE")
     fun age(seconds: Double, slot: Int): Float =
         ((seconds + PERIOD - 300 * slot + 450) % PERIOD - 450).toFloat()

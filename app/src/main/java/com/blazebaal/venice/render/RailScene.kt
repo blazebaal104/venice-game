@@ -16,7 +16,7 @@ class RailScene(ctx: Context) {
         Array(7) { Rail.Path(input) }
     }
     private val parts = listOf("regional_far","fast_far","car","coach","tram","hall",
-        "regional","fast","collector","door-1","door1","hall_detail").map { LmModel("rail/$it.mesh") }
+        "regional","fast","collector","door-1","door1","hall_detail","platforms","winter").map { LmModel("rail/$it.mesh") }
     private val a = Rail.Point()
     private val b = Rail.Point()
     private val model = FloatArray(16).apply { this[15]=1f }
@@ -27,6 +27,10 @@ class RailScene(ctx: Context) {
     private var detailed = false
     private val c = cos(Math.toRadians(51.3)).toFloat()
     private val s = sin(Math.toRadians(51.3)).toFloat()
+    private val calendar = java.util.Calendar.getInstance(zone)
+    private var winter = false
+    private var board: Mesh? = null
+    private var tick = -1
     private var loaded = false
 
     fun stream(x: Float, y: Float, z: Float, override: Float, available: Boolean,
@@ -40,19 +44,77 @@ class RailScene(ctx: Context) {
         val u=(x+1418.3f)*c+(y-756.2f)*s
         val v=-(x+1418.3f)*s+(y-756.2f)*c
         hall = u in -24f..96f && v in 4f..68f && z<11f
+        if (hall) {
+            calendar.timeInMillis=now
+            val month=calendar.get(java.util.Calendar.MONTH)
+            winter=month==11 || month==0 && calendar.get(java.util.Calendar.DAY_OF_MONTH)<=6
+        } else if (board!=null) {
+            board?.release()
+            board=null
+            tick=-1
+        }
         detailed = !Settings.simple || d<145f
         var can = available
         for (i in parts.indices) {
             val need = when(i) {
+                12 -> d<235f
+                13 -> hall && winter
                 5 -> hall
                 11 -> hall && !Settings.simple
                 in 6..10 -> near && detailed
                 else -> near
             }
-            val keep = if (i==5 || i==11) d<110f && z<18f else near
+            val keep = when(i) { 5,11,13 -> d<165f && z<18f; 12 -> d<265f; else -> near }
             if (upload(parts[i], need, keep, can)) can=false
         }
         loaded=near
+    }
+
+    // Seven-segment clock face. Only rebuild when a departure rolls over.
+    private fun departures(key: Int): Mesh {
+        val data=FloatArray(6*30*72)
+        var k=0
+        fun vertex(x: Float,z: Float) {
+            data[k]=x
+            data[k+1]=23.835f
+            data[k+2]=z
+            data[k+4]=-1f
+            data[k+8]=-1f
+            data[k+9]=1.7f
+            data[k+10]=.83f
+            data[k+11]=.2f
+            k+=12
+        }
+        fun bar(x: Float,z: Float,w: Float,h: Float) {
+            vertex(x,z)
+            vertex(x+w,z)
+            vertex(x+w,z+h)
+            vertex(x,z)
+            vertex(x+w,z+h)
+            vertex(x,z+h)
+        }
+        val masks=intArrayOf(63,6,91,79,102,109,125,7,127,111)
+        for (slot in Rail.tracks.indices) {
+            val first=51+slot
+            val next=first+max(0,(key-first+6)/6)*6
+            val minutes=(if (next>=279) first else next)*5
+            val z=8.24f-slot*.43f
+            for (i in 0..3) {
+                val x=42.56f+i*.29f+(if(i>=2) .1f else 0f)
+                val n=when(i) { 0 -> minutes/600; 1 -> minutes/60%10; 2 -> minutes%60/10; else -> minutes%10 }
+                val mask=masks[n]
+                if (mask and 1!=0) bar(x,z+.28f,.17f,.03f)
+                if (mask and 2!=0) bar(x+.14f,z+.14f,.03f,.14f)
+                if (mask and 4!=0) bar(x+.14f,z,.03f,.14f)
+                if (mask and 8!=0) bar(x,z,.17f,.03f)
+                if (mask and 16!=0) bar(x,z,.03f,.14f)
+                if (mask and 32!=0) bar(x,z+.14f,.03f,.14f)
+                if (mask and 64!=0) bar(x,z+.14f,.17f,.03f)
+            }
+            bar(43.11f,z+.08f,.035f,.035f)
+            bar(43.11f,z+.2f,.035f,.035f)
+        }
+        return Mesh(data.copyOf(k))
     }
 
     private var x=0f
@@ -104,6 +166,25 @@ class RailScene(ctx: Context) {
             slope=0f
             drawPart(p,5)
             if (!Settings.simple) drawPart(p,11)
+            if (winter) drawPart(p,13)
+            if (parts[5].mesh!=null) {
+                val key=(seconds/300).toInt()
+                if (key!=tick) {
+                    board?.release()
+                    board=departures(key)
+                    tick=key
+                }
+                board?.draw()
+            }
+        }
+        if (hypot(cx+1450f,cy-800f)<225f) {
+            x=-1450f
+            y=800f
+            z=0f
+            dx=1f
+            dy=0f
+            slope=0f
+            drawPart(p,12)
         }
         val reach = min(range,if (Settings.simple) 325f else 600f)
         p.f("uFadeDist",reach)
@@ -128,8 +209,14 @@ class RailScene(ctx: Context) {
                     if (blend<1f) p.f("uDither",blend)
                     drawPart(p,6+kind)
                     val gap=Rail.doors(age)*.79f
-                    drawPart(p,9,-gap)
-                    drawPart(p,10,gap)
+                    for (side in 0..1) {
+                        val open=if (side==(if (slot==0) 1 else 0)) gap else 0f
+                        drawPart(p,9,-open)
+                        drawPart(p,10,open)
+                        dx=-dx
+                        dy=-dy
+                        slope=-slope
+                    }
                     if (car==1) drawPart(p,8)
                     if (blend==1f) continue
                     p.f("uDither",-blend)
@@ -184,11 +271,11 @@ class RailScene(ctx: Context) {
                 if (!Rail.running(seconds,age) || age !in 4f..896f) continue
                 val phase=i/8
                 val boarding=age>450
-                val walk=if (boarding) 896f-age else age-4f
+                val walk=if (boarding) 894f-age else age-4f
                 val t=(walk-phase*2f).coerceIn(0f,4f)
                 if (t==0f) continue
-                val dir=if(slot==0 || slot==4) -1f else 1f
-                pose(paths[Rail.tracks[slot]],25f+phase%4*Rail.PITCH,1f,dir*(.9f+.87f*t))
+                val dir=if(slot==0) -1f else 1f
+                pose(paths[Rail.tracks[slot]],(if (phase==4) 9f else 25f+phase*Rail.PITCH),1f,dir*(.9f+.87f*t))
                 v.x=x
                 v.y=y
                 v.z=2.92f

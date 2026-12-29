@@ -4813,6 +4813,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val farAt = fullLandmark()
         var lastAtlas = -1
         if (whole) { gen.use(); gen.i("uAtlas", 6); gen.i("uSign", 8) }
+        val gust = .004f * sin(boat.time * 2.3f)
+        gen.vec2("uRailWind", townWind[0]*gust, townWind[1]*gust)
+        if (whole) { generic.use(); generic.vec2("uRailWind",townWind[0]*gust,townWind[1]*gust); gen.use() }
         for (l in landmarks) {
             if (!Bench.on("landmarks")) break
             val d = hypot(l.x - camX, l.y - camY)
