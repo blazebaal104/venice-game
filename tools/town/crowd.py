@@ -1,5 +1,5 @@
 """The people of the quays: ten Rocketbox bodies (MIT, assets/characters/rb_*.chr) made light, in summer clothes, a short winter jacket or a long coat, in three levels of detail, and the
-movements of moves.py as one table of bones both skeletons read from. Writes assets/town/people.bin and people.etc. Usage: python3 crowd.py CLIPS.npz ASSETS
+movements of moves.py as one table of bones both skeletons read from. Writes assets/town/people.bin and people.etc. Usage: python3 crowd.py CLIPS.npz ASSETS FOLK (what tools/town/folk.py made of each)
 people.bin (deflated, little endian): 'TWN1', i32 joints, frames per skeleton, clips; per clip: 12s name, i32 first, frames, loop, f32 seconds, metres[2 skeletons], then for the clips that travel or turn that way per frame (i32 how many, f32...);
 the bones: per skeleton, frame, joint: f16 x 8 (turn wxyz, place xyz, 0) as the vertex shader wants them: p' = turn * p + place. Then i32 bodies; per body 8s name, i32 skeleton, f32 head's top; per body, outfit (3), level (2): i32 vertices, indices, the
 vertices (20 bytes: i16 x3 place / 8192 m, i16 kind of surface, i8 x3 normal, u8 even shade, u16 x2 uv, u8 x2 joints, u8 weight of the first, u8 0), u16 indices; then the same for the far figure: per skeleton, outfit. Then i32 things carried or worn; per thing 16s name, i32 bone (-1: with the feet), i32 1: hangs straight down from that bone, f32[3] of each skeleton: from where; then for each skeleton i32 vertices, indices, vertices (16 bytes: i16 x4 place / 8192, i8 x4 normal, u8 x4 colour, the last 0: grey, takes the wearer's), indices."""
@@ -7,7 +7,7 @@ import bpy, sys, os, struct, zlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'textures'))
 import moves as M, chr_read
 from PIL import Image, ImageDraw, ImageFilter
-CLIPS, ASSETS = sys.argv[-2:]; W = 512
+CLIPS, ASSETS = (sys.argv + ["", ""])[1:3] if os.path.basename(sys.argv[0]) == "crowd.py" else ("", sys.argv[1]); W = 512
 SKIN, TOP, BOTTOM, SHOES, HAIR, COAT, TRIM = range(7)
 BODIES = ['f01', 'f04', 'f08', 'f12', 'f17', 'm01', 'm04', 'm06', 'm12', 'm16']; LEVELS = (3400, 900)
 UVB = (0, 0, 1, 0.625); UVH = (0, 0.625, 0.375, 0.375); UVR = (0.375, 0.625, 0.3125, 0.375); UVC = (0.6875, 0.625, 0.3125, 0.375)
@@ -147,7 +147,7 @@ def zones(pos, wj, uv, kind, F, name, rest, cold):
         z[m] = SHOES if foot[m].mean() > 0.5 else BOTTOM if leg[m].mean() > 0.4 else SKIN if hand[m].mean() > 0.6 else TOP
     z[sk & (kind == 11) & (z != SHOES) & ~((leg > 0.4) & cold)] = SKIN; z[(leg > 0.4) & (z == SKIN) & cold] = BOTTOM; z[(foot > 0.5) & (z == TOP)] = SHOES; z[kind == 12] = SKIN; z[(kind == 12) & ~sk & (pos[:, 2] > rest[5][2] + 0.04) & (pos[:, 1] > rest[5][1] - 0.02)] = HAIR; z[kind == 13] = HAIR; return z
 def pack(me, im, plain=False):
-    co, nr, uv, ww, kd, t = me; a = np.asarray(im).astype(float) / 255; j = np.argsort(-ww, axis=1)[:, :2]; w = np.take_along_axis(ww, j, 1); w0 = np.round(255 * w[:, 0] / np.maximum(1e-6, w.sum(1))).astype(int); mean = np.zeros(7); px = (a[np.clip((uv[:, 1] * W).astype(int), 0, W - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1)] ** 2) @ [0.3, 0.59, 0.11]
+    co, nr, uv, ww, kd, t = me; a = np.asarray(im).astype(float) / 255; j = np.argsort(-ww, axis=1)[:, :2]; w = np.take_along_axis(ww, j, 1); w0 = np.round(255 * w[:, 0] / np.maximum(1e-6, w.sum(1))).astype(int); mean = np.zeros(7); px = (a[np.clip((uv[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((uv[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)] ** 2) @ [0.3, 0.59, 0.11]
     for k in range(7): mean[k] = np.median(px[kd == k]) if (kd == k).any() else 0.3
     v = np.zeros(len(co), np.dtype([('p', '<i2', 3), ('k', '<i2'), ('n', 'i1', 3), ('s', 'u1'), ('uv', '<u2', 2), ('j', 'u1', 2), ('w', 'u1'), ('x', 'u1')])); v['p'] = np.round(np.clip(co, -3.9, 3.9) * 8192); v['k'] = kd; v['n'] = np.round(nr * 127); v['s'] = np.clip(np.round(np.sqrt(np.maximum(mean[kd], 0.004)) * 255), 8, 255); v['uv'] = np.round(np.clip(uv, 0, 1) * 65535); v['s'] = 0 if plain else v['s']; v['j'] = j; v['w'] = w0
     return struct.pack('<2i', len(v), t.size) + v.tobytes() + t.astype('<u2').tobytes() + (b'\0\0' if t.size % 2 else b'')
@@ -186,33 +186,29 @@ def props(rest, clips):
     p.box(-.24, y - .40, .20, .24, y + .02, .23, (.30, .30, .32)); [p.box(-.23, y - .39, .23 + .27 * i, .23, y - .02, .48 + .27 * i, [(.62, .48, .30), (.72, .60, .42), (.36, .50, .58)][i]) for i in range(3)]; o['carrello'] = (-1, p)
     j, g = hang('drink', 'R'); p = Prop(); q = [[g((.0 + r * math.cos(a), -.035 + r * math.sin(a), zz)) for a in np.arange(6) * math.pi / 3] for r, zz in ((.020, -.05), (.034, .05))]; [p.poly([q[0][i], q[0][(i + 1) % 6], q[1][(i + 1) % 6], q[1][i]], (.86, .40, .10)) for i in range(6)]; p.poly(q[1], (.95, .60, .25)); o['bicchiere'] = (j, p)
     j, g = hang('photo', 'R'); p = Prop(); q = [g(v) for v in ((-.0, -.05, -.02), (.15, -.05, -.02), (.15, -.05, .065), (.0, -.05, .065))]; p.poly(q, (.06, .06, .07)); p.poly(q[::-1], (.35, .42, .50)); o['telefono'] = (j, p); return o
+def sheet_all(sheets):
+    """sixteen people's pictures on one sheet, four by four, each 1024 x 512, with every smaller size made from each picture alone (no neighbour bleeds in)"""
+    import etc2; out = b''; k = 0; w, h = 4096, 2048; n = 0
+    while k < 8:
+        im = np.zeros((h >> k, w >> k, 3), np.uint8); a, b = 1024 >> k, 512 >> k
+        for i, q in enumerate(sheets): im[i // 4 * b:i // 4 * b + b, i % 4 * a:i % 4 * a + a] = np.asarray(Image.fromarray(q).resize((a, b), Image.BOX))
+        e = etc2.encode_image(im); out += struct.pack('>i', len(e)) + e; k += 1; n += 1
+    return b'ETC2' + struct.pack('>3i', w, h, n) + out
 if __name__ == '__main__':
-    z = np.load(CLIPS); sheets = []; bodies = b''; meshes = b''; rests = {}; tot = np.zeros((3, 3), int); tris = [0, 0]
-    for name in BODIES:
-        (pos, wj, uv, kind), F, rest, P = body(name); im = picture(name, P); sheets.append(im); rests.setdefault(name[0], rest); bodies += struct.pack('<8sif', name.encode(), 0 if name[0] == 'f' else 1, float(pos[kind != 13][:, 2].max()))
+    import folk; FOLK = sys.argv[3]; z = np.load(CLIPS); names = folk.WOMEN + folk.MEN; sheets = []; bodies = b''; meshes = b''; tot = []; rests = {g: body(n)[2] for g, n in (('f', 'f01'), ('m', 'm01'))}
+    for name in names:
+        d = np.load(f'{FOLK}/{name}.npz'); im = Image.fromarray(d['sheet']); sheets.append(d['sheet']); fem = name in folk.WOMEN; bodies += struct.pack('<8si7f', name.encode(), 0 if fem else 1, float(d['top']), *[float(v) for v in d['skin']], *[max(.004, float(v)) for v in d['mane']])
         for fit in range(3):
-            zo = zones(pos, wj, uv, kind, F, name, rest, fit > 0)
-            if fit == 0: V = (pos, wj, uv); FF = F; K = zo
-            else:
-                p2, w2, u2, t2, under = coat(rest, pos, wj, F, kind, fit == 2, name[0] == 'f'); keep = ~under[F].all(1); V = (np.concatenate([pos, p2]), np.concatenate([wj, w2]), np.concatenate([uv, u2])); FF = np.concatenate([F[keep], t2 + len(pos)]); K = np.concatenate([zo, np.full(len(p2), COAT)])
-            for l, n in enumerate(LEVELS): me = mesh(V, FF, K, n); meshes += pack(me, im); tot[fit, l] += len(me[0]); tris[l] += len(me[5])
-        print('##', name, tot.tolist(), flush=True)
+            for l in range(3): q = [d[f'{fit}{l}{a}'] for a in ('p', 'n', 'uv', 'w', 'k', 't')]; meshes += pack(q, im); tot.append(len(q[5]))
     far = b''
     for g in 'fm':
-        for lg in (None, False, True): me = small(rests[g], lg, g == 'f'); far += pack(me, sheets[0], True); print('## far', len(me[0]), len(me[5]))
-    clips = [M.build(z, M.Body(rests[g])) for g in 'fm']; names = list(clips[0]); head = b''; rows = [[], []]; at = 0
-    for n in names:
+        for lg in (None, False, True): me = small(rests[g], lg, g == 'f'); far += pack(me, Image.fromarray(sheets[0]), True)
+    clips = [M.build(z, M.Body(rests[g])) for g in 'fm']; nm = list(clips[0]); head = b''; rows = [[], []]; at = 0
+    for n in nm:
         c, l, r, d = clips[0][n]; c1 = clips[1][n]; head += struct.pack('<12s3i3f', n.encode(), at, c.n, l, (c.n - 1) / c.fps, d, c1[3]); head += struct.pack('<i', 0) if r is None else struct.pack('<i', c.n) + np.asarray(r, '<f4').tobytes() + np.asarray(c1[2], '<f4').tobytes(); at += c.n
         for g in (0, 1):
-            k = clips[g][n][0]; p = k.fk(); t = p - M.qr(k.q, np.broadcast_to(k.B.rest, p.shape)); q = k.q; rows[g].append(np.concatenate([q, t, np.zeros(t.shape[:2] + (1,))], -1).astype('<f2'))
-    pr = [props(rests[g], clips[i]) for i, g in enumerate('fm')]; tail = struct.pack('<i', len(pr[0])) + b''.join(struct.pack('<16s2i6f', n.encode(), pr[0][n][0], int(pr[0][n][1].up is not None), *(list(pr[0][n][1].up) + list(pr[1][n][1].up) if pr[0][n][1].up is not None else [0.] * 6)) + pr[0][n][1].bytes() + pr[1][n][1].bytes() for n in pr[0])
-    out = b'TWN1' + struct.pack('<3i', M.N, at, len(names)) + head + b''.join(np.concatenate(r).tobytes() for r in rows) + struct.pack('<i', len(BODIES)) + bodies + meshes + far + tail
-    os.makedirs(f'{ASSETS}/town', exist_ok=True); open(f'{ASSETS}/town/people.bin', 'wb').write(zlib.compress(out, 9)); print('##', at, 'frames', len(out), '->', os.path.getsize(f'{ASSETS}/town/people.bin'), 'vertices', tot.tolist(), 'triangles', tris)
-    import etc2, io
-    with open(f'{ASSETS}/town/people.etc', 'wb') as o:
-        o.write(b'ETCA' + struct.pack('>3i', W, len(sheets), 10))
-        lv = []
-        for im in sheets: im.save(os.path.join(os.path.dirname(CLIPS), f'sheet_{BODIES[sheets.index(im)]}.png')); lv.append([etc2.encode_image(np.asarray(im.resize((max(1, W >> k),) * 2, Image.BOX))) for k in range(10)])
-        for k in range(10):
-            for l in lv: o.write(l[k])
-    print('## sheets', os.path.getsize(f'{ASSETS}/town/people.etc'))
+            k = clips[g][n][0]; assert k.n == c.n, n; p = k.fk(); t = p - M.qr(k.q, np.broadcast_to(k.B.rest, p.shape)); q = k.q; rows[g].append(np.concatenate([q, t, np.zeros(t.shape[:2] + (1,))], -1).astype('<f2'))
+    import carry; pr = [carry.pieces(rests[g], clips[i]) for i, g in enumerate('fm')]; print('## carried', {n: len(q[1].t) // 3 for n, q in pr[0].items()}); tail = struct.pack('<i', len(pr[0])) + b''.join(struct.pack('<16s2i6f', n.encode(), pr[0][n][0], int(pr[0][n][1].up is not None), *(list(pr[0][n][1].up) + list(pr[1][n][1].up) if pr[0][n][1].up is not None else [0.] * 6)) + pr[0][n][1].bytes() + pr[1][n][1].bytes() for n in pr[0])
+    out = b'TWN2' + struct.pack('<3i', M.N, at, len(nm)) + head + b''.join(np.concatenate(r).tobytes() for r in rows) + struct.pack('<i', len(names)) + bodies + meshes + far + tail
+    open(f'{ASSETS}/town/people.bin', 'wb').write(zlib.compress(out, 9)); open(f'{ASSETS}/town/people.etc', 'wb').write(sheet_all(sheets)); np.savez('/tmp/town_clips.npz', **{f'{g}_{n}_{a}': getattr(clips[i][n][0], a) for i, g in enumerate('fm') for n in nm for a in ('q', 'root')})
+    print('##', len(nm), 'movements', at, 'frames; triangles', np.reshape(tot, (-1, 3, 3)).mean(0).round().tolist(), os.path.getsize(f'{ASSETS}/town/people.bin') // 1024, os.path.getsize(f'{ASSETS}/town/people.etc') // 1024, 'KB')
