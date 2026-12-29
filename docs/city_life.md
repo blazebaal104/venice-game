@@ -40,3 +40,7 @@ The lamps, wells, benches, bins, fountains and small booths of the map are model
 ## Looking without a phone
 
 `baker.WallDump ASSETS DIR x0 y0 x1 y1`, then `look_town.py DIR ASSETS OUT.jpg "x y z tx ty tz fov walls"` draws houses, paving, the Rialto market and the town's models with the game's own shaders on the CPU (`fast`: the light walls of Semplice and of the distance; `night`). `baker.WhoDump` counts who is where.
+
+## Trees, bare walls
+
+`core/Trees` grows every tree of the city as in December (bare planes and limes, umbrella pines, holm oaks, laurels), 250-570 triangles, half the leaves in groves (`thick`). `tools/procedural/arcades_inside.py` gives the Libreria's and the Prigioni's arcades and the Lido's fuel station the doors, windows and ribs their models lacked; run it again if one of those three is ever rebuilt.

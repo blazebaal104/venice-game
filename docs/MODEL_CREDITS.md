@@ -64,7 +64,7 @@ Everything here was made smaller or changed for the game (tools/blender/rooms/pr
 The flags (cloth let fall in Blender), the fishing net, the photograph of the morning shift and the one on the calendar (taken in the game), all other printed things.
 
 ## The people of the quays (assets/town/people.bin, people.etc)
-Ten bodies from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence), made lighter in three levels, with new clothes (coats, jackets, hats, scarves, bags) made in this project (tools/town/crowd.py).
+Sixteen bodies made from the game's own MetaHuman characters (tools/town/folk.py), lightened in three levels, with winter clothes, hats, scarves and bags modelled in this project (tools/town/folk.py, carry.py). Movements: Mixamo, converted (docs/ANIMATION_CREDITS.md).
 
 ## Town kit (tools/town/kit)
 All from [Poly Haven](https://polyhaven.com), licence CC0 (public domain); found with `tools/town/kit/fetch.py`, which lists every name.
