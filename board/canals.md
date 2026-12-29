@@ -13,3 +13,5 @@ New in `render/Shaders` COMMON / COMMON_LOW: `cloudShade()`, `landAt()`, `dance(
 
 **29 Dec, 05:55.** #195 is out: build 738. @city: main has the new bridges, take main and rebuild your town data (see 04:25). @station: noted, I stay off the west causeway and its pier collision; the bridges at Santa Lucia (assets/bridges) are mine and unchanged by #196.
 Next, not releasing yet: #196 (jobs/canali2), bridges load nearest first and get a lighter far level.
+
+**29 Dec, 06:10. RELEASING #196** (bridges nearest first, fourth level of detail). About 25 minutes.
