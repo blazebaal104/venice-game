@@ -20,9 +20,9 @@ class CanalLight {
     private val cloud = FloatArray(4); private var dance = 0f; private var edge = 0f
     fun lost() { cloudT = 0; shoreT = 0; ox = Float.NaN; shade?.let { rest = 0f } }
 
-    private fun make(n: Int): Int { val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, n, n)
+    private fun make(n: Int): Int { val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, n, n, 0, GL_RED, GL_UNSIGNED_BYTE, null)
         for ((k, v) in listOf(GL_TEXTURE_MIN_FILTER to GL_LINEAR, GL_TEXTURE_MAG_FILTER to GL_LINEAR, GL_TEXTURE_WRAP_S to GL_CLAMP_TO_EDGE, GL_TEXTURE_WRAP_T to GL_CLAMP_TO_EDGE)) glTexParameteri(GL_TEXTURE_2D, k, v); return t[0] }
-    private fun put(t: Int, b: ByteArray, n: Int) { buf.clear(); buf.put(b, 0, n * n); buf.position(0); glBindTexture(GL_TEXTURE_2D, t); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, n, n, GL_RED, GL_UNSIGNED_BYTE, buf) }
+    private fun put(t: Int, b: ByteArray, n: Int) { buf.clear(); buf.put(b, 0, n * n); buf.position(0); glBindTexture(GL_TEXTURE_2D, t); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, n, n, 0, GL_RED, GL_UNSIGNED_BYTE, buf) }
 
     /** once a frame. [full]: Realistica with the switch on; otherwise only the clouds' drift goes on (the sky is fixed to the world in both looks) */
     fun update(dt: Float, world: WorldMap, cam: FloatArray, sun: FloatArray, sunLum: Float, wind: FloatArray, cover: Float, night: Float, wet: Float, full: Boolean, noise: () -> CloudShade?) {
