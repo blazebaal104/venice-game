@@ -362,6 +362,16 @@ class CityMesher {
     }
 
     private fun wallSeed(b: BuildingData, ax: Float, ay: Float) = b.seed * 31 + (ax * 7.3f + ay * 3.1f).toInt()
+    /** The map draws many a row of houses as one: a long plain front is painted as the houses it is, each with its own plaster, three to five bays wide.
+     *  Which house of the row each bay belongs to, and the seed of its colours (0: the building's own) */
+    private fun row(b: BuildingData, st: Style, es: Int, len: Float, bays: List<Bay>, plain: Boolean): IntArray? {
+        if (!plain || len < 16f || st.ind != 0 || st.type != 0 && st.type != 4 || st.mat > 1 || bays.size < 6) return null
+        val r = IntArray(bays.size); var h = 0; var left = 3 + (rnd(es, 610) * 3f).toInt()
+        for (i in bays.indices) { if (left == 0 && bays.size - i >= 3) { h++; left = 3 + (rnd(es, 610 + h) * 3f).toInt() }; r[i] = h; left-- }
+        return r
+    }
+    private fun rowSeed(b: BuildingData, es: Int, h: Int): Float = ((if (h == 0) b.seed else b.seed * 31 + es * 7 + h * 40503) and 0xffff) / 65535f
+
     private fun wallShade(es: Int) = (rnd(es, 200) * 16).toInt() and 15
 
     private fun bays(b: BuildingData, st: Style, es: Int, len: Float, cls: Int, main: Boolean, court: Boolean): ArrayList<Bay> {
@@ -462,21 +472,22 @@ class CityMesher {
                 val len = hypot(bx - ax, by - ay); if (len < 0.05f) continue
                 val tx = (bx - ax) / len; val ty = (by - ay) / len
                 val nx = ty; val ny = -tx
-                fun quad(u0: Float, u1: Float, bayW: Float) {
+                fun quad(u0: Float, u1: Float, bayW: Float, seed01: Float) {
                     val pax = ax + tx * u0; val pay = ay + ty * u0; val pbx = ax + tx * u1; val pby = ay + ty * u1
                     fun v(x: Float, y: Float, z: Float, u: Float) = f.v(x, y, z, nx, ny, 0f, u, z, 0f, seed01, Kind.WALL, bayW)
                     v(pax, pay, 0f, 0f); v(pbx, pby, 0f, u1 - u0); v(pbx, pby, top, u1 - u0)
                     v(pax, pay, 0f, 0f); v(pbx, pby, top, u1 - u0); v(pax, pay, top, 0f)
                 }
-                if (sv == null) { f.style(3f, 3f, -(1f + 5f), 0f); quad(0f, len, len); continue }     // a bell tower: no windows
+                if (sv == null) { f.style(3f, 3f, -(1f + 5f), 0f); quad(0f, len, len, seed01); continue }     // a bell tower: no windows
                 val st = sv.st
                 val es = wallSeed(b, ax, ay)
                 val bays = bays(b, st, es, len, if (ri == 0) sv.cls[i] else 0, ri == 0 && i == sv.main, ri > 0)
+                val row = row(b, st, es, len, bays, ri == 0 && sv.cls[i] != 1)
                 var k = 0
                 while (k < bays.size) {
                     val lights = bays[k].kind == 1
                     var end = k; var mask = 0; var poly = 0
-                    while (end < bays.size && end - k < 8 && (bays[end].kind == 1) == lights) {
+                    while (end < bays.size && end - k < 8 && (bays[end].kind == 1) == lights && (row == null || row[end] == row[k])) {
                         val bay = bays[end]
                         mask = mask or ((if (bay.kind == 2) 5 else bay.ground) shl (3 * (end - k)))
                         if (lights) poly = bay.bal and 3
@@ -488,7 +499,7 @@ class CityMesher {
                     val code = wallShade(es) + 16 * (k and 63) + 1024 * (if (st.pn) 1 else 0) + 2048 * st.shutter + 8192 * wq + 131072 * hq + 2097152 * poly
                     if (st.ind != 0) f.style(-st.ind - st.variant * 0.1f, st.floorH, -(1f + mask), code.toFloat())   // -class.variant
                     else f.style(st.groundH, st.floorH, -(1f + mask), code.toFloat())
-                    quad(u0, u1, (u1 - u0) / (end - k))
+                    quad(u0, u1, (u1 - u0) / (end - k), if (row == null) seed01 else rowSeed(b, es, row[k]))
                     k = end
                 }
             }
@@ -508,7 +519,9 @@ class CityMesher {
         val water = cls == 2
         val bays = bays(b, st, es, len, cls, main, court)
         // ---- the wall quads, one per bay
-        for (bay in bays) {
+        val row = row(b, st, es, len, bays, cls != 1 && !court)
+        for ((bi, bay) in bays.withIndex()) {
+            val seed01 = if (row == null) seed01 else rowSeed(b, es, row[bi])
             fac.style(st.groundH, st.floorH, code1(st, bay), code2(st, bay))
             val u0 = bay.c - bay.w / 2; val u1 = bay.c + bay.w / 2
             val pax = ax + tx * u0; val pay = ay + ty * u0; val pbx = ax + tx * u1; val pby = ay + ty * u1

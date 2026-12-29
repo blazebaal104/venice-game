@@ -658,7 +658,7 @@ object SelfTest {
         if (only == "memoria") return memoryTour()
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
-        if (only == "citta" || only == "cittar") return town(only == "citta"); val sets = mapOf("cittaf" to "vetrina-giorno banco pescheria", "cittag" to "riva piazzetta-giorno vin-giorno", "cittah" to "cannaregio misericordia zattere-giorno", "cittai" to "murano-giorno muranovetri giudecca lido vetrina-sera"); sets[only]?.let { l -> return town(false).filter { q -> q.name == "citta-pronti" || q.name == "citta-fine" || l.split(" ").any { q.name.startsWith("citta-$it") } } }
+        if (only == "citta" || only == "cittar") return town(only == "citta"); val sets = mapOf("cittaf" to "vetrina-giorno banco pescheria", "cittag" to "riva piazzetta-giorno vin-giorno", "cittah" to "cannaregio misericordia zattere-giorno", "cittai" to "murano-giorno muranovetri vetrina-sera", "cittal" to "lido giudecca"); sets[only]?.let { l -> return town(false).filter { q -> q.name == "citta-pronti" || q.name == "citta-fine" || l.split(" ").any { q.name.startsWith("citta-$it") } } }
         if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
         if (only == "pioggia" || only == "pioggias") return rain(only == "pioggias")
