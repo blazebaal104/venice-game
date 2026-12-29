@@ -206,6 +206,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
             world = oneWorld ?: MapData.shared { ctx.assets.open("venice.map") }.let { m -> mapCrc = m.crc; WorldMap(m).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
+            com.blazebaal.venice.SelfTest.canalViews = { try { ctx.assets.open("selftest/canali.txt").bufferedReader().readLines().filter { it.isNotBlank() }.map { it.split(" ") } } catch (e: Exception) { emptyList() } }
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map

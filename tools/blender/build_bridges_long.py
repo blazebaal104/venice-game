@@ -71,42 +71,6 @@ def lathe_pile(x, y, z0, z1, r, mat="wood"):
     lathe(x, y, z0, [(r, 0.0), (r, z1 - z0)], mat, 8)
     qd(V(x - r * 0.7, y - r * 0.7, z1), V(x + r * 0.7, y - r * 0.7, z1), V(x + r * 0.7, y + r * 0.7, z1), V(x - r * 0.7, y + r * 0.7, z1), mat, (0, 0, 1))
 
-# ------------------------------------------------------------------ L1 timber pile bridge
-def build_timber():
-    L, W = 36.0, 3.0; hl = L / 2; top = 2.35
-    zf = lambda x: min(top, G + (hl - abs(x)) * 0.24)
-    new_part()
-    xs = xs_dense(-hl, hl, 0.5)
-    for a, b in zip(xs[:-1], xs[1:]):
-        za, zb = zf(a), zf(b)
-        qd(V(a, -W / 2, za), V(b, -W / 2, zb), V(b, W / 2, zb), V(a, W / 2, za), "planks", (0, 0, 1))
-        for sg in (-1, 1):           # fascia beam
-            tbox(a, b, sg * W / 2 - (0.0 if sg < 0 else 0.14), sg * W / 2 + (0.14 if sg > 0 else 0.0), za - 0.38, zb - 0.38, za, zb, "wood")
-        for y in (-0.75, 0.0, 0.75): tbox(a, b, y - 0.07, y + 0.07, za - 0.3, zb - 0.3, za - 0.0 - 0.01, zb - 0.01, "wood") if False else None
-    # bents every 3 m: three piles, cap beam, diagonal braces
-    x = -hl + 1.5
-    while x < hl - 1.0:
-        z = zf(x)
-        for y in (-1.15, 0.0, 1.15): lathe_pile(x, y, -2.6, z - 0.55, 0.17)
-        bx(x - 0.15, x + 0.15, -W / 2 - 0.05, W / 2 + 0.05, z - 0.55, z - 0.38, "wood")
-        if z > 1.6:
-            for sg in (-1, 1):
-                a0 = V(x - 0.05, sg * 1.15, -0.2); b0 = V(x + 0.05, sg * 1.15 - sg * 1.1, z - 0.9)
-                tbox(x - 0.04, x + 0.04, sg * 0.6 - 0.04, sg * 0.6 + 0.04, 0.2, 0.2, z - 0.9, z - 0.9, "wood") if False else None
-        x += 3.0
-    # railing: posts, two rails (timber)
-    for sg in (-1, 1):
-        y = sg * (W / 2 - 0.08)
-        for a, b in zip(xs[:-1], xs[1:]):
-            za, zb = zf(a), zf(b)
-            for rh in (1.0, 0.55):
-                tbox(a, b, y - 0.05, y + 0.05, za + rh - 0.04, zb + rh - 0.04, za + rh + 0.04, zb + rh + 0.04, "wood")
-        x = -hl
-        while x <= hl + 1e-6:
-            z = zf(x); bx(x - 0.06, x + 0.06, y - 0.06, y + 0.06, z, z + 1.12, "wood"); x += 1.5
-    # mooring dolphins (briccole): a few tall piles beside the bridge
-    return end_part("b_timber", 1.0), dict(L=L, W=W, long=True, height=4.0, lens=40, look_z=0.5, hero_h=0.30, slice=6.0)
-
 # ------------------------------------------------------------------ L2 Ponte della Liberta (road viaduct)
 def build_liberta():
     bay = 12.0; n = 3; L = bay * n + 2.0; W = 22.0; hl = L / 2; top = 3.6
@@ -236,5 +200,5 @@ def build_ribbon():
     tube_rail(xs, zf, W, 1.2, "steel_grey", post_every=2.25, rails=(0.45, 1.2), off=0.06, bars=0.18, post=0.035)
     return end_part("b_ribbon", 1.0), dict(L=L, W=W, long=True, height=4.5, lens=45, look_z=1.2, hero_h=0.28, slice=9.0)
 
-for nm, fn in (("timber", build_timber), ("liberta", build_liberta), ("rail", build_rail), ("girder", build_girder), ("bowstring", build_bowstring), ("ribbon", build_ribbon)):
+for nm, fn in (("liberta", build_liberta), ("rail", build_rail), ("girder", build_girder), ("bowstring", build_bowstring), ("ribbon", build_ribbon)):
     if want(nm): reg(nm, *fn())

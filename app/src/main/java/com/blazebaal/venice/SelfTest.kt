@@ -310,6 +310,21 @@ object SelfTest {
         // a vaporetto comes alongside: off and on. The real clock, a picture every second and a half
         l += Step("citta-imbarco", 420f, { n = 0; GameState.hourOverride = 12.5f; com.blazebaal.venice.live.Weather.override = 1; val w = water(-346f, 359f); go(w[0], w[1], 0f); townNow = Double.NaN; zoom = 62f; townDock = null; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(-305f, 365f, 6f, -290f, 385f, 1.1f) }) { if (n == 0) { val dk = townDock; if (dk != null) com.blazebaal.venice.core.FuelBoats.view = dk; if (dk != null || t > 330f) { if (dk == null) Log.i(TAG, "TOP citta imbarco: no boat came"); n = 1; at = 0L } } else if (System.nanoTime() - at > 1_500_000_000L) { at = System.nanoTime(); shot("citta-imbarco-%02d".format(n - 1)); n++ }; n > 22 }
         l += Step("citta-fine", 10f, { townNow = Double.NaN; zoom = 0f; Bench.skip = HashSet(); Bench.scaleLock = Float.NaN; com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
+    /** every canal and every bridge from the water (assets/selftest/canali.txt, made by tools/canals/views.py). "a".."j": a tenth of the places each,
+     *  Realistica; "s": every fifteenth place in Semplice; "riva": the real bridges by day, at sunset and at night in both looks */
+    private fun canals(part: String): List<Step> { val l = ArrayList<Step>(); var at = 0L; var n = 0; val W = com.blazebaal.venice.live.Weather
+        val all = canalViews?.invoke() ?: emptyList(); val simple = part == "s" || part == "rivas"; val riva = part.startsWith("riva")
+        val mine = if (riva) all.filter { it[0] in REAL } else if (simple) all.filterIndexed { i, _ -> i % 15 == 0 } else all.filterIndexed { i, _ -> i % 10 == part.first() - 'a' }
+        fun look() { if (Settings.simple != simple) Settings.applyMode(simple); Settings.reflections = true }
+        l += Step("canali-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.applyMode(simple); Settings.tutorial = false; Settings.online = false; Controls.screen = Screen.NONE; Bench.skip = hashSetOf("hud"); GameState.hourOverride = 11f; W.override = 1; helm(0f, 0f) }) { look(); frames > 25 && t > 3f && !GameState.loading }
+        for (h in if (riva) listOf(11f, 17.2f, 21f) else listOf(11f)) for (v in mine) { val e = FloatArray(6) { v[it + 2].toFloat() }
+            // (your boat waits behind the camera, so that it is never in the picture)
+            l += Step("canali-${v[0]}-${h.toInt()}", 80f, { look(); n = 0; GameState.hourOverride = h; val a = atan2(e[4] - e[1], e[3] - e[0]); val w = water(e[0] - cos(a) * 14f, e[1] - sin(a) * 14f); go(w[0], w[1], a); com.blazebaal.venice.core.FuelBoats.view = e }) {
+                if (n == 0 && (t > 4f && frames > 12 && GameState.tilesLoaded >= GameState.tilesWanted && !GameState.loading || t > 45f)) { n = 1; at = System.nanoTime(); shot("canali-$part-${v[0]}-${h.toInt()}") }; n == 1 && System.nanoTime() - at > 1_400_000_000L } }
+        l += Step("canali-fine", 10f, { Bench.skip = HashSet(); com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }; return l }
+    /** the lines of assets/selftest/canali.txt, set by the renderer */
+    @Volatile var canalViews: (() -> List<List<String>>)? = null
+    private val REAL = setOf("p361", "p332", "p331", "p411", "p381", "p388", "p029", "p115", "p066", "p061", "p376", "p424", "p432", "p815", "p836")
     /** rain: a quay by the Rialto and a narrow canal, at 15:00 and at 22:00, dry, in light and in heavy rain and half dry again, always from the same place;
      *  the sky and the fog for their bands; then two films, a boat going slowly in heavy rain at night, and one going under a bridge */
     private fun rain(simple: Boolean): List<Step> { val l = ArrayList<Step>(); var n = 0; var at = 0L; val W = com.blazebaal.venice.live.Weather; val tag = if (simple) "s" else "r"
@@ -636,6 +651,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
         if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
