@@ -1,6 +1,7 @@
 package com.blazebaal.venice.render
 
 import android.content.Context
+import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.SantaLucia as Rail
 import com.blazebaal.venice.core.TownLife
 import com.blazebaal.venice.core.TownPlan
@@ -12,11 +13,12 @@ import kotlin.math.*
 
 /** Shares landmark decoding and the one-transfer-per-frame budget. */
 class RailScene(ctx: Context) {
+    private val plan = DataInputStream(ctx.assets.open("rail/hall.bin").buffered()).use { Rail.Hall(it) }
     private val paths = DataInputStream(ctx.assets.open("rail/paths.bin").buffered()).use { input ->
         Array(7) { Rail.Path(input) }
     }
     private val parts = listOf("regional_far","fast_far","car","coach","tram","hall",
-        "regional","fast","collector","door-1","door1","hall_detail","platforms","winter").map { LmModel("rail/$it.mesh") }
+        "regional","fast","collector","door-1","door1","hall_detail","platforms","winter","regional_cab","fast_cab").map { LmModel("rail/$it.mesh") }
     private val a = Rail.Point()
     private val b = Rail.Point()
     private val model = FloatArray(16).apply { this[15]=1f }
@@ -67,7 +69,42 @@ class RailScene(ctx: Context) {
             val keep = when(i) { 5,11,13 -> d<165f && z<18f; 12 -> d<265f; else -> near }
             if (upload(parts[i], need, keep, can)) can=false
         }
+        if (near) sounds(x,y)
         loaded=near
+    }
+
+    private var lastSecond = -1
+    private fun sounds(cx: Float, cy: Float) {
+        val sec=seconds.toInt()
+        if (sec==lastSecond) return
+        lastSecond=sec
+        for (slot in Rail.tracks.indices) {
+            val age=Rail.age(seconds,slot)
+            if (!Rail.running(seconds,age)) continue
+            if (age>=840f && age<841f && hypot(cx+1440f,cy-805f)<115f)
+                Audio.event(Audio.EV_RAIL,.92f,-1440f,805f,slot.toFloat())
+            val travel=Rail.distance(age)
+            if (travel==0f || sec%2!=0) continue
+            val path=paths[Rail.tracks[slot]]
+            if (travel>path.length) continue
+            var best=110f
+            var px=0f
+            var py=0f
+            val count=if (slot==1 || slot==3) 6 else 4
+            for (car in 0 until count) {
+                path.sample(travel+17f+car*Rail.PITCH,a)
+                val d=hypot(cx-a.x,cy-a.y)
+                if (d<best) {
+                    best=d
+                    px=a.x
+                    py=a.y
+                }
+            }
+            if (best>=110f) continue
+            val speed=(max(-age,age-Rail.DWELL)/40f).coerceIn(0f,1f)
+            Audio.event(Audio.EV_RAIL,.85f*sqrt(speed),px,py,6f)
+            if (age>=-4f && age< -2f) Audio.event(Audio.EV_RAIL,.62f,px,py,7f)
+        }
     }
 
     // Seven-segment clock face. Only rebuild when a departure rolls over.
@@ -79,7 +116,7 @@ class RailScene(ctx: Context) {
             data[k+1]=23.835f
             data[k+2]=z
             data[k+4]=-1f
-            data[k+8]=-1f
+            data[k+8]=-2.6f
             data[k+9]=1.7f
             data[k+10]=.83f
             data[k+11]=.2f
@@ -135,6 +172,12 @@ class RailScene(ctx: Context) {
         slope=(b.z-a.z)*dir/len
         dx*=dir
         dy*=dir
+    }
+
+    private fun reverse() {
+        dx=-dx
+        dy=-dy
+        slope=-slope
     }
 
     private fun drawPart(p: Program, i: Int, shift: Float=0f) {
@@ -201,7 +244,12 @@ class RailScene(ctx: Context) {
                 if (at>path.length) continue
                 pose(path,at,8.15f)
                 val d=hypot(x-cx,y-cy)
-                if (d>reach+14 || !visible(x,y,z+2,13f)) continue
+                if (d>reach+14 || !visible(x,y,z+2,15f)) continue
+                if (car==0 || car==count-1) {
+                    if (car==0) reverse()
+                    drawPart(p,14+kind)
+                    if (car==0) reverse()
+                }
                 val fine=detailed && d<120f && parts[6+kind].mesh!=null &&
                     parts[9].mesh!=null && parts[10].mesh!=null
                 if (fine) {
@@ -213,9 +261,7 @@ class RailScene(ctx: Context) {
                         val open=if (side==(if (slot==0) 1 else 0)) gap else 0f
                         drawPart(p,9,-open)
                         drawPart(p,10,open)
-                        dx=-dx
-                        dy=-dy
-                        slope=-slope
+                        reverse()
                     }
                     if (car==1) drawPart(p,8)
                     if (blend==1f) continue
@@ -262,7 +308,8 @@ class RailScene(ctx: Context) {
                 val localY=11.4f
                 v.x=-1418.3f+c*localX-s*localY
                 v.y=756.2f+s*localX+c*localY
-                v.z=3.34f
+                v.z=plan.floor(localX,localY)
+                if (!v.z.isFinite()) continue
                 v.yaw=2.46f
                 l.waits(v,i/4,false)
             } else {

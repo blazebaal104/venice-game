@@ -31,6 +31,26 @@ object SantaLucia {
         return u*u*(3f-2f*u)
     }
 
+    /** Local metres in the station frame. NaN means the footprint is blocked.
+     * Use the same boxes as the base mesh on both detail presets. */
+    class Hall(input: DataInputStream) {
+        private val count=input.readInt().also { require(it in 1..2048) }
+        private val solids=FloatArray(count*5) { input.readFloat() }
+        fun floor(x: Float,y: Float,radius: Float=.29f): Float {
+            if (x< -20.9f+radius || x>92.9f-radius || y<6f+radius) return Float.NaN
+            if (y>44.7f && (x< -19f+radius || x>91f-radius)) return Float.NaN
+            val end=49f+5f*(x+20.9f)/113.8f
+            if (y>end) return Float.NaN
+            var height=0f
+            for (i in solids.indices step 5) {
+                if (abs(x-solids[i])>=solids[i+2]+radius || abs(y-solids[i+1])>=solids[i+3]+radius) continue
+                if (solids[i+4]>2f || x !in -20f..-18f || y !in 15.8f..20f) return Float.NaN
+                height=max(height,solids[i+4])
+            }
+            return 3.34f+height-.42f*((y-44.8f)/(end-44.8f)).coerceIn(0f,1f)
+        }
+    }
+
     class Point {
         var x = 0f
         var y = 0f

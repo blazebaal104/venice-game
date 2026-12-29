@@ -1,5 +1,6 @@
 """Santa Lucia in ferrovia's local metres. Never write the front or its atlas."""
 from pathlib import Path
+import struct
 from math import sin, cos, pi
 from PIL import Image, ImageFont, ImageDraw
 from west_hero import W, ASSETS, car, coach, tram
@@ -31,7 +32,7 @@ def sign(w, text, x, y, z, width, height, side=-1, colour=light):
     scale = min(height/im.height,width/im.width)
     def pt(i,j):
         return x-side*(i-im.width*.5)*scale, y, z+(.5*im.height-j)*scale
-    w.col(*colour)
+    w.col(*colour,1.56)
     for j in range(im.height):
         start = None
         for i in range(im.width+1):
@@ -44,7 +45,10 @@ def sign(w, text, x, y, z, width, height, side=-1, colour=light):
 
 def hall(fine):
     w=W('hall_detail' if fine else 'hall',(0,0))
+    solids=[]
     def box(col,x,y,h,sx,sy,sz):
+        if not fine and h-sz/2<2.1 and h+sz/2>.12:
+            solids.append((x,y,sx/2,sy/2,h+sz/2))
         w.col(*col)
         w.box(x,y,floor+h,sx/2,sy/2,sz/2)
     if not fine:
@@ -58,6 +62,7 @@ def hall(fine):
         for y in range(6,45,2): box(stone,36,y,5.91,114,.145,.2)
         for x in range(-14,93,10):
             w.col(*brass)
+            solids.append((x,42.7,.52,.52,6))
             w.cyl(x,42.7,floor,9.35,.49,16)
             for h in (.2,1.05,1.16,5.7):
                 w.steel_dark()
@@ -71,7 +76,7 @@ def hall(fine):
     else:
         for i in range(9):
             for y in (10,38):
-                box((1.6,1.35,.9),5+9.4*i,y,5.78,4,.45,.08)
+                box((.9,.85,.6,.6),5+9.4*i,y,5.78,4,.45,.08)
         for y in range(7,45,2): box((.15,.14,.12),36,y,.003,113,.025,.005)
         for x in range(-20,93,2): box((.16,.15,.13),x,25,.004,.025,38,.006)
         for x in range(-14,93,10):
@@ -126,6 +131,7 @@ def hall(fine):
                     box(brass,x+(k-2)*.62,y,.46,.59,.56,.09)
                     box(brass,x+(k-2)*.62,y+.27,.78,.59,.09,.59)
                 w.steel()
+                solids.append((x+2.25,y,.32,.32,.92))
                 w.cyl(x+2.25,y,floor,floor+.92,.32)
                 w.glass()
                 w.cyl(x+2.25,y,floor+.92,floor+.94,.23)
@@ -146,6 +152,10 @@ def hall(fine):
                 box(ink,x+.44*sin(a*pi/6),34.865,5.01+.44*cos(a*pi/6),.04,.02,.07)
             w.beam((x,34.85,8.35),(x+.28,34.85,8.54),.04,.04)
             box(ink,x,34.85,5.21,.04,.03,.4)
+        with (OUT/'hall.bin').open('wb') as f:
+            f.write(struct.pack('>i',len(solids)))
+            for solid in solids:
+                f.write(struct.pack('>5f',*solid))
     save(w)
 
 
@@ -165,7 +175,7 @@ def rolling(kind,low):
             w.col(*body)
             w.box(x,side*1.39,3.26,dx,.05,.33)
             if low or x:
-                w.glass()
+                w.col(.018,.031,.051,1.1)
                 w.box(x,side*1.39,2.335,dx,.05,.595)
             else:
                 for k in range(-4,5):
@@ -190,15 +200,47 @@ def rolling(kind,low):
                 xx=side*8.15+u
                 w.m.tube([(xx,-1.16,.42),(xx,1.16,.42)],.42,12)
             for u in (-.93,.93):
-                w.col(1.8,1.6,1.2)
+                w.col(.9,.85,.6,.6)
                 w.box(side*11.94,u,1.45,.03,.19,.1)
             w.steel_dark()
             w.box(side*6,0,4,.96,.8,.14)
     save(w)
 
 
+def nose(kind):
+    # One end module, rotated at the opposite end of the formation.
+    w=W(kind+'_cab',(0,0))
+    express=kind=='fast'
+    band=rust if express else (.03,.19,.34)
+    length=2.28 if express else 1.15
+    # z, extension beyond the gangway, half width
+    layers=[(.49,.74,.96),(.86,1,1.17),(1.4,.94,1.26),(1.65,.91,1.28),
+            (1.84,.85,1.28),(2.15,.74,1.25),(3.25,.25,1.12),(3.54,.12,1.02),(3.85,0,.91)]
+    def ring(layer):
+        z,f,r=layer
+        return [(11.77,-1.408,z)]+[(11.99+length*f*cos(a*pi/12),r*sin(a*pi/12),z) for a in range(-6,7)]+[(11.77,1.408,z)]
+    for k,(bottom,top) in enumerate(zip(layers,layers[1:])):
+        p,q=ring(bottom),ring(top)
+        for j in range(len(p)-1):
+            if k==5 and 1<=j<=12:
+                w.glass()
+            elif k==2 and j in (3,4,9,10):
+                w.col(.9,.85,.6,.6)
+            elif k==0:
+                w.steel_dark()
+            elif k in (3,6):
+                w.col(.59,.61,.6)
+            else:
+                w.col(*band)
+            w.quad(p[j],p[j+1],q[j+1],q[j])
+    w.steel_dark()
+    w.box(12.04+length,0,.82,.16,.34,.15)
+    save(w)
+
+
 def vehicles():
     for k in ('fast','regional'):
+        nose(k)
         for low in (False,True): rolling(k,low)
     for fn in (tram,coach,car):
         w=W(fn.__name__,(0,0))
@@ -244,6 +286,13 @@ def platforms():
                 w.m.tube([(a-.03,b,3.03),(a+.03,b,3.03)],.103,7)
         w.col(*rust)
         w.box(.5,3.68,4.01,.31,.033,.035)
+        # Small birds at the trolley, with a darker head and iridescent bib.
+        for dx,dy in ((-.86,4.2),(-.38,4.68)):
+            for h,r,col in ((.13,.098,(.21,.23,.26)),(.218,.061,(.025,.112,.12)),(.281,.053,ink)):
+                w.col(*col)
+                w.m.tube([(dx,dy,h+2.86),(dx,dy+.09,h+2.98)],r,6)
+            w.col(*warm)
+            w.box(dx,dy+.16,3.215,.024,.038,.015)
         for j in range(first,len(w.m.v)):
             x,y,z,a,b,c,*rest=w.m.v[j]
             w.m.v[j]=(p[0]+n[0]*(off+x)-t[0]*y+1450,p[1]+n[1]*(off+x)-t[1]*y-800,z,

@@ -53,6 +53,14 @@ private fun Suite.define() {
         val paths = java.io.DataInputStream(File(assets,"rail/paths.bin").inputStream().buffered()).use { input ->
             Array(7) { SantaLucia.Path(input) }.also { require(input.read() == -1) }
         }
+        val plan = java.io.DataInputStream(File(assets,"rail/hall.bin").inputStream().buffered()).use { SantaLucia.Hall(it) }
+        require(plan.floor(18f,24f).isNaN())
+        require(plan.floor(18f,16f).isFinite())
+        require(plan.floor(46f,42.7f).isNaN())
+        for (i in 70..490) require(plan.floor(44f,i*.1f).isFinite())
+        require(plan.floor(44f,49f)<3.34f)
+        val sounds=SoundPack.read(File(assets,"rail/rail.bank").readBytes())
+        require(sounds.size==8 && sounds.all { it.sr==12000 && it.pcm.size>12000 })
         val point = SantaLucia.Point()
         for (path in paths) {
             require(path.length in 3700f..4500f)

@@ -1159,7 +1159,13 @@ def brick_viaduct(w, lod, start, end):
     # Historical 222 spans. Use the surveyed Venice end and distribute the
     # remainder along the mapped line. Own a span by its starting chainage.
     chain = [105.0] + [114.0 + 19.0*k for k in range(18)]
-    chain.extend(437 + (ROAD_L-437)*i/204 for i in range(1,205))
+    # Preserve the three navigation lanes used by Periplo and Trifoglio.
+    # Wider bays at the crossings and the old 38 m pile spacing at the bend.
+    for stop,count in [(871,28),(899,1),(1515,39),(1548,1),(1976,28),(2280,8),(ROAD_L,99)]:
+        last=chain[-1]
+        chain.extend(last+(stop-last)*i/count for i in range(1,count+1))
+        chain[-1]=stop
+    assert len(chain)==223
     pier_s = [u for u in chain if start <= u < end or u == end == ROAD_L]
     def top_z(s): return rail_z(s) - 1.50                      # wall top, tucked into the deck slab
     def arch_z(sa, sb, u):
@@ -1174,8 +1180,15 @@ def brick_viaduct(w, lod, start, end):
         p, t, n = at_s(RAIL, s); rot = math.atan2(t[1], t[0]); zt = top_z(s) + 0.05; zb = -2.3
         tx,ty=p[0]-11.5*n[0],p[1]-11.5*n[1]
         w.concrete()
-        w.box(tx,ty,(zt+zb)/2,1.45,5.72,(zt-zb)/2,rot)
-        if not lod: BLOCKS.append((tx,ty,math.degrees(rot),1.45,5.72,zt))
+        if s in (2014,2052):
+            # Crosshead cantilever over the navigable channel.
+            w.box(tx,ty,zt-.35,1.6,6.1,.55,rot)
+        else:
+            w.box(tx,ty,(zt+zb)/2,1.45,5.72,(zt-zb)/2,rot)
+            if not lod: BLOCKS.append((tx,ty,math.degrees(rot),1.45,5.72,zt))
+        if 1976<=s<=2280:
+            w.pier_pair(p,t,n,3.6,rail_z(s)-1.7,r=1.0,block=not lod,clearance=rail_z(s)-1.7)
+            continue
         w.brick(); w.box(p[0], p[1], (zt + zb) / 2, 1.8, 6.3, (zt - zb) / 2, rot)
         w.mat(ISTRIAN_WORN, 0.42, 0.44, 0.40)
         w.box(p[0], p[1], -0.05, 2.05, 6.55, 0.75, rot)         # stone plinth, bottom -0.8
@@ -1203,6 +1216,7 @@ def brick_viaduct(w, lod, start, end):
     nseg = 4 if lod else 9
     if end < ROAD_L: pier_s.append(next(u for u in chain if u >= end))
     for sa, sb in zip(pier_s, pier_s[1:]):
+        if 1976<=sa<2280: continue
         for k in range(nseg):
             u0, u1 = k / nseg, (k + 1) / nseg
             s_a, s_b = sa + (sb - sa) * u0, sa + (sb - sa) * u1
@@ -1503,6 +1517,10 @@ def liberta_chunk(name, origin, s0, s1):
             track(w, offset(rail, off), 0, zfn=lambda s: lz(s) + 0.06, sleepers=True)
         w.col(0.30, 0.29, 0.27, 0.05)   # pale cess walkways along both rail-deck edges
         for off in (-5.0, 5.0): w.strip(rail, off, 0.85, 0, zfn=lambda s: lz(s) + 0.04, step=16.0)
+        # Translohr single guide rails in the outer lanes.
+        for side in (-1,1):
+            w.steel()
+            w.strip(road,6.8*side,.13,0,zfn=lambda s: rz(s)+.05,step=12)
         # markings + guardrails
         w.white()
         for off in (-9.2, 9.2): w.strip(road, off, 0.18, 0, zfn=lambda s: rz(s) + 0.03, step=16.0)

@@ -26,3 +26,14 @@
 - Rebuilt the fan with continuous offset normals, ran station_place again and
   regenerated the LODs. Added wind weights, platform signs, trolleys, Advent
   tree, departure clock, and doors which open only towards the platform.
+- First branch gate caught two Trifoglio clearance failures and a renderer
+  initialization guard. Kept routes intact. Widened three navigation openings,
+  restored the existing 38 m pile spacing on the racing bend and carried two
+  modern spans on crossheads. Ran station_place and background levels again.
+  The historical span count is a layout reference. The navigation section
+  uses girders instead of brick arches.
+- After tools/lod/levels.py run tools/procedural/rail_distance.py. 660–1166
+  triangles per distant bridge piece. The hall collision rectangles are built
+  with the model, queried by waiting passengers. No player walk mode.
+- Rebuild tools/audio/rail_bank.py with eSpeak NG 1.52, SciPy and NumPy.
+  Italian station voice is synthetic. No change to water events or banks.
