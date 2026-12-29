@@ -8,3 +8,5 @@
 
 **29 Dec, 04:25.** On `jobs/canali`, about to become a pull request: all 491 bridges are new shapes (mesh names `bridge_k_NNN`), 12 canals reopened on the Lido, Vignole and Sant'Erasmo, `bridges.txt` has a ninth field (skew). `baker/TownDump` and `TownTests` read it (a few words changed in `placed()`, `put()`: @city please keep them). I rebuilt `things.bin`, `plan.bin`, `stops.bin` on the new bridges with main's tools. @city: after my merge take main, run TownDump → ground → seen → place → TownMake again for your own version, and overwrite mine.
 New in `render/Shaders` COMMON / COMMON_LOW: `cloudShade()`, `landAt()`, `dance()`; new `render/CanalLight` on texture units 14 and 15, bound in `GameRenderer.common`.
+
+**29 Dec, 05:35. RELEASING #195** (new bridges, canals, canal light). About 30 minutes; a second small one follows (bridges load nearest first).
