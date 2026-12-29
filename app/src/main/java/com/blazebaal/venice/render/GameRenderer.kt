@@ -426,6 +426,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val lmPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmarks").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
+    private var railway: RailScene? = null
     private val landmarkInFlight=java.util.concurrent.atomic.AtomicInteger()
     /** how near a palace or a bridge is drawn in full: past it the light model, an eighth of it (by the Rialto it alone was a third of the picture) */
     private fun fullLandmark() = if (!Settings.simple) 200f else if (com.blazebaal.venice.MemTrack.small) 70f else 110f
@@ -444,7 +445,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the lighter levels of a model many places share (stops, bridges): small, always there */
     private fun lowMeshes(asset: String): List<Mesh?> = lowOf.getOrPut(asset) { val s = lodSteps(asset); if (s == null) emptyList() else List(max(0, s.at.size - 1)) { loadMesh(asset + LodSteps.file(it + 2) + ".mesh") } }
     private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
-        var uploaded = false
+        // Camera inside the concourse gets its floor before distant scenery.
+        var uploaded = railway?.stream(fx,fy,camZ,GameState.hourOverride,::stream) == true
         // At most one bounded transfer and at most one newly decoded model held at a time.
         // Far versions are requested before details so a turn never waits for a huge detailed mesh.
         for (pass in 0..1) for (i in landmarks.indices) {
@@ -691,6 +693,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun loadLandmarks() {
+        railway = RailScene(ctx)
         val lmBlocks = ArrayList<FloatArray>()
         lmHeights.clear()
         // each line: name, world x, world y, rotation (deg); local +X runs along the structure
@@ -1988,7 +1991,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawTown(vp: FloatArray, mir: FloatArray, clipZ: Float, reflection: Boolean) = townSafe("draw") { t -> if (!t.ready || !Bench.on("town")) return@townSafe; val p = townPrograms(); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val set = { q: Program -> common(q, vp, mir, clipZ, !reflection) }
         if (!reflection && camShot < 0) t.shadows(p[5], set, camX, camY, seenFn) { x, y, top -> frustum.sphere(x, y, top * 0.5f, 46f + top * 0.4f) }
         t.things(p[3], set, camX, camY, townWind[0], townWind[1], boat.time, DayCycle.night, if (reflection) 120f else t.wide, reflection, { x, y, top -> frustum.sphere(x, y, top * 0.5f, 46f + top * 0.4f) }, { x, y, z, r -> frustum.sphere(x, y, z, r) })
-        if (!reflection || !Settings.simple) t.people(p, set, seenFn, if (reflection) 70f else 999f); if (!reflection) t.pigeons(p[4], set); glActiveTexture(GL_TEXTURE0) }
+        val life = t.life
+        val count = life?.shown?.size ?: 0
+        try {
+            if (!reflection && life!=null) railway?.passengers(life,camX,camY)
+            if (!reflection || !Settings.simple) t.people(p, set, seenFn, if (reflection) 70f else 999f)
+        } finally {
+            if (life!=null) while (life.shown.size>count) life.shown.removeAt(life.shown.lastIndex)
+        }
+        if (!reflection) t.pigeons(p[4], set)
+        glActiveTexture(GL_TEXTURE0)
+    }
     private var gullP: Program? = null; private var gulls: Gulls? = null
     private var towT = 0f; private var weedWarned = false
 
@@ -4850,6 +4863,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val farAt = fullLandmark()
         var lastAtlas = -1
         if (whole) { gen.use(); gen.i("uAtlas", 6); gen.i("uSign", 8) }
+        val gust = .004f * sin(boat.time * 2.3f)
+        gen.vec2("uRailWind", townWind[0]*gust, townWind[1]*gust)
+        if (whole) { generic.use(); generic.vec2("uRailWind",townWind[0]*gust,townWind[1]*gust); gen.use() }
         for (l in landmarks) {
             if (!Bench.on("landmarks")) break
             val d = hypot(l.x - camX, l.y - camY)
@@ -4880,6 +4896,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     val f = ((reach - e) / (reach * 0.3f)).coerceIn(0f, 1f); glUniform1f(dith, if (f < 1f) max(f, 0.01f) else 0f); mesh.draw() } }
             glUniform1f(dith, 0f); lodFade.clear(); lodFine.clear()
         }
+        if (!reflection) railway?.draw(generic,camX,camY,maxDist,::sphereVisible)
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (leanMirror) 110f else if (reflection) 160f else maxDist + 30f

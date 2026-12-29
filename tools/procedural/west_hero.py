@@ -1079,7 +1079,41 @@ def catenary_portal(w, p, t, n, half_w, z):
     if not w.lod:
         for off in (-2.6, 2.6):
             x, y = p[0] + n[0] * off, p[1] + n[1] * off
-            w.beam((x, y, z + 6.4), (x, y, z + 5.75), 0.05, 0.05)
+            w.cyl(x,y,z+5.75,z+6.4,.046,5)
+            w.col(.19,.28,.24,.25)
+            w.cyl(x,y,z+5.97,z+6.24,.115,7)
+
+def wire(w, path, height, start=0):
+    # Load-bearing cable is a parabola per bay. Keep the contact wire level.
+    length = plen(path)
+    w.steel_dark()
+    w.strip(path,0,.053,0,zfn=height,step=12)
+    if w.lod: return
+    base = -start % 46 - 46
+    while base < length:
+        a,b = max(0,base), min(length,base+46)
+        def point(u):
+            x,y = at_s(path,u)[0]
+            t = (u-base)/46
+            return x,y,height(u)+1.04-2.52*t*(1-t)
+        prev = point(a)
+        for k in range(1,7):
+            u = a+(b-a)*k/6
+            q = point(u)
+            if b>a:
+                begin=len(w.m.v)
+                w.quad(prev,q,(*q[:2],q[2]+.046),(*prev[:2],prev[2]+.046))
+                if k%2:
+                    x,y,z=q
+                    w.quad((x-.02,y,height(u)),(x+.02,y,height(u)),(x+.02,y,z),(x-.02,y,z))
+                for i in range(begin,len(w.m.v)):
+                    v=w.m.v[i]
+                    t=((u if abs(v[2]-q[2]) < .06 else u-(b-a)/6)-base)/46
+                    weight=4*t*(1-t) if v[2]>height(u)+.20 else 0
+                    w.m.v[i]=v[:6]+(weight,-987.)+v[8:]
+            prev=q
+        base += 46
+
 
 def track(w, pts, z, zfn=None, sleepers=True, bed=True, rusty=False, flat_sleepers=False):
     """ballast bed + twin rails (+ sleeper bands) along a line; z = rail-top base height fn"""
@@ -1100,14 +1134,19 @@ def track(w, pts, z, zfn=None, sleepers=True, bed=True, rusty=False, flat_sleepe
                 rot = math.atan2(t[1], t[0]); c, sn = math.cos(rot), math.sin(rot)
                 def SP(lx, ly): return (p[0] + lx * c - ly * sn, p[1] + lx * sn + ly * c, zz + 0.055)
                 w.quad(SP(-0.30, -1.58), SP(0.30, -1.58), SP(0.30, 1.58), SP(-0.30, 1.58))
-                s += 6.8 if w.lod else 3.4
+                s += 6.8 if w.lod else 1.25
             else:
-                w.box(p[0], p[1], zz + 0.03, 0.30, 1.58, 0.05, math.atan2(t[1], t[0])); s += 7.2 if w.lod else 4.6
+                w.box(p[0], p[1], zz + 0.03, 0.30, 1.58, 0.05, math.atan2(t[1], t[0])); s += 7.2 if w.lod else 2.4
     w.col(0.55, 0.57, 0.59, 0.85)  # shiny rail heads, wide enough to survive at aerial range
     for off in (-0.72, 0.72):
+        if not w.lod:
+            w.col(.17,.115,.084,.35)
+            w.deck(offset(pts,off),.086,z+.135,.09,zfn=(lambda u: zfn(u)+.135) if zfn else None,
+                   top_mat=w.steel,side_mat=lambda: w.col(.17,.115,.084),step=24)
+            w.col(.55,.57,.59,.85)
         w.strip(pts, off, 0.20 if w.lod else 0.14, z + 0.15, (lambda s: zfn(s) + 0.15) if zfn else None, step=16.0)
 
-def brick_viaduct(w, lod):
+def brick_viaduct(w, lod, start, end):
     """Ponte della Liberta rail viaduct, Venice end (s 105..437): real 3D brick arch walls.
 
     Replaces the zero-thickness spandrel bands whose bottom edge hung as pointed teeth
@@ -1117,7 +1156,24 @@ def brick_viaduct(w, lod):
     vault across the full width, so the opening reads as a tunnel from a boat. Piers
     are transverse brick walls across the whole deck, sunk to z=-2.3, with stone
     plinths at the waterline and cutwater noses pointing out into the lagoon."""
-    pier_s = [105.0] + [114.0 + 19.0 * k for k in range(18)]   # 105, 114, 133 ... 437
+    # Historical 222 spans. Use the surveyed Venice end and distribute the
+    # remainder along the mapped line. Own a span by its starting chainage.
+    chain = [105.0] + [114.0 + 19.0*k for k in range(18)]
+    # Preserve the three navigation lanes used by Periplo and Trifoglio.
+    # Wider bays at the crossings and the old 38 m pile spacing at the bend.
+    for stop,count in [(871,28),(899,1),(1515,39),(1548,1),(1976,28),(2280,8),(ROAD_L,99)]:
+        last=chain[-1]
+        chain.extend(last+(stop-last)*i/count for i in range(1,count+1))
+        chain[-1]=stop
+    assert len(chain)==223
+    # Mototopo needs a wider turning envelope at the throat bend and
+    # three oblique approaches. Spring a double-length arch from the
+    # two neighbouring abutments instead of a pier in the fairway.
+    for crossing in (266,654,1120,2993):
+        pier=min(chain,key=lambda u:abs(u-crossing))
+        assert abs(pier-crossing)<1
+        chain.remove(pier)
+    pier_s = [u for u in chain if start <= u < end or u == end == ROAD_L]
     def top_z(s): return rail_z(s) - 1.50                      # wall top, tucked into the deck slab
     def arch_z(sa, sb, u):
         s = sa + (sb - sa) * u
@@ -1129,6 +1185,15 @@ def brick_viaduct(w, lod):
     # ---- piers: transverse walls into the water, plinth + string course + cutwaters
     for s in pier_s:
         p, t, n = at_s(RAIL, s); rot = math.atan2(t[1], t[0]); zt = top_z(s) + 0.05; zb = -2.3
+        tx,ty=p[0]-11.5*n[0],p[1]-11.5*n[1]
+        w.concrete()
+        # A continuous crosshead carries the second deck from the masonry
+        # pier. No overlapping rows of footings in the turning channel.
+        w.box(tx,ty,zt-.35,1.6,6.1,.55,rot)
+        w.beam(pt(s,-4.7,zt-2.95),pt(s,-14.5,zt-.31),2.6,.88)
+        if 1976<=s<=2280:
+            w.pier_pair(p,t,n,3.6,rail_z(s)-1.7,r=1.0,block=not lod,clearance=rail_z(s)-1.7)
+            continue
         w.brick(); w.box(p[0], p[1], (zt + zb) / 2, 1.8, 6.3, (zt - zb) / 2, rot)
         w.mat(ISTRIAN_WORN, 0.42, 0.44, 0.40)
         w.box(p[0], p[1], -0.05, 2.05, 6.55, 0.75, rot)         # stone plinth, bottom -0.8
@@ -1153,8 +1218,10 @@ def brick_viaduct(w, lod):
         if not lod and VMAP.solid(p[0], p[1]) < 0.3:
             BLOCKS.append((p[0], p[1], math.degrees(rot), 2.1, 8.2, rail_z(s) - 2.35))
     # ---- arch spans: thick walls both faces + barrel vault + stone arch ring / cornice
-    nseg = 8 if lod else 12
+    nseg = 4 if lod else 9
+    if end < ROAD_L: pier_s.append(next(u for u in chain if u >= end))
     for sa, sb in zip(pier_s, pier_s[1:]):
+        if 1976<=sa<2280: continue
         for k in range(nseg):
             u0, u1 = k / nseg, (k + 1) / nseg
             s_a, s_b = sa + (sb - sa) * u0, sa + (sb - sa) * u1
@@ -1194,7 +1261,7 @@ def brick_viaduct(w, lod):
                 else: w.quad(cb0, cb1, ct1, ct0)
             # barrel vault across the width between the inner faces (dark brick soffit)
             w.mat(BRICK0, 0.46, 0.42, 0.39)
-            across = 3 if lod else 4
+            across = 1
             for j in range(across):
                 o0 = -4.18 + 8.36 * j / across; o1 = -4.18 + 8.36 * (j + 1) / across
                 a0, a1 = pt(s_a, o0, za), pt(s_a, o1, za)
@@ -1455,6 +1522,10 @@ def liberta_chunk(name, origin, s0, s1):
             track(w, offset(rail, off), 0, zfn=lambda s: lz(s) + 0.06, sleepers=True)
         w.col(0.30, 0.29, 0.27, 0.05)   # pale cess walkways along both rail-deck edges
         for off in (-5.0, 5.0): w.strip(rail, off, 0.85, 0, zfn=lambda s: lz(s) + 0.04, step=16.0)
+        # Translohr single guide rails in the outer lanes.
+        for side in (-1,1):
+            w.steel()
+            w.strip(road,6.8*side,.13,0,zfn=lambda s: rz(s)+.05,step=12)
         # markings + guardrails
         w.white()
         for off in (-9.2, 9.2): w.strip(road, off, 0.18, 0, zfn=lambda s: rz(s) + 0.03, step=16.0)
@@ -1480,7 +1551,7 @@ def liberta_chunk(name, origin, s0, s1):
         if s0 == 0:
             p, t, n = at_s(ROAD, 2.0)
             w.abutment(p, t, n, 10.2, bridge_z(2.0) - 1.35)
-            brick_viaduct(w, lod)
+            # rail arches are built across all seven sections
             cannaregio_bridges(w, lod)
         s = math.ceil(s0 / 38.0) * 38.0
         while s < s1:
@@ -1497,19 +1568,25 @@ def liberta_chunk(name, origin, s0, s1):
                        (p[0] + n[0] * 14.6, p[1] + n[1] * 14.6, z - 1.35), 2.2, 0.9)
                 if not lod and VMAP.solid(cx, cy) < 0.3:
                     BLOCKS.append((cx, cy, math.degrees(math.atan2(t[1], t[0])), 1.6, 1.6, z - 1.2))
-            rp, rt, rn = at_s(RAIL, s); lzz = rail_z(s)
-            if s >= 456:   # Venice end is the brick arch viaduct (brick_viaduct above)
-                w.pier_pair(rp, rt, rn, 3.6, lzz - 1.7, r=1.0, block=not lod, clearance=lzz - 1.7)
             s += 38.0
+        brick_viaduct(w, lod, s0, s1)
+        # Second, more recent twin track deck alongside the brick bridge.
+        # Extend the transverse supports, keeping navigable arches open.
+        twin = offset(rail,-11.5)
+        w.deck(twin,11.5,0,1.7,top_mat=lambda: w.col(.13,.12,.11),zfn=lz)
+        for q in (-2.7,2.7):
+            track(w,offset(twin,q),0,zfn=lambda u: lz(u)+.06,flat_sleepers=True)
+        w.guardrail(twin,-5.55,0,zfn=lz)
         # catenary portals + wires, median lighting
         s = max(math.ceil(s0 / 46.0) * 46.0, 110.0)
         while s < s1:
             rp, rt, rn = at_s(RAIL, s)
             catenary_portal(w, rp, rt, rn, 5.4, rail_z(s))
+            catenary_portal(w,(rp[0]-rn[0]*11.5,rp[1]-rn[1]*11.5),rt,rn,5.4,rail_z(s))
             s += 46.0
         w.steel_dark()
-        for off in (-2.7, 2.7):
-            w.strip(offset(rail, off), 0, 0.05, 0, zfn=lambda s: lz(s) + 5.75, step=24.0)
+        for off in (-2.7, 2.7, -14.2, -8.8):
+            wire(w, offset(rail,off), lambda u: lz(u)+5.75, rs0)
         s = math.ceil(s0 / 62.0) * 62.0
         while s < s1:
             p, t, n = at_s(ROAD, s); z = bridge_z(s)
@@ -1520,22 +1597,11 @@ def liberta_chunk(name, origin, s0, s1):
                 w.col(0.62, 0.60, 0.50, 0.5); w.box(b[0], b[1], b[2] - 0.08, 0.55, 0.20, 0.09, math.atan2(t[1], t[0]))
                 w.steel_dark()
             s += 62.0
-        if s0 == 470:
-            train(w, offset(rail, -2.7), 110, cars=4, z=rail_z(700) + 0.2)
-        if s0 == 1450:   # QA4 second causeway train, other road, both modes
-            train(w, offset(rail, 2.7), 180, cars=4, z=rail_z(1800) + 0.2)
-        # sparse traffic frozen on the carriageways (satellite density, both directions)
-        if not lod:
-            rng = random.Random(int(s0))
-            s = s0 + 30
-            while s < s1 - 20:
-                for lane, direc in ((-6.8, 1), (-2.4, 1), (2.4, -1), (6.8, -1)):
-                    if rng.random() < 0.30 and not (s < 150 and lane < -2):
-                        ss = s + rng.uniform(-8, 8)
-                        p, t, n = at_s(ROAD, ss)
-                        rot = math.atan2(t[1] * direc, t[0] * direc)
-                        car(w, p[0] + n[0] * lane, p[1] + n[1] * lane, rot, bridge_z(ss) + 0.02, van=rng.random() < 0.08)
-                s += rng.uniform(55, 110)
+        # Road and rail vehicles are sampled from the same centre lines by RailScene.
+        w.steel()
+        for lane in (-6.8, 6.8):
+            w.strip(road, lane, .095, 0, zfn=lambda u: rz(u)+.045)
+            w.strip(road, lane, .048, 0, zfn=lambda u: rz(u)+5.48)
         if s1 >= ROAD_L - 1.0:
             # mainland landfall (QA3): the decks used to end mid-water. Both decks taper and
             # descend onto a low causeway that runs on past the modelled end, on a terminal
@@ -1562,6 +1628,7 @@ def liberta_chunk(name, origin, s0, s1):
                                     3.2, width / 2, (zend - 1.5 + 1.8) / 2, math.atan2(t[1], t[0]))
         w.write()
     deck_segments(subline(ROAD, s0, s1), 20.0, 0, 1.5, zfn=lambda s: bridge_z(s0 + s))
+    deck_segments(offset(subline(RAIL,max(s0,105),s1),-11.5),11.5,0,1.7,zfn=lambda s: rail_z(max(s0,105)+s))
     deck_segments(subline(RAIL, max(s0, 105), s1), 11.5, 0, 1.7, zfn=lambda s: rail_z(max(s0, 105) + s))
 
 # ---------------------------------------------------------------- People Mover guideway
@@ -2823,27 +2890,40 @@ ST_PLATFORMS = [
     (50.0, 6.2, 275, 459, True), (63.8, 6.2, 275, 460, True),
     (76.6, 4.4, 290, 460, True),
 ]
+ST_AXIS = [(-1836,1049),(-1746,1009),(-1666,949),(-1576,879),(-1486,819),(-1436,791)]
+
+
+def station_frame(s):
+    # Interpolate the normal to avoid a lateral jump at a bend on outer tracks.
+    p = at_s(ST_AXIS,s)[0]
+    a = at_s(ST_AXIS,max(0,s-40))[0]
+    b = at_s(ST_AXIS,s+40)[0]
+    length = math.dist(a,b)
+    x,y = (b[0]-a[0])/length,(b[1]-a[1])/length
+    return p,(x,y),(-y,x)
+
+
 def rail_throat():
     name, origin = 'west_rail_throat', (-1680, 1000)
     # station axis: throat convergence (NW) to the concourse behind the buffer stops (SE)
-    axis = [(-1836, 1049), (-1746, 1009), (-1666, 949), (-1576, 879), (-1486, 819), (-1436, 791)]
+    axis = ST_AXIS
     L = plen(axis)
     def P(s, off, z):
-        p, t, n = at_s(axis, s)
+        p, t, n = station_frame(s)
         return (p[0] + n[0] * off, p[1] + n[1] * off, z)
     def frame(s, off):
-        p, t, n = at_s(axis, s)
+        p, t, n = station_frame(s)
         return (p[0] + n[0] * off, p[1] + n[1] * off), t, n, math.atan2(t[1], t[0])
     def end_s(off): return 452.0 + max(0.0, off + 93.0) * 0.072
     def off_at(off, s):
         """track offset at axis distance s: fan profile, east tracks spread early (near-straight
         continuation), west tracks curve late; exponent varies continuously with offset so
         neighbouring tracks never cross (checked: min gap > 0 at every s)"""
-        start = max(-4.5, min(4.5, (2.7 if off > 0 else -2.7 if off < 0 else 0.0) + off * 0.03))
-        u = min(1.0, max(0.0, (s - 60.0) / 290.0)); u = u * u * (3 - 2 * u)
+        start = 2.7 if off > 0 else -2.7
+        u = min(1.0, max(0.0, (s - 135.0) / 140.0)); u = u * u * (3 - 2 * u)
         e = max(0.55, min(1.45, 1.12 - off * 0.007))
         return start + (off - start) * (u ** e)
-    def track_line(off, s0=62.0, s1=None):
+    def track_line(off, s0=135.0, s1=None):
         s1 = end_s(off) if s1 is None else s1
         pts = []; s = s0
         while s < s1:
@@ -2855,7 +2935,8 @@ def rail_throat():
     # across the fan tracks and the ballast fan spilled over the inlet; both are gone -- the
     # pair rides a narrow ballasted bed on piers only where it crosses water, and every other
     # fan track branches out of it (outer tracks diverge later), like a real throat.
-    bp, bt, bn = at_s(RAIL, 150)
+    join = 398.0
+    bp, bt, bn = at_s(RAIL, join)
     ep, et, en = at_s(axis, 135)
     c1 = (bp[0] - bt[0] * 95, bp[1] - bt[1] * 95)
     c2 = (ep[0] - et[0] * 95, ep[1] - et[1] * 95)
@@ -2866,9 +2947,12 @@ def rail_throat():
         y = (1-t)**3*bp[1] + 3*(1-t)**2*t*c1[1] + 3*(1-t)*t*t*c2[1] + t**3*ep[1]
         main.append((x, y))
     mainL = plen(main)
-    main_z = lambda ss: rail_z(150) + (2.18 - rail_z(150)) * min(1.0, ss / mainL) ** 1.15
+    main_z = lambda ss: rail_z(join) + (2.04 - rail_z(join)) * min(1.0, max(0.0, ss / mainL)) ** 1.15
     RAIL_Z = 2.10          # ballast top in the station; rail head +0.15, platform top 2.92
     PLAT_Z = 2.92
+    # Export positions from actual rendered centrelines, from the stops outwards.
+    from rail_paths import export
+    export(ASSETS, ROAD, RAIL, join, main, main_z, rail_z, bridge_z, track_line)
     for lod in (False, True):
         w = W(name, origin, lod)
         # ---- rusty ballast fan, clipped hard to land and out of buildings: fine strips,
@@ -2910,7 +2994,11 @@ def rail_throat():
         w.deck_taper(main, 11.5, 7.0, main_z, 1.35, top_mat=lambda: w.col(0.125, 0.072, 0.045, 0.0),
                      side_mat=lambda: w.col(0.085, 0.115, 0.105, 0.45), step=10.0)
         for off in (-2.7, 2.7):
-            track(w, offset(main, off), 0, zfn=lambda ss: main_z(ss) + 0.06, sleepers=True)
+            line = offset(main,off)
+            track(w,line,0,zfn=lambda ss: main_z(ss)+.06,sleepers=True)
+            wire(w,line,lambda u: main_z(u)+5.75)
+        for u in range(28,int(mainL),46):
+            catenary_portal(w,*at_s(main,u),5.2,main_z(u))
         for sgn in (-1, 1):   # parapet upstands following the taper
             pp = []
             ss2 = 0.0
@@ -2954,10 +3042,7 @@ def rail_throat():
             line = track_line(off)
             lines[off] = line
             track(w, line, RAIL_Z, bed=False, rusty=True, flat_sleepers=True)
-            w.steel_dark()   # contact wire (catenary read)
-            w.strip(line, 0, 0.055, 7.55, step=22.0)
-            if off < -30 and not lod:   # messenger wire over the open west roads
-                w.strip(line, 0, 0.04, 8.55, step=22.0)
+            wire(w,line,lambda u: 7.55)
             # buffer stop: concrete block, inclined steel struts, red/white beam, red lamp
             bs = end_s(off) + 0.9
             (bx, by), bt2, bn2, brot = frame(bs, off)
@@ -2991,9 +3076,20 @@ def rail_throat():
                     rot2 = math.atan2(t2[1], t2[0])
                     w.col(0.05, 0.05, 0.055, 0.2); w.box(p2[0], p2[1], 2.75, 7.5, 1.35, 0.55, rot2)
                     container(w, p2[0], p2[1], rot2, 3.30, levels=1)
+        if not lod:
+            # Switch blades and frogs at the first divergence from each lead.
+            for off in ST_TRACKS:
+                line=lines[off]
+                for side in (-1,1):
+                    a,t,n = at_s(line,24)
+                    b,t2,n2 = at_s(line,37)
+                    w.steel()
+                    w.beam((a[0]+n[0]*side*.71,a[1]+n[1]*side*.71,2.25),
+                           (b[0]+n2[0]*side*.31,b[1]+n2[1]*side*.31,2.25),.075,.09)
         # ---- platforms: slab to the ballast (not a floating strip), yellow + white edge
         # lines, end ramp, furniture. West platforms stay OPEN (shelters/lamps only).
         for (poff, pw, ps0, ps1, canopy) in ST_PLATFORMS:
+            ps1=max(ps1,end_s(poff)+2.5)
             seg = []
             s = float(ps0)
             while s <= ps1:
@@ -3051,6 +3147,7 @@ def rail_throat():
         # panels with vertical glazed drops (north-light teeth), dark blue-grey, pale
         # underside, light end bay at the concourse (satellite), columns on the platform
         for (poff, pw, ps0, ps1, canopy) in ST_PLATFORMS:
+            ps1=max(ps1,end_s(poff)+2.5)
             if not canopy: continue
             cw = pw + (3.4 if pw < 5 else 5.4)          # canopy width: platform + adjacent tracks
             cs0, cs1 = ps0 - 6, ps1 - 3
@@ -3166,10 +3263,13 @@ def rail_throat():
         # ---- concourse behind the buffers: paved slab at platform level, clipped out of
         # the station building footprint, departure board + clock + ticket gates
         s = 454.0
-        while s < 469:
+        while s < 478:
             off = -99.0
             while off < 79:
                 o1 = min(79.0, off + 9.0)
+                if s < end_s(off)-2:
+                    off=o1
+                    continue
                 a, b = P(s, off, PLAT_Z), P(s + 5, off, PLAT_Z)
                 c, d = P(s + 5, o1, PLAT_Z), P(s, o1, PLAT_Z)
                 if min(VMAP.solid(a[0], a[1]), VMAP.solid(b[0], b[1]),
@@ -3190,13 +3290,7 @@ def rail_throat():
             for k in range(4):
                 panel(w, px - pn[0] * 0.09, py - pn[1] * 0.09, PLAT_Z + 4.45 - k * 0.42, 5.6, 0.09, prot, -1)
             w.col(0.60, 0.60, 0.58, 0.3); w.cyl(px, py, PLAT_Z + 5.15, PLAT_Z + 5.45, 0.55, 12)  # clock drum
-        # ---- trains at the platforms (nose at the buffers): blue regional west, silver
-        # and red-white high-speed centre/east, as in the satellite
-        for (off, livery, cars) in [(-88.6, 'blue', 6), (-63.8, 'silver', 5), (-51.2, 'blue', 4),
-                                    (-11.5, 'blue', 5), (6.3, 'silver', 6), (23.5, 'hs', 8),
-                                    (41.2, 'silver', 7), (58.5, 'blue', 5), (72.7, 'silver', 4)]:
-            s0 = end_s(off) - cars * 26.5 - 4.5 - 62.0   # line arc starts at axis s=62
-            train2(w, lines[off], s0, cars, livery, z=2.24, cab_end=1)
+        # Passenger trains move in RailScene. Service roads retain their stock.
         # ---- catenary portals in the throat (sectional spans, legs clear of the roads)
         # + platform cantilevers on the open west islands + signal gantry
         for s in (112.0, 158.0, 204.0, 248.0):

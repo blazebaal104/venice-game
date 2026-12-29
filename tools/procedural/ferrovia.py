@@ -197,7 +197,10 @@ def build(level):
     # the rest of the building behind, down to the platforms
     m.mat(ISTRIAN_WORN, 0.62, 0.58, 0.51)
     m.face((93.0, 14, G - 0.5), (92.9, 44.7, G - 0.5), (92.9, 44.7, 9.6), (93.0, 14, 9.6))
-    m.face((92.9, 44.7, G - 0.5), (WX0, 44.8, G - 0.5), (WX0, 44.8, 9.6), (92.9, 44.7, 9.6))
+    # Rear passage to the buffer concourse. Preserve every street-facing surface.
+    for left,right,z0,z1 in ((WX0,92.9,G-.5,FLOOR),(WX0,92.9,8.35,9.6),
+                             (WX0,-19,FLOOR,8.35),(91,92.9,FLOOR,8.35)):
+        m.face((right,44.75,z0),(left,44.75,z0),(left,44.75,z1),(right,44.75,z1))
     m.face((0, 14, 9.6), (WX0, 14, 9.6), (WX0, 14, LEDGE), (0, 14, LEDGE))
     m.mat(LEAD, 0.72, 0.72, 0.72); m.face((WX0, 14, 9.6), (93.0, 14, 9.6), (92.9, 44.7, 9.6), (WX0, 44.8, 9.6))
     if DET:         # skylights over the hall, seen from the drone and the map's flyover

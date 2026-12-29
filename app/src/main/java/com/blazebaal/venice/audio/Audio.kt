@@ -102,6 +102,7 @@ object Audio {
     const val EV_EXPLODE = 25f; const val EV_GLASS = 26f; const val EV_CRASH = 27f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
+    const val EV_RAIL = 91f
     /** fuel: 1 s of the pump running (the motor's whine, the fuel gurgling into the tank), sent once a second while
      *  it fills; the low-fuel alarm (a double beep); the engine coughing on the last drops */
     const val EV_PUMP = 28f; const val EV_FUEL_ALARM = 29f; const val EV_COUGH = 30f
@@ -166,7 +167,7 @@ object Audio {
     @Volatile private var bank: Map<String, Clip> = emptyMap(); @Volatile private var plain: Map<String, SoundPack.Sound> = emptyMap()
     private fun loadBank(c: Context) {
         val m = HashMap<String, Clip>(); val q = HashMap<String, SoundPack.Sound>()
-        for (f in arrayOf("sfx.bank", "police.bank", "town/town.bank", "audio/effetti.pack")) try { for (s in SoundPack.read(c.assets.open(f).use { it.readBytes() })) { m[s.name] = Clip(s.sr, s.pcm, s.marks); q[s.name] = s } } catch (_: Throwable) { }
+        for (f in arrayOf("sfx.bank", "police.bank", "town/town.bank", "rail/rail.bank", "audio/effetti.pack")) try { for (s in SoundPack.read(c.assets.open(f).use { it.readBytes() })) { m[s.name] = Clip(s.sr, s.pcm, s.marks); q[s.name] = s } } catch (_: Throwable) { }
         plain = q; bank = m; com.blazebaal.venice.core.StationSound.recorded = { n -> plain[n]?.takeIf { it.sr == SR }?.pcm }
     }
     /** (for the tests: motors are read at once, on the spot) */ @JvmField @Volatile var loadNow = false
@@ -426,6 +427,10 @@ object Audio {
         if (menu && type != EV_THUNDER) return                       // nothing of the world while on the menu
         wet1 = type == EV_SPLASH || type == EV_SLAP                    // the water's, as they are
         when (type) {
+            EV_RAIL -> if (!paused && !room) {
+                val kind=e[4].toInt()
+                play(clip("rail$kind"),s*ambienceVol,pan=p,send=if (kind<6) .55f else .2f)
+            }
             EV_SPLASH -> {                                  // landing after a jump
                 val g = min(1f, s / 5f)
                 play(pick("splash", 4), 0.75f * g, rr(0.85f, 1.1f), p, lp = 3000f + 5000f * g)
