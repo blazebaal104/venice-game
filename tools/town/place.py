@@ -239,6 +239,11 @@ for a, b, L in edges:
         while d < 9 and not house[ij(x + nx * d, y + ny * d)]: d += .25
         if 2.4 < d < 8.2 and all(math.hypot(x - p, y - q) > 7 for p, q in lines): h = 5.6 + R.random() * 3; washing((x + nx * .02, y + ny * .02), (x + nx * (d - .02), y + ny * (d - .02)), h); lines.append((x, y)); nw += 1
 print(f'{fronts} fronts, {tables} tables, {ns} stalls, {np_} posters, {nb} benches, {nc} crates, {ne} news-stands, {nw} washing lines')
+# nothing hangs over a shop's front that came to stand there after it
+fr_ = np.array([(q[4], q[5], int(MODELS[q[0]].split('_')[2]) / 20) for q in put_ if MODELS[q[0]].startswith('fronte')]); n0 = len(put_)
+def over(q):
+    m = MODELS[q[0]]; half = {'nizioleto': .62, 'manifesto': .4, 'cassetta_lettere': .24}.get(m); return half is not None and (np.hypot(fr_[:, 0] - q[4], fr_[:, 1] - q[5]) < fr_[:, 2] + half + .06).any()
+put_ = [q for q in put_ if not over(q)]; print(n0 - len(put_), 'hung over a front: taken away')
 D_ = np.dtype([('m', 'u1'), ('cat', 'u1'), ('room', 'u1'), ('long', 'u1'), ('x', '<i2'), ('y', '<i2'), ('z', '<i2'), ('yaw', '<i2'), ('t', 'u1', 3), ('u', 'u1', 3), ('l', 'u1'), ('o', 'u1'), ('r', '<u2', 4)]); assert D_.itemsize == 28
 sq = {}
 for q in put_: sq.setdefault((int(q[4] // 64), int(q[5] // 64)), []).append(q)
