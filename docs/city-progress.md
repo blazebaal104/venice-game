@@ -1,10 +1,13 @@
-# City life rework: progress (branch city-real)
+# City life rework: progress (branch city-quays-2)
 
 Owner's order of 29 Dec 2026: replace the placeholder shops, tables, stalls and people, Grand Canal, Rialto and San Marco first. Resume from here.
 
-- [ ] 1 kit of real models (tools/town/kit), one sample of each kind seen in the game first
-- [ ] 2 shop rooms rendered from modelled goods
-- [ ] 3 people: faces, winter clothes, every level whole
-- [ ] 4 placed, tests, critic, release
+- [x] 1 kit of real models (tools/town/kit)
+- [x] 2 shop rooms rendered from modelled goods
+- [x] 3 people: faces, winter clothes, every level whole; aboard the traffic's boats too
+- [x] 4 every house: old plaster, brick, stone frames, folded shutters (Shaders FACADE_FS, WALL_*)
+- [x] 5 placed in the centre, the Giudecca, Murano, the Lido
+- [ ] 6 critic: round 1 gave 5.4 (walls flat, quays empty, fish hall, cart); its list is worked off, round 2 next
+- [ ] 7 pull request, release
 
 Clips from Mixamo, 29 Dec (owner's account; only converted data goes in the repo): Carrying, Digging, Drinking, Female Walk, Old Man Walk, Pushing, Sitting Drinking.

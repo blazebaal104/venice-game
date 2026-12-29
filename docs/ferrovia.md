@@ -16,7 +16,7 @@ Rebuilt in December 2026 from the maintainer's own video: 4K, filmed from a vapo
 
 ## After changing steps, ramp or terrace
 
-People walk on this ground (`assets/town/plan.bin`). If a solid part moves, plan them again, or they walk through it:
+People walk on this ground (`assets/town/plan_centro.bin`). If a solid part moves, plan them again, or they walk through it:
 
 1. `baker.TownDump ASSETS DIR`
 2. `ground DIR` and `seen DIR` (`tools/town/*.c`)
