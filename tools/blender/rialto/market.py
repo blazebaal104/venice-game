@@ -176,23 +176,9 @@ def pescheria():
         # the sign over the middle arch
         boxp('sign', -3.0, Y0 - 0.45, ZS + RISE + 0.15, 3.0, Y0 - 0.38, ZS + RISE + 0.85)
         text('PESCHERIA', (0, Y0 - 0.47, ZS + RISE + 0.5), '-y', 0.55, 'sign_txt')
-        # under the loggia: the fishmongers' counters (marble on iron legs), ice, crates and fish, hanging lamps
+        # (the fishmongers' counters are the town's: tools/town/place.py) hanging lamps
         for i in range(bays):
             cx = X0 + (i + 0.5) * bw
-            for cy in (Y0 + 3.2, Y1 - 3.2):
-                boxp('iron', cx - 1.9, cy - 0.55, Z0, cx + 1.9, cy + 0.55, Z0 + 0.82)
-                boxp('marble', cx - 2.0, cy - 0.65, Z0 + 0.82, cx + 2.0, cy + 0.65, Z0 + 0.9)
-                boxp('ice', cx - 1.85, cy - 0.5, Z0 + 0.9, cx + 1.85, cy + 0.5, Z0 + 0.98)
-                for k in range(7):
-                    fx = cx - 1.6 + k * 0.53; fy = cy + ru(-0.3, 0.3)
-                    mm = ('fish_silver', 'fish_red', 'fish_dark')[k % 3]
-                    sphere(mm, (fx, fy, Z0 + 1.02), 0.2, segs=6, rings=3, squash=0.28)
-                for k in range(3):
-                    bx = cx + ru(-1.6, 1.6); by = cy + (0.9 if cy < (Y0 + Y1) / 2 else -0.9)
-                    boxp('crate_blue' if k % 2 else 'crate_white', bx - 0.3, by - 0.2, Z0, bx + 0.3, by + 0.2, Z0 + 0.3)
-                # price cards on sticks
-                cyl('iron', (cx, cy - 0.66, Z0 + 0.9), (cx, cy - 0.66, Z0 + 1.15), 0.01, segs=4)
-                boxp('sign', cx - 0.12, cy - 0.68, Z0 + 1.15, cx + 0.12, cy - 0.66, Z0 + 1.3)
             cyl('iron', (cx, (Y0 + Y1) / 2, ZF - 0.75), (cx, (Y0 + Y1) / 2, ZF - 1.6), 0.015, segs=4)
             sphere('lamp', (cx, (Y0 + Y1) / 2, ZF - 1.75), 0.22, segs=8, rings=4)
     # ---- the selling dock in front: a timber pontoon on piles, bollards, fenders, steps up to the riva
@@ -254,17 +240,7 @@ def stall(x, y, colours, rot=0.0):
             quad(m, P(x0, -d / 2 - 0.7, Z + 1.75), P(x1, -d / 2 - 0.7, Z + 1.75), b, a)
 
 def erbaria():
-    cols = [['veg_red', 'veg_green', 'veg_orange'], ['veg_yellow', 'veg_green', 'veg_purple'], ['veg_orange', 'veg_red', 'veg_yellow']]
-    # a little building stands in the middle of the quay (the map's footprint, x -3..1): the stalls leave it room
-    for i, x in enumerate((-15.0, -10.6, -6.4, 5.2, 9.6, 14.0)):
-        stall(x, 4.0 + (0.4 if i % 2 else 0.0), cols[i % 3])
-    if DET[0]:
-        # handcarts and a stack of empty crates by the water, two lamp posts
-        for x in (-16.0, 15.5):
-            boxp('cart', x - 0.6, 2.0, QUAY + 0.35, x + 0.6, 3.0, QUAY + 0.75)
-            for yy in (2.0, 3.0): cyl('rubber', (x - 0.3, yy, QUAY + 0.22), (x - 0.3, yy + 0.02, QUAY + 0.22), 0.22, segs=10)
-        for k in range(6):
-            boxp('crate_white', 2.2 + (k % 3) * 0.62, 2.2, QUAY + (k // 3) * 0.32, 2.5 + (k % 3) * 0.62 + 0.58, 2.6, QUAY + (k // 3) * 0.32 + 0.3)
+    # the stalls themselves are the town's (tools/town/place.py): only the lamps are left here
     for x in (-9.0, 9.0): lamp_post(x, 1.4)
     return 19.0, 8.0
 
@@ -303,13 +279,6 @@ def umbrella(x, y, m, r=1.6):
 
 def riva_vin():
     # cafe tables under cream umbrellas along the quay, planters between them, lamps
-    for i in range(6):
-        x = -26.0 + i * 10.0
-        cafe_table(x - 1.2, 3.2); cafe_table(x + 1.2, 3.4)
-        umbrella(x, 3.3, 'awn_cream' if i % 2 else 'awn_white')
-        if DET[0]:
-            boxp('pot', x + 4.0, 2.4, QUAY, x + 5.2, 2.9, QUAY + 0.5)
-            sphere('plant', (x + 4.6, 2.65, QUAY + 0.6), 0.45, segs=8, rings=4, squash=0.6)
     for x in (-28.0, -8.0, 12.0, 28.0): lamp_post(x, 1.3)
     if DET[0]:
         # the gondolas' mooring poles along the riva (paline), red and white
@@ -336,10 +305,6 @@ def riva_ferro():
         boxp('glass', 8.6, 1.98, QUAY + 1.0, 10.4, 2.0, QUAY + 2.0)
         boxp('sign', 8.3, 1.95, QUAY + 2.05, 10.7, 1.97, QUAY + 2.35)
         text('GONDOLE', (9.5, 1.94, QUAY + 2.2), '-y', 0.22, 'sign_txt')
-        for x in (-10.0, -4.0, 2.0):
-            boxp('wood', x - 0.9, 3.0, QUAY + 0.42, x + 0.9, 3.4, QUAY + 0.47)
-            for dx in (-0.8, 0.8): boxp('iron', x + dx - 0.03, 3.05, QUAY, x + dx + 0.03, 3.35, QUAY + 0.42)
-            boxp('wood', x - 0.9, 3.35, QUAY + 0.47, x + 0.9, 3.42, QUAY + 0.9)
     for x in (-16.0, 0.0, 16.0): lamp_post(x, 1.2)
     return 21.0, 5.0
 

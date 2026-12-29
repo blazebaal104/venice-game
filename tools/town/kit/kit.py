@@ -8,6 +8,11 @@ HEAPS, MODELS, OUT = (sys.argv + ['', '', ''])[1:4]; L = SH.LAYER
 MATTE, SATIN, METAL, CLOTH, LIGHT, ROOM, GLOSS = range(7); ALWAYS, DRY, OPEN, CLOSED = range(4)
 DT = np.dtype([('p', '<f4', 3), ('n', '<f4', 3), ('uv', '<f4', 2), ('c', '<f4', 3), ('layer', 'u1'), ('kind', 'u1'), ('show', 'u1'), ('par', 'u1'), ('flag', 'u1')])        # flag 1: takes the thing's colour, 2: its picture (uv within the cell), 3: its second colour
 WHITE = (1, 1, 1)
+def thin(P, eps):
+    """a line of points with those left out that hardly change it"""
+    P = np.array(P, float)
+    if len(P) < 3: return list(range(len(P)))
+    d = P[-1] - P[0]; l = np.linalg.norm(d); e = np.linalg.norm(P - P[0], axis=1) if l < 1e-6 else np.linalg.norm((P - P[0]) - np.outer((P - P[0]) @ d / l / l, d), axis=1); i = int(e.argmax()); return [0, len(P) - 1] if e[i] < eps else thin(P[:i + 1], eps)[:-1] + [i + j for j in thin(P[i:], eps)]
 class K:
     def __init__(s, lv): s.lv = lv; s.o = []; s.show = ALWAYS; bpy.ops.wm.read_factory_settings(use_empty=True)
     def add(s, o, layer='muro', col=WHITE, kind=MATTE, flag=0, scale=1.0, uv=None, par=0, smooth=40, upto=2, turn=False):
@@ -43,11 +48,11 @@ class K:
     def mesh(s, V, F, **k): me = bpy.data.meshes.new('q'); me.from_pydata([tuple(map(float, v)) for v in V], [], [tuple(map(int, f)) for f in F]); o = bpy.data.objects.new('q', me); bpy.context.scene.collection.objects.link(o); s.add(o, **k)
     def turned(s, prof, c=(0, 0, 0), n=16, cap=True, sx=1., sy=1., **k):
         """a profile [(r, z)] turned about an upright axis"""
-        n = max(5, [n, n * 5 // 8, n * 3 // 8][s.lv]); V = [(c[0] + r * sx * math.cos(2 * math.pi * j / n), c[1] + r * sy * math.sin(2 * math.pi * j / n), c[2] + z) for r, z in prof for j in range(n)]; m = len(prof); F = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(m - 1) for j in range(n)]
+        n = max(5, [n, n * 5 // 8, n * 3 // 8][s.lv]); prof = [prof[i] for i in thin(prof, [0, .004, .02][s.lv])]; V = [(c[0] + r * sx * math.cos(2 * math.pi * j / n), c[1] + r * sy * math.sin(2 * math.pi * j / n), c[2] + z) for r, z in prof for j in range(n)]; m = len(prof); F = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(m - 1) for j in range(n)]
         if cap: F += [tuple(range(n))[::-1], tuple((m - 1) * n + j for j in range(n))]
         s.mesh(V, F, **k)
     def tube(s, pts, r, n=8, closed=False, **k):
-        P = [np.array(p, float) for p in pts]; n = max(3, [n, n * 5 // 8, 3][s.lv]); V = []; u = None; m = len(P)
+        q = thin(pts, [0, .004, .03][s.lv]) if not closed else list(range(0, len(pts), 2 if s.lv == 2 and len(pts) > 7 else 1)); pts = [pts[i] for i in q]; r = [r[i] for i in q] if np.ndim(r) else r; P = [np.array(p, float) for p in pts]; n = max(3, [n, n * 5 // 8, 3][s.lv]); V = []; u = None; m = len(P)
         for i, p in enumerate(P):
             d = P[(i + 1) % m if closed else min(i + 1, m - 1)] - P[(i - 1) % m if closed else max(i - 1, 0)]; d = d / max(1e-9, np.linalg.norm(d)); u = np.cross(d, [.21, .33, .92]) if u is None else u - d * (u @ d); u = u / np.linalg.norm(u); w = np.cross(d, u); q = r[i] if np.ndim(r) else r; V += [p + (u * math.cos(2 * math.pi * j / n) + w * math.sin(2 * math.pi * j / n)) * q for j in range(n)]
         F = [(i * n + j, i * n + (j + 1) % n, ((i + 1) % m) * n + (j + 1) % n, ((i + 1) % m) * n + j) for i in range(m if closed else m - 1) for j in range(n)]
@@ -115,7 +120,7 @@ IRON = (.30, .31, .32); BRASS = (.86, .70, .38); DARK = (.20, .20, .21); STONE =
 def cuts(w): h = w / 2; return ([-h, -h + (w - 1.0) / 2, -h + (w - 1.0) / 2 + 1.0, h], 1) if w > 3.2 else ([-h, h - 1.0, h], 1)
 WIDE = (30, 36, 44, 52); STYLES = ('legno', 'pietra', 'ferro', 'antico')
 def opening(k, w, m, lo, hi, door, a, b):
-    k.mesh([(a, m, lo), (b, m, lo), (b, m, hi), (a, m, hi)], [(0, 1, 2, 3)], kind=ROOM, smooth=0, col=(0, w / 8, 0), uv=lambda p, n: ((p[0] + w / 2) / w, (p[2]) / 4))
+    k.mesh([(a, m, lo), (b, m, lo), (b, m, hi), (a, m, hi)], [(0, 1, 2, 3)], kind=ROOM, smooth=0, uv=lambda p, n: (p[0] - (cuts(w)[0][1] + cuts(w)[0][2]) / 2, p[2]))
 def shutter(k, a, b, lo, hi, y):         # the rolling shutter, down when the shop is shut
     k.show = CLOSED; n = 24
     if k.lv == 0: k.grid(lambda u, v: (a + (b - a) * u, y - .007 * abs(math.sin(math.pi * v * n)), lo + (hi - lo) * v), 1 * 4, n * 2, layer='serranda', flag=0, col=(.62, .64, .63), kind=SATIN, scale=1.2, smooth=70)
@@ -290,12 +295,18 @@ def banco(k, name):
     for x in (-.85, .0, .85): k.tube([(x, -.45, 2.17), (x, -.45, 1.86)], .004, 4, col=(.08, .08, .08), upto=1); k.turned([(.022, .05), (.05, .03), (.115, -.02), (.118, -.03)], (x, -.45, 1.84), 14, cap=False, col=(.20, .34, .28), kind=SATIN, upto=1); k.turned([(.0, -.075), (.030, -.06), (.040, -.03), (.02, .01)], (x, -.45, 1.84), 10, col=(1., .86, .58), kind=LIGHT)
     # the scale, a roll of bags
     zz = .66; k.box(.92, .28, zz, 1.24, .56, zz + .07, r=.01, col=(.88, .88, .86), kind=SATIN); k.box(.90, .26, zz + .085, 1.26, .58, zz + .10, r=.008, col=(.74, .75, .77), kind=METAL); k.tube([(1.08, .57, zz + .05), (1.08, .60, zz + .42)], .014, 6, col=(.8, .8, .8), kind=METAL, upto=1); k.box(.97, .56, zz + .40, 1.19, .61, zz + .54, r=.01, col=(.20, .21, .23), kind=SATIN); k.box(-1.25, .30, zz, -.95, .55, zz + .10, r=.008, layer='juta', scale=.4); k.box(-.85, .33, zz, -.60, .55, zz + .16, r=.03, col=(.88, .80, .64), upto=1); k.show = ALWAYS
+@model('banco_marmo')
+def banco_marmo(k, _):
+    """the fishmonger's counter of the Pescheria: a sloping marble slab 3.4 m long on masonry, a gutter, a wooden duckboard behind"""
+    h = 1.7; k.box(-h + .1, -.42, 0, h - .1, .42, .62, r=.01, layer='intonaco', col=(.80, .78, .74), scale=1.2); k.box(-h + .1, -.425, 0, h - .1, .425, .10, r=0, **dict(STONE, col=(.7, .7, .7))); t = lambda y, z: .70 + (y + .62) * SLOPE + z
+    V = [(x, y, t(y, z)) for z in (0, .05) for x, y in ((-h, -.62), (h, -.62), (h, .58), (-h, .58))]; k.mesh(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], smooth=0, layer='marmo', kind=GLOSS, scale=1.); k.box(-h, -.66, .66, h, -.615, .78, r=.012, layer='marmo', kind=GLOSS); k.box(-h, .95, 0, h, 1.55, .05, r=0, layer='grezzo', upto=1)
 @model('cassette_vuote', 'polistirolo', 'casse_plastica', 'cartoni')
 def pila(k, name):        # crates and boxes put down by a door
     R = np.random.default_rng(len(name)); z = [0, 0, 0]
     for i in range({'cassette_vuote': 8, 'polistirolo': 7, 'casse_plastica': 5, 'cartoni': 5}[name]):
         q = i % 2 if name != 'polistirolo' else i % 3 // 2; x = -.31 + .62 * q + R.normal(0, .012); y = R.normal(0, .014); a = R.normal(0, .05); r0 = len(k.o)
-        if name == 'cassette_vuote': h = .145; [k.box(-.28, s * .19 - .005, .012 + .064 * j, .28, s * .19 + .005, .058 + .064 * j, r=0, layer='rovere', col=(.92, .80, .64), scale=.45) for s in (-1, 1) for j in range(2)]; [k.box(s * .28 - .006, -.19, .005, s * .28 + .006, .19, .135, r=0, layer='rovere', col=(.86, .74, .58), scale=.45) for s in (-1, 1)]; k.box(-.28, -.19, .004, .28, .19, .012, r=0, layer='rovere', col=(.70, .58, .44), scale=.45)
+        if name == 'cassette_vuote' and k.lv: h = .145; k.box(-.285, -.195, .004, .285, .195, .135, r=0, layer='rovere', col=(.80, .68, .52), scale=.45)
+        elif name == 'cassette_vuote': h = .145; [k.box(-.28, s * .19 - .005, .012 + .064 * j, .28, s * .19 + .005, .058 + .064 * j, r=0, layer='rovere', col=(.92, .80, .64), scale=.45) for s in (-1, 1) for j in range(2)]; [k.box(s * .28 - .006, -.19, .005, s * .28 + .006, .19, .135, r=0, layer='rovere', col=(.86, .74, .58), scale=.45) for s in (-1, 1)]; k.box(-.28, -.19, .004, .28, .19, .012, r=0, layer='rovere', col=(.70, .58, .44), scale=.45)
         elif name == 'polistirolo': h = .17; k.box(-.29, -.19, 0, .29, .19, .125, r=.012, col=(.93, .94, .94)); k.box(-.295, -.195, .127, .295, .195, .165, r=.014, col=(.96, .96, .96)); k.box(-.10, -.1965, .03, .10, -.19, .10, r=0, col=(.35, .50, .70), upto=1)
         elif name == 'casse_plastica': h = .26; c = [(.70, .14, .12), (.16, .30, .55), (.18, .42, .28)][i % 3]; k.box(-.26, -.18, 0, .26, .18, .02, r=0, col=c, kind=SATIN); [k.box(-.26, s * .18 - .008, .0, .26, s * .18 + .008, .25, r=.004, col=c, kind=SATIN) for s in (-1, 1)]; [k.box(s * .26 - .008, -.18, .0, s * .26 + .008, .18, .25, r=.004, col=c, kind=SATIN) for s in (-1, 1)]; [k.box(-.235 + .078 * j, s * .189 - .001, .05, -.185 + .078 * j, s * .189 + .001, .17, r=0, col=tuple(.35 * v for v in c), upto=0) for j in range(7) for s in (-1, 1)]; [k.turned([(.034, .02), (.036, .16), (.014, .21), (.013, .275), (.0, .278)], (-.18 + .09 * j, -.09 + .09 * m, 0), 8, col=(.16, .30, .18) if (i + j) % 3 else (.72, .82, .80), kind=GLOSS, upto=1) for j in range(5) for m in range(3)] if i > 2 else None
         else: h = [.30, .24, .34][i % 3]; w = [.24, .27, .21][i % 3]; k.box(-w, -.17, 0, w, .17, h, r=.004, col=(.76, .60, .42)); k.box(-w, -.025, h, w, .025, h + .001, r=0, col=(.84, .74, .56), upto=1)
@@ -329,7 +340,7 @@ def edicola(k, _):         # the news-stand: green iron, a coppery roof, papers 
         for r in range(3): y0 = -b - .10 + .04 * r; k.pic([(x - .43, y0, .80 + .50 * r), (x + .43, y0, .80 + .50 * r), (x + .43, y0 + .08, 1.28 + .50 * r), (x - .43, y0 + .08, 1.28 + .50 * r)], SH.cell('small', 5 + (i + r) % 2)); k.box(x - .45, y0 - .03, .775 + .50 * r, x + .45, y0 + .05, .80 + .50 * r, r=.004, upto=1, **G)
         k.box(x - .45, -b - .02, .78, x + .45, -b + .02, 2.38, r=0, **G)
     for s in (-1, 1): [k.pic([(s * (a + .012), s * -.35 + s * -.28 + .56 * s * 0, .95 + .62 * r), (s * (a + .012), s * .55, .95 + .62 * r), (s * (a + .012), s * .55, 1.50 + .62 * r), (s * (a + .012), s * -.63, 1.50 + .62 * r)], SH.cell('small', 7 if r else 6)) for r in range(2)]
-    k.mesh([(-.48, -b + .04, 1.0), (.48, -b + .04, 1.0), (.48, -b + .04, 2.2), (-.48, -b + .04, 2.2)], [(0, 1, 2, 3)], kind=ROOM, smooth=0, col=(0, 3 / 8, 0), uv=lambda p, n: ((p[0] + 1.5) / 3, p[2] / 4)); k.box(-.52, -b - .22, .94, .52, -b + .03, .985, r=.008, **G); k.box(-.50, -b - .01, .78, .50, -b + .03, .95, r=0, **G); [k.box(-.44 + .22 * i, -b - .19, .985, -.26 + .22 * i, -b - .02, 1.02 + .012 * (i % 3), r=0, col=[(.92, .90, .84), (.85, .70, .30), (.88, .87, .84), (.70, .30, .28)][i], upto=1) for i in range(4)]
+    k.mesh([(-.48, -b + .04, 1.0), (.48, -b + .04, 1.0), (.48, -b + .04, 2.2), (-.48, -b + .04, 2.2)], [(0, 1, 2, 3)], kind=ROOM, smooth=0, uv=lambda p, n: (p[0] - 1.6, p[2] - .25)); k.box(-.52, -b - .22, .94, .52, -b + .03, .985, r=.008, **G); k.box(-.50, -b - .01, .78, .50, -b + .03, .95, r=0, **G); [k.box(-.44 + .22 * i, -b - .19, .985, -.26 + .22 * i, -b - .02, 1.02 + .012 * (i % 3), r=0, col=[(.92, .90, .84), (.85, .70, .30), (.88, .87, .84), (.70, .30, .28)][i], upto=1) for i in range(4)]
     k.box(-a - .30, -b - .42, 2.40, a + .30, b + .18, 2.47, r=.02, **G); n = 5; [k.grid(lambda u, v, q=q: ((lambda x, y, t: (x * (1 - .62 * t), y * (1 - .62 * t) - .12, 2.47 + .40 * math.sin(t * 1.45)))(*[(-(a + .28) + 2 * (a + .28) * u, -(b + .28)), ((a + .28), -(b + .28) + 2 * (b + .28) * u), ((a + .28) - 2 * (a + .28) * u, (b + .28)), (-(a + .28), (b + .28) - 2 * (b + .28) * u)][q], v)), 4, 6, layer='ruggine', kind=SATIN, col=(.8, 1.25, 1.1), scale=1.5) for q in range(4)]; k.box(-.72, -.58, 2.84, .72, .34, 2.92, r=.02, **G)
     k.box(-.60, -b - .30, 2.34, .60, -b - .22, 2.385, r=.004, col=(1., .90, .70), kind=LIGHT); k.show = CLOSED; k.box(-.50, -b - .03, .98, .50, -b + .0, 2.35, r=0, layer='serranda', col=(.45, .55, .50), kind=SATIN); [k.box(x - .46, -b - .13, .78, x + .46, -b - .11, 2.36, r=0, layer='serranda', col=(.45, .55, .50), kind=SATIN) for x in (-1, 1)]; k.show = ALWAYS
 @model('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino')
@@ -356,11 +367,42 @@ def carro_rifiuti(k, _):        # the dustman's cart, heaped with bags
     for s in (-1, 1): [k.tube([(s * .40, y + r * math.cos(a), r + .025 + r * math.sin(a)) for a in np.arange(14) * 2 * math.pi / 14], .024, 7, closed=True, col=(.09, .09, .09)) for y, r in ((-.10, .20), (-.52, .09))]; k.turned([(.06, 0), (.06, .02)], (0, 0, 0), 6, upto=-1)
     R = np.random.default_rng(4)
     for i, (x, y, z) in enumerate(((-.16, -.40, 1.0), (.18, -.32, 1.02), (-.14, .0, 1.03), (.16, .12, 1.0), (.0, -.15, 1.22), (-.05, .28, .98))): c = [(.10, .10, .11), (.80, .82, .84), (.10, .10, .11), (.45, .62, .74)][i % 4]; k.turned([(.0, -.17), (.13, -.14), (.20, -.02), (.17, .09), (.07, .15), (.03, .17), (.05, .20)], (x, y, z), 14, cap=False, col=c, kind=SATIN, sx=1 + R.normal(0, .08), sy=1 + R.normal(0, .08))
+# washing over a narrow street: a line of so many metres between two walls, things on it. x from wall to wall, the line's ends at z 0
+@model(*[f'bucato_{l}_{i}' for l in (3, 5, 7) for i in range(2)])
+def bucato(k, name):
+    _, l, i = name.split('_'); l = int(l); h = l / 2; g = np.random.default_rng(l * 3 + int(i)); sag = lambda x: -.06 * l * (1 - (x / h) ** 2) * .7; k.tube([(x, 0, sag(x)) for x in np.linspace(-h, h, 9)], .005, 4, col=(.8, .8, .78)); [k.box(e - .03, -.05, -.05, e + .03, .05, .05, r=0, col=IRON, kind=METAL, upto=0) for e in (-h + .03, h - .03)]; k.show = DRY; x = -h + .45
+    while x < h - .7:
+        w = float(g.choice([.38, .55, .55, 1.0, 1.3])); w = min(w, h - .35 - x); 
+        if w < .3: break
+        c = [(.95, .95, .93), (.74, .82, .90), (.88, .50, .50), (.95, .91, .78), (.55, .62, .74), (.93, .95, .96), (.66, .76, .66)][int(g.integers(0, 7))]; L_ = .62 if w < .7 else 1.05; kindo = 'maglia' if .5 < w < .6 else 'pantaloni' if w < .4 else 'telo'; ph_ = g.uniform(0, 6)
+        def f(u, v, x=x, w=w, L_=L_, kindo=kindo, ph_=ph_): 
+            q = u; X = x + w * q
+            if kindo == 'maglia': X = x + w * (.5 + (q - .5) * (1. if v > .66 else .66))
+            if kindo == 'pantaloni': X = x + w * (.5 + (q - .5) * (1. - .12 * (1 - v)) + (.05 * (1 if q > .5 else -1) * (1 - v)))
+            return (X, .03 * math.sin(9 * q * w + ph_) * (1.15 - v) + .01 * math.sin(23 * q + 3 * v), sag(X) - L_ * (1 - v) + .012 * math.sin(math.pi * q * max(2, round(w / .3))) * v)
+        k.grid(f, 12, 9, layer='tela', col=c, kind=CLOTH, scale=.5, par=lambda p: int(min(230, max(0, -p[2] + sag(p[0])) * 210)))
+        for a in ((x + .04), (x + w - .04)): k.box(a - .006, -.01, sag(a) - .05, a + .006, .01, sag(a) + .03, r=0, col=(.80, .62, .40), upto=0)
+        x += w + .07
+    k.show = ALWAYS
+WALL = ('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino', 'tenda_pescheria', 'cartello', 'bucato')
 def pack(names):
     out = {}
     for n in names:
         f, a = ALL[n]
-        for lv in range(3): k = K(lv); f(k, a); v, t = k.done(ground=n not in ('nizioleto', 'manifesto', 'croce', 'insegna_t', 'listino', 'tenda_pescheria', 'cartello')); out[f'{n}|{lv}v'] = v; out[f'{n}|{lv}t'] = t
+        for lv in range(3): k = K(lv); f(k, a); v, t = k.done(ground=not n.startswith(WALL)); out[f'{n}|{lv}v'] = v; out[f'{n}|{lv}t'] = t
         print('##', n, [len(out[f'{n}|{l}t']) for l in range(3)], np.round(out[f'{n}|0v']['p'].min(0), 2).tolist(), np.round(out[f'{n}|0v']['p'].max(0), 2).tolist(), flush=True)
     return out
-if __name__ == '__main__': want = sys.argv[4:] or list(ALL); np.savez_compressed(OUT, **pack([n for n in ALL if any(n.startswith(w) for w in want)] if sys.argv[4:] else list(ALL)))
+VD = np.dtype([('p', '<i2', 3), ('par', 'u1'), ('k', 'u1'), ('n', 'i1', 3), ('f', 'u1'), ('uv', '<i2', 2), ('c', 'u1', 3), ('l', 'u1')])
+def write(z, path):
+    """kit.bin, deflated: KIT1, how many; each: name 20, its reach from the middle, its height, what is small (drawn only close by), three times first index and number; then the corners and the indices (u32) of all"""
+    import struct, zlib; names = list(dict.fromkeys(k.split('|')[0] for k in z if '|' in k)); V = []; I = []; H = b''; nv = ni = 0
+    for n in names:
+        a = z[n + '|0v']['p']; h = b''
+        for l in range(3):
+            v, t = z[f'{n}|{l}v'], z[f'{n}|{l}t']; q = np.zeros(len(v), VD); q['p'] = np.clip(np.round(v['p'] * 4096), -32767, 32767); q['par'] = v['par']; q['k'] = v['kind'] | v['show'] << 3; q['n'] = np.round(v['n'] * 127); q['f'] = v['flag']; q['uv'] = np.clip(np.round(v['uv'] * 2048), -32767, 32767); q['c'] = np.round(np.clip(v['c'], 0, 1) * 255); q['l'] = v['layer']; assert np.abs(v['uv']).max() < 15.9, (n, np.abs(v['uv']).max()); h += struct.pack('<3i', ni, t.size, len(v)); V.append(q); I.append(t.ravel() + nv); nv += len(v); ni += t.size
+        big = max(a.max(0)[2] - a.min(0)[2], *(a.max(0)[:2] - a.min(0)[:2])) > 1.9; H += struct.pack('<20s2fi', n.encode(), float(np.hypot(a[:, 0], a[:, 1]).max()), float(a[:, 2].max()), int(not big)) + h
+    b = zlib.compress(b'KIT1' + struct.pack('<3i', len(names), nv, ni) + H + np.concatenate(V).tobytes() + np.concatenate(I).astype('<u4').tobytes(), 9); open(path, 'wb').write(b); print(len(names), 'models', nv, 'corners', ni // 3, 'triangles', len(b) // 1024, 'KB')
+if __name__ == '__main__':
+    want = sys.argv[4:]; z = pack([n for n in ALL if not want or any(n.startswith(w) for w in want)])
+    if want: z = {**np.load(OUT), **z}
+    np.savez_compressed(OUT, **z); write(z, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../app/src/main/assets/town/kit.bin'))
