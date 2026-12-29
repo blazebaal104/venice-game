@@ -423,6 +423,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val lmPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmarks").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
+    private lateinit var railway: RailScene
     private val landmarkInFlight=java.util.concurrent.atomic.AtomicInteger()
     /** how near a palace or a bridge is drawn in full: past it the light model, an eighth of it (by the Rialto it alone was a third of the picture) */
     private fun fullLandmark() = if (!Settings.simple) 200f else if (com.blazebaal.venice.MemTrack.small) 70f else 110f
@@ -464,6 +465,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
             }
         }
+        if (::railway.isInitialized) railway.stream(fx,fy,camZ,GameState.hourOverride,!uploaded,::stream)
     }
     /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
     private fun stream(m:LmModel,need:Boolean,keep:Boolean,mayUpload:Boolean):Boolean {
@@ -668,6 +670,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun loadLandmarks() {
+        railway = RailScene(ctx)
         val lmBlocks = ArrayList<FloatArray>()
         lmHeights.clear()
         // each line: name, world x, world y, rotation (deg); local +X runs along the structure
@@ -1949,7 +1952,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val townSays = { town?.let { t -> val l = t.life; "${l?.shown?.size} people, ${t.birds?.count} pigeons, ${t.drawn} triangles in ${t.calls} draws, ${t.bytes / 1024} KB of meshes" } ?: "no town" }
     private fun drawTown(vp: FloatArray, mir: FloatArray, clipZ: Float, reflection: Boolean) = townSafe("draw") { t -> if (!t.ready || !Bench.on("town")) return@townSafe; val p = townPrograms(); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val set = { q: Program -> common(q, vp, mir, clipZ, !reflection) }
         t.things(p[3], set, camX, camY, townWind[0], townWind[1], boat.time, DayCycle.night, if (reflection) 120f else t.wide, if (reflection) 0f else t.detail) { x, y, top -> frustum.sphere(x, y, top * 0.5f, 46f + top * 0.4f) }
-        if (!reflection || !Settings.simple) t.people(p, set, seenFn, if (reflection) 70f else 999f); if (!reflection) t.pigeons(p[4], set); glActiveTexture(GL_TEXTURE0) }
+        val life = t.life
+        val count = life?.shown?.size ?: 0
+        try {
+            if (!reflection && life!=null && ::railway.isInitialized) railway.passengers(life,camX,camY)
+            if (!reflection || !Settings.simple) t.people(p, set, seenFn, if (reflection) 70f else 999f)
+        } finally {
+            if (life!=null) while (life.shown.size>count) life.shown.removeAt(life.shown.lastIndex)
+        }
+        if (!reflection) t.pigeons(p[4], set)
+        glActiveTexture(GL_TEXTURE0)
+    }
     private var gullP: Program? = null; private var gulls: Gulls? = null
     private var towT = 0f; private var weedWarned = false
 
@@ -4830,6 +4843,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     val f = ((reach - e) / (reach * 0.3f)).coerceIn(0f, 1f); glUniform1f(dith, if (f < 1f) max(f, 0.01f) else 0f); mesh.draw() } }
             glUniform1f(dith, 0f); lodFade.clear(); lodFine.clear()
         }
+        if (!reflection && ::railway.isInitialized) railway.draw(generic,camX,camY,maxDist,::sphereVisible)
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (leanMirror) 110f else if (reflection) 160f else maxDist + 30f

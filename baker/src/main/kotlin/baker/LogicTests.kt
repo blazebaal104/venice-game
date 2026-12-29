@@ -48,6 +48,31 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("Santa Lucia: clock, stop, door interlock and continuous paths") {
+        val rail = SantaLucia
+        val paths = java.io.DataInputStream(File(assets,"rail/paths.bin").inputStream().buffered()).use { input ->
+            Array(7) { SantaLucia.Path(input) }.also { require(input.read() == -1) }
+        }
+        val point = SantaLucia.Point()
+        for (path in paths) {
+            require(path.length in 3700f..4500f)
+            for (m in 0..path.length.toInt() step 5) {
+                path.sample(m.toFloat(),point)
+                require(point.x.isFinite() && point.y.isFinite() && point.z in 2f..9f)
+            }
+        }
+        for (slot in rail.tracks.indices) {
+            for (t in 0 until rail.PERIOD) {
+                val age = rail.age(t.toDouble(),slot)
+                require(age == rail.age(t.toDouble()+rail.PERIOD,slot))
+                require(rail.doors(age) == 0f || rail.distance(age) == 0f)
+                require(rail.distance(age) >= 0f)
+            }
+        }
+        require(rail.distance(-40f) == rail.distance(rail.DWELL+40f))
+        require(rail.doors(15f)==1f && rail.doors(-1f)==0f)
+        "6 passenger paths and the road"
+    }
     tests.addAll(cargoTests(assets, world))
     test("visibility: houses and docks outside owner square stay visible during fast turns and at borders") {
         val fr=CityFrustum()
