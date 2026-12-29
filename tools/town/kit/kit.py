@@ -261,9 +261,9 @@ def sgabello(k, _): W = dict(layer='tavola', kind=SATIN, scale=.4); k.turned([(.
 # ---- the market
 def heapf(n):
     h = np.load(f'{HEAPS}/{n}.npy'); h = np.clip(h, 0, np.percentile(h, 99)); return h
-def heap(k, x0, y0, z0, x1, y1, z1, h, m=14, flag=2, cell=None, amp=1.0):
+def heap(k, x0, y0, z0, x1, y1, z1, h, m=34, flag=2, cell=None, amp=1.0):
     """a heap in its tray: the picture on a surface that rises where the goods do"""
-    n = [m, 4, 1][k.lv]; q = h.shape[0] - 1; asp = min(1, (y1 - y0) / (x1 - x0)); f = lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z0 + (z1 - z0) * v + amp * float(h[int(v * asp * q + .5), int(u * q + .5)]) * (.35 + .65 * min(1, 6 * min(u, v, 1 - u, 1 - v)))); V = [f(i / n, j / n) for j in range(n + 1) for i in range(n + 1)]; F = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)]; me = bpy.data.meshes.new('q'); me.from_pydata(V, [], F); me.calc_loop_triangles(); T = np.zeros(len(F) * 6, int); me.loop_triangles.foreach_get('vertices', T); c = cell or (0, 0, 0, 1, 1); own = np.array([(c[1] + (c[3] - c[1]) * (t % (n + 1) / n), c[4] - (c[4] - c[2]) * (t // (n + 1) / n) * asp) for t in T]); k.take(me, c[0], WHITE, SATIN, flag, 1., None, 0, 75, False, own=own)
+    n = [m, 9, 1][k.lv]; amp *= (1, .8, .6)[k.lv]; q = h.shape[0] - 1; asp = min(1, (y1 - y0) / (x1 - x0)); f = lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z0 + (z1 - z0) * v + amp * float(h[int(v * asp * q + .5), int(u * q + .5)]) * (.35 + .65 * min(1, 6 * min(u, v, 1 - u, 1 - v)))); V = [f(i / n, j / n) for j in range(n + 1) for i in range(n + 1)]; F = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)]; me = bpy.data.meshes.new('q'); me.from_pydata(V, [], F); me.calc_loop_triangles(); T = np.zeros(len(F) * 6, int); me.loop_triangles.foreach_get('vertices', T); c = cell or (0, 0, 0, 1, 1); own = np.array([(c[1] + (c[3] - c[1]) * (t % (n + 1) / n), c[4] - (c[4] - c[2]) * (t // (n + 1) / n) * asp) for t in T]); k.take(me, c[0], WHITE, SATIN, flag, 1., None, 0, 75, False, own=own)
 SLOPE = .20
 @model('cassetta_tonda', 'cassetta_piccola', 'cassetta_foglie', 'cassetta_lunga')
 def cassetta(k, name):       # a wooden crate of the greengrocer's, tilted towards who buys: .56 x .38
@@ -276,7 +276,7 @@ def cassetta(k, name):       # a wooden crate of the greengrocer's, tilted towar
 def cassetta_pesce(k, _):       # fish on ice in a white polystyrene tray
     k.show = OPEN; a, b = .28, .19; z = lambda y: SLOPE * (y + b); W = dict(col=(.94, .95, .95), kind=MATTE)
     for x0, y0, x1, y1 in ((-a, -b, a, -b + .018), (-a, b - .018, a, b), (-a, -b, -a + .018, b), (a - .018, -b, a, b)): V = [(x, y, z(y) + q) for q in (0, .085 if k.lv < 2 or y0 < 0 else .0851) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]; (k.lv < 1 or y1 - y0 < .1) and k.mesh(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)] if k.lv < 1 else [(0, 1, 5, 4), (4, 5, 6, 7)], smooth=0, **W)
-    heap(k, -a + .015, -b + .015, .045, a - .015, b - .015, .045 + z(b), heapf('branzini'), amp=.6); k.show = ALWAYS
+    heap(k, -a + .015, -b + .015, .045, a - .015, b - .015, .045 + z(b), heapf('branzini'), m=20, amp=.6); k.show = ALWAYS
 @model('cartello')
 def cartello(k, _): k.show = OPEN; k.tube([(0, 0, 0), (0, .01, .16)], .003, 5, col=(.6, .6, .6), kind=METAL, upto=0); k.pic([(-.07, .004, .13), (.07, .004, .13), (.07, .022, .27), (-.07, .022, .27)], flag=2); k.pic([(.07, .008, .13), (-.07, .008, .13), (-.07, .026, .27), (.07, .026, .27)], (0, 0, 0, .2, .2), col=(.85, .85, .8), upto=1); k.show = ALWAYS
 @model('banco_verdura', 'banco_pesce')

@@ -30,7 +30,9 @@ def put(model, x, y, zz, c=1., s=0., tint=WHITE, tint2=WHITE, pic=None, room=0, 
     """a thing of the kit (tools/town/kit/kit.py), its x along (c, s)"""
     assert .2 < long < 1.99
     if math.isnan(zz) or math.isnan(x): print('no ground', model, round(x), round(y)); return
-    l, u0, v0, u1, v1 = SH.cell(*pic) if pic else (0, 0, 0, 1, 1); put_.append((MODELS.index(model), cat, room, long, x, y, zz, math.atan2(s, c), tint, tint2, l, (u0, v0, u1, v1)))
+    if pic and len(pic) > 2: l, u0, v0, u1, v1 = SH.cell(*pic[:2]); q = pic[2]; hu, hv = (u1 - u0) / 2, (v1 - v0) / 2; u0 += hu * (q % 2); v0 += hv * (q // 2); u1, v1 = u0 + hu, v0 + hv
+    else: l, u0, v0, u1, v1 = SH.cell(*pic) if pic else (0, 0, 0, 1, 1)
+    put_.append((MODELS.index(model), cat, room, long, x, y, zz, math.atan2(s, c), tint, tint2, l, (u0, v0, u1, v1)))
 SEAT = .86       # from the table's middle: room to stand up between chair and table
 ROOMS = ['caffe', 'bacaro', 'ristorante', 'pasticceria', 'forno', 'gelateria', 'vetri', 'maschere', 'abiti', 'libreria', 'alimentari', 'farmacia', 'antichita', 'gioielli']
 # what a shop is: the sign (art.SIGNS), the room behind it, how its front is made, whether tables stand before it
@@ -65,12 +67,12 @@ def folk(x, y, zz, c, s, k, behind=1.0, before=1.15):
 def stall(x, y, zz, c, s, k):
     """a stall with its canvas, who buys at -y: two steps of five trays, prices, empty crates behind"""
     put('banco_pesce' if k == 2 else 'banco_verdura', x, y, zz, c, s, tint=differ('banco', [S('4f6f5c'), S('58725a'), S('6b5240')]), tint2=differ('telo', [S('d9cfb6'), S('46665a'), S('c9b48a'), S('7d2a28')]), cat=MARKET); l = goods(k, 10); g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c)
-    for i in range(10): lx, r = -1.12 + .56 * (i % 5), i // 5; px, py = g(lx, -.40 + .40 * r); tray(px, py, zz + .705 + .20 * r, c, s, l[i], MARKET); i % 2 == r and put('cartello', *g(lx + .08, -.24 + .40 * r), zz + .82 + .20 * r, c, s, pic=('small', 14 if k == 2 else 12 + int(R.integers(0, 2))), cat=MARKET)
+    for i in range(10): lx, r = -1.12 + .56 * (i % 5), i // 5; px, py = g(lx, -.40 + .40 * r); tray(px, py, zz + .705 + .20 * r, c, s, l[i], MARKET); i % 2 == r and put('cartello', *g(lx + .08, -.24 + .40 * r), zz + .82 + .20 * r, c, s, pic=('small', 14 if k == 2 else 12 + int(R.integers(0, 2)), (i + r + int(x)) % 4), cat=MARKET)
     put('cassette_vuote' if k != 2 else 'polistirolo', *g(R.choice([-1.05, 1.05]), 1.62), zz, c, s, cat=NONE); folk(x, y, zz, c, s, k)
 def fishcounter(x, y, zz, c, s):
     """in the Pescheria: a marble slab of trays on ice"""
     g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c); put('banco_marmo', x, y, zz, c, s, cat=MARKET); l = goods(2, 9) + goods(2, 9)
-    for i in range(18): q = i % 6; r = i // 6; tray(*g(-1.42 + .568 * q, -.41 + .385 * r), zz + .75 + (.02 + .385 * r) * .20, c, s, l[i], MARKET); i % 5 == 1 and put('cartello', *g(-1.42 + .568 * q, -.28 + .385 * r), zz + .86 + .077 * r, c, s, pic=('small', 14), cat=MARKET)
+    for i in range(18): q = i % 6; r = i // 6; tray(*g(-1.42 + .568 * q, -.41 + .385 * r), zz + .75 + (.02 + .385 * r) * .20, c, s, l[i], MARKET); i % 5 == 1 and put('cartello', *g(-1.42 + .568 * q, -.28 + .385 * r), zz + .86 + .077 * r, c, s, pic=('small', 14, (i + int(x)) % 4), cat=MARKET)
     folk(x, y, zz, c, s, 2, 1.25, 1.2)
 def edicola(x, y, zz, c, s): put('edicola', x, y, zz, c, s, cat=SHOP, room=ROOMS.index('libreria')); yaw = math.atan2(s, c); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.65 * s, y + e * s - 1.65 * c, zz, yaw + math.pi / 2)) for e in (-.6, .5)]
 def washing(a, b, zz): L = math.hypot(b[0] - a[0], b[1] - a[1]); l = 3 if L < 4 else 5 if L < 6 else 7; put(f'bucato_{l}_{R.integers(0, 2)}', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, zz, (b[0] - a[0]) / L, (b[1] - a[1]) / L, long=L / l)

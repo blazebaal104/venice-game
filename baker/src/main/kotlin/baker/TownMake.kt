@@ -31,7 +31,7 @@ class TownGround(dir: File) {
 }
 
 object TownMake {
-    const val P = 600f; const val SLOT = 0.25f; val SLOTS = (P / SLOT).toInt(); const val NEAR = 0.52f
+    const val P = 600f; const val SLOT = 0.25f; val SLOTS = (P / SLOT).toInt(); const val NEAR = 0.52f; /** whoever sits keeps their elbows in: one passes closer behind a chair */ private const val SEATED = -99996
     lateinit var g: TownGround; val rnd = Random(2612)
     // ---- the way from here to there
     private val cost = FloatArray(TownGround.NX * TownGround.NY); private val from = IntArray(TownGround.NX * TownGround.NY); private val mark = IntArray(TownGround.NX * TownGround.NY); private var stamp = 0
@@ -68,7 +68,7 @@ object TownMake {
     private val pose = TownPlan.Pose(); private val sx = FloatArray(4000); private val sy = FloatArray(4000)
     /** room for [r] (of the party [party], whose members may stand closer)? then it is in */
     fun put(r: TownPlan.Run, party: Int): Boolean { val n = (r.length / SLOT).toInt() + 1; if (r.length > P - 2f || n > 3990) return false; val s0 = (r.t0 / SLOT).roundToInt(); for (k in 0 until n) { val t = min(r.length - 0.01f, k * SLOT); r_(r, t); sx[k] = pose.x; sy[k] = pose.y; val s = (s0 + k) % SLOTS; val i = floor(pose.x).toInt(); val j = floor(pose.y).toInt(); val door = r.way.doors and 1 != 0 && t < 2f || r.way.doors and 2 != 0 && t > r.length - 2f
-            for (v in -1..1) for (u in -1..1) { var q = head[h(s, i + u, j + v)]; while (q >= 0) { if (hypot(px[q] - pose.x, py[q] - pose.y) < (if (who[q] == party) 0.40f else NEAR) && !(door && who[q] == party)) return false; q = next[q] } } }
+            for (v in -1..1) for (u in -1..1) { var q = head[h(s, i + u, j + v)]; while (q >= 0) { if (hypot(px[q] - pose.x, py[q] - pose.y) < (if (who[q] == party) 0.40f else if (who[q] == SEATED) 0.37f else NEAR) && !(door && who[q] == party)) return false; q = next[q] } } }
         for (k in 0 until n) add((s0 + k) % SLOTS, sx[k], sy[k], party); return true }
     private fun r_(r: TownPlan.Run, t: Float) { plan0.pose(r, t, pose) }
     private fun add(s: Int, x: Float, y: Float, p: Int) { if (kn == next.size) { val m = kn * 3 / 2; next = next.copyOf(m); px = px.copyOf(m); py = py.copyOf(m); who = who.copyOf(m) }; val a = h(s, floor(x).toInt(), floor(y).toInt()); px[kn] = x; py[kn] = y; who[kn] = p; next[kn] = head[a]; hs[kn] = a; head[a] = kn++ }
@@ -122,7 +122,7 @@ for (h in hide) near.getOrPut(cell(h[0], h[1]) * 4096L + piece(h[0], h[1]) % 409
         if (a.size > 2) { // more life in a finished plan, where the city's heart is: buyers before the stalls, people at the shop windows, passers-by, groups that talk
             val file = File(a[1], "town/plan_${TownDump.AREA.name}.bin"); val old = file.inputStream().use { TownPlan(it) }; val posts = old.posts.toList()
             for (r in old.runs) { val n = (r.length / SLOT).toInt() + 1; val s0 = (r.t0 / SLOT).roundToInt(); val pt = if (r.group != 0) 1_000_000 + r.group else 2_000_000 + r.id; for (k in 0 until n) { r_(r, min(r.length - 0.01f, k * SLOT)); add((s0 + k) % SLOTS, pose.x, pose.y, pt) }; runs.add(r); count(r) }
-            for (p in posts) for (k in 0 until SLOTS) add(k, p.x, p.y, -99999); party = 1 + (old.runs.maxOfOrNull { it.group } ?: 0); println("${runs.size} runs there already, ${"%.0f".format(have.values.sum())} at once")
+            for (p in posts) for (k in 0 until SLOTS) add(k, p.x, p.y, if (p.what in TownPlan.SITS) SEATED else -99999); party = 1 + (old.runs.maxOfOrNull { it.group } ?: 0); println("${runs.size} runs there already, ${"%.0f".format(have.values.sum())} at once")
             val heart = zones.filter { it[3] >= .03f || TownDump.AREA.name != "centro" }; fun hot(x: Float, y: Float) = heart.any { hypot(x - it[0], y - it[1]) < it[2] }
             for (z in heart) { val c = HashMap<Int, Int>(); for (h in hide) if (hypot(h[0] - z[0], h[1] - z[1]) < 200f) { val e = piece(h[0], h[1]); c[e] = (c[e] ?: 0) + 1 }; val m = HashMap<Int, Int>(); for (k in 0 until W * H) if (depth[k].toInt() == 0) { val x = TownDump.X0 + k % W + 0.5f; val y = TownDump.Y0 + k / W + 0.5f; if (hypot(x - z[0], y - z[1]) < z[2] && g.room(x, y) >= 3) { val e = piece(x, y); m[e] = (m[e] ?: 0) + 1 } }; println("  heart ${z.toList()}: ground by piece ${m.entries.sortedByDescending { it.value }.take(6)}; hiding places ${c.entries.sortedByDescending { it.value }.take(6)}") }
             if (a[2] == "look") return
