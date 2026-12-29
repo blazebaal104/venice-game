@@ -689,12 +689,12 @@ void main() {
         highp vec2 wuv = vUv + vec2(0.0, 1.1); vec4 old = texture(uNoise, wuv * vec2(0.0060, 0.0044) + fC2 * vec2(7.3, 3.1)); float bare = 0.0;
         if (fAlb.w < 5.5) {
             alb = mix(alb, dot(alb, vec3(0.333)) * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
-            float gone = old.r * 0.6 + texture(uNoise, (wuv * 0.9 + fC2 * 5.0) * 0.015625).r * 0.4 + 0.17 * smoothstep(3.6, 0.2, float(vUv.y)) + (fract(fAlb.w) > 0.1 ? 0.035 : 0.0);
+            float gone = old.r * 0.62 + old.b * 0.38 + 0.17 * smoothstep(3.6, 0.2, float(vUv.y)) + (fract(fAlb.w) > 0.1 ? 0.035 : 0.0);
             bare = smoothstep(0.608, 0.630, gone); alb *= (0.74 + 0.52 * smoothstep(0.28, 0.72, old.g)) * (1.0 - 0.38 * smoothstep(0.575, 0.612, gone));
         }
 #ifndef FAR
-        vec4 a = texture(uAlb, vec3(wuv / (fAlb.w < 5.5 ? 2.6 : (fAlb.w < 14.5 ? 1.5 : 1.8)), fAlb.w)); alb *= mix(a.rgb * a.rgb, a.rgb * 2.0, a.a);
-        if (((int(fD.y) >> 23) & 1) == 1 && vUv.y < fA.x - 0.12) { vec4 st = texture(uAlb, vec3(wuv / 1.8, 17.0)); alb = st.rgb * st.rgb * 0.95; bare = 0.0; }      // the dressed base of a palazzo
+        bool base = fD.y > 8388607.0 && vUv.y < fA.x - 0.12; if (base) { alb = vec3(0.95); bare = 0.0; }      // the dressed base of a palazzo
+        vec4 a = texture(uAlb, vec3(wuv * (base ? 0.5556 : (fAlb.w < 5.5 ? 0.3846 : (fAlb.w < 14.5 ? 0.6667 : 0.5556))), base ? 17.0 : fAlb.w)); alb *= mix(a.rgb * a.rgb, a.rgb * 2.0, a.a);
 #endif
         alb = mix(alb, vec3(0.235, 0.105, 0.066) * (0.7 + 0.6 * old.b), bare);
 #ifndef FAR
@@ -1597,9 +1597,9 @@ void main() {
             float grey = dot(alb, vec3(0.333));
             alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
             alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
-            float gone = old.r * 0.6 + fbm(uv * 0.9 + seed * 5.0) * 0.4 + 0.17 * smoothstep(3.6, 0.2, rel) - 0.02 * hash11(seed * 7.1);
+            float gone = old.r * 0.62 + old.b * 0.38 + 0.17 * smoothstep(3.6, 0.2, rel);
             float bare = smoothstep(0.610, 0.622, gone);
-            if (bare > 0.0 && matC == 0) { vec3 tnB; vec4 br = matSample(uv / layerScale(11.0), 11.0, vec3(0.92), tnB); alb = mix(alb, br.rgb, bare); rough = mix(rough, br.a, bare); tn = mix(tn, tnB, bare); }
+            if (bare > 0.0 && matC == 0) { alb = mix(alb, linT(texture(uAlb, vec3(uv / 1.5, 11.0)).rgb) * 0.92, bare); rough = 0.85; }
             alb *= 1.0 - 0.38 * smoothstep(0.575, 0.612, gone) * (1.0 - bare);       // the edge of it, damp and lifting
         }
         float streak = noise(vec2(u * 1.9 + seed * 40.0, z * 0.07)) * smoothstep(0.2, 0.9, fbm(vec2(u * 0.4, z * 0.15) + 3.0));
@@ -1669,13 +1669,13 @@ void main() {
         float stone = max(max(frame, sill2), ped);
         if (has && fl >= 1) {
             // rain off the sills: long dirty tears below the window
-            if (fz < y0 && ax < hw + 0.16) alb *= 1.0 - 0.42 * smoothstep(1.15, 0.0, y0 - fz) * smoothstep(0.35, 0.7, noise(vec2(u * 7.0, seed * 50.0)));
+            if (fz < y0 && ax < hw + 0.16) alb *= 1.0 - 0.42 * smoothstep(1.15, 0.0, y0 - fz) * (0.6 + 0.4 * sin(u * 23.0) * sin(u * 9.1));
             // the open shutters, folded back against the wall
             if (shut != 0 && !balHere && !poly && (winType == 0 || winType >= 4) && (jseed * 5 + fl * 11) % 7 >= 2) {
                 float in0 = hw + fw + 0.01, lw = min(hw, bayW * 0.5 - in0 - abs(xoff) - 0.04), lf = ax - in0;
                 if (lw > 0.16 && lf > -0.01 && lf < lw + 0.05 && fz > y0 - 0.06 && fz < y1 + 0.02) {
-                    if (lf < lw && fz > y0 - 0.01) { alb = leafCol(shut, seed) * (0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075))) * (0.75 + 0.4 * noise(vec2(u * 3.0, z * 2.0)));
-                        float rail = max(step(lf, 0.05) + step(lw - 0.05, lf), step(abs(fz - (y0 + y1) * 0.5), 0.05) + step(y1 - 0.06, fz) + step(fz, y0 + 0.07)); alb = mix(alb, leafCol(shut, seed) * 0.95, min(rail, 1.0)); rough = 0.6; tn = vec3(0.0, 0.0, 1.0); }
+                    if (lf < lw && fz > y0 - 0.01) { alb = leafCol(shut, seed); float slat = 0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075));
+                        float rail = max(step(lf, 0.05) + step(lw - 0.05, lf), step(abs(fz - (y0 + y1) * 0.5), 0.05) + step(y1 - 0.06, fz) + step(fz, y0 + 0.07)); alb *= mix(slat, 0.95, min(rail, 1.0)); rough = 0.6; tn = vec3(0.0, 0.0, 1.0); }
                     else ao = 0.55;                                    // its shadow on the plaster
                 }
             }
@@ -1696,18 +1696,18 @@ void main() {
                 alb = alb * 0.55; ao = 0.6; rough = 0.9;
             } else if (closed) {
                 vec3 sc2 = leafCol(shut, seed);
-                alb = sc2 * (0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075))) * (0.75 + 0.4 * noise(vec2(u * 3.0, z * 2.0))); rough = 0.6; tn = vec3(0.0, 0.0, 1.0);
+                alb = sc2 * (0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075))); rough = 0.6; tn = vec3(0.0, 0.0, 1.0);
                 if (hw - abs(lx) < 0.05 || abs(abs(lx) - 0.03) < 0.025 || abs(fz - (y0 + y1) * 0.5) < 0.05 || fz < y0 + 0.07) alb = sc2 * 0.95;
                 if (abs(lx) < 0.015) alb *= 0.4;                          // the two leaves meet
             } else if (shop && hash11(seed * 23.0 + float(jseed) * 1.7) < 0.62) {
                 // a shop that is shut: the rolling shutter, painted, scuffed at the foot
                 float sh3 = hash11(seed * 31.0 + float(jseed)); vec3 rc = sh3 < 0.4 ? vec3(0.44, 0.45, 0.45) : (sh3 < 0.75 ? vec3(0.17, 0.26, 0.21) : vec3(0.36, 0.25, 0.19));
-                alb = lin(rc) * (0.62 + 0.38 * sin(fz * 78.0)) * (0.7 + 0.5 * noise(vec2(u * 2.0, z * 1.4))) * (0.6 + 0.4 * smoothstep(0.0, 0.7, fz)); rough = 0.5;
+                alb = lin(rc) * (0.62 + 0.38 * sin(fz * 78.0)) * (0.6 + 0.4 * smoothstep(0.0, 0.7, fz)); rough = 0.5;
             } else if (door) {
                 // painted wooden door with panels and a stone step
                 vec3 dc = hash11(seed * 7.7 + float(jseed)) > 0.5 ? lin(vec3(0.17, 0.24, 0.18)) : lin(vec3(0.30, 0.18, 0.10));
                 vec2 pn2 = vec2(abs(abs(q.x) - hw * 0.5) - hw * 0.30, abs(fract(q.y / 0.86) - 0.5) * 0.86 - 0.31); float pd = max(pn2.x, pn2.y);      // two leaves, sunk panels
-                alb = dc * (0.80 + 0.30 * noise(vec2(q.x * 14.0, q.y * 1.3))) * (pd < 0.0 ? 0.86 : 1.0) * (abs(pd) < 0.014 ? 0.45 : 1.0) * (0.62 + 0.38 * smoothstep(0.0, 0.5, q.y)); rough = 0.55;
+                alb = dc * (pd < 0.0 ? 0.86 : 1.0) * (abs(pd) < 0.014 ? 0.45 : 1.0) * (0.62 + 0.38 * smoothstep(0.0, 0.5, q.y)); rough = 0.55;
                 if (abs(q.x) < 0.012) alb *= 0.35;
                 if (length(vec2(q.x - 0.07, q.y - 1.02)) < 0.035) { alb = lin(vec3(0.62, 0.48, 0.22)); rough = 0.3; }      // brass knob
             } else if (waterDoor) {
@@ -1757,7 +1757,7 @@ void main() {
         if (shop && fl == 0 && abs(lu) < hw && fz > y1 + 0.1 && fz < y1 + 0.5) {
             float sh2 = hash11(seed * 3.9 + float(jseed));
             alb = sh2 > 0.66 ? lin(vec3(0.14, 0.22, 0.16)) : (sh2 > 0.33 ? lin(vec3(0.35, 0.10, 0.08)) : lin(vec3(0.85, 0.80, 0.70)));
-            alb *= 0.6 + 0.5 * noise(vec2(u * 1.5, z * 9.0)); if (abs(fz - y1 - 0.3) > 0.16 || abs(lu) > hw - 0.05) alb *= 0.6; rough = 0.6;      // an old painted board, its name long faded
+            if (abs(fz - y1 - 0.3) > 0.16 || abs(lu) > hw - 0.05) alb *= 0.6; rough = 0.6;      // an old painted board, its name long faded
         }
         // rising damp and salt (efflorescence) at the foot of the walls, algae and the tide line on canal walls
         float tide = 0.2 + 0.15 * noise(vec2(u * 0.6, 1.0));
