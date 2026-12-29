@@ -33,7 +33,9 @@ class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Floa
                 *  drawn (see LmModel) - instead of the plain mesh / far fields */
                val fullM: LmModel? = null, val lodM: LmModel? = null,
                /** its distance levels (core/LodSteps): the ones after `far`, streamed or (the stops', the bridges', shared) always there; the close-up pieces */
-               val steps: LodSteps? = null, val lowM: List<LmModel> = emptyList(), val low: List<Mesh?> = emptyList(), val fine: List<LmModel> = emptyList()) {
+               val steps: LodSteps? = null, val lowM: List<LmModel> = emptyList(), val low: List<Mesh?> = emptyList(), val fine: List<LmModel> = emptyList(),
+               /** its models serve other places too (the bridges' kit): streamed by the nearest of them all */
+               val shared: Boolean = false) {
     /** level 0 the full model, 1 the light one, 2... lighter still; null: not on the GPU */
     fun level(k: Int): Mesh? = if (k == 0) nearMesh else if (k == 1) farMesh else lowM.getOrNull(k - 2)?.mesh ?: low.getOrNull(k - 2)
     /** level [k], or while it isn't loaded the nearest that is, a lighter one first */
@@ -204,6 +206,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
             world = oneWorld ?: MapData.shared { ctx.assets.open("venice.map") }.let { m -> mapCrc = m.crc; WorldMap(m).also { oneWorld = it } }
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
+            com.blazebaal.venice.SelfTest.canalViews = { try { ctx.assets.open("selftest/canali.txt").bufferedReader().readLines().filter { it.isNotBlank() }.map { it.split(" ") } } catch (e: Exception) { emptyList() } }
             mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
@@ -339,7 +342,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
         used = true; ready = false; bootStep = 0; routesThread = null
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost()           // (its buffers went with the context)
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost(); canalLight.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null; eyeMeter = null; eyeBad = false
@@ -445,7 +448,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // At most one bounded transfer and at most one newly decoded model held at a time.
         // Far versions are requested before details so a turn never waits for a huge detailed mesh.
         for (pass in 0..1) for (i in landmarks.indices) {
-            val l=landmarks[i]
+            val l=landmarks[i]; if(l.shared) continue
             val d=hypot(l.x-fx,l.y-fy)
             // the simple model of what the city's cameras see too, while they are watched
             if(pass==0) l.lodM?.let { if (cams != null && CityCams.eyes.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
@@ -464,6 +467,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
             }
         }
+    }
+    /** the kit's bridges: a model is there while the nearest bridge that uses it is */
+    private val kitUse = LinkedHashMap<LmModel, ArrayList<Landmark>>()
+    /** a model of the kit, how far its nearest bridge is, and within what distance it is wanted ; the nearest come first, or on arriving
+     *  somewhere the bridge in front of you waited for a hundred others behind the houses */
+    private class KitWant(val m: LmModel, var e: Float, var end: Float, var fine: Boolean)
+    private var kitWants: Array<KitWant> = emptyArray(); private var kitX = Float.NaN; private var kitY = 0f; private var kitFar = 0f; private var kitAge = 0
+    private fun streamKit(fx: Float, fy: Float, farAt: Float) {
+        if (kitUse.isEmpty()) return
+        if (kitWants.size != kitUse.size * 2) { kitWants = kitUse.flatMap { (full, use) -> listOf(KitWant(full, 0f, 0f, true), KitWant(use[0].lodM!!, 0f, 0f, false)) }.toTypedArray(); kitX = Float.NaN }
+        if (kitX.isNaN() || kitAge++ > 30 || hypot(fx - kitX, fy - kitY) > 6f || farAt != kitFar) {
+            kitX = fx; kitY = fy; kitFar = farAt; kitAge = 0; val k = lodScale(); val at = HashMap<LmModel, FloatArray>(kitUse.size * 2)
+            for ((full, use) in kitUse) { var a = Float.MAX_VALUE; for (l in use) a = min(a, hypot(l.x - fx, l.y - fy) - l.r)
+                var b = a; cams?.let { for (l in use) for (c in CityCams.eyes) b = min(b, hypot(l.x - c[0], l.y - c[1]) - l.r) }
+                val st = use[0].steps?.at; at[full] = floatArrayOf(a, if (farAt < 0f || st == null) -1e9f else st[0] * k); at[use[0].lodM!!] = floatArrayOf(b, if (st == null) -1e9f else (st.getOrNull(1) ?: 230f) * k * (1f + LodSteps.BAND)) }
+            for (w in kitWants) { val q = at[w.m]!!; w.e = q[0]; w.end = q[1] }
+            // first what stands within sixty metres, in full; then the middle level of the rest, from near to far
+            kitWants.sortBy { it.e + if (it.fine) 0f else 25f }
+        }
+        var up = false; for (w in kitWants) if (stream(w.m, w.e < w.end + (if (w.fine) 50f else 60f), w.e < w.end + (if (w.fine) 120f else 160f), !up)) up = true
     }
     /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
     private fun stream(m:LmModel,need:Boolean,keep:Boolean,mayUpload:Boolean):Boolean {
@@ -724,7 +747,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun loadBridges() {
         val lines = try { ctx.assets.open("bridges/bridges.txt").bufferedReader().readLines() } catch (e: Exception) { return }
         val atlas = loadAtlas("bridges/bridges_atlas.jpg"); if (atlas == 0) return
-        val meshes = HashMap<String, Triple<Mesh, BridgeShape, FloatArray>?>()
+        val meshes = HashMap<String, Triple<Mesh?, BridgeShape, FloatArray>?>(); val kits = HashMap<String, Pair<LmModel, LmModel>>()
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") || it.endsWith("_atlas.etc") }.map { it.substringBeforeLast("_atlas.") }.filter { it != "bridges" }.distinct().associateWith { loadAtlas("bridges/${it}_atlas.jpg") }  // models baked on their own sheet
         val g = 1.1f
         val headroom = ArrayList<FloatArray>(); val blocks = ArrayList<FloatArray>()
@@ -735,20 +758,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // gate (the Arsenale's), boats pass under it
             val lift = p.getOrNull(7)?.toFloatOrNull() ?: 0f
             val key = if (lift != 0f) p[0] + "#hung" else p[0]
-            val ms = meshes.getOrPut(key) { loadMeshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it }?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
+            val skew = p.getOrNull(8)?.toFloatOrNull() ?: 0f
+            // the city's own kit (tools/bridges): many models, each on the GPU only near one of its bridges; its outline (_hull) is all that is read here
+            val kit = p[0].startsWith("bridge_k_")
+            val ms = meshes.getOrPut(key) { if (kit) loadMeshData("bridges/${p[0]}_hull.mesh")?.let { Triple(null, bridgeShape(it), it) } else loadMeshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it }?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
             val mesh = ms.first
             // map editor: moved / turned / stretched or removed (hb:<line>)
             val ed = mapEdits.adjust("hb:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), p[6].toFloat()) ?: continue
             val x = ed[0]; val y = ed[1]; val rot = ed[2]
             val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
-            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
+            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz); it[4] = skew * sy }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6] + lift), Mat4.rotZ(rot)), sc)
-            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz),
+            if (kit) { val m = kits.getOrPut(p[0]) { LmModel("bridges/${p[0]}.mesh") to LmModel("bridges/${p[0]}_lod.mesh") }
+                val l = Landmark(null, model, x, y, own["bridge_k"] ?: atlas, r = radiusOf(ms.third, sx, sy, sz), fullM = m.first, lodM = m.second, steps = lodSteps("bridges/${p[0]}"), low = lowMeshes("bridges/${p[0]}"), shared = true)
+                landmarks.add(l); kitUse.getOrPut(m.first) { ArrayList() }.add(l) }
+            else landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz),
                 steps = if (lift != 0f) null else lodSteps("bridges/${p[0]}"), low = if (lift != 0f) emptyList() else lowMeshes("bridges/${p[0]}")))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
             BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)?.let { headroom.add(it) }
-            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks) { px, py -> world.solid(px, py) < 0.3f }
+            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks, skew) { px, py -> world.solid(px, py) < 0.3f }
         }
         // the Arsenale's water gate: the wall the hung walkway is on, with its arch (render/ArsenaleGate)
         try {
@@ -2024,7 +2053,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawSky(vp, false)
         ms.draw(vp, e, menuT, sunDir, sunCol, skyAmb, fogCol)
-        streamLandmarks(e[3], e[4], MENU_FAR_AT, 2600f)
+        streamLandmarks(e[3], e[4], MENU_FAR_AT, 2600f); streamKit(e[3], e[4], MENU_FAR_AT)
         // the hand-built landmarks, bridges and pontoons on top (the light model has no Basilica, Campanile...)
         val saveStart = fogStart; val saveEnd = fogEnd; val saveDens = fogDens
         fogStart = 1700f; fogEnd = 5200f; fogDens = 1f / 6000f
@@ -4328,6 +4357,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         Bench.sec(16)
         if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(camX, camY, fullLandmark(), drawDist)
+        if (camShot >= 0) streamKit(boat.x, boat.y, fullLandmark()) else streamKit(camX, camY, fullLandmark())
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         if (camShot < 0) { if (fk > 0.5f) streamer.update(camX, camY, cos(cullYaw), sin(cullYaw), 2) else streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
@@ -4353,6 +4383,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (camShot < 0 && Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
         if (camShot < 0 && Settings.shadows && !Settings.simple && !noBoat && Bench.on("boatshadow")) renderBoatShadow(bm)
+        lightCanals()
 
         Bench.sec(8)
         // The mobile mirror uses elapsed time as well as motion. Reproject from the
@@ -4607,7 +4638,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         NoiseTex.bind(); sky.i("uNoise", NoiseTex.UNIT)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
         sky.f("uHazeH", (34f / drawDist).coerceIn(0.02f, 0.25f))
-        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); sky.vec2("uWind", w[0] * 0.4f, w[1] * 0.4f) } else sky.vec2("uWind", 1f, 0.375f)
+        sky.vec2("uCloudQ", camX * com.blazebaal.venice.core.CloudShade.PER_M + canalLight.driftX, camY * com.blazebaal.venice.core.CloudShade.PER_M + canalLight.driftY)
         skyTri?.draw()
         glDepthMask(true)
     }
@@ -4642,6 +4673,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         a?.copyInto(shelter, 0); b?.copyInto(shelter, 8)
     }
 
+    // ---- the canals' own light: cloud shade, the sun dancing on walls, the water's dark edge (render/CanalLight)
+    private val canalLight = CanalLight(); private val cloudWind = FloatArray(2); private var lightT = Float.NaN; private val lightCam = FloatArray(2)
+    private fun lightCanals() {
+        val dt = if (lightT.isNaN()) 0f else (time - lightT).coerceIn(0f, 0.5f); lightT = time
+        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); cloudWind[0] = w[0] * 0.4f; cloudWind[1] = w[1] * 0.4f } else { cloudWind[0] = 1f; cloudWind[1] = 0.375f }
+        lightCam[0] = camX; lightCam[1] = camY; val cover = if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f
+        canalLight.update(dt, world, lightCam, sunDir, sunCol[1], cloudWind, cover, DayCycle.night, wet, Settings.canalLight && !Settings.simple && Bench.on("canallight")) { NoiseTex.clouds }
+    }
+
     private fun lowK() = if (scene?.isHdr == false) LOW_K * (1f + 2f * DayCycle.night) else 1f
     private fun common(p: Program, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean = true) {
         p.mat4("uVP", vp); p.mat4("uMirror", mir)
@@ -4656,7 +4696,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
         glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[1]); p.i("uNrm", 4)
-        NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT)
+        NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT); canalLight.bind(p)
         setBoatLights(p, k)
         p.mat4("uLightVP", lightVP); p.mat4("uLightVPB", lightVPB); p.f("uShadowOn", if (shadows && Settings.shadows && !Settings.simple && cityShadow.tex != 0) 1f else 0f)
     }

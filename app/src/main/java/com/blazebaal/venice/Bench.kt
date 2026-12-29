@@ -98,7 +98,7 @@ object Bench {
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
         "post" to listOf("post"), "town" to listOf("town"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "hud" to listOf("hud"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
         // what the rain adds, measured with the city soaked (rainy)
-        "wetstone" to listOf("wetstone"), "rings" to listOf("rings"), "dither" to listOf("dither"), "eye" to listOf("eye"),
+        "wetstone" to listOf("wetstone"), "rings" to listOf("rings"), "dither" to listOf("dither"), "eye" to listOf("eye"), "canallight" to listOf("canallight"),
         // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
         "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"), "x_pixels" to listOf("fastpix"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
@@ -112,7 +112,7 @@ object Bench {
     /** for the GL thread: the swap interval to set now (-1 none) */
     fun takeSwap(): Int { val v = ablSwap; ablSwap = 0; return when (v) { 1 -> 0; 2 -> 1; else -> -1 } }
     private fun ablStart(now: Long, scale: Float) {
-        val parts = PARTS.keys.filter { !(Settings.simple && it in setOf("shadow", "bloom")) }
+        val parts = PARTS.keys.filter { !(Settings.simple && it in setOf("shadow", "bloom", "canallight")) }
         val steps = ArrayList(BenchPlan.ablation(parts, ROUNDS)); ablPairs = steps.size
         for (k in 0 until ROUNDS) for (q in (if (k % 2 == 0) SWEEP.indices.toList() else SWEEP.indices.reversed())) steps.add("res$q")
         ablSteps = steps; ablIdx = 0; ablMs.clear(); ablCpuMs.clear(); ablHold = scale

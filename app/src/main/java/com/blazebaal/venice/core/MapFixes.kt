@@ -88,6 +88,21 @@ object MapFixes {
         floatArrayOf(-1766f, 264.8f, 3.40f, -1757f, 267.3f, 3.40f, -1748f, 270f, 3.40f),
         // the little dock off Rio de Santa Marta, cut in two the same way
         floatArrayOf(-1822f, 319.8f, 3.20f, -1816f, 322f, 3.20f, -1808f, 325.8f, 3.20f),
+        // Canals of the Lido and the farm islands that ran dry under their own bridge: OpenStreetMap's water stops there and only its
+        // waterway goes on (baker.CanalBot: a bridge over nothing, water shut in by land beside it). In brackets the bridge's line
+        floatArrayOf(-106.8f, -7083.6f, 4.25f, -104.5f, -7092.8f, 4.25f),        // Alberoni, the canal by the Murazzi (5)
+        floatArrayOf(2205.8f, -2895.4f, 5.50f, 2210.5f, -2890.1f, 5.50f, 2214.5f, -2884.0f, 5.50f),        // Malamocco, the mouth of the canal round the village (215)
+        floatArrayOf(3186.0f, -737.0f, 7.00f, 3180.6f, -734.0f, 7.00f, 3175.1f, -731.0f, 7.00f),        // Lido, a canal's mouth under the lagoon road (448)
+        floatArrayOf(4189.8f, 1290.8f, 3.00f, 4184.4f, 1294.1f, 3.00f, 4179.0f, 1297.5f, 3.00f, 4173.7f, 1300.8f, 3.00f),        // Le Vignole (851)
+        floatArrayOf(5236.8f, 2567.8f, 3.00f, 5235.1f, 2573.4f, 3.00f, 5233.4f, 2579.0f, 3.00f, 5231.7f, 2584.5f, 3.00f),        // Sant'Erasmo (864)
+        floatArrayOf(5381.7f, 2663.6f, 1.80f, 5376.7f, 2667.2f, 1.80f, 5371.7f, 2670.9f, 1.80f, 5366.8f, 2674.5f, 1.80f),        // Sant'Erasmo (865)
+        floatArrayOf(5730.9f, 2954.4f, 4.00f, 5727.4f, 2960.5f, 4.00f, 5723.9f, 2966.5f, 4.00f),        // Sant'Erasmo (867)
+        floatArrayOf(5851.2f, 3081.1f, 3.25f, 5845.3f, 3083.8f, 3.25f, 5839.4f, 3086.5f, 3.25f, 5833.5f, 3089.3f, 3.25f),        // Sant'Erasmo (869)
+        floatArrayOf(6691.6f, 3234.8f, 1.80f, 6695.9f, 3231.6f, 1.80f, 6700.2f, 3228.5f, 1.80f, 6704.5f, 3225.3f, 1.80f),        // Sant'Erasmo (870)
+        floatArrayOf(6534.5f, 2996.0f, 1.80f, 6538.6f, 2992.4f, 1.80f, 6542.8f, 2988.8f, 1.80f),        // Sant'Erasmo (871)
+        floatArrayOf(6419.6f, 2837.1f, 1.80f, 6424.5f, 2839.5f, 1.80f, 6429.4f, 2842.0f, 1.80f, 6434.3f, 2844.5f, 1.80f),        // Sant'Erasmo (872)
+        floatArrayOf(6785.9f, 3869.9f, 4.25f, 6788.1f, 3879.2f, 4.25f),        // Sant'Erasmo (875)
+        floatArrayOf(6938.9f, 4264.5f, 1.80f, 6941.2f, 4270.3f, 1.80f, 6943.6f, 4276.2f, 1.80f, 6945.9f, 4282.1f, 1.80f)        // Sant'Erasmo (876)
     )
     /** houses that reached over a canal: a corner that tells which house (neighbours share the others), then the corners
      *  to pull back, x, y -> x, y */

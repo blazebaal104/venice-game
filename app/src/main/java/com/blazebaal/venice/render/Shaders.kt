@@ -38,8 +38,13 @@ float okf(float v, float hi) { return (v >= 0.0 && v <= hi) ? v : 0.0; }
 vec3 ok3(vec3 c, float hi) { return vec3(okf(c.r, hi), okf(c.g, hi), okf(c.b, hi)); }
 bool bad3(vec3 c, float hi) { return !(c.r >= 0.0 && c.r <= hi && c.g >= 0.0 && c.g <= hi && c.b >= 0.0 && c.b <= hi); }
 
+uniform mediump sampler2D uClouds; uniform highp vec4 uCloudAt;      // the clouds' shade (render/CanalLight): place of the picture, size, how much sun a thick cloud takes (0: off)
+float cloudShade(highp vec3 p) { return uCloudAt.w <= 0.0 ? 1.0 : 1.0 - uCloudAt.w * smoothstep(0.02, 0.75, textureLod(uClouds, p.xy * uCloudAt.z + uCloudAt.xy, 0.0).r); }
+uniform mediump sampler2D uShoreT; uniform highp vec4 uShoreAt;     // what is land within 48 m of the eye: corner, 1 / size, on
+uniform float uDance;                                                // the sun off the water on the walls: how strong (0: night, rain, overcast, off)
 float sunShadow(vec3 wpos, vec3 n) {
-    if (uShadowOn < 0.5) return 1.0;
+    float cl = cloudShade(wpos);
+    if (uShadowOn < 0.5) return cl;
     vec4 lp = uLightVP * vec4(wpos + n * 0.12, 1.0);
     vec3 c = lp.xyz / lp.w * 0.5 + 0.5;
     float s = 1.0;
@@ -56,7 +61,23 @@ float sunShadow(vec3 wpos, vec3 n) {
         vec2 e = smoothstep(vec2(0.0), vec2(0.14), cb.xy) * smoothstep(vec2(1.0), vec2(0.86), cb.xy);
         s = min(s, mix(1.0, texture(uShadowB, vec3(cb.xy, cb.z - 0.001)), e.x * e.y * smoothstep(0.08, 0.34, uSunDir.z)));
     }
-    return s;
+    return s * cl;
+}
+// how much of the ground at a place is land: 1 where the picture ends
+float landAt(highp vec2 p) { highp vec2 t = (p - uShoreAt.xy) * uShoreAt.z; return min(t.x, t.y) < 0.01 || max(t.x, t.y) > 0.99 ? 1.0 : textureLod(uShoreT, t, 0.0).r; }
+// gibigiana: the net of light the canal throws up on what stands over it, within 6 m of the water, where the water below is in the
+// sun. Two layers of the noise cross each other; where they are equal runs a bright thread
+vec3 dance(vec3 alb, vec3 n, highp vec3 w) {
+    if (uDance <= 0.0 || w.z > 6.0 || n.z > 0.55 || uShoreAt.w <= 0.0) return vec3(0.0);
+    float far = 1.0 - smoothstep(26.0, 44.0, float(distance(w, uCam))); if (far <= 0.0) return vec3(0.0);
+    float under = smoothstep(-0.25, -0.75, n.z);
+    highp vec2 foot = w.xy + n.xy * (0.9 + 0.35 * max(w.z, 0.0)); float wet = 1.0 - landAt(foot); if (wet < 0.05) return vec3(0.0);
+    vec2 side = normalize(vec2(-n.y, n.x) + 1e-4); highp vec2 q = mix(vec2(dot(w.xy, side), w.z * 0.55), w.xy, step(0.5, under));
+    vec2 warp = vec2(sin(float(q.y) * 1.7 + uTime * 0.9) + sin(float(q.x) * 0.8 - uTime * 0.5), sin(float(q.x) * 1.9 - uTime * 0.7) + sin(float(q.y) * 0.7 + uTime * 0.6)) * 0.16;
+    float a = noise(q * 1.9 + warp * 1.3 + vec2(uTime * 0.33, uTime * 0.12)), b = noise(q * 2.3 - warp * 1.1 + vec2(17.0 - uTime * 0.26, 5.0 + uTime * 0.19));
+    float t = 1.0 - smoothstep(0.0, 0.16, abs(a - b)); t *= t;
+    float lit = sunShadow(vec3(foot - uSunDir.xy * 0.3, 0.1), vec3(0.0, 0.0, 1.0));
+    return alb * uSunCol * (uDance * far * wet * lit * (0.02 + t) * mix(0.25, 0.60, under) * (1.0 - smoothstep(0.5, 6.0, w.z)) * smoothstep(-0.05, 0.25, w.z));
 }
 
 // texture size in metres per layer group
@@ -214,16 +235,19 @@ const float uWinLit = 0.0; const float uShopLit = 0.0; const float uLamp = 0.0;
 #else
 uniform mediump float uWinLit; uniform mediump float uShopLit; uniform mediump float uLamp;
 #endif
+uniform mediump sampler2D uClouds; uniform highp vec4 uCloudAt;      // the clouds' shade (render/CanalLight): place of the picture, size, how much sun a thick cloud takes (0: off)
+mediump float cloudShade(highp vec3 p) { return uCloudAt.w <= 0.0 ? 1.0 : 1.0 - uCloudAt.w * smoothstep(0.02, 0.75, textureLod(uClouds, p.xy * uCloudAt.z + uCloudAt.xy, 0.0).r); }
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(highp vec2 p) { highp vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
-vec3 lightLow(vec3 alb, vec3 n, float ao) {
-    float nl = max(dot(n, uSunDir), 0.0);
+vec3 lightLowC(vec3 alb, vec3 n, float ao, float cl) {
+    float nl = max(dot(n, uSunDir), 0.0) * cl;
     vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
     return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
 }
+vec3 lightLow(vec3 alb, vec3 n, float ao) { return lightLowC(alb, n, ao, 1.0); }
 #ifdef DAY
 vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) { return vec3(0.0); }
 vec3 boatRad(highp vec3 wpos, vec3 n) { return vec3(0.0); }
@@ -533,7 +557,7 @@ void main() {
         }
     }
     alb *= wetDark(n);
-    o = vec4(fogDone(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) * uEmisK + emit * uEmisK, vW), 1.0);
+    o = vec4(fogDone(lightLowC(alb, n, ao, cloudShade(vW)) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) * uEmisK + emit * uEmisK, vW), 1.0);
 }
 """
     // ================================================================== THE FAST WALLS (every tile east of -1400, "Semplice" and
@@ -561,6 +585,9 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(locatio
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
 uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb;
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uFogStart; uniform highp float uFogEnd; uniform mediump float uWet; uniform mediump float uWetK;
+uniform mediump sampler2D uClouds; uniform highp vec4 uCloudAt;      // the clouds' shade (render/CanalLight): place of the picture, size, how much sun a thick cloud takes (0: off)
+float cloudShade(highp vec3 p) { return uCloudAt.w <= 0.0 ? 1.0 : 1.0 - uCloudAt.w * smoothstep(0.02, 0.75, textureLod(uClouds, p.xy * uCloudAt.z + uCloudAt.xy, 0.0).r); }
+
 #if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
 out highp vec3 vW;
 #endif
@@ -597,7 +624,7 @@ void main() {
     float d = length(w.xyz - uCam); float f = 1.0 - exp(-d * uFogDens * 1.05);
     if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
     float wetK = 1.0 - uWet * mix(0.2, n.z > 0.7 ? 0.25 : 0.14, uWetK);
-    vec3 sun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK), sky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
+    vec3 sun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK * cloudShade(w.xyz)), sky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
     const vec3 L = vec3(0.3, 0.59, 0.11); fLit = vec4(sun + sky, 1.0 - 0.2 * dot(sky, L) / max(dot(sun + sky, L), 1e-4));
     float seed = aAttr.y, kind = aAttr.z; fC2 = seed;
     vUv = vec2(aUv.x, aUv.y - 1.1); vXF = vec2(0.0, clamp(f, 0.0, 1.0));
@@ -800,7 +827,7 @@ void main() {
     float m = A.x;
     vec3 alb;
     if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
-    else if (m > 199.5) alb = lin(texture(uAtlas, vUv).rgb);
+    else if (m > 199.5) alb = lin(texture(uAtlas, vUv).rgb) * (m > 261.5 ? A.yzw : vec3(1.0));   // 262 + layer: the bridges' kit, its sheet times its own shade
     else if (m >= 0.0) {
         // one planar read along the dominant axis instead of three (triplanar) + three normal maps
         vec3 an = abs(n);
@@ -833,7 +860,7 @@ void main() {
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
     vec3 bulbGlow = bulb && m < 0.0 ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
-    o = vec4(fogDone((lightLow(alb, n, 1.0) + glow) * wetDark(n), vW) + bulbGlow, 1.0);
+    o = vec4(fogDone((lightLowC(alb, n, 1.0, cloudShade(vW)) + glow) * wetDark(n), vW) + bulbGlow, 1.0);
 }
 """
     val GROUND_LOW_FS = """#version 300 es
@@ -896,14 +923,14 @@ void main() {
                     float side = r2.x * dr.y - r2.y * dr.x; side = 1.0 / (1.0 + 1.1 * side * side); shine += vec3(1.0, 0.62, 0.30) * (uLamp * wk * smoothstep(0.0, 0.7, b) * side * side * (0.08 + 1.5 * x4)); } } }
 #endif
     } else alb *= 1.0 - 0.2 * uWet;
-    o = vec4(fogDone(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.11 * wk)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fogDone(lightLowC(alb, vec3(0.0, 0.0, 1.0), 0.95, cloudShade(vW)) + shine + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18 - 0.11 * wk)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
 precision mediump float;
 in highp vec2 vP;
 uniform highp mat4 uInvVP; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol; uniform float uMirrorSky;
-uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind;
+uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform highp vec2 uCloudQ;
 out vec4 o;
 uniform vec3 uDithS;       // the scene's own steps: added (8 bits) or in proportion (packed float) - see GameRenderer.drawSky
 uniform float uDithP;
@@ -920,7 +947,7 @@ void main() {
     float s = max(dot(d, uSunDir), 0.0); float s2 = s * s; float s8 = s2 * s2; s8 *= s8;
     col += uSunCol * (smoothstep(0.9993, 0.9997, s) * 20.0 + s8 * s8 * 0.25);
     if (d.z > 0.02) {
-        highp vec2 q = d.xy / d.z * 1.6 + uWind * uTime * 0.004;
+        highp vec2 q = d.xy / d.z * 1.6 + uCloudQ;
         float c = vn(q) * 0.65 + vn(q * 2.3 + 5.0) * 0.35;
         float den = smoothstep(0.55 - uCloudCover * 0.2, 0.85, c) * smoothstep(0.02, 0.25, d.z);
         col = mix(col, uSunCol * 0.3 + uSkyZenith * 0.8 + uFogCol * 0.35, den * 0.85);
@@ -943,7 +970,7 @@ void main() {
     const val SKY_FAST_FS = """#version 300 es
 precision mediump float;
 in highp vec3 vD; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol;
-uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind; uniform mediump sampler2D uNoise;
+uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform highp vec2 uCloudQ; uniform mediump sampler2D uNoise;
 out vec4 o;
 uniform vec3 uDithS;       // the scene's own steps: added (8 bits) or in proportion (packed float) - see GameRenderer.drawSky
 uniform float uDithP;
@@ -956,7 +983,7 @@ void main() {
     highp vec3 cr = cross(vD, uSunDir); highp float al = dot(vD, uSunDir); float disc = al > 0.0 ? float(1.0 - smoothstep(0.00060, 0.00140, dot(cr, cr) / (al * al))) : 0.0;
     col += uSunCol * (disc * 20.0 + s16 * 0.25);
     if (d.z > 0.02) {
-        highp vec2 q = (dh.xy / dh.z * 1.6 + uWind * uTime * 0.004) / 64.0;
+        highp vec2 q = (dh.xy / dh.z * 1.6 + uCloudQ) / 64.0;
         float c = texture(uNoise, q).g * 0.65 + texture(uNoise, q * 2.3 + 0.078).g * 0.35;                // the value noise, baked (render/NoiseTex)
         float den = smoothstep(0.55 - uCloudCover * 0.2, 0.85, c) * smoothstep(0.02, 0.25, d.z);
         col = mix(col, uSunCol * 0.3 + uSkyZenith * 0.8 + uFogCol * 0.35, den * 0.85);
@@ -1118,8 +1145,8 @@ void main() {
         // m >= 200: hand-built landmark - albedo (with baked weathering/AO) from its own atlas,
         // micro normal + roughness from texture layer (m - 200)
         bool sign = m > 299.5;
-        bool atlas = m > 199.5 && !sign;
-        float layer = sign ? m - 300.0 : (atlas ? m - 200.0 : m);
+        bool atlas = m > 199.5 && !sign; bool kit = atlas && m > 261.5;      // 262 + layer: the bridges' kit (tools/bridges), its sheet times its own shade
+        float layer = sign ? m - 300.0 : (kit ? m - 262.0 : atlas ? m - 200.0 : m);
         bool glass = layer > 33.5;                 // landmark glazing: smooth, glossy
         if (glass) layer = 33.0;
         keep = atlas || (layer > 14.5 && layer < 17.5) || (layer > 21.5 && layer < 25.5) ? 0.34 : (layer < 14.5 ? 0.65 : (layer > 28.5 && layer < 30.5 ? 0.9 : 0.55)); least = 0.14;
@@ -1147,7 +1174,7 @@ void main() {
             float dl = dot(a.rgb, vec3(0.3, 0.55, 0.15)) / max(dot(avg, vec3(0.3, 0.55, 0.15)), 0.02);
             bool tintLayer = layer < 5.5 || (layer > 31.5 && layer < 32.5);
             float detail = tintLayer ? 1.0 : clamp(mix(1.0, dl, 0.55), 0.6, 1.4);
-            alb = linT(texture(uAtlas, vUv).rgb) * detail;
+            alb = linT(texture(uAtlas, vUv).rgb) * detail * (kit ? A.yzw : vec3(1.0));
             tn = normalize(mix(vec3(0.0, 0.0, 1.0), tn, 0.4));
             rough = max(rough, 0.72);              // weathered stone, brick, lead: matte
             if (glass) { rough = 0.07; f0 = 0.05; tn = vec3(0.0, 0.0, 1.0); }
@@ -1214,7 +1241,7 @@ void main() {
     if (m < -1.995) glow += (m > -2.505 ? vec3(0.95, 0.66, 0.36) * (0.55 + 0.5 * hash11(floor(vW.z * 0.4) * 3.1 + floor((vW.x + vW.y) * 0.35))) : A.yzw * (0.7 - (m + 2.5) * 5.0)) * (uLamp * 1.8);
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogF(vW)) : vec3(0.0);
-    o = vec4(fogWet(light(alb, n, vW, rough, ao, f0) + glow, vW) + bulbGlow, 1.0);
+    o = vec4(fogWet(light(alb, n, vW, rough, ao, f0) + (m >= 0.0 ? dance(alb, ng, vW) : vec3(0.0)) + glow, vW) + bulbGlow, 1.0);
 }
 """
 
@@ -1342,6 +1369,30 @@ void main() {
         alb = mix(alb, lin(vec3(0.10, 0.15, 0.08)) * (0.7 + 0.6 * noise(q * 3.0)), algae);
         alb = mix(alb, alb * vec3(0.6, 0.66, 0.55), smoothstep(tide + 0.65, tide + 0.2, vW.z) * 0.6);
         rough = mix(rough, 0.2, algae);
+        if (distance(vW, uCam) < 55.0) {
+            float u = vUv.x, z = vW.z;
+            // tide marks: pale lines of dried salt where the last high waters stood, wavering a little
+            float mk = 0.60 + 0.03 * noise(vec2(u * 0.35, 21.0)); alb = mix(alb, alb * 1.28 + 0.02, (1.0 - smoothstep(0.006, 0.022, abs(z - mk))) * 0.5 + (1.0 - smoothstep(0.005, 0.016, abs(z - mk + 0.09))) * 0.3);
+            // the blocks of the stone course: joints, and corners worn away by centuries of ropes and boats
+            float cell = floor(u / 1.35), bx = abs(fract(u / 1.35) - 0.5) * 1.35, chip = noise(vec2(u * 3.1, 40.0 + cell));
+            alb *= 1.0 - 0.45 * stone * smoothstep(0.655, 0.672, bx);
+            float worn = stone * smoothstep(0.80 - 0.10 * chip, 0.88, z) * smoothstep(0.45, 0.75, chip); alb *= 1.0 - 0.30 * worn; rough = mix(rough, 0.9, worn * 0.6);
+            // a drain every ten metres or so: a round hole in a stone collar, with its dark trickle down the wall
+            float dc = floor(u / 10.0), dh = hash11(dc * 1.37 + 4.0); vec2 dq = vec2(u - (dc + 0.15 + 0.7 * dh) * 10.0, z - 0.585);
+            if (dh < 0.8 && abs(dq.x) < 0.3) { float r = length(dq);
+                alb = mix(alb, lin(vec3(0.20, 0.21, 0.16)), 0.75 * smoothstep(0.075, 0.02, abs(dq.x + 0.02 * sin(z * 17.0))) * step(dq.y, 0.0) * step(0.05, r));
+                alb = mix(alb, lin(vec3(0.74, 0.72, 0.66)), smoothstep(0.105, 0.095, r) * 0.8); alb = mix(alb, vec3(0.006), smoothstep(0.066, 0.056, r)); rough = mix(rough, 0.95, step(r, 0.06)); }
+            // an iron mooring ring every eight metres: the eye, the ring hanging from it, rust running down the stone
+            float rc = floor(u / 8.0), rh = hash11(rc * 2.71 + 9.0); vec2 rq = vec2(u - (rc + 0.15 + 0.7 * rh) * 8.0, z - 0.72);
+            if (rh > 0.25 && abs(rq.x) < 0.2) { float ring = abs(length(rq - vec2(0.0, -0.075)) - 0.075), eye = length(rq);
+                alb = mix(alb, lin(vec3(0.42, 0.24, 0.13)), 0.55 * smoothstep(0.09, 0.0, abs(rq.x)) * step(rq.y, -0.06) * (0.5 + 0.5 * noise(vec2(u * 9.0, z * 2.0))));
+                float iron = max(smoothstep(0.017, 0.010, ring), smoothstep(0.036, 0.028, eye)); alb = mix(alb, lin(vec3(0.16, 0.11, 0.09)), iron); rough = mix(rough, 0.55, iron); tn = mix(tn, vec3(0.0, 0.0, 1.0), iron); }
+            // ivy and capers hanging from the edge of the quay, here and there
+            float ic = floor(u / 16.0), ih = hash11(ic * 3.17 + 2.0);
+            if (ih < 0.14) { float iu = fract(u / 16.0) * 16.0 - 8.0, w0 = 1.2 + 2.6 * hash11(ic + 0.5), drop = (0.25 + 0.55 * noise(vec2(u * 1.7, 60.0)) + 0.25 * noise(vec2(u * 6.0, 71.0))) * smoothstep(w0, w0 * 0.4, abs(iu));
+                float leaf = noise(vec2(u, z) * 15.0), leaf2 = noise(vec2(u, z) * 31.0 + 7.0); float ivy = smoothstep(0.92 - drop - 0.02, 0.92 - drop + 0.10, z) * smoothstep(0.30, 0.42, leaf * 0.6 + leaf2 * 0.4 + 0.12);
+                ivy *= step(0.05, drop); alb = mix(alb, lin(mix(vec3(0.13, 0.22, 0.08), vec3(0.27, 0.38, 0.14), leaf2)) * (0.55 + 0.7 * leaf), ivy); rough = mix(rough, 0.6, ivy); tn = normalize(mix(tn, vec3((leaf - 0.5) * 2.0, (leaf2 - 0.5) * 2.0, 1.0), ivy)); }
+        }
     } else if (kind > 3.5) {
         // ---- campanile: brick shaft, stone corner lesene, string courses, belfry arcade under the cornice
         float segLen = vA.x; float u = vUv.x; float z = vUv.y; float top = vA.w;
@@ -1722,7 +1773,7 @@ void main() {
     }
     soak(alb, rough, n, vW, 0.6, 0.15);
     n = perturb(n, t, b, tn, 0.9);
-    o = vec4(fogWet(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n), vW), 1.0);
+    o = vec4(fogWet(light(alb, n, vW, rough, ao, f0) + dance(alb, normalize(vN), vW) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n), vW), 1.0);
 }
 """
 
@@ -2124,6 +2175,12 @@ void main() {
     float lace = smoothstep(-0.14,0.68,flecks.x*0.59+flecks.y*0.41);
     float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
+    // the foot of a wall: the water beside the stone is darker (it mirrors wet, green stone and its own shade), and where a wave
+    // or a wake arrives a thin broken line of foam runs along it - never a constant white outline
+    if (uShoreAt.w > 0.0) {
+        highp vec2 bt = (p - uShoreAt.xy) * uShoreAt.z; float bank = min(bt.x, bt.y) < 0.01 || max(bt.x, bt.y) > 0.99 ? 0.0 : smoothstep(0.04, 0.55, textureLod(uShoreT, bt, 0.0).r);
+        if (bank > 0.0) { col *= 1.0 - 0.36 * bank; float beat = smoothstep(0.030, 0.16, abs(vField.z) + 0.6 * wakeSlope + 0.25 * vField.w); foam = max(foam, bank * beat * smoothstep(0.25, 0.75, lace) * 0.42 * fineDetail); }
+    }
     col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*(0.72+0.12*air), foam);
     col += boatOnWater(vW, n, v) * (1.0 - 0.6 * foam);
     if (drops > 0.0) col += (uSkyAmb + 0.25 * uSunCol) * (0.55 * min(drops, 1.0));
@@ -2731,7 +2788,7 @@ void main() { vP = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }
 precision highp float;
 in vec2 vP;
 uniform mat4 uInvVP; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol; uniform float uMirrorSky;
-uniform float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind;
+uniform float uTime; uniform float uCloudCover; uniform float uHazeH; uniform highp vec2 uCloudQ;     // where over the city the eye is, and how far the clouds have drifted (render/CanalLight)
 uniform float uStars; uniform float uDusk; uniform vec3 uTrueSun;
 uniform mediump sampler2D uNoise;      // baked noise (render/NoiseTex): b fbm 5 octaves, a fbm 3
 out vec4 o;
@@ -2781,11 +2838,10 @@ void main() {
     if (d.z > 0.015) {
         // cloud layer ~1.5 km up, drifting with the wind
         vec2 P = d.xy / d.z * 1.5;                      // km on the cloud deck
-        vec2 wind = uWind * uTime * 0.004;
-        vec2 q = P * 1.1 + wind;
+        vec2 q = P * 1.1 + uCloudQ;
         float den = cumulus(q);
         // thin cirrus higher up
-        vec2 cq = d.xy / d.z * 3.0 * vec2(0.35, 1.4) + wind * 0.6;
+        vec2 cq = d.xy / d.z * 3.0 * vec2(0.35, 1.4) + uCloudQ * 0.6;
         float ci = smoothstep(0.55, 0.85, fbm5(cq + 11.0)) * 0.35;
         if (den > 0.001 || ci > 0.001) {
             // self-shadowing: density a little way towards the sun darkens the cloud; thin edges glow (silver lining)

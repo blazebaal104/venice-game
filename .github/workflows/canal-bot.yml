@@ -1,0 +1,34 @@
+name: Canal bot
+
+# Every canal of Venice and the islands driven by the game's own collisions, three boats, both ways, and every bridge looked at
+# (baker/CanalBot, docs/canals.md): on its own where something it depends on changes. The quick half of it (all but the driving)
+# is part of every pull request's tests. The numbered list, the JSON and the marked map are in the run's artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/src/main/assets/bridges/**'
+      - 'app/src/main/assets/venice.map'
+      - 'app/src/main/assets/map_edits.txt'
+      - 'app/src/main/assets/landmarks/**'
+      - 'app/src/main/java/com/blazebaal/venice/core/MapFixes.kt'
+      - 'app/src/main/java/com/blazebaal/venice/core/BridgeBlocks.kt'
+      - 'app/src/main/java/com/blazebaal/venice/core/Moorings.kt'
+      - 'baker/src/main/kotlin/baker/CanalBot.kt'
+      - 'tools/canals/**'
+      - '.github/workflows/canal-bot.yml'
+permissions:
+  contents: read
+jobs:
+  canals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew --no-daemon :baker:canalBot -Pfull
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: canals, path: build/canals, retention-days: 14 }
