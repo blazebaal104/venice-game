@@ -19,7 +19,7 @@ object TownDump {
             b.clear(); b.putInt(kind); for (v in p) b.putFloat(v); f.write(b.array()); n++ }
         val p = FloatArray(9)
         fun soup(kind: Int, d: FloatArray, stride: Int, ox: Float, oy: Float) { var i = 0; while (i + 3 * stride <= d.size) { for (k in 0..2) { p[k * 3] = d[i + k * stride] + ox; p[k * 3 + 1] = d[i + k * stride + 1] + oy; p[k * 3 + 2] = d[i + k * stride + 2] }; tri(kind, p); i += 3 * stride } }
-        fun placed(kind: Int, d: FloatArray, stride: Int, x: Float, y: Float, z: Float, rot: Float, sx: Float, sy: Float, sz: Float) { val c = cos(rot); val s = sin(rot); var i = 0; while (i + 3 * stride <= d.size) { for (k in 0..2) { val u = d[i + k * stride] * sx; val v = d[i + k * stride + 1] * sy; p[k * 3] = x + u * c - v * s; p[k * 3 + 1] = y + u * s + v * c; p[k * 3 + 2] = z + d[i + k * stride + 2] * sz }; tri(kind, p); i += 3 * stride } }
+        fun placed(kind: Int, d: FloatArray, stride: Int, x: Float, y: Float, z: Float, rot: Float, sx: Float, sy: Float, sz: Float, skew: Float = 0f) { val c = cos(rot); val s = sin(rot); var i = 0; while (i + 3 * stride <= d.size) { for (k in 0..2) { val v = d[i + k * stride + 1] * sy; val u = d[i + k * stride] * sx + skew * v; p[k * 3] = x + u * c - v * s; p[k * 3 + 1] = y + u * s + v * c; p[k * 3 + 2] = z + d[i + k * stride + 2] * sz }; tri(kind, p); i += 3 * stride } }
         val m = CityMesher(); val (t0, u0) = w.tileCoords(X0, Y0); val (t1, u1) = w.tileCoords(X1, Y1); val nx = (X1 - X0).toInt(); val ny = (Y1 - Y0).toInt()
         val houses = PrintWriter(File(out, "houses.txt")); val pts = PrintWriter(File(out, "points.txt"))
         for (ty in u0..u1) for (tx in t0..t1) { val t = w.tile(tx, ty) ?: continue; val q = m.build(t); var o = 0f; if (q.generic.isNotEmpty()) { o = 0f }
@@ -32,7 +32,7 @@ object TownDump {
             val d = mesh("landmarks/${q[0]}") ?: continue; println("${q[0]} ${d.size / 36} triangles"); placed(6, d, 12, ed[0], ed[1], ed[6], ed[2], ed[3], ed[4], ed[5]) }
         for ((li, line) in File(assets, "bridges/bridges.txt").readLines().withIndex()) { if (line.isBlank() || line.startsWith("#")) continue; val q = line.trim().split(Regex("\\s+")); if (q.size < 7) continue; val lift = q.getOrNull(7)?.toFloatOrNull() ?: 0f
             val ed = e.adjust("hb:$li", q[1].toFloat(), q[2].toFloat(), Math.toRadians(q[3].toDouble()).toFloat(), q[4].toFloat(), q[5].toFloat(), q[6].toFloat()) ?: continue; if (ed[0] !in X0..X1 || ed[1] !in Y0..Y1) continue; val d = mesh("bridges/${q[0]}") ?: continue
-            placed(7, d, 12, ed[0], ed[1], ed[6] + lift + 1.1f * (1f - ed[5]), ed[2], ed[3], ed[4], ed[5]) }
+            placed(7, d, 12, ed[0], ed[1], ed[6] + lift + 1.1f * (1f - ed[5]), ed[2], ed[3], ed[4], ed[5], q.getOrNull(8)?.toFloatOrNull() ?: 0f) }
         val lay = StopLayout.build(e.stopLines(File(assets, "landmarks/actv.txt").readLines()), w); PrintWriter(File(out, "stops.txt")).use { o -> for (st in lay.stops) o.println("${st.x} ${st.y} ${st.rot} ${st.len} ${st.name}") }
         for (st in lay.stops) if (st.x in X0..X1 && st.y in Y0..Y1) placed(8, mesh("landmarks/actv${st.len}")!!, 12, st.x, st.y, 0f, st.rot, 1f, 1f, 1f)
         soup(8, lay.extras.floats(), STRIDE, 0f, 0f)

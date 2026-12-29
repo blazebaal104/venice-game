@@ -769,7 +769,7 @@ void main() {
     float m = A.x;
     vec3 alb;
     if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
-    else if (m > 199.5) alb = lin(texture(uAtlas, vUv).rgb);
+    else if (m > 199.5) alb = lin(texture(uAtlas, vUv).rgb) * (m > 261.5 ? A.yzw : vec3(1.0));   // 262 + layer: the bridges' kit, its sheet times its own shade
     else if (m >= 0.0) {
         // one planar read along the dominant axis instead of three (triplanar) + three normal maps
         vec3 an = abs(n);
@@ -1084,8 +1084,8 @@ void main() {
         // m >= 200: hand-built landmark - albedo (with baked weathering/AO) from its own atlas,
         // micro normal + roughness from texture layer (m - 200)
         bool sign = m > 299.5;
-        bool atlas = m > 199.5 && !sign;
-        float layer = sign ? m - 300.0 : (atlas ? m - 200.0 : m);
+        bool atlas = m > 199.5 && !sign; bool kit = atlas && m > 261.5;      // 262 + layer: the bridges' kit (tools/bridges), its sheet times its own shade
+        float layer = sign ? m - 300.0 : (kit ? m - 262.0 : atlas ? m - 200.0 : m);
         bool glass = layer > 33.5;                 // landmark glazing: smooth, glossy
         if (glass) layer = 33.0;
         keep = atlas || (layer > 14.5 && layer < 17.5) || (layer > 21.5 && layer < 25.5) ? 0.34 : (layer < 14.5 ? 0.65 : (layer > 28.5 && layer < 30.5 ? 0.9 : 0.55)); least = 0.14;
@@ -1113,7 +1113,7 @@ void main() {
             float dl = dot(a.rgb, vec3(0.3, 0.55, 0.15)) / max(dot(avg, vec3(0.3, 0.55, 0.15)), 0.02);
             bool tintLayer = layer < 5.5 || (layer > 31.5 && layer < 32.5);
             float detail = tintLayer ? 1.0 : clamp(mix(1.0, dl, 0.55), 0.6, 1.4);
-            alb = linT(texture(uAtlas, vUv).rgb) * detail;
+            alb = linT(texture(uAtlas, vUv).rgb) * detail * (kit ? A.yzw : vec3(1.0));
             tn = normalize(mix(vec3(0.0, 0.0, 1.0), tn, 0.4));
             rough = max(rough, 0.72);              // weathered stone, brick, lead: matte
             if (glass) { rough = 0.07; f0 = 0.05; tn = vec3(0.0, 0.0, 1.0); }

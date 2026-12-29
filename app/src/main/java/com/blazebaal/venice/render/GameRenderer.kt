@@ -33,7 +33,9 @@ class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Floa
                 *  drawn (see LmModel) - instead of the plain mesh / far fields */
                val fullM: LmModel? = null, val lodM: LmModel? = null,
                /** its distance levels (core/LodSteps): the ones after `far`, streamed or (the stops', the bridges', shared) always there; the close-up pieces */
-               val steps: LodSteps? = null, val lowM: List<LmModel> = emptyList(), val low: List<Mesh?> = emptyList(), val fine: List<LmModel> = emptyList()) {
+               val steps: LodSteps? = null, val lowM: List<LmModel> = emptyList(), val low: List<Mesh?> = emptyList(), val fine: List<LmModel> = emptyList(),
+               /** its models serve other places too (the bridges' kit): streamed by the nearest of them all */
+               val shared: Boolean = false) {
     /** level 0 the full model, 1 the light one, 2... lighter still; null: not on the GPU */
     fun level(k: Int): Mesh? = if (k == 0) nearMesh else if (k == 1) farMesh else lowM.getOrNull(k - 2)?.mesh ?: low.getOrNull(k - 2)
     /** level [k], or while it isn't loaded the nearest that is, a lighter one first */
@@ -445,7 +447,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // At most one bounded transfer and at most one newly decoded model held at a time.
         // Far versions are requested before details so a turn never waits for a huge detailed mesh.
         for (pass in 0..1) for (i in landmarks.indices) {
-            val l=landmarks[i]
+            val l=landmarks[i]; if(l.shared) continue
             val d=hypot(l.x-fx,l.y-fy)
             // the simple model of what the city's cameras see too, while they are watched
             if(pass==0) l.lodM?.let { if (cams != null && CityCams.eyes.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
@@ -463,6 +465,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     val ox=l.ownX(fx,fy); val oy=l.ownY(fx,fy); val near=if(farAt<0f) -1e9f else s.detail*lodScale()
                     for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
             }
+        }
+    }
+    /** the kit's bridges: a model is there while the nearest bridge that uses it is */
+    private val kitUse = LinkedHashMap<LmModel, ArrayList<Landmark>>()
+    private fun streamKit(fx: Float, fy: Float, farAt: Float) {
+        var up = false; val k = lodScale()
+        for (pass in 0..1) for ((full, use) in kitUse) {
+            var e = Float.MAX_VALUE; for (l in use) { e = min(e, hypot(l.x - fx, l.y - fy) - l.r); cams?.let { for (c in CityCams.eyes) if (pass == 0) e = min(e, hypot(l.x - c[0], l.y - c[1]) - l.r) } }
+            val at = use[0].steps?.at ?: continue
+            if (pass == 0) { val end = (at.getOrNull(1) ?: 230f) * k * (1f + LodSteps.BAND); if (stream(use[0].lodM!!, e < end + 60f, e < end + 160f, !up)) up = true }
+            else { val end = if (farAt < 0f) -1e9f else at[0] * k; if (stream(full, e < end + 50f, e < end + 120f, !up)) up = true }
         }
     }
     /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
@@ -724,7 +737,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun loadBridges() {
         val lines = try { ctx.assets.open("bridges/bridges.txt").bufferedReader().readLines() } catch (e: Exception) { return }
         val atlas = loadAtlas("bridges/bridges_atlas.jpg"); if (atlas == 0) return
-        val meshes = HashMap<String, Triple<Mesh, BridgeShape, FloatArray>?>()
+        val meshes = HashMap<String, Triple<Mesh?, BridgeShape, FloatArray>?>(); val kits = HashMap<String, Pair<LmModel, LmModel>>()
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") || it.endsWith("_atlas.etc") }.map { it.substringBeforeLast("_atlas.") }.filter { it != "bridges" }.distinct().associateWith { loadAtlas("bridges/${it}_atlas.jpg") }  // models baked on their own sheet
         val g = 1.1f
         val headroom = ArrayList<FloatArray>(); val blocks = ArrayList<FloatArray>()
@@ -735,20 +748,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // gate (the Arsenale's), boats pass under it
             val lift = p.getOrNull(7)?.toFloatOrNull() ?: 0f
             val key = if (lift != 0f) p[0] + "#hung" else p[0]
-            val ms = meshes.getOrPut(key) { loadMeshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it }?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
+            val skew = p.getOrNull(8)?.toFloatOrNull() ?: 0f
+            // the city's own kit (tools/bridges): many models, each on the GPU only near one of its bridges; its outline (_hull) is all that is read here
+            val kit = p[0].startsWith("bridge_k_")
+            val ms = meshes.getOrPut(key) { if (kit) loadMeshData("bridges/${p[0]}_hull.mesh")?.let { Triple(null, bridgeShape(it), it) } else loadMeshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it }?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
             val mesh = ms.first
             // map editor: moved / turned / stretched or removed (hb:<line>)
             val ed = mapEdits.adjust("hb:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), p[6].toFloat()) ?: continue
             val x = ed[0]; val y = ed[1]; val rot = ed[2]
             val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
-            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
+            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz); it[4] = skew * sy }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6] + lift), Mat4.rotZ(rot)), sc)
-            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz),
+            if (kit) { val m = kits.getOrPut(p[0]) { LmModel("bridges/${p[0]}.mesh") to LmModel("bridges/${p[0]}_lod.mesh") }
+                val l = Landmark(null, model, x, y, own["bridge_k"] ?: atlas, r = radiusOf(ms.third, sx, sy, sz), fullM = m.first, lodM = m.second, steps = lodSteps("bridges/${p[0]}"), low = lowMeshes("bridges/${p[0]}"), shared = true)
+                landmarks.add(l); kitUse.getOrPut(m.first) { ArrayList() }.add(l) }
+            else landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz),
                 steps = if (lift != 0f) null else lodSteps("bridges/${p[0]}"), low = if (lift != 0f) emptyList() else lowMeshes("bridges/${p[0]}")))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
             BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)?.let { headroom.add(it) }
-            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks) { px, py -> world.solid(px, py) < 0.3f }
+            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks, skew) { px, py -> world.solid(px, py) < 0.3f }
         }
         // the Arsenale's water gate: the wall the hung walkway is on, with its arch (render/ArsenaleGate)
         try {
@@ -2016,7 +2035,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawSky(vp, false)
         ms.draw(vp, e, menuT, sunDir, sunCol, skyAmb, fogCol)
-        streamLandmarks(e[3], e[4], MENU_FAR_AT, 2600f)
+        streamLandmarks(e[3], e[4], MENU_FAR_AT, 2600f); streamKit(e[3], e[4], MENU_FAR_AT)
         // the hand-built landmarks, bridges and pontoons on top (the light model has no Basilica, Campanile...)
         val saveStart = fogStart; val saveEnd = fogEnd; val saveDens = fogDens
         fogStart = 1700f; fogEnd = 5200f; fogDens = 1f / 6000f
@@ -4320,6 +4339,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         Bench.sec(16)
         if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(camX, camY, fullLandmark(), drawDist)
+        if (camShot >= 0) streamKit(boat.x, boat.y, fullLandmark()) else streamKit(camX, camY, fullLandmark())
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         if (camShot < 0) { if (fk > 0.5f) streamer.update(camX, camY, cos(cullYaw), sin(cullYaw), 2) else streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)

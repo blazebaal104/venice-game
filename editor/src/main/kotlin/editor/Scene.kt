@@ -211,7 +211,7 @@ class Scene(val ctx: Context) {
             val ms = meshes.getOrPut(if (lift != 0f) p[0] + "#hung" else p[0]) { meshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) com.blazebaal.venice.core.BridgeBlocks.withoutPiles(it) else it }?.let { Pair(Mesh(it), it) } } ?: continue
             val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
             val sx = p[4].toFloat(); val sy = p[5].toFloat(); val sz = p[6].toFloat()
-            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
+            val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz); it[4] = (p.getOrNull(8)?.toFloatOrNull() ?: 0f) * sy }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, lift), Mat4.rotZ(rot)), sc)
             val b = box(ms.second, sx, sy, sz)
             placed.add(Placed("hb:$li", "Bridges", p[0], ms.first, farOf("bridges/${p[0]}.mesh"), model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, floatArrayOf(0f, 0f, 0f, 0f), radius(b), box(ms.second)))
