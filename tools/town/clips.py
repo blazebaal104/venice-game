@@ -4,7 +4,7 @@ Usage: python3 clips.py FOLDER OUT.npz"""
 import bpy, sys, os, numpy as np
 SRC, OUT = sys.argv[-2:]
 CLIPS = ['Standard Walk', 'Holding Walk', 'Running', 'Ascending Stairs', 'Descending Stairs', 'Start Walking', 'Female Start Walking', 'Female Stop Walking', 'Left Turn', 'Right Turn', 'Idle', 'Bored', 'Look Around', 'Talking', 'Standing Arguing', 'Talking On A Cell Phone',
-         'Texting While Standing', 'Waving Gesture', 'Thinking', 'Shrugging', 'Acknowledging', 'Head Gesture', 'Thankful', 'Holding Idle', 'Picking Up', 'Putting Down', 'Stand To Sit', 'Sit To Stand', 'Sitting Idle', 'Sitting', 'Sitting And Pointing', 'Look Over Shoulder', 'Kneeling Inspecting', 'Dismissing Gesture']
+         'Texting While Standing', 'Waving Gesture', 'Thinking', 'Shrugging', 'Acknowledging', 'Head Gesture', 'Thankful', 'Holding Idle', 'Picking Up', 'Putting Down', 'Stand To Sit', 'Sit To Stand', 'Sitting Idle', 'Sitting', 'Sitting And Pointing', 'Look Over Shoulder', 'Kneeling Inspecting', 'Dismissing Gesture', 'Carrying', 'Digging', 'Drinking', 'Female Walk', 'Old Man Walk', 'Pushing', 'Sitting Drinking', 'Clapping', 'Pointing Gesture', 'Leaning']
 P = 'mixamorig:'
 B = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'] + [s + b for s in ('Left', 'Right') for b in ('Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase')]
 out = {'bones': np.array(B)}

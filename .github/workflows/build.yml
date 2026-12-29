@@ -21,7 +21,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,6 +31,8 @@ jobs:
         with: { node-version: 24 }
       - name: Logic tests (physics, damage, collisions, routes)
         run: chmod +x gradlew && ./gradlew --no-daemon :baker:logicTests
+      - name: The canal bot (canals open, bridges on both banks, nothing in the water)
+        run: ./gradlew --no-daemon :baker:canalBot
       - name: The map editor still compiles (it shares the game's code)
         run: ./gradlew --no-daemon :editor:compileKotlin
       - name: Reports server

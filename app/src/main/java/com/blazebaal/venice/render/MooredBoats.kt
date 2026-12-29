@@ -498,7 +498,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val folk = if (reflection) 180f else 180f * min(zoom, 2.4f)
             val fid = if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1
             val real = if (fid >= 0) bodied[fid] ?: 0 else 0
-            if (under && b.size > 6 && d < folk && b[5] > real) {
+            if (under && b.size > 6 && d < folk && b[5] > real && fid !in lent) {
                 glUniform1f(ditherLoc, 0f)
                 glUniform1f(fadeLoc, folk); lastFade = folk
                 val nr = b[5].toInt()
@@ -531,6 +531,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
     private var trafficIdsNow: List<Int> = emptyList()
     /** the traffic's boats whose people have real bodies just now (render/NearFolk), and how many of them */ var bodied: Map<Int, Int> = emptyMap()
+    /** those whose other people the town's own figures play (render/Town, core/TownLife.aboard) */ val lent = HashSet<Int>()
     /** who is seen aboard boat number id: their hands move the throttle and the oar */ var aboard: ((Int) -> AboardFolk?)? = null
     private val partOf = { n: String -> partData[n] ?: run { if (n !in missing && asked.none { it == n }) ask(n, { dataOnce(n); null }) { }; null } }
     /** a boat stopped by the police goes on being itself: what is drawn as [sameId] is boat number [same] of the traffic */ @Volatile var sameId = -1; @Volatile var sameAs = -1

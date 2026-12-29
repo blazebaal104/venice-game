@@ -11,16 +11,17 @@
 
 | Piece | What it is | Triangles (full / LOD) |
 |---|---|---|
-| `rialto_pescheria` | The Pescheria (1907, Cesare Laurenti with Domenico Rupolo), with the fish job's selling dock in front | 9,712 / 944 |
-| `rialto_erbaria` | The Erbaria's stalls | 2,492 / 768 |
-| `rialto_rivavin` | Riva del Vin | 3,980 / 1,008 |
-| `rialto_rivaferro` | Riva del Ferro | 2,634 / 130 |
+| `libreria_molo` | The water end of Sansovino's Libreria on the Molo, which the Piazza's model leaves blank | 12,618 / 329 |
+| `rialto_pescheria` | The Pescheria (1907, Cesare Laurenti with Domenico Rupolo), with the fish job's selling dock in front | 12,190 / 1,052 |
+| `rialto_erbaria` | A marker: the stalls are the town's kit now | 60 / 12 |
+| `rialto_rivavin` | Riva del Vin's poles; tables and parasols are the town's kit | 472 / 12 |
+| `rialto_rivaferro` | Riva del Ferro | 2,220 / 34 |
 
 **Pescheria.** A neo-Gothic loggia on the Canal Grande:
-- Pointed arches on Istrian-stone columns.
+- Pointed arches: brick walls, a moulded ring of Istrian stone round each arch, round columns with leafed capitals. The name is cut in the string course.
 - A brick upper storey with paired Gothic windows and a cornice of little hanging arches.
 - A hipped roof in coppi and stone pinnacles.
-- Under the loggia: fishmongers' marble counters with ice, fish and crates.
+- Under the loggia: marble counters, ice, fish, crates and the red canvas of the arches (some half up, some gathered, some tied aside) are models of the town's kit (`tools/town/place.py`).
 - In front: a timber selling dock on piles, with bollards, fenders, steps and mooring poles. This is where the fisherman sells (`fishing.txt`, the rialto market).
 - Sources:
   - Ca' Pesaro / MUVE, "Cesare Laurenti. The Rialto Fish Market" — https://capesaro.visitmuve.it/?p=1336

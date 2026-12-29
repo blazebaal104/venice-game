@@ -45,3 +45,6 @@
 - Added side platform 14, the short 1 Nord track, high shop frieze ads and
   matching camera directions. 321 hall blockers. 421 samples through the
   centre aisle, door and column probes and eight rail audio clips verified.
+
+## Integration
+6c291a12 passed tests and APK compilation (52421260828). Emulator run 52421253850 captured the hall, arcade, shops, platforms, express, night and four bridge views. The aerial station shot was missing. Retained the newer town shadows, reflection handling and canal camera tests when merging main 616ae371.

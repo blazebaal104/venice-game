@@ -67,6 +67,12 @@ def build(z, body):
             dn = c.root[:, 2] - ramp * kz; c.root[:, 2] = ramp * kz + dn - dn.mean() + h0 * 0.965
             c.legs(c.foot); d = np.array([0, d[1] * kx, 2 * RISE * np.sign(up)]); rr = r * d
         c.root -= rr; c.foot -= rr[:, None]; c.root[:, :2] -= c.root[:, :2].mean(0); c.close(3) if sz is None else None; c = c.resample(); ground(c) if sz is None and name != 'run' else None; out[name] = (c, 1, None, abs(d[1])); return c
+    def like(c, w, name):
+        """another walk brought to the first one's stride and frames, the feet on the ground"""
+        n = w.n; t = np.linspace(0, c.n - 1, n); i = np.minimum(t.astype(int), c.n - 2); f = t - i; c.q = np.stack([slerp(c.q[i, j], c.q[i + 1, j], f) for j in range(N)], 1); L = lambda v: v[i] + (v[i + 1] - v[i]) * f.reshape((-1,) + (1,) * (v.ndim - 1)); c.root = L(c.root); c.foot = L(c.foot); c.fps = w.fps
+        P = c.fk(); mine = P[:, [12, 20]].copy(); his = w.fk()[:, [12, 20]]
+        # the same moment of the step: by the left foot's way
+        k = min(range(n - 1), key=lambda s: ((np.roll(mine[:-1, 0, 1], s) - his[:-1, 0, 1]) ** 2).sum()); roll = lambda v: np.concatenate([np.roll(v[:-1], k, 0), np.roll(v[:-1], k, 0)[:1]]); c.q = roll(c.q); c.root = roll(c.root); c.foot = his.copy(); c.foot[..., 0] = his[..., 0] * .72; c.legs(c.foot); out[name] = (c, 1, None, out['walk'][3]); return c
     def ground(c):
         P = c.fk(); m = np.minimum(np.minimum(P[:, 12, 2], P[:, 20, 2]) - body.ankle, np.minimum(P[:, 13, 2], P[:, 21, 2]) - body.rest[13][2]); c.root[:, 2] -= m
     def still(name, src, a=0, b=None, loop=1, m=12, slow=1.0, feet=True):
@@ -74,6 +80,7 @@ def build(z, body):
         if loop: c.close(m)
         c = c.resample(); ground(c) if feet else None; out[name] = (c, loop, None, 0.0); return c
     cycle('walk', 'Standard Walk'); cycle('run', 'Running'); cycle('up', 'Ascending Stairs', sz=1); cycle('down', 'Descending Stairs', sz=1)
+    like(cycle('walkf', 'Female Walk'), out['walk'][0], 'walkf')
     still('idle', 'Idle', 0, 300); still('bored', 'Bored', 0, 240); still('look', 'Look Around'); still('talk', 'Talking'); still('argue', 'Standing Arguing', 0, 260); still('phone', 'Talking On A Cell Phone', 300, 480); still('text', 'Texting While Standing', 120, 300); still('think', 'Thinking')
     still('wave', 'Waving Gesture', loop=0); still('nod', 'Acknowledging', loop=0); still('hold', 'Holding Idle'); still('shrug', 'Shrugging', loop=0); still('pick', 'Picking Up', 0, 288, 0); still('dismiss', 'Dismissing Gesture', loop=0)
     still('turnl', 'Left Turn', loop=0); still('turnr', 'Right Turn', loop=0)
@@ -94,7 +101,7 @@ def build(z, body):
     import copy
     def also(name, src, f):
         c, l, r, d = out[src]; c = copy.deepcopy(c)
-        if src == 'idle' and name in ('idleu', 'idlet', 'idlep'): m = 61; c.q = c.q[:m]; c.root = c.root[:m]; c.foot = c.foot[:m]; c.close(12)
+        if src == 'idle' and name in ('idleu', 'idlet', 'idlep', 'idlev', 'idlec'): m = 61; c.q = c.q[:m]; c.root = c.root[:m]; c.foot = c.foot[:m]; c.close(12)
         f(c); out[name] = (c, l, r, d)
     um = lambda c: c.arm(1, (-0.17, -0.27, -0.13), (0.35, 0.35, -1)); 
     for a in ('walk', 'up', 'down', 'idle', 'start', 'stop', 'turnl', 'turnr'): also(a + 'u', a, um)
@@ -106,11 +113,18 @@ def build(z, body):
             for s0 in np.arange(1.2, T - 3.2, 5.2): x = t - s0; u = np.maximum(u, np.clip(x / 0.9, 0, 1) * np.clip((2.6 - x) / 0.9, 0, 1) * (x > 0) * (x < 2.6))
             u = u * u * (3 - 2 * u); lo = np.array(at); hi = np.array((-0.02, -0.20, 0.10)); h = lo + (hi - lo) * u[:, None]; h[:, 1] -= 0.10 * np.sin(np.pi * u); c.arm(side, h, (0.6, 0.2, -1))
         return f
-    also('drink', 'idle', cup((-0.14, -0.30, -0.20))); also('sitdrink', 'sit', cup((-0.13, -0.36, -0.30)))
+    still('drink', 'Drinking', 0, 260); also('sitdrink', 'sit', cup((-0.13, -0.36, -0.30))); still('point', 'Pointing Gesture', loop=0); still('lean', 'Leaning')
     def eat(c): t = np.arange(c.n) / c.fps; w = 2 * np.pi * np.round((c.n - 1) / c.fps / 3.4) / ((c.n - 1) / c.fps); u = np.clip(np.sin(w * t) * 1.3 - 0.1, 0, 1); lo = np.array((-0.10, -0.40, -0.34)); hi = np.array((-0.02, -0.19, 0.06)); c.arm(1, lo + (hi - lo) * u[:, None], (0.6, 0.2, -1)); c.arm(0, (0.17, -0.38, -0.34), (0.6, 0.2, -1))
     also('siteat', 'sit2', eat)
     def tray(c): c.arm(0, (0.24, -0.26, -0.12), (0.5, 0.3, -1))
     [also(a + 't', a, tray) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr')]
     def push(c): c.arm(0, (0.20, -0.40, -0.34), (0.5, 0.3, -1)); c.arm(1, (-0.20, -0.40, -0.34), (0.5, 0.3, -1))
+    def sweep(c):         # both hands on one stick, to and fro
+        t = np.arange(c.n) / (c.n - 1); k = 9; w = np.sin(2 * np.pi * k * t); f = np.cos(2 * np.pi * k * t); h = np.stack([-.10 + .17 * w, -.36 + .03 * f, np.full(c.n, -.30)], 1); c.arm(1, h, (.6, .3, -1)); c.arm(0, h + [.0, -.02, .26], (.7, .2, -1)); q = axis([0, 0, 1], .20 * w); c.q[:, 1:10] = qm(np.repeat(q[:, None], 9, 1), c.q[:, 1:10]) * 0 + c.q[:, 1:10]
+    also('sweep', 'idle', sweep)
+    def carry(c): c.arm(0, (0.19, -0.36, -0.30), (0.6, 0.35, -1)); c.arm(1, (-0.19, -0.36, -0.30), (0.6, 0.35, -1))
+    [also(a + 'c', a, carry) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr', 'up', 'down')]
+    def pull(c): c.arm(1, (-0.27, 0.30, -0.60), (0.5, 1.0, -0.2))        # a suitcase behind
+    [also(a + 'v', a, pull) for a in ('idle', 'walk', 'start', 'stop', 'turnl', 'turnr', 'up', 'down')]
     [also(a + 'p', a, push) for a in ('idle', 'walk', 'up', 'down', 'start', 'stop', 'turnl', 'turnr')]
     return out

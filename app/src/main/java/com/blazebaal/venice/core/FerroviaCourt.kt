@@ -163,16 +163,7 @@ internal object FerroviaCourt {
             main.frustum(a,b,Z.GROUND,1.52f,1.52f,0.19f,12)
             main.mat(L.GRASS)
             main.frustum(a,b,Z.GROUND+0.19f,1.34f,1.34f,0.04f,12)
-            green.color(0.18f,0.095f,0.048f)
-            green.frustum(a,b,Z.GROUND+0.21f,0.23f,0.13f,3.36f,7)
-            for (k in 0..3) {
-                val theta = k*1.57f+seed
-                val dx = cos(theta); val dy = sin(theta)
-                green.color(0.17f,0.095f,0.055f)
-                green.frustum(a,b,Z.GROUND+2f,0.11f,0.04f,1.84f,5,dx*0.7f,dy*0.7f)
-                green.color(0.115f+0.02f*k,0.19f+0.024f*k,0.054f)
-                green.blob(a+dx*1.25f,b+dy*1.25f,Z.GROUND+4.4f+k*0.23f,2.16f,0.81f,seed+k)
-            }
+            Trees(green).grow(a, b, Z.GROUND+0.21f, 3, seed)
         }
     }
 

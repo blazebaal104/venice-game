@@ -79,3 +79,4 @@ z_ferrovia_stop_a -1315.7 784.2 51.3 3.0 5.0
 z_ferrovia_stop_b -1328.2 774.5 51.3 3.0 4.4
 z_ferrovia_stop_d -1391.6 694.3 51.3 3.0 3.6
 z_ferrovia_stop_hall -1320.7 793.6 51.3 2.5 2.5
+libreria_molo 31.75 -89.09 23.30

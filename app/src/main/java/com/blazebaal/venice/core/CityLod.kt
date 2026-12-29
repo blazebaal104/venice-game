@@ -14,7 +14,7 @@ object CityLod {
         val mesher = meshers.get()!!
         mesher.rasterOccupancy(t)
         for ((bi, b) in t.buildings.withIndex()) {
-            if (b.ringSizes.isEmpty() || b.height < 1f) continue
+            if (b.ringSizes.isEmpty() || b.height < 1f || TownKeeps.kiosk(b, t)) continue
             val n0 = b.ringSizes[0]
             if (Exclusions.zones.isNotEmpty()) {
                 var sx = 0f; var sy = 0f

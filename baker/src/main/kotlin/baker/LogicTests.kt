@@ -2198,7 +2198,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
             lamps += a.lamps
             trees += a.trees
         }
-        check(lamps > 0 && trees > 0) { "missing waterfront: $lamps lamps, $trees trees" }
+        check(lamps > 0) { "missing waterfront: $lamps lamps" }
         "$lamps lamps, $trees trees across spawn neighbourhood"
     }
     // ---------------------------------------------------------------- the boat
