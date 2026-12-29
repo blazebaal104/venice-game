@@ -57,7 +57,9 @@ class CityMesher {
     private var gen = genMain
     private val det = MeshBuilder(32768)
     // Generated alongside cached and freshly built tiles alike. One batch per quay tile.
-    class Waterfront(val vertices: FloatArray, val light: ByteArray, val lamps: Int, val trees: Int)
+    class Waterfront(val vertices: FloatArray, val light: ByteArray, val lamps: Int, val trees: Int, /** where the lamps stand, x y in the tile */ val spots: FloatArray)
+    /** in the centre the lamps, benches, wells, bins and fountains are the town's own models (tools/town/place.py, render/TownKit): here only the lamps' light */
+    private fun town(x: Float, y: Float) = x in -1492f..632f && y in -512f..1072f
     private val quay = MeshBuilder(4096)
 
     fun waterfront(t: TileData): Waterfront? {
@@ -71,6 +73,7 @@ class CityMesher {
         val ys = FloatArray(20)
         var lamps = 0
         var trees = 0
+        val lampX = FloatArray(20); val lampY = FloatArray(20)
         var light: ByteArray? = null
         fun pool(x: Float, y: Float) {
             val a = light ?: ByteArray(MASK_N * MASK_N).also { light = it }
@@ -125,8 +128,9 @@ class CityMesher {
                 m.color(0.22f,0.38f,0.11f,0.05f)
                 m.blob(x,y-0.25f,z+h+1.1f,1.34f,0.92f,seed+2)
             } else {
-                lamps++
+                lampX[lamps] = x; lampY[lamps] = y; lamps++
                 pool(x,y)
+                if (town(t.ox + x, t.oy + y)) return
                 m.color(Palette.IRON)
                 m.frustum(x,y,z,0.21f,0.12f,0.55f,6)
                 m.frustum(x,y,z+0.55f,0.10f,0.055f,2.68f,6)
@@ -158,10 +162,11 @@ class CityMesher {
                 place(lx,ly,false)
                 val tx = x+nx*4.8f+dx/len*9f
                 val ty = y+ny*4.8f+dy/len*9f
-                if (trees < 4 && clear(tx,ty,true)) place(tx,ty,true)
+                // (nobody has put a tree in a tub on the quays of the Grand Canal: there the town's own things stand, tools/town)
+                if (trees < 4 && !town(t.ox + tx, t.oy + ty) && clear(tx,ty,true)) place(tx,ty,true)
             }
         }
-        return light?.let { Waterfront(m.floats(),it,lamps,trees) }
+        return light?.let { Waterfront(m.floats(),it,lamps,trees,FloatArray(lamps*2) { i -> if (i % 2 == 0) lampX[i/2] else lampY[i/2] }) }
     }
 
     private val occ = ShortArray(TILE_SIZE * TILE_SIZE)
@@ -1635,6 +1640,7 @@ class CityMesher {
         // street furniture OSM puts a few metres into a canal (lamps, benches, bins, trees...) is not built,
         // unless it stands on a pier or pontoon deck
         if (p.type != Feature.BRICOLA && p.type != Feature.STOP && t.solidAt(p.x, p.y) < 0.3f && !onPier(t, p.x, p.y)) return
+        if (onLand && town(t.ox + p.x, t.oy + p.y) && (p.type == Feature.LAMP || p.type == Feature.BENCH || p.type == Feature.WELL || p.type == Feature.BIN || p.type == Feature.FOUNTAIN)) return
         val gz = if (onLand) Z.GROUND else 0f
         val s = (p.x * 73.1f + p.y * 19.7f).toInt()
         val dir = if (p.dir >= 0) Math.toRadians(90.0 - p.dir).toFloat() else rnd(s, 7) * PI.toFloat()

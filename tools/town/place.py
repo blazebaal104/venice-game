@@ -81,6 +81,18 @@ for line in open(D + '/houses.txt'):
     if float(h[4]) < 5.5: continue
     area = 0.5 * np.sum(v[:, 0] * np.roll(v[:, 1], -1) - np.roll(v[:, 0], -1) * v[:, 1]); v = v if area > 0 else v[::-1]
     for i in range(len(v)): a, b = v[i], v[(i + 1) % len(v)]; L = math.hypot(*(b - a)); L >= 1.6 and edges.append((a, b, L))
+# what the map itself knows: benches, wells, lamps, bins, fountains, each where it is in the city (CityMesher leaves them to us in here)
+def at_map(k, x, y, d):
+    if not (X0 + 8 < x < X0 + 2132 and Y0 + 8 < y < Y0 + 1592): return
+    if house[ij(x, y)]: return
+    zz = 1.1; q = float(floor[ij(x, y)]); zz = q if 1. < q < 1.4 else 1.1; san = -60 < x < 640 and -260 < y < 60
+    if d >= 0: yaw = math.radians(90 - d)
+    else: yaw = max((float(room[ij(x + math.cos(a) * 1.6, y + math.sin(a) * 1.6)]) + .01 * a, a) for a in np.arange(8) * math.pi / 4)[1] + math.pi / 2        # its face to where there is room
+    c, s = math.cos(yaw), math.sin(yaw); name = {1: 'panchina', 2: 'pozzo', 5: 'lampione_tre' if san else 'lampione', 8: 'cestino', 9: 'fontana'}[k]; hl, hw = {1: (.9, .28), 2: (1.05, 1.05), 5: (.22, .22), 8: (.22, .22), 9: (.4, .4)}[k]
+    if k == 1 and flat(x, y, c, s, .8, .25): bench(x, y, zz, c, s)
+    else: put(name, x, y, zz, c, s)
+    take(x, y, c, s, hl, hw)
+for l in open(D + '/points.txt'): q = l.split(); k = int(q[0]); k in (1, 2, 5, 8, 9) and at_map(k, float(q[1]), float(q[2]), float(q[3]))
 tid = 0; fronts = 0; tables = 0; walls = []
 edges.sort(key=lambda e: (round(e[0][0], 1), round(e[0][1], 1)))
 for a, b, L in edges:
@@ -180,8 +192,6 @@ for j, i in ji:
         c, s = (g[1] * -1, g[0]); 
         if not np.allclose((s, -c), g): c, s = -c, -s
         if flat(x, y, c, s, 1.0, .9, .9): bench(x, y, zz, c, s); take(x, y, c, s, .9, .28); got.append((x, y)); nb += 1; bx, by = x + c * 1.5, y + s * 1.5; nr < 60 and flat(bx, by, c, s, .3, .3) and (put('cestino', bx, by, zz, c, s), take(bx, by, c, s, .22, .22)); nr += 1
-    elif npz_ < 4 and r > 30 and zone(x, y)[1] and all(math.hypot(x - p, y - q) > 60 for p, q in wells) and all(math.hypot(x - p, y - q) > 9 for p, q in got) and flat(x, y, 1, 0, 1.5, 1.5, .5): put('pozzo', x, y, zz); take(x, y, 1, 0, 1.05, 1.05); got.append((x, y)); wells.append((x, y)); npz_ += 1
-    elif nf < 8 and 7 < r < 14 and all(math.hypot(x - p, y - q) > 70 for p, q in founts) and lonely and flat(x, y, 1, 0, .8, .8): put('fontana', x, y, zz, *(lambda a_: (math.cos(a_), math.sin(a_)))(R.random() * 6.28)); take(x, y, 1, 0, .45, .45); got.append((x, y)); founts.append((x, y)); nf += 1
     elif ne < 4 and r > 26 and all(math.hypot(x - p, y - q) > 25 for p, q in got) and zone(x, y)[1]: a = R.random() * 6.28; c, s = math.cos(a), math.sin(a); flat(x, y, c, s, 1.9, 1.7, .8) and (edicola(x, y, zz, c, s), take(x, y, c, s, 1.6, 1.0), got.append((x, y))); ne += (x, y) in got
 for x, y, c, s, zz in walls:
     if nc < 75 and R.random() < .22: px, py = x + s * .45, y - c * .45; m_ = R.choice(['cassette_vuote', 'casse_plastica', 'cartoni', 'polistirolo', 'carretto', 'carretto', 'carro_rifiuti']); flat(px, py, c, s, .7, .28) and (put(m_, px + s * (.42 if m_ == 'carro_rifiuti' else 0), py - c * (.42 if m_ == 'carro_rifiuti' else 0), z(px, py), *((c, s) if m_[:4] != 'carr' else (-s, c) if m_ == 'carro_rifiuti' else (c, s))), take(px, py, c, s, .7, .26)); nc += bool(taken[ij(px, py)])

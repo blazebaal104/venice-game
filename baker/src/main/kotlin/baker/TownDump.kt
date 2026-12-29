@@ -23,9 +23,9 @@ object TownDump {
         val m = CityMesher(); val (t0, u0) = w.tileCoords(X0, Y0); val (t1, u1) = w.tileCoords(X1, Y1); val nx = (X1 - X0).toInt(); val ny = (Y1 - Y0).toInt()
         val houses = PrintWriter(File(out, "houses.txt")); val pts = PrintWriter(File(out, "points.txt"))
         for (ty in u0..u1) for (tx in t0..t1) { val t = w.tile(tx, ty) ?: continue; val q = m.build(t); var o = 0f; if (q.generic.isNotEmpty()) { o = 0f }
-            soup(1, q.facade, FSTRIDE, t.ox, t.oy); soup(2, q.generic, STRIDE, t.ox, t.oy); soup(3, q.detail, STRIDE, t.ox, t.oy); soup(4, q.vegetation, STRIDE, t.ox, t.oy); m.waterfront(t)?.let { soup(5, it.vertices, STRIDE, t.ox, t.oy) }
+            soup(1, q.facade, FSTRIDE, t.ox, t.oy); soup(2, q.generic, STRIDE, t.ox, t.oy); soup(3, q.detail, STRIDE, t.ox, t.oy); soup(4, q.vegetation, STRIDE, t.ox, t.oy); m.waterfront(t)?.let { soup(5, it.vertices, STRIDE, t.ox, t.oy); for (i in it.spots.indices step 2) pts.println("5 ${it.spots[i] + t.ox} ${it.spots[i + 1] + t.oy} -1") }
             for ((i, h) in t.buildings.withIndex()) { houses.print("${t.tx} ${t.ty} $i ${h.kind} ${h.height}"); for (r in h.ringSizes) houses.print(" r$r"); houses.print(" :"); for (k in h.xy.indices) houses.print(" %.2f".format(java.util.Locale.US, h.xy[k] + if (k % 2 == 0) t.ox else t.oy)); houses.println() }
-            for (z in t.points) pts.println("${z.type} ${z.x + t.ox} ${z.y + t.oy} ${z.dir}") }
+            for (z in t.points) if (!Exclusions.inside(z.x + t.ox, z.y + t.oy) && t.solidAt(z.x, z.y) > 0.5f) pts.println("${z.type} ${z.x + t.ox} ${z.y + t.oy} ${z.dir}") }
         houses.close(); pts.close()
         fun mesh(n: String) = File(assets, "$n.mesh").takeIf { it.isFile }?.let { FleetBake.readMesh(it.inputStream()) }
         for ((li, line) in File(assets, "landmarks/landmarks.txt").readLines().withIndex()) { if (line.isBlank() || line.startsWith("#") || line.startsWith("z_") || line.startsWith("west_")) continue; val q = line.trim().split(Regex("\\s+")); val ed = e.adjust("lm:$li", q[1].toFloat(), q[2].toFloat(), Math.toRadians(q[3].toDouble()).toFloat()) ?: continue; if (ed[0] !in X0 - 200f..X1 + 200f || ed[1] !in Y0 - 200f..Y1 + 200f) continue
