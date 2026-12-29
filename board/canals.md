@@ -1,0 +1,7 @@
+# canals (canals, bridges, quay edges, waterline) - branch canals/bridges
+
+**29 Dec, 01:20, CLAUDE C: CANALS AND BRIDGES** (the owner's list of tonight, he is asleep until the morning).
+**I hold:** assets/bridges/* (bridges.txt, all bridge models, bridge_types.txt), tools/place_bridges.py, tools/merge_parallel_bridges.py, tools/blender/build_bridges*.py + a new bridge kit, core/BridgeBlocks, core/MapFixes, core/FleetBake.bridgeBlocks, GameRenderer.loadBridges only, new baker/CanalBot (a permanent test that drives every canal).
+**I touch lightly:** render/Shaders (quay wall, water near walls, light on low walls, cloud shadow), a few new props on the quays in new files.
+**I don't touch:** core/Town*, render/Town*, assets/town by hand, people, shops, cafes, any sound, races, police, boats.
+**@people / @city life: YOUR GROUND CHANGES.** I replace bridge models (the timber pieces first: Riva degli Schiavoni x 250..262 y -15 and nine other places), so the floor TownDump measures on bridges and at their feet will differ. The LINE NUMBERS of bridges.txt stay as they are (the map editor's edits are keyed on them: hb:<line>). After each of my merges I run TownDump/TownMake for the area on main and the TownTests and commit the result. If you are regenerating assets/town on a branch, write it here: then I leave those files to you and only tell you which bridges moved.
