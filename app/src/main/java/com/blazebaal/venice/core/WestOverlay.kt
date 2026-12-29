@@ -549,14 +549,7 @@ object WestOverlay {
                 // quay plane tree: thicker trunk, forked limbs, wide multi-clump crown (not a lollipop)
                 // lighter bark + olive crown, smaller: dark blobs on hairline
                 // trunks after dark (Bhoom 2026-12-17 bus-station photo)
-                veg.color(0.30f, 0.24f, 0.18f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.34f, 0.20f, 3.4f, 7)
-                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.15f, 0.08f, 1.6f, 5, 0.45f, 0.2f)
-                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.15f, 0.08f, 1.6f, 5, -0.4f, -0.25f)
-                veg.mat(L.GRASS, 0.38f, 0.52f, 0.26f)
-                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.3f + rnd(seed, 1) * 0.6f, 0.62f, seed)
-                veg.blob(lx + 1.3f, ly + 0.6f, Z.GROUND + 4.4f, 1.35f, 0.75f, seed + 1)
-                veg.blob(lx - 1.2f, ly - 0.5f, Z.GROUND + 4.6f, 1.3f, 0.75f, seed + 2)
-                veg.blob(lx + 0.3f, ly - 1.1f, Z.GROUND + 4.2f, 1.1f, 0.72f, seed + 3)
+                Trees(veg).grow(lx, ly, Z.GROUND, 3, seed)
             }
         }
     }

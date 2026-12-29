@@ -118,7 +118,7 @@ def upper(D, long, style):
     """the jacket or the coat, much finer than what is drawn: its folds and seams are baked"""
     r = D.rest; V, W = D.V, D.W; arm = W[:, [7, 8, 15, 16]].sum(1); hand = W[:, [9, 17]].sum(1); trunk = W[:, [0, 1, 2, 3, 6, 14]].sum(1); puffy = style == 'puffer'
     hem = (0.58 if long and not puffy else 0.68) if long else r[0][2] - (0.10 if puffy else 0.17); neck = r[4][2] + 0.035; sel = (trunk + arm + W[:, 4] * 0.9 + W[:, [10, 18]].sum(1) > 0.5) & (hand < 0.6) & (V[:, 2] < neck + 0.05) & (V[:, 2] > hem - 0.02 if not long else V[:, 2] > r[0][2] - 0.25)
-    t = np.full(len(V), 0.015 if puffy else 0.009); t += 0.012 * (trunk > 0.5) * sm(r[2][2], r[0][2], V[:, 2]) + (0.008 if puffy else 0.004) * (arm > 0.5)
+    t = np.full(len(V), 0.011 if puffy else 0.007); t += 0.007 * (trunk > 0.5) * sm(r[2][2], r[0][2], V[:, 2]) + (0.012 if puffy else 0.004) * (arm > 0.5)
     extra = []
     if long or not puffy:        # the skirt: rings from the waist down, round both legs, wider to the hem
         z1 = r[1][2] + 0.04; rows = []; n = 40
@@ -136,7 +136,7 @@ def upper(D, long, style):
     for q, (a, f, h) in enumerate(((7, 8, 9), (15, 16, 17))):
         A, B, C = r[a], r[f], r[h]; t1 = np.clip(((v - A) @ nm(B - A)), -0.1, np.linalg.norm(B - A)); t2 = np.clip(((v - B) @ nm(C - B)), 0, 1); al = np.where(side == q, t1 + t2, al)
     x = np.where(isarm > 0.5, al, r[4][2] - v[:, 2]); el = np.exp(-((al - 0.29) / 0.09) ** 2) * isarm; cr = np.exp(-(np.abs(al - 0.02) / 0.05) ** 2) * isarm
-    if puffy: b = 0.062; w = np.abs(np.sin(np.pi * (x + 0.004 * noise(v, 60, 2)) / b)); d = 0.016 * w ** 0.55 - 0.009 + 0.0022 * noise(v, 210, 5) * (1.2 - w); v = v + n * d[:, None]
+    if puffy: b = 0.062; w = np.abs(np.sin(np.pi * (x + 0.004 * noise(v, 60, 2)) / b)); d = 0.013 * w ** 0.55 - 0.008 + 0.0022 * noise(v, 210, 5) * (1.2 - w); v = v + n * d[:, None]
     else:
         fold = 0.005 * noise(v * [1, 1, 0.35], 42, 3) * (0.5 + 0.5 * sm(r[2][2] + .1, hem, v[:, 2])); wr = 0.0032 * np.sin(al * 150 + 2.5 * noise(v, 30, 7)) * el + 0.002 * np.sin(al * 120 + v[:, 1] * 40) * cr
         if long: a = np.arctan2(v[:, 0], v[:, 1]); fold += 0.010 * np.sin(a * 9 + 1.3 * noise(v * [1, 1, .1], 9, 4)) * sm(r[1][2] - .05, hem, v[:, 2]) * (1 - isarm)
@@ -186,16 +186,16 @@ def upper(D, long, style):
         d = nm(r[h] - r[a]); c = r[h] + d * -.004; near = v0[np.linalg.norm(v0 - c, axis=1) < .09]; e = near - c; e = e - (e @ d)[:, None] * d; R0 = np.median(np.linalg.norm(e, axis=1)) if len(e) else .045; q = Vector(d).to_track_quat('Z', 'Y'); bpy.ops.mesh.primitive_torus_add(major_radius=float(np.clip(R0, .036, .058)), minor_radius=.007 if not puffy else .011, major_segments=24, minor_segments=8, location=c, rotation=q.to_euler()); parts.append(bpy.context.object)
     return parts, hem, neck
 def lower(D, female, slim):
-    r = D.rest; V, W = D.V, D.W; leg = W[:, [10, 11, 18, 19, 0]].sum(1); an = r[12][2]; sel = (leg > 0.5) & (V[:, 2] > an - .055) & (V[:, 2] < r[1][2] + .06); wide = .010 + (.006 if slim else .020) * sm(r[11][2] + .05, an, V[:, 2]) + .006 * sm(r[10][2], r[11][2], V[:, 2])
+    r = D.rest; V, W = D.V, D.W; leg = W[:, [10, 11, 18, 19, 0]].sum(1); an = r[12][2]; sel = (leg > 0.5) & (V[:, 2] > an - .055) & (V[:, 2] < r[1][2] + .06); wide = .007 + (.012 if slim else .016) * sm(r[11][2] + .05, an, V[:, 2]) + .006 * sm(r[10][2], r[11][2], V[:, 2])
     o = D.shell(sel, wide, vox=.013, soft=6); cut(o, (0, 0, an - .035), (0, 0, -1)); cut(o, (0, 0, r[1][2] + .05), (0, 0, 1)); D.skin(o); mod(o, 'SUBSURF', levels=1, render_levels=1); v, n = arr(o); kn = np.exp(-((v[:, 2] - r[11][2]) / .10) ** 2); st = sm(an + .16, an + .02, v[:, 2])
-    v = v + n * (.0045 * np.sin(v[:, 2] * 95 + 3 * noise(v, 22, 3)) * (kn * .8 + st) + .003 * noise(v * [1, 1, .4], 45, 9))[:, None]; put(o, v); return o
+    v = v + n * (.0034 * noise(v * [.8, .8, 1.5] + v[:, [2, 0, 1]] * [.5, .5, .4], 34, 3) * (.25 + kn * .7 + st) + .0026 * noise(v * [1, 1, .3], 40, 9))[:, None]; put(o, v); return o
 def shoes(D, female):
     r = D.rest; V, W = D.V, D.W; out = []
     for f, t in ((12, 13), (20, 21)):
         sel = (W[:, [f - 1, f, t]].sum(1) > .5) & (V[:, 2] < r[f][2] + .125); th = np.full(len(V), .010); o = D.shell(sel, th, vox=.007, soft=12); v, _ = arr(o); lo = v[:, 2].min(); x0, x1 = v[:, 0].min(), v[:, 0].max(); y0, y1 = v[:, 1].min(), v[:, 1].max(); v[:, 2] = np.maximum(v[:, 2], .012); put(o, v); cut(o, (0, 0, r[f][2] + .10), (0, 0, 1)); D.skin(o); v, _ = arr(o)
         # the sole: the foot's outline, 22 mm
         q = v[v[:, 2] < .05]; from_ = []; c = q.mean(0); n = 26
-        for j in range(n): a = 2 * math.pi * j / n; d = np.array([math.cos(a), math.sin(a)]); from_.append(c[:2] + d * ((q[:, :2] - c[:2]) @ d).max() * .985)
+        for j in range(n): a = 2 * math.pi * j / n; d = np.array([math.cos(a), math.sin(a)]); from_.append(c[:2] + d * ((q[:, :2] - c[:2]) @ d).max() * .945)
         # (support points of a convex outline)
         P = [(p[0], p[1], .001) for p in from_] + [(p[0] * 1.0, p[1], .024) for p in from_]; F = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)]; s = outward(ob('sole', P, F)); out.append(join([o, s]))
     return out

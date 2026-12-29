@@ -43,11 +43,15 @@ last = {}
 def differ(key, l):
     """one of the list that is not what its neighbour has"""
     k = int(R.integers(0, len(l))); k = (k + 1) % len(l) if last.get(key) == k else k; last[key] = k; return l[k]
+named = []; KIN = dict(caffe=(0, 26), bacaro=(1, 5, 27), ristorante=(2, 3, 4), abiti=(17, 18, 30), libreria=(13, 20, 31), forno=(8, 28), alimentari=(9, 10), maschere=(14, 16))
 WIDE = (3.0, 3.6, 4.4, 5.2)
 def cuts(w): h = w / 2; return [-h, -h + (w - 1.0) / 2, -h + (w - 1.0) / 2 + 1.0, h] if w > 3.2 else [-h, h - 1.0, h]
 def front(x, y, c, s, zz, w, sign, room, style, col, cat, awn):
     """a shop's front: x along the wall, the street at -y; the door in the plan's list"""
-    ww = '%d' % round(w * 10); put(f'fronte_{style}_{ww}', x, y, zz, c, s, tint=col, pic=('sign', sign), room=ROOMS.index(room), cat=cat); q = cuts(w); m = (q[1] + q[2]) / 2
+    for alt in [q[0] for q in FOOD + SHOPS if q[1] == room and q[0] in KIN.get(room, ())]:      # never the same word twice in one glance
+        if all(q[2] != sign or math.hypot(q[0] - x, q[1] - y) > 45 for q in named): break
+        sign = alt
+    named.append((x, y, sign)); ww = '%d' % round(w * 10); put(f'fronte_{style}_{ww}', x, y, zz, c, s, tint=col, pic=('sign', sign), room=ROOMS.index(room), cat=cat); q = cuts(w); m = (q[1] + q[2]) / 2
     if awn is not None: put(f'tenda_{awn[0]}_{ww}', x, y, zz - .02, c, s, tint=awn[1], cat=cat)
     out.append('door %.2f %.2f %.4f %.4f %d %s' % (x + m * c, y + m * s, s, -c, cat, art.SIGNS[sign][0].split()[0]))
 def table(x, y, zz, c, s, seats, kind, cloth, chair, col, cat, tid, eat):
@@ -59,6 +63,7 @@ def bench(x, y, zz, c, s):
 G = {n: i for i, n in enumerate(SH.GOODS)}; FISH = ('branzini', 'orate', 'triglie', 'sarde', 'gamberi', 'vongole', 'seppie', 'salmone', 'ghiaccio'); GREEN = ('arance', 'mandarini', 'mele', 'limoni', 'pere', 'melograni', 'kiwi', 'cipolle', 'patate', 'pomodori', 'radicchio', 'tardivo', 'insalata', 'carciofi', 'zucche', 'melanzane', 'zucchine', 'carote', 'finocchi', 'banane')
 BOX = dict(pomodori='piccola', mandarini='piccola', triglie='piccola', patate='piccola', cipolle='piccola', kiwi='piccola', insalata='foglie', radicchio='foglie', tardivo='foglie', carciofi='tonda', zucchine='lunga', carote='lunga', banane='lunga', finocchi='foglie')
 def tray(x, y, zz, c, s, n, cat): put('cassetta_pesce' if n in FISH else 'cassetta_' + BOX.get(n, 'tonda'), x, y, zz, c, s, pic=('goods', G[n]), cat=cat)
+CARD = dict(radicchio=(12, 0), tardivo=(12, 0), carciofi=(12, 1), mele=(12, 2), zucche=(12, 3), insalata=(13, 0), limoni=(13, 1), finocchi=(13, 2), patate=(13, 3), branzini=(14, 0), orate=(14, 1), seppie=(14, 2), sarde=(14, 3))      # whose card it is (kit/sheet.py)
 def goods(k, n):
     l = list(FISH if k == 2 else ('fiori',) if k == 3 else GREEN); return [l[i % len(l)] for i in (R.permutation(len(l))[:n] if len(l) >= n else range(n))]
 def folk(x, y, zz, c, s, k, behind=1.0, before=1.15):
@@ -66,13 +71,13 @@ def folk(x, y, zz, c, s, k, behind=1.0, before=1.15):
     for e in (-.85, .05, .9): out.append('buyer %.2f %.2f %.2f %.3f' % (*g(e, -before), zz, yaw + math.pi / 2))
 def stall(x, y, zz, c, s, k):
     """a stall with its canvas, who buys at -y: two steps of five trays, prices, empty crates behind"""
-    put('banco_pesce' if k == 2 else 'banco_verdura', x, y, zz, c, s, tint=differ('banco', [S('4f6f5c'), S('58725a'), S('6b5240')]), tint2=differ('telo', [S('d9cfb6'), S('46665a'), S('c9b48a'), S('7d2a28')]), cat=MARKET); l = goods(k, 10); g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c)
-    for i in range(10): lx, r = -1.12 + .56 * (i % 5), i // 5; px, py = g(lx, -.40 + .40 * r); tray(px, py, zz + .705 + .20 * r, c, s, l[i], MARKET); i % 2 == r and put('cartello', *g(lx + .08, -.24 + .40 * r), zz + .82 + .20 * r, c, s, pic=('small', 14 if k == 2 else 12 + int(R.integers(0, 2)), (i + r + int(x)) % 4), cat=MARKET)
+    put('banco_pesce' if k == 2 else 'banco_verdura', x, y, zz, c, s, tint=differ('banco', [S('4f6f5c'), S('58725a'), S('6b5240')]), tint2=differ('telo', [S('d9cfb6'), S('46665a'), S('c9b48a'), S('7d2a28')]), cat=MARKET); l = goods(k, 10); l = [GREEN[i] for i in np.random.default_rng(int(abs(x * 7 + y))).permutation(len(GREEN))[:10]] if k == 3 else l; g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c)
+    for i in range(10): lx, r = -1.12 + .56 * (i % 5), i // 5; px, py = g(lx, -.40 + .40 * r); tray(px, py, zz + .705 + .20 * r, c, s, l[i], MARKET); i % 2 == r and k != 2 and R.integers(0, 2); l[i] in CARD and put('cartello', *g(lx + .08, -.24 + .40 * r), zz + .82 + .20 * r, c, s, pic=('small', *CARD[l[i]]), cat=MARKET)
     put('cassette_vuote' if k != 2 else 'polistirolo', *g(R.choice([-1.05, 1.05]), 1.62), zz, c, s, cat=NONE); folk(x, y, zz, c, s, k)
 def fishcounter(x, y, zz, c, s):
     """in the Pescheria: a marble slab of trays on ice"""
     g = lambda lx, ly: (x + lx * c - ly * s, y + lx * s + ly * c); put('banco_marmo', x, y, zz, c, s, cat=MARKET); l = goods(2, 9) + goods(2, 9)
-    for i in range(18): q = i % 6; r = i // 6; tray(*g(-1.42 + .568 * q, -.41 + .385 * r), zz + .75 + (.02 + .385 * r) * .20, c, s, l[i], MARKET); i % 5 == 1 and put('cartello', *g(-1.42 + .568 * q, -.28 + .385 * r), zz + .86 + .077 * r, c, s, pic=('small', 14, (i + int(x)) % 4), cat=MARKET)
+    for i in range(18): q = i % 6; r = i // 6; tray(*g(-1.42 + .568 * q, -.41 + .385 * r), zz + .75 + (.02 + .385 * r) * .20, c, s, l[i], MARKET); l[i] in CARD and put('cartello', *g(-1.42 + .568 * q, -.28 + .385 * r), zz + .86 + .077 * r, c, s, pic=('small', *CARD[l[i]]), cat=MARKET)
     folk(x, y, zz, c, s, 2, 1.25, 1.2)
 def edicola(x, y, zz, c, s): put('edicola', x, y, zz, c, s, cat=SHOP, room=ROOMS.index('libreria')); yaw = math.atan2(s, c); [out.append('buyer %.2f %.2f %.2f %.3f' % (x + e * c + 1.65 * s, y + e * s - 1.65 * c, zz, yaw + math.pi / 2)) for e in (-.6, .5)]
 def washing(a, b, zz): L = math.hypot(b[0] - a[0], b[1] - a[1]); l = 3 if L < 4 else 5 if L < 6 else 7; put(f'bucato_{l}_{R.integers(0, 2)}', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, zz, (b[0] - a[0]) / L, (b[1] - a[1]) / L, long=L / l)

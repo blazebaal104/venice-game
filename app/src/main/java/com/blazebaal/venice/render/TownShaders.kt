@@ -48,6 +48,12 @@ void main() {
     float k = aPos.w; vUv = aUv; vec3 c = k < 0.5 ? (aShade < 0.01 ? uSkin[int(body)] : vec3(1.0)) : k < 1.5 || k > 4.5 ? iUp.rgb * iUp.rgb : k < 2.5 ? iLow.rgb * iLow.rgb : k < 3.5 ? (aShade < 0.01 ? vec3(0.018, 0.015, 0.013) : vec3(0.22, 0.17, 0.14)) : hair(int(iLow.a * 255.0 + 0.5), int(body)) * (aShade < 0.01 ? 1.0 : 4.35);
     vTint = c; vK = vec2(aShade < 0.01 ? -1.0 : k < 0.5 || k > 2.5 && k < 4.5 ? 0.0 : 1.0 / (aShade * aShade), body);
 #endif
+    // a little less broad than the bodies they are made from (the head stays as it is; along their way nothing changes, so no foot slides)
+#ifdef PROP
+    P.x *= body > 7.5 ? 0.89 : 0.95;
+#else
+    if (k > 0.5 && k < 3.5 || k > 4.5 || p.z < 1.42) P.x *= body > 7.5 ? 0.89 : 0.95;
+#endif
     float s = iUp.a * 2.0; P *= s; float cs = cos(iAt.w), sn = sin(iAt.w);
     // the body faces -y; a heading of 0 looks along +x
     P = vec3(-P.y * cs - P.x * sn, -P.y * sn + P.x * cs, P.z); N = vec3(-N.y * cs - N.x * sn, -N.y * sn + N.x * cs, N.z);
@@ -137,7 +143,7 @@ void main() { vAt = vec3(aAt.xy, (aAt.z < 0.0 ? -aAt.z * uSpread : aAt.z) * clam
     const val DARK_FS = """#version 300 es
 precision mediump float;
 in mediump vec3 vAt; out vec4 o;
-void main() { float r = dot(vAt.xy, vAt.xy), k = max(1.0 - r, 0.0); o = vec4(0.0, 0.0, 0.0, vAt.z * k * k * (3.0 - 2.0 * k)); }
+void main() { float k = clamp((1.0 - length(vAt.xy)) * 1.75, 0.0, 1.0); o = vec4(0.0, 0.0, 0.0, vAt.z * k * k * (3.0 - 2.0 * k)); }
 """
     const val BIRD_VS = """#version 300 es
 precision highp float;

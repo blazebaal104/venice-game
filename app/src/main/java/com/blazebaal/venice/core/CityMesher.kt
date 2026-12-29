@@ -123,17 +123,9 @@ class CityMesher {
             if (tree) {
                 trees++
                 val seed = (x*97+y*71).toInt()
-                val h = 2.8f + (seed and 7)*0.14f
                 m.color(0.55f,0.28f,0.16f,0.1f)
                 m.frustum(x,y,z,0.54f,0.7f,0.54f,8,capTop=true)
-                m.color(0.22f,0.12f,0.06f,0.1f)
-                m.frustum(x,y,z+0.5f,0.17f,0.09f,h,6)
-                m.color(0.12f,0.27f,0.075f,0.05f)
-                m.blob(x-0.64f,y,z+h,1.22f,0.91f,seed)
-                m.color(0.18f,0.34f,0.09f,0.05f)
-                m.blob(x+0.71f,y+0.2f,z+h+0.3f,1.25f,0.94f,seed+1)
-                m.color(0.22f,0.38f,0.11f,0.05f)
-                m.blob(x,y-0.25f,z+h+1.1f,1.34f,0.92f,seed+2)
+                Trees(m).grow(x, y, z+0.45f, 2, seed)
             } else {
                 lampX[lamps] = x; lampY[lamps] = y; lamps++
                 pool(x,y)
@@ -1549,76 +1541,7 @@ class CityMesher {
     private fun tree(x: Float, y: Float, gz: Float, kind: Int, s: Int) {
         if (veg.count > VEG_MAX) return
         val saved = gen; gen = veg
-        try { treeBody(x, y, gz, kind, s) } finally { gen = saved }
-    }
-
-    private fun treeBody(x: Float, y: Float, gz: Float, kind: Int, s: Int) {
-        val r = { k: Int -> rnd(s, 200 + k) }
-        when (kind) {
-            1 -> {
-                // umbrella (stone) pine: tall bare trunk leaning a little, limbs fanning out to a flat, wide canopy
-                val h = 12f + r(1) * 5f
-                val lx = (r(2) - 0.5f) * 0.12f; val ly = (r(3) - 0.5f) * 0.12f
-                gen.color(0.42f, 0.30f, 0.23f, 0f)
-                gen.frustum(x, y, gz, 0.34f, 0.22f, h * 0.78f, 7, lx, ly)
-                val tx = x + lx * h * 0.78f; val ty = y + ly * h * 0.78f; val tz = gz + h * 0.78f
-                val crown = 3.8f + r(4) * 2.2f
-                for (k in 0 until 3) {
-                    val a = r(10 + k) * 6.283f
-                    gen.frustum(tx, ty, tz, 0.16f, 0.08f, h * 0.14f, 5, cos(a) * crown * 0.35f / (h * 0.14f), sin(a) * crown * 0.35f / (h * 0.14f))
-                }
-                val c = floatArrayOf(0.13f, 0.21f, 0.09f)
-                gen.mat(L.GRASS, c[0] * 3.4f, c[1] * 3.0f, c[2] * 3.2f)
-                gen.blob(tx, ty, gz + h * 0.93f, crown * 0.55f, 0.42f, s)
-                val nb = 6 + (r(5) * 3).toInt()
-                for (k in 0 until nb) {
-                    val a = k * 6.283f / nb + r(20 + k) * 0.6f; val d = crown * (0.45f + 0.35f * r(30 + k))
-                    gen.blob(tx + cos(a) * d, ty + sin(a) * d, gz + h * (0.88f + 0.06f * r(40 + k)), crown * (0.42f + 0.15f * r(50 + k)), 0.38f, s + k)
-                }
-            }
-            2 -> {
-                // small ornamental tree
-                val h = 4f + r(1) * 2.5f
-                gen.color(0.36f, 0.30f, 0.24f, 0f)
-                gen.frustum(x, y, gz, 0.17f, 0.11f, h * 0.52f, 6)
-                for (k in 0 until 3) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.46f, 0.08f, 0.045f, h * 0.24f, 5, cos(a) * 0.65f, sin(a) * 0.65f) }
-                val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
-                gen.mat(L.GRASS, c[0] * 3.3f, c[1] * 2.95f, c[2] * 3.1f)
-                gen.blob(x, y, gz + h * 0.74f, 1.15f + r(3) * 0.45f, 0.72f, s)   // QA4 wide flat crown, not a lollipop ball
-                gen.blob(x + 0.95f, y + 0.45f, gz + h * 0.63f, 1.05f, 0.70f, s + 1)
-                gen.blob(x - 0.9f, y - 0.4f, gz + h * 0.66f, 0.95f, 0.70f, s + 2)
-            }
-            3 -> {
-                // west quay plane tree (QA-246: still a lollipop): short thick trunk,
-                // three visible forked limbs, wide irregular flattened olive crown of
-                // offset clumps at varied heights, smaller overall
-                gen.color(0.40f, 0.34f, 0.26f, 0f); gen.frustum(x, y, gz, 0.42f, 0.26f, 2.5f, 7)
-                gen.frustum(x, y, gz + 2.2f, 0.20f, 0.10f, 1.7f, 5, 0.75f, 0.30f)
-                gen.frustum(x, y, gz + 2.2f, 0.20f, 0.10f, 1.7f, 5, -0.70f, -0.40f)
-                gen.frustum(x, y, gz + 2.3f, 0.17f, 0.09f, 1.5f, 5, 0.10f, -0.85f)
-                gen.mat(L.GRASS, 0.40f, 0.54f, 0.27f)
-                gen.blob(x, y, gz + 4.5f, 1.95f + r(1) * 0.5f, 0.48f, s)
-                gen.blob(x + 1.75f, y + 0.7f, gz + 3.9f, 1.30f, 0.55f, s + 1)
-                gen.blob(x - 1.65f, y - 0.8f, gz + 4.15f, 1.25f, 0.55f, s + 2)
-                gen.blob(x + 0.4f, y - 1.55f, gz + 3.7f, 1.10f, 0.52f, s + 3)
-                gen.blob(x - 0.5f, y + 1.35f, gz + 4.8f, 1.05f, 0.50f, s + 4)
-            }
-            else -> {
-                // broad-leaved park tree (plane, lime, horse chestnut): trunk, a fork, a full rounded crown of clumps
-                val h = 8f + r(1) * 6f
-                gen.color(0.38f, 0.34f, 0.28f, 0f)
-                gen.frustum(x, y, gz, 0.3f, 0.2f, h * 0.45f, 7)
-                for (k in 0 until 2) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.42f, 0.16f, 0.09f, h * 0.25f, 5, cos(a) * 0.5f, sin(a) * 0.5f) }
-                val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
-                val crown = 1.55f + r(4) * 0.9f
-                gen.mat(L.GRASS, c[0] * 3.5f, c[1] * 3.1f, c[2] * 3.3f)
-                gen.blob(x, y, gz + h * 0.74f, crown * 1.12f, 0.70f, s)
-                for (k in 0 until 5) {
-                    val a = k * 1.257f + r(20 + k) * 0.5f; val d = crown * 0.6f
-                    gen.blob(x + cos(a) * d, y + sin(a) * d, gz + h * (0.6f + 0.18f * r(30 + k)), crown * (0.55f + 0.2f * r(40 + k)), 0.8f, s + k)
-                }
-            }
-        }
+        try { Trees(gen).grow(x, y, gz, kind, s) } finally { gen = saved }
     }
 
     /** Is the tile-local point on a pier deck (line pier within its width, or inside a pier polygon)? */
