@@ -63,7 +63,9 @@ class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val
     private val order = Array(145) { ArrayList<TownLife.Shown>() }; private val used = ArrayList<IntArray>()
     /** the instances of everybody in view, in the order they are drawn; once a frame before [people] */
     private fun fill(seen: (Float, Float, Float) -> Boolean, lim: Float) { ib.clear(); ni = 0; for (o in order) o.clear(); used.clear(); val l = life ?: return
-        for (s in l.shown) { if (s.d > lim || !seen(s.x, s.y, 1.3f)) continue; val w = s.who; if (s.d > third) order[144].add(s) else { val lod = if (s.d < fine) 0 else if (s.d < middle) 1 else 2; order[lod * 48 + w.body * 3 + w.fit].add(s) } }
+        // in a crowd the finer bodies are for the nearest few, however close the others stand: what they cost has a ceiling
+        l.shown.sortBy { it.d }; var near = 0
+        for (s in l.shown) { if (s.d > lim || !seen(s.x, s.y, 1.3f)) continue; val w = s.who; near++; if (s.d > third || near > THIRD) order[144].add(s) else { val lod = if (s.d < fine && near <= FINE) 0 else if (s.d < middle && near <= MIDDLE) 1 else 2; order[lod * 48 + w.body * 3 + w.fit].add(s) } }
         for (k in 0 until 144) if (order[k].isNotEmpty()) { val a = ni; for (s in order[k]) put(s, s.who.low); val lod = k / 48; val body = (k % 48) / 3; val fit = k % 3; used.add(intArrayOf(0, body * 9 + fit * 3 + lod, a, ni - a)) }
         for (g in 0..1) for (f in 0..2) { val a = ni; for (s in order[144]) if (skel[s.who.body] == g && s.who.fit == f) put(s, s.who.low); if (ni > a) used.add(intArrayOf(1, g * 3 + f, a, ni - a)) }
         for ((t, n) in thingAt.entries.withIndex()) for (g in 0..1) { val a = ni; val name = n.key; for (s in l.shown) { if (s.d > (if (name in FAR_THINGS) 110f else 42f) || s.d > lim || skel[s.who.body] != g || !wears(s, name) || !seen(s.x, s.y, 1.3f)) continue; put(s, if (name == "ombrello" || name == "borsa" || name == "zaino") s.who.tint2 else s.who.tint) }; if (ni > a) used.add(intArrayOf(2, n.value * 2 + g, a, ni - a)) }
@@ -87,5 +89,5 @@ class Town(private val ctx: Context, /** 3 to 4 GB, or an old GPU */ private val
         bb.clear(); var n = 0; b.each { q -> if (n < 100) { bb.put(q.x); bb.put(q.y); bb.put(q.z); bb.put(q.yaw); bb.put(q.phase); bb.put(q.open); bb.put(q.bank); bb.put(if (q.flying) 0f else q.peck); n++ } }; bb.flip(); p.use(); set(p); p.f("uClock", (System.nanoTime() / 1_000_000 % 3_600_000) / 1000f); glBindVertexArray(birdVao); glBindBuffer(GL_ARRAY_BUFFER, birdI); glBufferData(GL_ARRAY_BUFFER, n * 32, bb, GL_STREAM_DRAW); glDrawArraysInstanced(GL_TRIANGLES, 0, birdN, n); glBindVertexArray(0) }
     fun release() { dead = true; worker.shutdownNow(); for (m in made) { glDeleteVertexArrays(1, intArrayOf(m.vao), 0); glDeleteBuffers(2, intArrayOf(m.vbo, m.ibo), 0) }; made.clear(); kit.release(); com.blazebaal.venice.MemTrack.vboAdd(-bytesP.toLong()); bytesP = 0; glDeleteTextures(2, intArrayOf(bones, sheet), 0); life = null }
     /** the context went, and everything with it */ fun forget() { dead = true; worker.shutdownNow(); life = null }
-    private companion object { const val MAXI = 900; val FAR_THINGS = setOf("ombrello", "carrello") }
+    private companion object { const val MAXI = 900; const val FINE = 5; const val MIDDLE = 16; const val THIRD = 48; val FAR_THINGS = setOf("ombrello", "carrello") }
 }

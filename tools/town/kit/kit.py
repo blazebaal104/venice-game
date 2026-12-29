@@ -261,7 +261,7 @@ def sgabello(k, _): W = dict(layer='tavola', kind=SATIN, scale=.4); k.turned([(.
 # ---- the market
 def heapf(n):
     h = np.load(f'{HEAPS}/{n}.npy'); h = np.clip(h, 0, np.percentile(h, 99)); return h
-def heap(k, x0, y0, z0, x1, y1, z1, h, m=34, flag=2, cell=None, amp=1.0):
+def heap(k, x0, y0, z0, x1, y1, z1, h, m=24, flag=2, cell=None, amp=1.0):
     """a heap in its tray: the picture on a surface that rises where the goods do"""
     n = [m, 9, 1][k.lv]; amp *= (1, .8, .6)[k.lv]; q = h.shape[0] - 1; asp = min(1, (y1 - y0) / (x1 - x0)); f = lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z0 + (z1 - z0) * v + amp * float(h[int(v * asp * q + .5), int(u * q + .5)]) * (.35 + .65 * min(1, 6 * min(u, v, 1 - u, 1 - v)))); V = [f(i / n, j / n) for j in range(n + 1) for i in range(n + 1)]; F = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)]; me = bpy.data.meshes.new('q'); me.from_pydata(V, [], F); me.calc_loop_triangles(); T = np.zeros(len(F) * 6, int); me.loop_triangles.foreach_get('vertices', T); c = cell or (0, 0, 0, 1, 1); own = np.array([(c[1] + (c[3] - c[1]) * (t % (n + 1) / n), c[4] - (c[4] - c[2]) * (t // (n + 1) / n) * asp) for t in T]); k.take(me, c[0], WHITE, SATIN, flag, 1., None, 0, 75, False, own=own)
 SLOPE = .20
