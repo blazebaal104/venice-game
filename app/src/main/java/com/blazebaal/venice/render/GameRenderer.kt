@@ -470,14 +470,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     /** the kit's bridges: a model is there while the nearest bridge that uses it is */
     private val kitUse = LinkedHashMap<LmModel, ArrayList<Landmark>>()
+    /** a model of the kit, how far its nearest bridge is, and within what distance it is wanted ; the nearest come first, or on arriving
+     *  somewhere the bridge in front of you waited for a hundred others behind the houses */
+    private class KitWant(val m: LmModel, var e: Float, var end: Float, var fine: Boolean)
+    private var kitWants: Array<KitWant> = emptyArray(); private var kitX = Float.NaN; private var kitY = 0f; private var kitFar = 0f; private var kitAge = 0
     private fun streamKit(fx: Float, fy: Float, farAt: Float) {
-        var up = false; val k = lodScale()
-        for (pass in 0..1) for ((full, use) in kitUse) {
-            var e = Float.MAX_VALUE; for (l in use) { e = min(e, hypot(l.x - fx, l.y - fy) - l.r); cams?.let { for (c in CityCams.eyes) if (pass == 0) e = min(e, hypot(l.x - c[0], l.y - c[1]) - l.r) } }
-            val at = use[0].steps?.at ?: continue
-            if (pass == 0) { val end = (at.getOrNull(1) ?: 230f) * k * (1f + LodSteps.BAND); if (stream(use[0].lodM!!, e < end + 60f, e < end + 160f, !up)) up = true }
-            else { val end = if (farAt < 0f) -1e9f else at[0] * k; if (stream(full, e < end + 50f, e < end + 120f, !up)) up = true }
+        if (kitUse.isEmpty()) return
+        if (kitWants.size != kitUse.size * 2) { kitWants = kitUse.flatMap { (full, use) -> listOf(KitWant(full, 0f, 0f, true), KitWant(use[0].lodM!!, 0f, 0f, false)) }.toTypedArray(); kitX = Float.NaN }
+        if (kitX.isNaN() || kitAge++ > 30 || hypot(fx - kitX, fy - kitY) > 6f || farAt != kitFar) {
+            kitX = fx; kitY = fy; kitFar = farAt; kitAge = 0; val k = lodScale(); val at = HashMap<LmModel, FloatArray>(kitUse.size * 2)
+            for ((full, use) in kitUse) { var a = Float.MAX_VALUE; for (l in use) a = min(a, hypot(l.x - fx, l.y - fy) - l.r)
+                var b = a; cams?.let { for (l in use) for (c in CityCams.eyes) b = min(b, hypot(l.x - c[0], l.y - c[1]) - l.r) }
+                val st = use[0].steps?.at; at[full] = floatArrayOf(a, if (farAt < 0f || st == null) -1e9f else st[0] * k); at[use[0].lodM!!] = floatArrayOf(b, if (st == null) -1e9f else (st.getOrNull(1) ?: 230f) * k * (1f + LodSteps.BAND)) }
+            for (w in kitWants) { val q = at[w.m]!!; w.e = q[0]; w.end = q[1] }
+            // first what stands within sixty metres, in full; then the middle level of the rest, from near to far
+            kitWants.sortBy { it.e + if (it.fine) 0f else 25f }
         }
+        var up = false; for (w in kitWants) if (stream(w.m, w.e < w.end + (if (w.fine) 50f else 60f), w.e < w.end + (if (w.fine) 120f else 160f), !up)) up = true
     }
     /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
     private fun stream(m:LmModel,need:Boolean,keep:Boolean,mayUpload:Boolean):Boolean {

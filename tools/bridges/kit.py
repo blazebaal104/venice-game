@@ -400,7 +400,24 @@ def arch(o, sp, det):
             for g in (-1, 1): x = g * (S / 2 + .55); o.box(x - .45, x + .45, *sorted((e * W / 2, e * (W / 2 + .28))), .3, .95, 'stone'); o.box(x - .2 - g * .12, x + .2 - g * .12, *sorted((e * W / 2, e * (W / 2 + .18))), .95, 1.65, 'stone')
     return D
 
+SOLID = ('wall', 'balusters', 'gothic', 'panel')
+def far(c, a):
+    """from 420 m on: the bridge as one bent bar with an arch cut under it, no more than the eye can tell there"""
+    n = next(k for k in (8, 5, 3, 2) if k * 8 < len(a) // 3) if len(a) > 51 else 1
+    P = a[:, :3].reshape(-1, 3, 3).astype(float); x0, x1 = P[..., 0].min(), P[..., 0].max(); W = c['W'] / 2; xs = np.linspace(x0, x1, n + 1); t = np.linspace(0, 1, 40); q = []
+    for i, j in ((0, 1), (1, 2), (2, 0)): q.append((P[:, i, None] * (1 - t[None, :, None]) + P[:, j, None] * t[None, :, None]).reshape(-1, 3))
+    q = np.concatenate(q); o = Out(); m = FACES[c['face']][0] if c['kind'] == 'arch' else c.get('mat', 'woodred' if c['kind'] in ('wooden', 'woodarch') else 'irondark'); d = (x1 - x0) / n; top = []; low = []
+    for x in xs:
+        k = np.abs(q[:, 0] - x) < max(.25, d * .12); z = q[k, 2]; hi = z.max() if len(z) else G + .3; solid = c['kind'] == 'arch' and c.get('para') in SOLID; hi = max(G + .1, hi - (0 if solid else .95)); top.append(hi)
+        low.append(max(-.4, min(z.min(), hi - .3)) if c['kind'] == 'arch' and len(z) else hi - .75)
+    for i in range(n):
+        x, y = xs[i], xs[i + 1]; za, zb, la, lb = top[i], top[i + 1], low[i], low[i + 1]
+        for e in (-1, 1): o.quad([(x, e * W, la), (y, e * W, lb), (y, e * W, zb), (x, e * W, za)], m, [(x, max(0.9, la)), (y, max(0.9, lb)), (y, max(1.2, zb)), (x, max(1.2, za))], (0, e, 0))
+        o.quad([(x, -W, za), (y, -W, zb), (y, W, zb), (x, W, za)], 'paving' if c['kind'] == 'arch' else 'planks', [(x, .2), (y, .2), (y, 1.6), (x, 1.6)], (0, 0, 1)); o.quad([(x, -W, la), (y, -W, lb), (y, W, lb), (x, W, la)], m, [(x, 1.0), (y, 1.0), (y, 2.2), (x, 2.2)], (0, 0, -1), .5)
+    return o.array()
+
 def build(sp, det=0):
+    if det == 3: return far(sp, build(sp, 2))
     o = Out(); k = sp['kind']
     if k == 'arch': arch(o, sp, det)
     elif k == 'girder': girder(o, sp['S'], sp['a'], sp['b'], sp['W'], sp['top'], det, sp.get('para', 'bars'), face=sp.get('face', 'brick'))
