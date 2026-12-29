@@ -11,3 +11,13 @@
   floor +3.34 m, rear wall y=44.7. Existing platform slab +2.92 m.
   These are model measurements. Shop depths and heights are estimates.
 - Initial emulator camera survey via [jobs:station]. No phone measurements yet.
+- Street View: warm display recesses, glass transoms, metal framing. Wikimedia
+  https://commons.wikimedia.org/wiki/File:Stazione_di_Venezia_Santa_Lucia_1.jpg
+  shows the ribbed bronze columns and coffers. No reference imagery shipped.
+- Rebuilt west chunks, ran station_place.py, verified decompressed Tronchetto,
+  P.le Roma and cruise geometry against base. Regenerated levels.py in headless Blender.
+  Compared both regenerated ferrovia meshes outside the rear y=44.75 wall:
+  every float of every other triangle matches 0611852c.
+- Four railway tracks on the lagoon, two on the active approach. 222 historical
+  arch bays distributed over the game trace, not individual surveyed piers.
+  The six active paths share the generator's geometry. Timings are illustrative.
