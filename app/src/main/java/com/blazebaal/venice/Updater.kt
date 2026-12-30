@@ -37,7 +37,7 @@ object Updater {
 
     class Remote(val build: Int, val url: String, val size: Long, val notes: String)
 
-    private fun installed(ctx: Context): Int {
+    fun installed(ctx: Context): Int {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
     }

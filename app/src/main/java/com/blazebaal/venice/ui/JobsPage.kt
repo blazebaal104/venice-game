@@ -54,7 +54,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
 
     /** what the page asks its screen to do */
     var onRaces: () -> Unit = {}; /** the taxi's window shut: another page comes */ fun leaveLive() { live.setEmpty(); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false }
-    var onClose: () -> Unit = {}; var onUpgrades: (JobBook.Def?, Int) -> Unit = { _, _ -> }; var onDiary: () -> Unit = {}; var onProfile: () -> Unit = {}
+    var onClose: () -> Unit = {}; var onUpgrades: (JobBook.Def?, Int) -> Unit = { _, _ -> }; var onDiary: () -> Unit = {}; var onArmory: () -> Unit = {}; var onProfile: () -> Unit = {}
 
     // ---------------------------------------------------------------- words
     /** [t] in the box [w] wide and [h] high from the top [y]: on as many lines as fit, smaller if it must; returns the height used */
@@ -90,6 +90,9 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
             ink.panel(pr, pr.height() / 2, Color.argb(160, 255, 214, 90)); ink.icon("trophy", pr.left + 18 * dp, pr.centerY(), Theme.YELLOW, 0.65f)
             ink.label(t, pr.left + 34 * dp, pr.centerY() + 4.3f * dp, 12f, Theme.TEXT, face = Theme.black)
             if (tap(pr)) { c.restoreToCount(sv0); onProfile(); return }
+            // the armoury (ui/ArmoryPage)
+            val at = "Armeria"; val aw = ink.width(at, 12f, Theme.black); val ar = RectF(pr.right + 8 * dp + ink.width("Gare", 12f, Theme.black) + 76 * dp, pr.top, pr.right + 8 * dp + ink.width("Gare", 12f, Theme.black) + 76 * dp + aw + 50 * dp, pr.bottom); ink.panel(ar, ar.height() / 2, Color.argb(200, 110, 168, 255)); ink.icon("target", ar.left + 18 * dp, ar.centerY(), Color.rgb(150, 190, 255), 0.65f); ink.label(at, ar.left + 33 * dp, ar.centerY() + 4.3f * dp, 12f, Theme.TEXT, face = Theme.black)
+            if (tap(ar)) { c.restoreToCount(sv0); onArmory(); return }
             // the races (ui/RacePage)
             val gt = "Gare"; val go = run { com.blazebaal.venice.jobs.RaceRun.look(); com.blazebaal.venice.jobs.RaceRun.open.count { it.lobby && !it.private } }; val gw = ink.width(gt, 12f, Theme.black); val gr = RectF(pr.right + 8 * dp, pr.top, pr.right + 8 * dp + gw + (if (go > 0) 66 else 48) * dp, pr.bottom)
             ink.panel(gr, gr.height() / 2, Color.argb(220, 255, 214, 60), Color.rgb(74, 58, 12), Color.rgb(44, 32, 6)); ink.icon("flag", gr.left + 18 * dp, gr.centerY(), Theme.YELLOW, 0.65f); ink.label(gt, gr.left + 33 * dp, gr.centerY() + 4.3f * dp, 12f, Theme.YELLOW, face = Theme.black)

@@ -27,7 +27,7 @@ class BoatLook {
     var engineHpEach = 115; private set
     var inboard = false; private set
     var glassDark = 0f; private set
-    var ledSub: FloatArray? = null; private set
+    var ledSub: FloatArray? = null; private set; /** their colour, burning or not */ var ledColor: FloatArray? = null; private set
 
     /** rebuilds when the boat or its fitting changed (GL thread; a few ms) */
     /** [lightsOn]: the HUD's switch - lit lenses, the LED glow; off: dark lenses, no glow */
@@ -55,6 +55,7 @@ class BoatLook {
             put(floatArrayOf(-1.7f, 0.95f, 0.95f, 0.94f), floatArrayOf(-1.8f, c[0], c[1], c[2]))
         }
         glassDark = when (mods.level("screen_tint")) { 1 -> 0.45f; 2 -> 0.8f; else -> 0f }
+        ledColor = mods.inGroup("led_sub")?.let { BoatDress.parseRgb(WorkshopCatalog.option(it)?.visual?.substringAfter(':')) }
         ledSub = if (!lightsOn) null else mods.inGroup("led_sub")?.let { BoatDress.parseRgb(WorkshopCatalog.option(it)?.visual?.substringAfter(':')) }
         // the decal sheet
         val needSheet = mods.name.isNotBlank() || mods.number >= 0 || mods.inGroup("decal") != null || mods.inGroup("flag") != null || BoatDress.cowl(mods) != null

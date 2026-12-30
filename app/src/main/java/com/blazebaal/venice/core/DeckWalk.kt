@@ -23,8 +23,8 @@ class DeckWalk(private val d: Decks, x0: Float, y0: Float) {
     }
     private fun turn(to: Float, dt: Float) { var o = to - yaw; while (o > PI) o -= 2 * PI.toFloat(); while (o < -PI) o += 2 * PI.toFloat(); yaw += (o * (1f - exp(-dt * 8f))).coerceIn(-3.6f * dt, 3.6f * dt) }
     /** back to your place, round what is in the way */
-    fun home() {
-        if (!on || way != null) return; val g = cell(seatX, seatY); if (g == null) { on = false; return }; val key = { u: Int, v: Int -> (u + 200) * 1000 + v + 200 }; val from = HashMap<Int, Int>(); val q = ArrayDeque<IntArray>(); q.add(intArrayOf(0, 0)); from[key(0, 0)] = -1; var end = -1
+    fun home(toX: Float = seatX, toY: Float = seatY) {
+        if (!on || way != null) return; val g = cell(toX, toY); if (g == null) { on = false; return }; val key = { u: Int, v: Int -> (u + 200) * 1000 + v + 200 }; val from = HashMap<Int, Int>(); val q = ArrayDeque<IntArray>(); q.add(intArrayOf(0, 0)); from[key(0, 0)] = -1; var end = -1
         while (q.isNotEmpty() && end < 0) { val c = q.removeFirst(); val cx = x + c[0] * C; val cy = y + c[1] * C; if (hypot(cx - g[0], cy - g[1]) < C) { end = key(c[0], c[1]); break }; val h = if (c[0] == 0 && c[1] == 0) z else d.height(cx, cy)
             for ((u, v) in DIR) { val k = key(c[0] + u, c[1] + v); if (k in from || abs(c[0] + u) > 90 || abs(c[1] + v) > 40) continue; val nx = cx + u * C; val ny = cy + v * C; if (!d.stands(nx, ny) || abs(d.height(nx, ny) - h) > STEP) continue; from[k] = key(c[0], c[1]); q.add(intArrayOf(c[0] + u, c[1] + v)) } }
         if (end < 0) { on = false; return }; val l = ArrayList<FloatArray>(); var k = end; while (k >= 0) { l.add(floatArrayOf(x + (k / 1000 - 200) * C, y + (k % 1000 - 200) * C)); k = from.getValue(k) }; l.reverse(); l.add(floatArrayOf(g[0], g[1])); way = l; i = 0
