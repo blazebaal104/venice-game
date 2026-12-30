@@ -23,6 +23,7 @@ class HelmWalk {
     var sound = 0
     private fun grip(k: Float) = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), k)
     /** somebody else goes through it */ fun push(dt: Float) { door = min(1f, door + 2.6f * dt); speed = 0f }
+    /** and slides shut behind him */ fun close(dt: Float) { if (door > 0f) door = max(0f, door - 1.8f * dt) }
     /** only the door, as another one has it */ fun mirror(o: HelmWalk) { door = o.door }
     fun reset() { step = Step.HELM; t = 0f; door = 0f; speed = 0f; sound = 0 }
     private fun to(s: Step) { step = s; t = 0f }

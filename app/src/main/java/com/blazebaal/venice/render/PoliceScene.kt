@@ -68,12 +68,13 @@ class PoliceScene(private val ctx: Context) {
     val on get() = PoliceRun.on
     /** whoever sits on the bench is there to be seen */ val benchReady get() = prisoner?.ready == true && prisonerLook.isNotEmpty()
     val hullReady get() = hull?.mesh != null
+    /** the cabin's door slides for whoever goes through it on foot */ fun door(dt: Float) { helmWalk.push(dt); slid = 0.6f }; private var slid = 0f
 
     /** once a frame before anything is drawn. [frame] the launch's matrix (MooredBoats.playerModel); [look] the player in uniform */
     fun update(dt: Float, frame: FloatArray, wheelTurn: Float, thr: Float, look: String, visible: (Float, Float, Float) -> Boolean) {
         if (!on) { if (asked || hull != null) release(); have = false; return }
         load(); made.poll()?.invoke()
-        time += dt; wheel = wheelTurn; throttle += (thr - throttle) * min(1f, dt * 6f)
+        if (slid > 0f) slid -= dt else if (!helmWalk.away && relief == null) helmWalk.close(dt); time += dt; wheel = wheelTurn; throttle += (thr - throttle) * min(1f, dt * 6f)
         frame.copyInto(me); have = frame[15] != 0f
         val p = PoliceRun.shown
         crewAct(p, dt, look)
