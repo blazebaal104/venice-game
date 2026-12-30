@@ -17,6 +17,7 @@ object Events {
     private val word = Place(); private val voice = Place(); /** who has to wait for the voice before */ private val waiting = ArrayList<E>()
     /** someone is speaking on the screen now */
     val talking: Boolean get() = voice.cur?.let { System.currentTimeMillis() - it.t0 < it.life } == true
+    /** whoever wants to hear what is posted (jobs/CrewLink, for those aboard) */ @Volatile var ear: ((String, Int, String, Long, Boolean) -> Unit)? = null
     private val last = HashMap<String, Long>()
 
     // colours by meaning
@@ -27,6 +28,7 @@ object Events {
     val BAD = Theme.RED
 
     fun post(text: String, color: Int, sub: String = "", key: String = text, cooldownMs: Long = 3000L, life: Long = LIFE_MS, speech: Boolean = false) {
+        ear?.invoke(text, color, sub, life, speech)
         val now = System.currentTimeMillis()
         synchronized(this) {
             if (now - (last[key] ?: 0L) < cooldownMs) return

@@ -45,7 +45,7 @@ class PatrolCheck(val c: Citizen, private val year: Int, month: Int, /** km/h me
 
     val log = ArrayList<Said>(); val findings = ArrayList<Finding>(); val papers = ArrayList<Paper>(); val done = HashSet<Act>()
     private val said = HashSet<String>(); private val T = Citizen.Trouble.values().associateBy { it.name }; private val now = year * 12 + month - 1
-    var doing: Act? = null; private set; var doingT = 0f; private set
+    var doing: Act? = null; private set; var doingT = 0f; private set; /** on a friend's phone: only the hands go on */ fun drift(dt: Float) { if (doing != null) doingT += dt }
     /** 1 calm .. 0 has had enough */
     var patience = when (c.character) { Citizen.Character.POLITE -> 1.2f; Citizen.Character.GRUFF -> 0.75f; Citizen.Character.PROUD -> 0.85f; else -> 1f }; private set
     /** they are waiting for the technical exam: a clear answer comes later */

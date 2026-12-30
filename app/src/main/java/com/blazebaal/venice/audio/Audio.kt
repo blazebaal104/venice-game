@@ -143,8 +143,9 @@ object Audio {
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
 
     /** one-shot sound at a world position (NaN = at the player): type, strength, x, y, kind (what was hit / boat type) */
+    /** whoever passes on what is heard (jobs/CrewLink) */ @Volatile var ear: ((FloatArray) -> Unit)? = null
     fun event(type: Float, strength: Float, x: Float = Float.NaN, y: Float = Float.NaN, kind: Float = 0f) {
-        if (events.size < 48) events.add(floatArrayOf(type, strength, x, y, kind))
+        val e = floatArrayOf(type, strength, x, y, kind); ear?.invoke(e); if (events.size < 48) events.add(e)
     }
 
     private var thread: Thread? = null

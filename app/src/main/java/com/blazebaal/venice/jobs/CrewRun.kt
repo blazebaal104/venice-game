@@ -95,7 +95,7 @@ object CrewRun {
         riding = true; lost = 0f; last = null; jump = true; val at = his(seen, q.id); walk = at?.let { Gangway.at(it[0], it[1], it[3], it[6], StationRun.world) }; Controls.lever = 0f; Controls.cameraMode = 2; RaidRun.arm = if (seat == Crew.Seat.GUNNER) Arm.RIFLE else Arm.PISTOL; Wire.crew = q.id; follow(seen, b, 0f, q.id)
         Events.post("A BORDO CON ${driver.uppercase()}", Events.GOOD, if (seat == Crew.Seat.GUNNER) "sei il tiratore: stai a poppa" else "sei al radar: siedi in cabina", cooldownMs = 0) }
     /** back in your own boat, where it was (or beside it, if something lies there now); the place is given up a moment later, when everybody has seen you gone */
-    private fun back(b: Boat, t: String) { val g = guest; guest = false; walk = null; hold = 0.8f; RaidRun.arm = Arm.PISTOL; Controls.lever = 0f; Controls.cameraMode = camWas; if (g) { turning = true; try { shift?.invoke(false) } finally { turning = false } }
+    private fun back(b: Boat, t: String) { CrewLink.left(); PoliceRun.mirrored(null); val g = guest; guest = false; walk = null; hold = 0.8f; RaidRun.arm = Arm.PISTOL; Controls.lever = 0f; Controls.cameraMode = camWas; if (g) { turning = true; try { shift?.invoke(false) } finally { turning = false } }
         val h = home; home = null; if (h != null) { val p = clear(h); b.x = p[0]; b.y = p[1]; b.heading = h[2]; b.z = 0f; b.pitch = 0f; b.roll = 0f; b.resetMotion(); b.resetWakeContact(); jump = true }; if (t.isNotEmpty()) Events.post("SULLA TUA BARCA", Events.INFO, t.replaceFirstChar { it.lowercase() }, cooldownMs = 0) }
     /** water nobody lies in, as near as can be */
     private fun clear(h: FloatArray): FloatArray { val w = StationRun.world ?: return h; for (r in 0..8) for (k in 0 until (if (r == 0) 1 else 12)) { val x = h[0] + cos(k * 0.5236f) * r * 4f; val y = h[1] + sin(k * 0.5236f) * r * 4f; if (r > 0 && (-2..2).any { i -> w.solid(x + cos(h[2]) * i * 2f, y + sin(h[2]) * i * 2f) > 0.1f }) continue; if ((Obstacles.npc + Obstacles.moored).none { o -> val dx = o[0] - x; val dy = o[1] - y; hypot(dx, dy) < 3f + o[3] * 0.8f }) return floatArrayOf(x, y) }; return h }
@@ -109,5 +109,5 @@ object CrewRun {
         b.x = q[0]; b.y = q[1]; b.z = q[2]; b.porpZ = 0f; b.porpPitch = 0f; b.heading = q[3]; b.pitch = q[4]; b.roll = q[5]; b.surge = q[6]; b.sway = 0f; b.yawRate = 0f; b.vz = 0f; b.pitchRate = 0f; b.rollRate = 0f; b.time += dt
     }
     /** the shift is over (jobs/PoliceRun.stop). Not when it is the shift that begins or ends as you come aboard or get off: that used to give your place away */
-    fun stop() { if (turning) return; crews?.leave(); riding = false; going = null; guest = false; hold = 0f; home = null; Wire.crew = "" }
+    fun stop() { if (turning) return; CrewLink.left(); crews?.leave(); riding = false; going = null; guest = false; hold = 0f; home = null; Wire.crew = "" }
 }

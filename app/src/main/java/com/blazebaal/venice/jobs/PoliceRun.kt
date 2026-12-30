@@ -116,13 +116,41 @@ object PoliceRun {
     fun tick(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); StationRun.tick(dt, boat, false, false, ctx); return }
         if (dt <= 0f) return
+        // carried by a friend: his call, on this screen too (jobs/CrewLink). The wage of being out there is yours as well
+        if (CrewRun.riding) { CrewLink.ride(dt, world); lastX = boat.x; lastY = boat.y; wage(dt, ctx); this.ctx = ctx; if (boat.others.isNotEmpty()) boat.others = emptyList(); GameState.policePhase = run?.phase?.ordinal ?: -1; return }
+        this.ctx = ctx; CrewLink.begin(world); try { alone(dt, boat, steps, world, ctx) } finally { CrewLink.end(dt) }
+    }
+    private var ctx: Context? = null
+    // ---- for those aboard (jobs/CrewLink)
+    /** who goes over to the stopped boat, or puts the handcuffs on: a player's number, 0 the driver */ @Volatile var boarder = 0
+    /** whoever is over there now is me */ val mineToBoard get() = if (boarder == 0) !CrewRun.riding else boarder == com.blazebaal.venice.core.net.Wire.me
+    /** and is it the one who rides, not the one at the wheel */ val mateBoards get() = if (CrewRun.riding) boarder == com.blazebaal.venice.core.net.Wire.me || boarder != 0 && boarder != CrewRun.driverWho else boarder != 0 && boarder != com.blazebaal.venice.core.net.Wire.me
+    fun mirror() = CrewLink.State(run, gone, line, missionOffer, mission, going, gut, freeSiren, radioOn, search, standing, canBoard, hint, hisHull, boarder, PoliceVoice.desk, direct, if (GameState.wpJob) GameState.wpX else Float.NaN, GameState.wpY, if (GameState.wpJob) GameState.wpName else "", CrewLink.lamp.copyOf(), CrewLink.lampOn, System.currentTimeMillis())
+    fun mirrored(s: CrewLink.State?) {
+        if (s == null) { run = null; gone = null; line = null; missionOffer = null; mission = null; going = null; gut = null; canBoard = false; hint = ""; boarder = 0; marks = emptyList(); unpin(); return }
+        // his clock isn't yours: what began at some moment there began so long ago here
+        val d = System.currentTimeMillis() - s.wall; s.line?.let { if (it !== line || it.at != lineAt) { it.at += d; lineAt = it.at } }; s.big?.let { it.at += d }
+        if (s.run != null && run == null) { lock = null; result = null }
+        run = s.run; gone = s.gone; line = s.line; missionOffer = s.big; mission = s.mission; going = s.going; gut = s.gut; freeSiren = s.siren; radioOn = s.radio; search = s.search; standing = s.standing; canBoard = s.canBoard; hint = s.hint; hisHull = s.hull; boarder = s.boarder; PoliceVoice.desk = s.desk.coerceIn(0, 3); direct = s.direct; CrewLink.lampOn = s.speaker
+        if (s.wpX.isNaN()) { if (GameState.wpJob) GameState.clearWaypoint() } else GameState.jobWaypoint(s.wpX, s.wpY, s.wpName)
+    }
+    private var lineAt = 0L
+    /** your part of what the crew has earned */
+    fun share(e: Float, stars: Int, what: String) { val c = ctx ?: return; count++; earned += e; Jobs.credit(e); JobStats.task("polizia", e, stars.toFloat()); standing = min(5f, standing + 0.12f); save(c); result = Result(e, stars, what) }
+    /** the boat of the traffic with that number is the one meant, with the speed somebody aboard has measured */
+    fun choose(id: Int, kmh: Float): Boolean { val t = tracks.firstOrNull { it.id == id } ?: return false; lock = t; if (kmh > 0f && kmh < 200f) t.saved = kmh; return true }
+    fun saved(id: Int, kmh: Float) { tracks.firstOrNull { it.id == id }?.let { if (kmh > 0f && kmh < 200f) it.saved = kmh } }
+    private fun wage(dt: Float, ctx: Context) { wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) } }
+    private fun alone(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
+        if (tapBoard) boarder = 0; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
+        if (tapVerdict == PatrolCheck.Verdict.ARREST && !mineToBoard && CrewLink.sharing) { tapVerdict = null; CrewLink.arrest(com.blazebaal.venice.core.net.Wire.me, PatrolCheck.Verdict.ARREST) }
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
         ev.clear(); runTest(boat, world)
         val r = run; ambience(dt, r)
         if (r != null) {
             r.gear = JobBook.lv(def, 1); r.levels = JobBook.total(def)
-            if (r.phase == Pursuit.Phase.FLEE && r.phaseT < 0.5f && asked !== r) { asked = r; ArmedRun.begins(r, count, boat.x, boat.y, boat.heading) }
+            if (r.phase == Pursuit.Phase.FLEE && r.phaseT < 0.5f && asked !== r) { asked = r; if (!CrewLink.sharing) ArmedRun.begins(r, count, boat.x, boat.y, boat.heading) }
             if (tapSiren) r.siren = !r.siren; if (tapLamp) r.lamp = !r.lamp
             if (tapOrder) r.order(ev)
             if (tapBoard) r.board(boat.x, boat.y, boat.heading, boat.surge, ev)
@@ -148,7 +176,7 @@ object PoliceRun {
         }
         gone?.let { g ->
             if (run == null && g.phase == Pursuit.Phase.DONE && g.phaseT > 6f && crateAfloat() != null) { for (k in g.crates) k.got = true; onAir("Pattuglia due", "Le casse in acqua le abbiamo prese noi. Voi andate pure.") }
-            if (g.got > paid && run == null) { val e = (g.got - paid) * g.crateWorth(); paid = g.got; earned += e; Jobs.credit(e); save(ctx); Events.post("CASSA RECUPERATA  € ${JobStats.euro(e)}", Events.GOOD, cooldownMs = 0); Audio.event(Audio.EV_DOCK, 0.6f, boat.x, boat.y) }
+            if (g.got > paid && run == null) { val e = (g.got - paid) * g.crateWorth(); paid = g.got; earned += e; Jobs.credit(e); CrewLink.paid(e, 0, "Cassa recuperata"); save(ctx); Events.post("CASSA RECUPERATA  € ${JobStats.euro(e)}", Events.GOOD, cooldownMs = 0); Audio.event(Audio.EV_DOCK, 0.6f, boat.x, boat.y) }
             val c = crate
             if (c != null) { nextT = max(nextT, 3f); direct = true; GameState.jobWaypoint(c.x, c.y, "Cassa in acqua") } else if (run == null && GameState.wpName == "Cassa in acqua") unpin()
         }
@@ -175,7 +203,7 @@ object PoliceRun {
         if (SceneRun.hand() || had) speak(PatrolRadio.ROOM, "Ricevuto, a quello che stavate facendo ci pensa un'altra pattuglia.", null); if (had) clear()
     }
     /** somebody handed over at the station: a little for the trip, and it counts */
-    fun handed(name: String, cuffed: Boolean, ctx: Context) { Cases.handed(name, cuffed, ctx); val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
+    fun handed(name: String, cuffed: Boolean, ctx: Context) { Cases.handed(name, cuffed, ctx); val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); CrewLink.paid(e, 0, name); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
 
     private fun sail(p: Pursuit, dt: Float, boat: Boat, steps: Int, world: WorldMap) {
         // a way it wants, found on the worker; one at a time, the chase first
@@ -194,7 +222,7 @@ object PoliceRun {
     /** the control room, the other patrols, what is going on in the city (core/PatrolRadio); made at the start of the shift */
     @Volatile var radio: PatrolRadio? = null; private set
     /** the last thing said on the air, and whether it can still be answered */
-    class Line(val who: String, val text: String, val incident: PatrolRadio.Incident?) { val at = System.currentTimeMillis(); val open get() = incident != null && incident.state == PatrolRadio.State.OPEN && run == null && going == null }
+    class Line(val who: String, val text: String, val incident: PatrolRadio.Incident?) { var at = System.currentTimeMillis(); val open get() = incident != null && incident.state == PatrolRadio.State.OPEN && run == null && going == null }
     @Volatile var line: Line? = null; private set
     /** what you said you'd see to that is no chase: a place to go to and look around */
     @Volatile var going: PatrolRadio.Incident? = null; private set
@@ -265,7 +293,7 @@ object PoliceRun {
         tapSave = false
     }
     // ---------------------------------------------------------------- the big calls (core/PoliceMission)
-    class MissionOffer(val mission: PoliceMission) { val at = System.currentTimeMillis() }
+    class MissionOffer(val mission: PoliceMission) { var at = System.currentTimeMillis() }
     const val MISSION_S = 22f
     @Volatile var missionOffer: MissionOffer? = null; private set
     @Volatile var mission: PoliceMission? = null; private set
@@ -495,13 +523,13 @@ object PoliceRun {
             }
         }
         // the wage of being out there at all, by the quarter of an hour of play
-        wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) }
+        wage(dt, ctx)
     }
     /** the patrols with their siren on, the two nearest: number, x, y */
     fun sirens(): List<FloatArray> { val rd = radio ?: return emptyList(); val out = ArrayList<FloatArray>(2); ArmedRun.a?.let { a -> if (a.step < Armed.Step.SURRENDER) for (m in a.mates) if (hypot(m.boat.x - lastX, m.boat.y - lastY) < 900f) out.add(floatArrayOf(60f + m.n, m.boat.x, m.boat.y)) }; RaidRun.patrols(lastX, lastY) { n, x, y -> out.add(floatArrayOf(70f + n, x, y)) }; try { for (p in rd.patrols) if (p.siren && hypot(p.x - lastX, p.y - lastY) < 900f) out.add(floatArrayOf(p.n.toFloat(), p.x, p.y)) } catch (e: ConcurrentModificationException) { }; if (out.size > 2) { out.sortBy { hypot(it[1] - lastX, it[2] - lastY) }; return out.subList(0, 2) }; return out }
     private var lastX = 0f; private var lastY = 0f
     private var radioWay: Future<FloatArray?>? = null
-    private fun pay(eur: Float, stars: Int, what: String, ctx: Context) { count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, stars.toFloat()); save(ctx); result = Result(eur, stars, what); Events.post("SERVIZIO CONCLUSO  € ${JobStats.euro(eur)}", Events.GOOD, what, cooldownMs = 0, life = 3500L) }
+    private fun pay(eur: Float, stars: Int, what: String, ctx: Context) { CrewLink.paid(eur, stars, what); count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, stars.toFloat()); save(ctx); result = Result(eur, stars, what); Events.post("SERVIZIO CONCLUSO  € ${JobStats.euro(eur)}", Events.GOOD, what, cooldownMs = 0, life = 3500L) }
     /** on your way: the boat it is about is worked out on the worker, near the place the radio named */
     private fun go(i: PatrolRadio.Incident, boat: Boat, world: WorldMap) {
         mine = i; goingM = hypot(i.at.cx - boat.x, i.at.cy - boat.y) * 1.35f; look = 0f; val k = playable(i.kind)
@@ -546,7 +574,7 @@ object PoliceRun {
                 if (r?.verdict == Papers.Verdict.ARREST) Audio.event(Audio.EV_CUFFS, 1f, boat.x, boat.y)
                 // the crates picked up on the way are paid with it
                 val eur = e.eur + (r?.let { it.got * it.crateWorth() } ?: 0f)
-                paid = r?.got ?: 0; count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, e.stars.toFloat()); save(ctx)
+                CrewLink.paid(eur, e.stars, e.line); paid = r?.got ?: 0; count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, e.stars.toFloat()); save(ctx)
                 result = Result(eur, e.stars, e.line)
                 Events.post("SERVIZIO CONCLUSO  € ${JobStats.euro(eur)}", Events.GOOD, e.line, cooldownMs = 0, life = 3500L)
             }
