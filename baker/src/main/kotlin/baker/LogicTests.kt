@@ -3392,24 +3392,70 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
 }
 
 // ---- the gondola ferry (core/FerryStops, Rowing, FerryPeople, FerryRower, Traghetto)
-/** what the APK's packed files give back (core/MeshPack, core/TilePack): the same numbers, bit for bit */
+/** what the APK's packed files give back (core/MeshPack, core/ChrPack, core/TilePack): the same model, within what nobody can see */
 private fun Suite.packTests() {
-    test("pack: models come back bit for bit from the packed file, smaller, and their merged corners are the ones the game would find") {
+    test("pack: models come back from the packed file within a tenth of a millimetre, materials exact, much smaller, and their merged corners are the ones the game would find") {
         var a0 = 0L; var b0 = 0L
         val names = listOf("boat.mesh", "bridges/bridge_accademia.mesh", "dealer/outboard.mesh", "boats/police/launch_1.mesh").map { File(assets, it) }.filter { it.isFile }
         check(names.size >= 3) { "models missing" }
         for (f in names) {
             val a = f.inputStream().use { FleetBake.readMesh(it) }; val p = MeshPack.write(a); a0 += f.length(); b0 += p.size
             val b = p.inputStream().use { FleetBake.readMesh(it) }
-            check(a.size == b.size && a.indices.all { a[it].toRawBits() == b[it].toRawBits() }) { "${f.name} changed" }
-            val w = MeshIndex.weld(a, a.size / STRIDE, STRIDE)!!; val v = MeshIndex.weld(b, b.size / STRIDE, STRIDE)!!
+            check(a.size == b.size) { "${f.name} changed" }; val tol = floatArrayOf(7e-5f, 7e-5f, 7e-5f, 5e-4f, 5e-4f, 5e-4f, 1.6e-5f, 1.6e-5f, 0f, 2.5e-4f, 2.5e-4f, 2.5e-4f)
+            for (i in a.indices) check(abs(a[i] - b[i]) <= tol[i % STRIDE] + abs(a[i]) * 1.2e-7f) { "${f.name}: number ${i % STRIDE} of a corner ${a[i]} came back ${b[i]}" }
+            check(MeshPack.settle(a, MeshPack.fractions(a)).let { q -> q.indices.all { q[it] == b[it] } }) { "${f.name}: not what settle says" }
+            check(MeshPack.write(b).inputStream().use { FleetBake.readMesh(it) }.contentEquals(b)) { "${f.name}: a second packing changes it again" }
+            val st = MeshPack.settle(a, MeshPack.fractions(a)); val w = MeshIndex.weld(st, st.size / STRIDE, STRIDE)!!; val v = MeshIndex.weld(b, b.size / STRIDE, STRIDE)!!
             check(w.verts == v.verts && w.index.contentEquals(v.index)) { "${f.name}: merged differently" }
             // somebody bends the model after reading it: what the file said no longer holds
             val c = p.inputStream().use { FleetBake.readMesh(it) }; for (i in 0 until c.size / STRIDE step 3) c[i * STRIDE] += i * 0.01f
             val x = MeshIndex.weld(c, c.size / STRIDE, STRIDE)!!
             for (i in 0 until c.size / STRIDE) { val o = x.src!![x.index[i]]; for (k in 0 until STRIDE) check(c[o * STRIDE + k].toRawBits() == c[i * STRIDE + k].toRawBits()) { "${f.name}: stale corners" } }
         }
+        check(b0 < a0 * 0.5) { "only ${b0 * 100 / a0}% smaller" }
         "${names.size} models, ${b0 * 100 / a0}% of the size"
+    }
+    test("pack: people come back whole: joints, triangles and weights exact, places within three hundredths of a millimetre") {
+        val out = ArrayList<String>()
+        for (n in listOf("mhp_bruce", "rb_m01", "wardrobe/fab_hoodie")) { val f = File(assets, "characters/$n.chr"); if (!f.isFile) continue
+            val a = ChrPack.open(f.inputStream()); val p = ChrPack.pack(a); val b = ChrPack.open(p.inputStream()); check(a.size == b.size) { "$n: another length" }
+            check(ChrPack.pack(b).contentEquals(p)) { "$n: a second packing changes it again" }
+            fun skins(x: ByteArray): Pair<BodyRig, List<BodyRig.Companion.Skin>> { val l = ArrayList<BodyRig.Companion.Skin>(); val z = java.io.ByteArrayOutputStream(); java.util.zip.DeflaterOutputStream(z).use { it.write(x) }; return BodyRig.read(z.toByteArray().inputStream(), l) to l }
+            // every float of the file: the same, or that near; everything that is not one is untouched, so the same bytes
+            var far = 0f; var other = 0; for (i in a.indices) if (a[i] != b[i]) other++
+            val fa = java.nio.ByteBuffer.wrap(a).order(java.nio.ByteOrder.LITTLE_ENDIAN); val fb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            if (!n.startsWith("wardrobe")) { val (_, sa) = skins(a); val (_, sb) = skins(b); check(sa.size == sb.size && sa.isNotEmpty()) { "$n: parts" } }
+            // the vertices of the first part, found by the reader's own walk
+            var o = 6 + 24; val nj = fa.getShort(o).toInt() and 0xffff; o += 2; repeat(nj) { o += 2 + (fa.getShort(o).toInt() and 0xffff) + 2 + 64 }; o += 2 + 2; repeat(3) { o += 2 + (fa.getShort(o).toInt() and 0xffff) }; o += 32
+            val nv = fa.getInt(o); o += 8
+            for (v in 0 until nv) { for (k in intArrayOf(0, 4, 8, 16, 20)) far = max(far, abs(fa.getFloat(o + v * 32 + k) - fb.getFloat(o + v * 32 + k))); for (k in intArrayOf(12, 13, 14, 15, 24, 25, 26, 27, 28, 29, 30, 31)) check(a[o + v * 32 + k] == b[o + v * 32 + k]) { "$n: byte $k of vertex $v" } }
+            check(far < 3.2e-5f) { "$n: a vertex $far m off" }
+            out.add("$n ${p.size * 100 / f.length()}%") }
+        check(out.size == 3) { "people missing" }; out.joinToString()
+    }
+    test("textures: the materials' ETC2 undone by the fallback is the picture, mask and all; the GPU's formats by the book") {
+        val out = ArrayList<String>()
+        for ((n, alpha, least) in listOf(Triple("c_09", true, 36.0), Triple("c_16", true, 40.0), Triple("n_03", false, 28.0))) {
+            val d = java.io.DataInputStream(File(assets, "tex/$n.etc").inputStream().buffered()); val m = ByteArray(4); d.readFully(m); check(String(m) == if (alpha) "ETCA" else "ETC2") { "$n: ${String(m)}" }
+            val w = d.readInt(); val h = d.readInt(); check(d.readInt() == 10) { "$n: levels" }; val b = ByteArray(d.readInt()); d.readFully(b); val p = EtcDecode.rgba(java.nio.ByteBuffer.wrap(b), w, h, alpha)
+            val im = javax.imageio.ImageIO.read(File(assets, "tex/$n.${if (alpha) "png" else "jpg"}")); var e = 0.0; var mask = 0
+            for (y in 0 until h) for (x in 0 until w) { val c = im.getRGB(x, y); val o = (y * w + x) * 4; for (k in 0..2) { val q = ((c shr (16 - 8 * k)) and 255) - (p[o + k].toInt() and 255); e += q * q }; mask = max(mask, abs((c ushr 24) - (p[o + 3].toInt() and 255))) }
+            val db = 10 * kotlin.math.log10(255.0 * 255.0 / (e / (w * h * 3))); check(db > least) { "$n: $db dB" }; check(!alpha || mask <= 28) { "$n: the mask is $mask off" }; out.add("$n %.1f dB".format(db)) }
+        out.joinToString()
+    }
+    test("landmarks: cut into runs, every triangle in view is drawn, once, and most of what is behind is not") {
+        val rnd = java.util.Random(7); val out = ArrayList<String>()
+        for (n in listOf("west_ple_roma", "piazza", "west_liberta_3")) {
+            val a = File(assets, "landmarks/$n.mesh").inputStream().use { FleetBake.readMesh(it) }; val q = MeshRuns.of(a)!!; var part = 0.0
+            repeat(40) { val h = rnd.nextFloat() * 6.283f; val o = rnd.nextInt(a.size / STRIDE) * STRIDE; val turn = rnd.nextFloat() * 6.283f; val model = Mat4.mul(Mat4.translation(500f, -300f, 1f), Mat4.rotZ(turn))
+                val cx = model[0] * a[o] + model[4] * a[o + 1] + model[12]; val cy = model[1] * a[o] + model[5] * a[o + 1] + model[13]
+                // what is in front of the camera: a half plane is the loosest view there is
+                val drawn = BooleanArray(a.size / STRIDE); var last = 0
+                q.each(model, { x, y, _, r -> (x - cx) * cos(h) + (y - cy) * sin(h) > -r }) { f, c -> check(f >= last && f % 3 == 0 && c % 3 == 0) { "$n: runs out of order" }; last = f + c; for (i in f until f + c) { check(!drawn[i]) { "$n: drawn twice" }; drawn[i] = true } }
+                for (v in drawn.indices) if (!drawn[v]) { val i = v * STRIDE; val x = model[0] * a[i] + model[4] * a[i + 1] + model[12]; val y = model[1] * a[i] + model[5] * a[i + 1] + model[13]; check((x - cx) * cos(h) + (y - cy) * sin(h) <= 0.01f) { "$n: a corner in view is not drawn" } }
+                part += drawn.count { it } / drawn.size.toDouble() }
+            check(part / 40 < 0.85) { "$n: runs save nothing (${part / 40})" }; out.add("$n ${(part * 2.5).toInt()}% of it over half the horizon") }
+        out.joinToString()
     }
     test("landmarks: the map's own building is gone where a hand-built one stands, also in the chunks baked for the APK") {
         val was = Exclusions.zones; try {

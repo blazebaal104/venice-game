@@ -36,7 +36,7 @@ class EyeMeter {
     companion object {
         const val W = 16; const val H = 9; private const val EVERY_S = 0.08f
         /** what 0..255 stands for, in stops */ private const val LOW = -12f; private const val SPAN = 18f
-        private const val METER_FS = """#version 300 es
+        internal const val METER_FS = """#version 300 es
 precision highp float;
 in vec2 vUv; uniform sampler2D uTex; out vec4 o;
 void main() {

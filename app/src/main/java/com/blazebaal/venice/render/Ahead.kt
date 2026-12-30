@@ -9,10 +9,11 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 
 class Ahead(private val ctx: android.content.Context, assets: List<String>, threads: Int, atOnce: Int) {
-    private class Slot { val taken = AtomicBoolean(); val done = CountDownLatch(1); @Volatile var data: FloatArray? = null }
+    private class Slot(val n: Int) { val taken = AtomicBoolean(); val done = CountDownLatch(1); @Volatile var data: FloatArray? = null }
+    private val order = assets.distinct(); private var passed = 0
     private val slots = ConcurrentHashMap<String, Slot>(); private val room = Semaphore(atOnce); @Volatile private var over = false
     init {
-        val order = assets.distinct(); for (a in order) slots[a] = Slot()
+        for ((i, a) in order.withIndex()) slots[a] = Slot(i)
         val next = java.util.concurrent.atomic.AtomicInteger()
         repeat(threads) { n -> Thread({
             while (!over) {
@@ -25,11 +26,16 @@ class Ahead(private val ctx: android.content.Context, assets: List<String>, thre
     /** the file if it was read (waiting for it if somebody is at it), null if the caller has to read it; once */
     fun take(asset: String): FloatArray? {
         val s = slots.remove(asset) ?: return null
+        // what lies well before it in the order was never asked for: let go, or it would keep the readers waiting for room for ever
+        while (passed < s.n - 16) slots.remove(order[passed++])?.let { o -> if (!o.taken.compareAndSet(false, true)) { o.done.await(); o.data = null; room.release() } }
         if (s.taken.compareAndSet(false, true)) return null          // nobody got to it yet
         s.done.await(); room.release(); return s.data.also { s.data = null }
     }
     /** loading is over: whatever nobody asked for goes */
     fun close() { over = true; slots.clear(); room.release(1000) }
 
-    companion object { /** while the game loads */ @Volatile var now: Ahead? = null }
+    companion object {
+        /** while the game loads; readMeshFloats asks it first */
+        @Volatile var now: Ahead? = null; set(v) { field = v; readAhead = v?.let { a -> { n -> a.take(n) } } }
+    }
 }

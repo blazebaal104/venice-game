@@ -86,11 +86,11 @@ class HeliScene(private val ctx: Context, /** the television's: red where the po
         val HEAD = floatArrayOf(0f, 0f, 3.50f); val TAIL = floatArrayOf(-8.43f, -0.42f, 3.52f); val SPOT = floatArrayOf(3.72f, -0.26f, 0.30f)
         const val RADIUS = 6.9f; private const val SHUTTER = 0.011f
         private fun ring(n: Int, m: Int): FloatArray { val d = FloatArray(n * m * 18); var o = 0; fun v(i: Int, j: Int) { val a = i.toFloat() / n * 2f * PI.toFloat(); d[o++] = cos(a); d[o++] = sin(a); d[o++] = j.toFloat() / m }; for (i in 0 until n) for (j in 0 until m) { v(i, j); v(i, j + 1); v(i + 1, j + 1); v(i, j); v(i + 1, j + 1); v(i + 1, j) }; return d }
-        private const val VS = """#version 300 es
+        internal const val VS = """#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uVP; uniform mat4 uModel; uniform highp vec4 uR; out highp vec2 vP;
 void main() { float r = mix(uR.x, uR.y, aP.z); vP = aP.xy * r; gl_Position = uVP * uModel * vec4(aP.xy * r, uR.z * r * r / uR.y, 1.0); }
 """
-        private const val FS = """#version 300 es
+        internal const val FS = """#version 300 es
 precision highp float;
 in highp vec2 vP; uniform highp vec4 uR; uniform highp vec4 uS; uniform vec3 uSkyC; uniform vec3 uSunC; uniform vec4 uFogC; uniform float uLamp; out vec4 o;
 void main() {

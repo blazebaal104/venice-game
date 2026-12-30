@@ -919,7 +919,7 @@ class DashRender {
         const val M_CARBON = 6f; const val M_RUBBER = 7f; const val M_GELCOAT = 8f; const val M_LAMP = 9f; const val M_NEEDLE = 10f; const val M_LCD = 11f
         const val M_SCREEN = 12f; const val M_GLASS = 13f; const val M_SHADOW = 14f; const val M_PRINT = 15f
 
-        private const val VS = """#version 300 es
+        internal const val VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in float aMat;
 layout(location=4) in vec3 aCol; layout(location=5) in vec3 aAux;
 uniform mat4 uVP; uniform mat4 uModel;
@@ -929,7 +929,7 @@ void main() {
     vN = normalize(mat3(uModel) * aNrm); vP = w.xyz; vUv = aUv; vCol = aCol; vAux = aAux; vMat = int(aMat + 0.5); vL = aPos;
 }
 """
-        private const val FS = """#version 300 es
+        internal const val FS = """#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vP; in vec2 vUv; in vec3 vCol; in vec3 vAux; in vec3 vL; flat in int vMat;
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uCam; uniform vec3 uBack;
@@ -988,7 +988,7 @@ void main() {
     if (m == 14) o = vec4(0.0, 0.0, 0.0, 0.32);
 }
 """
-        private const val GLASS_FS = """#version 300 es
+        internal const val GLASS_FS = """#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vP; in vec2 vUv; in vec3 vCol; in vec3 vAux; in vec3 vL; flat in int vMat;
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uCam; uniform float uK; uniform float uHi;

@@ -12,7 +12,7 @@ object BootLog {
     /** what the last run's loading left behind ("" if it went through): read once, before this run writes its own */
     fun before(ctx: android.content.Context): String { if (file == null) open(ctx); return last }
     @Synchronized private fun open(ctx: android.content.Context) { if (file != null) return; val f = java.io.File(ctx.filesDir, "boot.txt"); last = try { f.readText() } catch (_: Exception) { "" }; file = f }
-    fun start(ctx: android.content.Context) { open(ctx); on = true; t0 = System.nanoTime(); worst = 0; worstAt = ""; slow.setLength(0) }
+    fun start(ctx: android.content.Context) { open(ctx); Program.timed = ::shader; on = true; t0 = System.nanoTime(); worst = 0; worstAt = ""; slow.setLength(0) }
     fun begin(l: String) { label = l; at = System.nanoTime(); piece = 0; sum = 0; keep() }
     fun piece(ms: Long) { sum += ms; if (ms > piece) piece = ms; if (ms > worst) { worst = ms; worstAt = label } }
     fun shader(name: String, ms: Long) { if (on && ms >= 100) slow.append(name).append(' ').append(ms).append("; "); if (SelfTest.on) android.util.Log.i("VeniceTest", "TOP SHADER $ms ms $name") }

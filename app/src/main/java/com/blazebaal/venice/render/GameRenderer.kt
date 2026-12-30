@@ -27,7 +27,7 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
 
 /** a hand-built model in the world; `far`: its light far-away version (tools/lod/decimate.py), `r`: bounding radius (m) */
-class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
+class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Float, private val tex: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
                val far: Mesh? = null, val r: Float = 30f,
                /** the hand-built monuments (landmarks.txt): their models are on the GPU only while near enough to be
                 *  drawn (see LmModel) - instead of the plain mesh / far fields */
@@ -35,7 +35,8 @@ class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Floa
                /** its distance levels (core/LodSteps): the ones after `far`, streamed or (the stops', the bridges', shared) always there; the close-up pieces */
                val steps: LodSteps? = null, val lowM: List<LmModel> = emptyList(), val low: List<Mesh?> = emptyList(), val fine: List<LmModel> = emptyList(),
                /** its models serve other places too (the bridges' kit): streamed by the nearest of them all */
-               val shared: Boolean = false) {
+               val shared: Boolean = false, /** its picture sheet, when it comes and goes with the distance */ val sheet: LmAtlas? = null) {
+    val atlas: Int get() = sheet?.id ?: tex
     /** level 0 the full model, 1 the light one, 2... lighter still; null: not on the GPU */
     fun level(k: Int): Mesh? = if (k == 0) nearMesh else if (k == 1) farMesh else lowM.getOrNull(k - 2)?.mesh ?: low.getOrNull(k - 2)
     /** level [k], or while it isn't loaded the nearest that is, a lighter one first */
@@ -96,7 +97,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  driver won't compile one, or the game died twice in a row within its first frames with them on (this build), the old ones are used */
     private var fastOk = false; private var fastFrames = 0
     private suspend fun SequenceScope<Unit>.fastPrograms() {
-        fullTodo.clear(); for (q in listOf(genericFull, facadeFull, groundFull, water, skyFull, compP)) fullTodo.add { q.build() }
+        fullTodo.clear(); for (q in listOf(genericFull, facadeFull, groundFull, water, skyFull)) fullTodo.add { q.build() }
         val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
         // only a driver that crashed counts: the player leaving, the system wanting the memory or a fault of the game's own say nothing about shaders
         val tries = if (driverDied()) p.getInt(FAST_KEY, 0) else 0; fastFrames = 0; fastP = null; val no = ArrayList<String>()
@@ -259,7 +260,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             sprayP = Program(Shaders.SPRAY_VS, Shaders.SPRAY_FS, "spray"); yield(Unit)
             brightP = Program(Shaders.POST_VS, Shaders.BRIGHT_FS, "bright")
             blurP = Program(Shaders.POST_VS, Shaders.BLUR_FS, "blur")
-            compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite", later = true)
+            compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite")          // (the menu's, in every mode)
             mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite")
             dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim"); stageP = Program(Shaders.POST_VS, Shaders.STAGE_FS, "stage")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy"); yield(Unit)
@@ -330,6 +331,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 npcBoats = NpcRunner(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv)).also { it.clock = trafficClock; it.start(); SelfTest.traffic = it }
             }
         },
+        // what appears while one plays, ready before: each of these was compiled the first time it was seen, and the picture stood still for it
+        stage("Ultimi ritocchi") {
+            val low = Settings.simple; val t = TownShaders.fs(low)
+            val all = arrayListOf(Triple(TownShaders.vs(), t, "town people"), Triple(TownShaders.vs("FAR"), t, "town far"), Triple(TownShaders.vs("PROP"), t, "town things carried"), Triple(TownShaders.THING_VS, TownShaders.thingFs(low), "town shops"),
+                Triple(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow"), Triple(Rain.VS, Rain.FS, "rain"), Triple(Shaders.TINT_VS, Shaders.TINT_FS, "tint"), Triple(HelmParts.VS, HelmParts.FS, "helm parts"), Triple(DashRender.VS, DashRender.FS, "dash"),
+                Triple(DashRender.VS, DashRender.GLASS_FS, "dash glass"), Triple(CharacterStudio.VS, CharacterStudio.FS, "driver"), Triple(Beacon.VS, Beacon.FS, "beacon"), Triple(HeliScene.VS, HeliScene.FS, "rotor"), Triple(MenuScene.VS, MenuScene.FS, "menu"))
+            if (!low) all.add(Triple(Shaders.POST_VS, EyeMeter.METER_FS, "eye"))
+            for ((vs, fs, n) in all) { Program.warm(vs, fs, n); yield(Unit) }
+        },
         stage("Metto in acqua") {
             boat = back?.let { Boat(it[0], it[1], it[2]) } ?: Boat(SPAWN_X, SPAWN_Y, SPAWN_H); back = null
             // a shift the old page had begun: its boat, its people and its fares went with that page
@@ -359,7 +369,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         if (used) { goneContext(); return }
         used = true; ready = false; bootStep = 0; bootRun = null; routesThread = null; BootLog.start(ctx)
-        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost(); canalLight.lost()           // (its buffers went with the context)
+        quitCity(); com.blazebaal.venice.MemTrack.vboClear(); TexBook.lost(); PeopleTex.lost(); Program.lost(); canalLight.lost()           // (its buffers went with the context)
         // GL names from the lost context must never be deleted in the replacement context.
         if (!sceneBad) scenes.lost(); cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null; eyeMeter = null; eyeBad = false
@@ -481,6 +491,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         var uploaded = railway?.stream(fx,fy,camZ,GameState.hourOverride,::stream) == true
         // At most one bounded transfer and at most one newly decoded model held at a time.
         // Far versions are requested before details so a turn never waits for a huge detailed mesh.
+        for (l in landmarks) l.sheet?.let { s -> var e = hypot(l.x - fx, l.y - fy) - l.r; if (cams != null) for (c in CityCams.eyes) e = min(e, hypot(l.x - c[0], l.y - c[1]) - l.r)
+            if (s.stream(e < LmAtlas.NEAR, e < LmAtlas.FAR, !uploaded, lmPool)) uploaded = true }
         for (pass in 0..1) for (i in landmarks.indices) {
             val l=landmarks[i]; if(l.shared) continue
             val d=hypot(l.x-fx,l.y-fy)
@@ -745,7 +757,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lmModel = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), Mat4.identity().also { it[0] = ed[3]; it[5] = ed[4]; it[10] = ed[5] })
             // not uploaded here: streamLandmarks() puts the models on the GPU while they are near enough to be seen
             val lodAsset = "landmarks/${p[0]}_lod.mesh"; val steps = lodSteps("landmarks/${p[0]}")
-            landmarks.add(Landmark(null, lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), r = radiusOf(data, ed[3], ed[4], ed[5]),
+            val sheet = LmAtlas(ctx, "landmarks/${p[0]}_atlas.etc").takeIf { assetExists(it.asset) && it.init() }; yield(Unit)
+            landmarks.add(Landmark(null, lmModel, x, y, 0, sheet = sheet, r = radiusOf(data, ed[3], ed[4], ed[5]),
                 fullM = LmModel("landmarks/${p[0]}.mesh"), lodM = if (assetExists(lodAsset)) LmModel(lodAsset) else null, steps = steps,
                 lowM = List(max(0, (steps?.at?.size ?: 0) - 1)) { LmModel("landmarks/${p[0]}${LodSteps.file(it + 2)}.mesh") }, fine = steps?.pieces?.map { LmModel("landmarks/${it.name}.mesh") } ?: emptyList()))
             roofOf(p[0], data, ed)
@@ -788,6 +801,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") || it.endsWith("_atlas.etc") }.map { it.substringBeforeLast("_atlas.") }.filter { it != "bridges" }.distinct().associateWith { loadAtlas("bridges/${it}_atlas.jpg") }  // models baked on their own sheet
         val g = 1.1f
         val headroom = ArrayList<FloatArray>(); val blocks = ArrayList<FloatArray>()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool((Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 4)) { t -> Thread(t, "bridges").apply { isDaemon = true } }
+        val work = ArrayList<java.util.concurrent.Future<Pair<FloatArray?, ArrayList<FloatArray>>>>()
         for ((li, line) in lines.withIndex()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
@@ -814,9 +829,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 steps = if (lift != 0f) null else lodSteps("bridges/${p[0]}"), low = if (lift != 0f) emptyList() else lowMeshes("bridges/${p[0]}")))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
-            BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)?.let { headroom.add(it) }
-            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks, skew) { px, py -> world.solid(px, py) < 0.3f }
+            // where boats fit under it and where its feet stand: worked out on the other cores, put together in the bridges' order below
+            work.add(pool.submit(java.util.concurrent.Callable { val b = ArrayList<FloatArray>(4); val room = BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)
+                BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, b, skew) { px, py -> world.solid(px, py) < 0.3f }; room to b }))
         }
+        pool.shutdown()
+        for (w in work) { while (!w.isDone) { Thread.sleep(4); yield(Unit) }; val (room, b) = w.get(); room?.let { headroom.add(it) }; blocks.addAll(b) }
         // the Arsenale's water gate: the wall the hung walkway is on, with its arch (render/ArsenaleGate)
         try {
             landmarks.add(Landmark(ArsenaleGate.mesh(), ArsenaleGate.model(), ArsenaleGate.cx, ArsenaleGate.cy, atlas, r = ArsenaleGate.HALF_LEN + 4f))
@@ -1998,7 +2016,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var dimP: Program; private lateinit var stageP: Program; private lateinit var copyP: Program; private lateinit var waterSimple: Program
     private lateinit var grassP: Program; private lateinit var grass: MarshGrass
     // ---- the life of the quays (render/Town): anything that goes wrong in it takes it away, never the game
-    private var town: Town? = null; private var townP: Array<Program>? = null; private var townLow = false; private val townWind = floatArrayOf(2.5f, 1.2f)
+    private var town: Town? = null; private val townBoth = arrayOfNulls<Array<Program>>(2); private val townWind = floatArrayOf(2.5f, 1.2f)
     val townNow get() = town
     private inline fun townSafe(what: String, f: (Town) -> Unit) { val t = town ?: return; try { f(t) } catch (e: Throwable) { android.util.Log.e("Venice", "town $what", e); SelfTest.fault("town $what: $e"); town = null } }
     private var stopLay: List<StopLayout.Stop> = emptyList(); private var townBoats = FloatArray(64)
@@ -2021,7 +2039,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (k in (mb.bodied[id] ?: 0) until n) { val o = 6 + k * com.blazebaal.venice.core.NpcBoats.RIDER_F; val m = lendM; val x = q[o + 1]; val y = q[o + 2]; val stands = q[o] > 0.5f; val z = q[o + 3] - (if (stands) 0f else 0.46f)
                 val wx = m[0] * x + m[4] * y + m[8] * z + m[12]; val wy = m[1] * x + m[5] * y + m[9] * z + m[13]; if (world.solid(wx, wy) > 0.5f) continue       // (a boat half under a quay: nobody sits in the paving)
                 l.aboard(id, k, wx, wy, m[2] * x + m[6] * y + m[10] * z + m[14], atan2(m[1], m[0]) + q[o + 4], stands, d, mb.personPaint?.invoke(id, k, v), now, dt) } } }
-    private fun townPrograms(): Array<Program> { val low = scene?.isHdr == false; townP?.let { if (townLow == low) return it }; townLow = low; val fs = TownShaders.fs(low); return arrayOf(Program(TownShaders.vs(), fs, "town people"), Program(TownShaders.vs("FAR"), fs, "town far"), Program(TownShaders.vs("PROP"), fs, "town things carried"), Program(TownShaders.THING_VS, TownShaders.thingFs(low), "town shops"), Program(TownShaders.BIRD_VS, TownShaders.birdFs(low), "town pigeons"), Program(TownShaders.DARK_VS, TownShaders.DARK_FS, "town shadows")).also { townP = it } }
+    private fun townPrograms(): Array<Program> { val low = scene?.isHdr == false; townBoth[if (low) 1 else 0]?.let { return it }; val fs = TownShaders.fs(low); return arrayOf(Program(TownShaders.vs(), fs, "town people"), Program(TownShaders.vs("FAR"), fs, "town far"), Program(TownShaders.vs("PROP"), fs, "town things carried"), Program(TownShaders.THING_VS, TownShaders.thingFs(low), "town shops"), Program(TownShaders.BIRD_VS, TownShaders.birdFs(low), "town pigeons"), Program(TownShaders.DARK_VS, TownShaders.DARK_FS, "town shadows")).also { townBoth[if (low) 1 else 0] = it } }
     private val townSays = { town?.let { t -> val l = t.life; "${l?.shown?.size} people, ${t.birds?.count} pigeons, ${t.drawn} triangles in ${t.calls} draws, ${t.bytes / 1024} KB of meshes" } ?: "no town" }
     private fun drawTown(vp: FloatArray, mir: FloatArray, clipZ: Float, reflection: Boolean) = townSafe("draw") { t -> if (!t.ready || !Bench.on("town")) return@townSafe; val p = townPrograms(); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); val set = { q: Program -> common(q, vp, mir, clipZ, !reflection) }
         if (!reflection && camShot < 0) t.shadows(p[5], set, camX, camY, seenFn) { x, y, top -> frustum.sphere(x, y, top * 0.5f, 46f + top * 0.4f) }

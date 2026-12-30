@@ -11,7 +11,7 @@ class Beacon {
         /** the ring as drawn, inside the area where ORMEGGIA is on offer (core/Mooring.NEAR_OUT, NEAR_ALONG) */
         const val RADIUS = 5.5f
         const val HEIGHT = 260f
-        private const val VS = """#version 300 es
+        internal const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv;
 uniform mat4 uVP; uniform vec3 uAt; uniform vec3 uScale; uniform vec3 uCam;
 out vec2 vUv; out float vD;
@@ -21,7 +21,7 @@ void main() {
     gl_Position = uVP * vec4(w, 1.0);
 }
 """
-        private const val FS = """#version 300 es
+        internal const val FS = """#version 300 es
 precision mediump float;
 in vec2 vUv; in float vD;
 uniform vec3 uCol; uniform float uKind; uniform float uTime; uniform float uA;

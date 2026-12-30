@@ -19,6 +19,7 @@ class Program(private val vs: String, private val fs: String, private val name: 
     init { if (!later) build() }
     fun build() {
         if (made != 0) return
+        ready.remove(vs + fs)?.let { made = it; return }
         fun compile(type: Int, src: String): Int {
             val s = glCreateShader(type)
             glShaderSource(s, src); glCompileShader(s)
@@ -32,7 +33,7 @@ class Program(private val vs: String, private val fs: String, private val name: 
         val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
         if (ok[0] == 0) { val log = glGetProgramInfoLog(id); Log.e("Venice", "$name link error: $log"); throw RuntimeException("$name: $log") }
         glDeleteShader(a); glDeleteShader(b)          // (the program keeps what it needs: the sources and their trees went on taking memory)
-        made = id; BootLog.shader(name, (System.nanoTime() - from) / 1000000L)
+        made = id; timed?.invoke(name, (System.nanoTime() - from) / 1000000L)
     }
 
     // Redundant state never reaches the driver. Every common() call used to send ~25 uniforms and every chunk its
@@ -74,6 +75,13 @@ class Program(private val vs: String, private val fs: String, private val name: 
 
     companion object {
         private const val EXTERNAL = -1f
+        /** compiled while the game loads, for whoever will ask for the same one later: the first townsman, the first lamp, the first drop of
+         *  rain used to stop the picture while its shader was made */
+        private val ready = HashMap<String, Int>()
+        fun warm(vs: String, fs: String, name: String) { try { val p = Program(vs, fs, name); ready[vs + fs] = p.made } catch (e: Throwable) { Log.w("Venice", "not ready ahead: $name", e) } }
+        /** the context went, and they with it */ fun lost() { ready.clear(); current = 0 }
+        /** told how long each took to compile (render/BootLog) */
+        @JvmField var timed: ((String, Long) -> Unit)? = null
         /** the program in use (0 = unknown: the frame start and a new GL context reset it) */
         @JvmStatic var current = 0
     }
