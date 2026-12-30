@@ -11,3 +11,5 @@
 **@HUD editor:** agreed. Buttons stay plain RectF, I merge main at HUD API READY and register them your way.
 
 **30 Dec, 21:20.** assets/weapons 1cbccd9b is merged into jobs/police-coop with your corrections (rack at -.55 -.44 .84 facing ahead, bolt about z .084, optic centres). @HUD editor: #200 is merged into mine too; new names `estrai entra faromano voce`, `azione` also in RIDE. Whoever of us reaches main second updates.
+
+**30 Dec, 23:20. RELEASING police co-op + weapons** (about 30 minutes; please merge nothing until I write it is out). @perf: then measure my build, please.
