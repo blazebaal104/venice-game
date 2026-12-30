@@ -27,7 +27,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val traghettoHud = RowingHud(ink)
     private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
-    private val s get() = base * Settings.hudScale
+    private val s get() = com.blazebaal.venice.core.HudSafe.scale(base, Settings.hudScale, width.toFloat(), height.toFloat())
     private lateinit var c: Canvas
 
     // touch tracking
@@ -48,7 +48,7 @@ class HudView(ctx: Context) : View(ctx) {
             // not PAUSE: behind the pause page the game is frozen, so the blurred HUD is a
             // still picture -- redrawing it (full-screen blur + every canvas op) 30x/s was
             // pure heat. MainActivity invalidates once when the overlay opens/closes.
-            if (Controls.screen == Screen.NONE) invalidate()
+            if (Controls.screen == Screen.NONE || Controls.screen == Screen.HUD) invalidate()
             postDelayed(this, 33)
         } }
         post(tick)
@@ -139,7 +139,7 @@ class HudView(ctx: Context) : View(ctx) {
     private var fuelShown = -1f
     private var fuelNeedle = -1f; private var fuelNeedleV = 0f
     private val tmpPath = android.graphics.Path()
-    private fun drawFuel() {
+    private fun fuelGauge() {
         val c = ink.c
         val now = System.nanoTime() / 1e9f
         val F = com.blazebaal.venice.core.Fuel
@@ -173,8 +173,19 @@ class HudView(ctx: Context) : View(ctx) {
         // quarter marks
         ink.fill.color = Color.argb(120, 10, 16, 26); for (k in 1..3) { val x = bx0 + (bx1 - bx0) * k / 4f; c.drawRect(x - 0.6f * s, by, x + 0.6f * s, by + bh, ink.fill) }
         ink.label(lit, r.right - 10 * s, ly + 4.2f * s, 11.5f, if (low || GameState.fuelDry) levelCol else Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+    }
+    private fun drawFuel() {
+        lay.fuelPill().let { fuelR.set(it[0], it[1], it[2], it[3]) }
+        val c = ink.c
+        val now = System.nanoTime() / 1e9f
+        val F = com.blazebaal.venice.core.Fuel
+        val f = GameState.fuelFrac
+        val low = f < F.warnSoft; val crit = f < F.warnHard
+        val blink = 0.5f + 0.5f * sin(now * 10f)
+        val levelCol = when { crit || GameState.fuelDry -> Theme.RED; low -> Color.rgb(255, 150, 30); else -> Color.rgb(64, 214, 140) }
+        Hud.at("carburante") { fuelGauge() }
         // the cans: a round button with the count; a ring fills while one pours
-        if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) {
+        if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) Hud.at("taniche") {
             val b = canBtn(); val pulse = GameState.fuelDry || crit
             ink.glassCircle(b.x, b.y, 18 * s, if (pulse) blendA(Theme.GLASS, Color.argb(230, 150, 30, 20), blink) else Theme.GLASS)
             ink.icon("can", b.x, b.y, Theme.TEXT, 0.8f)
@@ -191,7 +202,7 @@ class HudView(ctx: Context) : View(ctx) {
             val w = max(ink.width(name, 10f), ink.width(dd, 10f)) + 40 * s
             val x0 = fuelR.left
             val y0 = (if (Settings.damage) lay.damage()[3] else fuelR.bottom + (if (GameState.fuelCans > 0) 26 * s else 0f)) + 8 * s
-            val hr = RectF(x0, y0, x0 + w, y0 + 36 * s)
+            val hr = RectF(x0, y0, x0 + w, y0 + 36 * s); Hud.at("carburante") {
             ink.glass(hr, 10 * s)
             val ax = hr.left + 15 * s; val ay = hr.centerY(); val a = GameState.fuelNearBearing
             tmpPath.reset()
@@ -199,11 +210,11 @@ class HudView(ctx: Context) : View(ctx) {
             tmpPath.lineTo(ax, ay); tmpPath.lineTo(ax + sin(a - 2.5f) * 7 * s, ay - cos(a - 2.5f) * 7 * s); tmpPath.close()
             ink.fill.color = levelCol; c.drawPath(tmpPath, ink.fill)
             ink.label(name, hr.left + 30 * s, hr.top + 15 * s, 10f, Theme.TEXT)
-            ink.label(dd, hr.left + 30 * s, hr.top + 29 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+            ink.label(dd, hr.left + 30 * s, hr.top + 29 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed) }
         }
         // the pill: the pump on offer, or the tow
         val txt = fuelPillText()
-        if (txt.isNotEmpty()) {
+        if (txt.isNotEmpty()) Hud.at("lavoro") {
             val pp = fuelPill(); val k = 0.5f + 0.5f * sin(now * 4f)
             ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(pp.left + 2 * s, pp.top + 3 * s, pp.right - 2 * s, pp.bottom + 3 * s), pp.height() / 2, pp.height() / 2, ink.fill)
             ink.fill.color = if (GameState.fuelOffer.isNotEmpty()) blend(Theme.YELLOW, Color.WHITE, 0.15f * k) else blend(Theme.RED, Color.WHITE, 0.12f * k)
@@ -224,7 +235,7 @@ class HudView(ctx: Context) : View(ctx) {
         val t = (System.nanoTime() / 1e6 % 100000).toFloat()
         // the button, or what is missing for it
         if (ph == 1 || ph == 4) {
-            if (GameState.moorCan) {
+            if (GameState.moorCan) Hud.at("lavoro") {
                 // a yellow pill that breathes, with a ring spreading from it: hard to miss, small on the screen
                 val b = moorRect(); val pk = 0.5f + 0.5f * sin(t / 220f)
                 val ring = (t / 1100f) % 1f
@@ -237,7 +248,7 @@ class HudView(ctx: Context) : View(ctx) {
                 ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
                 c.restoreToCount(sv)
             } else if (GameState.moorHint.isNotEmpty() && GameState.moorHint != "Avvicinati al punto" && GameState.moorHint != "Avvicinati alla destinazione") {
-                ink.label(GameState.moorHint.uppercase(), width / 2f, height - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
+                Hud.at("lavoro") { ink.label(GameState.moorHint.uppercase(), width / 2f, height - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f) }
             }
         }
         // what the passengers say is a white pop-up line with a speech emoji (ui/Events, posted by GameRenderer)
@@ -298,25 +309,28 @@ class HudView(ctx: Context) : View(ctx) {
         for (k in 0 until 10) { val a = -PI / 2 + k * PI / 5; val rr = if (k % 2 == 0) r else r * 0.45f; val px = cx + cos(a).toFloat() * rr; val py = cy + sin(a).toFloat() * rr; if (k == 0) ink.path.moveTo(px, py) else ink.path.lineTo(px, py) }
         ink.path.close()
     }
-    private fun hit(p: PointF, x: Float, y: Float) = hypot(x - p.x, y - p.y) < 26 * s
+    private fun on(id: String, p: PointF, x: Float, y: Float) = Hud.shown(id) && hypot(Hud.x(id, x) - p.x, Hud.y(id, y) - p.y) < 26 * s
 
     // ---------------------------------------------------------------- input
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (Controls.screen == Screen.HUD) { if (editor.isOpen) { release(-2); updateCutouts(); Hud.begin(null, lay); editor.touch(e); invalidate() }; return true }
         if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted() || com.blazebaal.venice.core.Fuel.Stop.scripted()) { release(-2); return false }
         if (com.blazebaal.venice.core.Scope.active) { release(-2); if (scopeHud.touch(e)) { haptic(); com.blazebaal.venice.audio.Audio.ui() }; invalidate(); return true }
         if (com.blazebaal.venice.jobs.RaceRun.filming) { release(-2); if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (skipBox?.contains(e.x, e.y) == true && com.blazebaal.venice.jobs.Cut.on) { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.Cut.skip() } else if (raceHud.down(e.x, e.y)) { haptic(); com.blazebaal.venice.audio.Audio.ui() } }; invalidate(); return true }
-        val idx = e.actionIndex
+        val idx = e.actionIndex; updateCutouts(); Hud.begin(null, lay)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
-                val lr = leverRect()
+                val lr = leverRect(); val lx = Hud.x("leva", x); val ly = Hud.y("leva", y); val tx = Hud.x("timone", x); val ty = Hud.y("timone", y); val wheel = Hud.shown("timone")
                 when {
                     skipBox?.contains(x, y) == true && com.blazebaal.venice.jobs.Cut.on -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.Cut.skip() }
-                    !stationKey.isEmpty && stationKey.contains(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.StationVisit.wantIn = true }
+                    // the way back to the menus comes before anything somebody may have put over it
+                    !stopping() && Hud.near("pausa", x, y, 3 * s) -> { release(-2); Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    !stationKey.isEmpty && Hud.hit("azione", stationKey, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.StationVisit.wantIn = true }
                     raceHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
-                    Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    Settings.damage && GameState.repairTowFee >= 0 && Hud.hit("lavoro", towRect(), x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> {}
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     com.blazebaal.venice.jobs.PoliceRun.on && sceneHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -326,29 +340,28 @@ class HudView(ctx: Context) : View(ctx) {
                     stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     cargoHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(id, x, y) -> { haptic() }
-                    com.blazebaal.venice.jobs.CrewRun.riding && !mapRect().contains(x, y) && !hit(pauseBtn(), x, y) && !hit(jobsBtn(), x, y) && !hit(camBtn(), x, y) -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }      // carried: nothing to steer, every finger looks round
-                    RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
+                    com.blazebaal.venice.jobs.CrewRun.riding && !Hud.hit("mappa", x, y) && !Hud.near("lavori", x, y, 3 * s) && !Hud.near("camera", x, y, 3 * s) -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }      // carried: nothing to steer, every finger looks round
+                    Hud.shown("leva") && RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(lx, ly) -> {
                         val now = System.currentTimeMillis()
-                        if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(y) }   // double tap: neutral
+                        if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(ly) }   // double tap: neutral
                         lastLeverTap = now
                     }
-                    Settings.steerMode == 2 && hypot(x - wheelCx(), y - wheelCy()) < wheelR() * 1.15f -> { wheelId = id; wheelLast = atan2(y - wheelCy(), x - wheelCx()) }
-                    Settings.steerMode == 0 && padRect().contains(x, y) -> { padId = id; setPad(x) }
-                    Settings.steerMode == 1 && leftArrow().contains(x, y) -> { leftId = id; Controls.leftHeld = true }
-                    Settings.steerMode == 1 && rightArrow().contains(x, y) -> { rightId = id; Controls.rightHeld = true }
-                    fuelPillText().isNotEmpty() && fuelPill().contains(x, y) -> { if (GameState.fuelOffer.isNotEmpty()) Controls.fuelDock = true else Controls.fuelTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    (GameState.fuelCans > 0) && hit(canBtn(), x, y) -> { Controls.fuelPour = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    GameState.taxiOn && GameState.moorCan && (GameState.taxiPhase == 1 || GameState.taxiPhase == 4) && moorRect().contains(x, y) -> { GameState.moorRequest = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    mapRect().contains(x, y) -> { Controls.screen = Screen.MAP; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(pauseBtn(), x, y) -> { Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(jobsBtn(), x, y) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(camBtn(), x, y) -> { Controls.cameraMode = (Controls.cameraMode + 1) % 3; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(engineBtn(), x, y) -> { if (GameState.keyT < 0f) { Controls.keyRequest = true; haptic() } }
-                    Controls.hasJack && hit(jackUp(), x, y) -> { jackId = id; jackDir = 1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(1); haptic() }
-                    Controls.hasJack && hit(jackDown(), x, y) -> { jackId = id; jackDir = -1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(-1); haptic() }
-                    Controls.hasLights && hit(lightsBtn(), x, y) -> { Controls.lightsOn = !Controls.lightsOn; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(trimUp(), x, y) -> { trimId = id; trimDir = 1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(1); haptic() }
-                    hit(trimDown(), x, y) -> { trimId = id; trimDir = -1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(-1); haptic() }
+                    wheel && Settings.steerMode == 2 && hypot(tx - wheelCx(), ty - wheelCy()) < wheelR() * 1.15f -> { wheelId = id; wheelLast = atan2(ty - wheelCy(), tx - wheelCx()) }
+                    wheel && Settings.steerMode == 0 && padRect().contains(tx, ty) -> { padId = id; setPad(tx) }
+                    wheel && Settings.steerMode == 1 && leftArrow().contains(tx, ty) -> { leftId = id; Controls.leftHeld = true }
+                    wheel && Settings.steerMode == 1 && rightArrow().contains(tx, ty) -> { rightId = id; Controls.rightHeld = true }
+                    fuelPillText().isNotEmpty() && Hud.hit("lavoro", fuelPill(), x, y) -> { if (GameState.fuelOffer.isNotEmpty()) Controls.fuelDock = true else Controls.fuelTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    (GameState.fuelCans > 0) && Hud.near("taniche", x, y, 6 * s) -> { Controls.fuelPour = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    GameState.taxiOn && GameState.moorCan && (GameState.taxiPhase == 1 || GameState.taxiPhase == 4) && Hud.hit("lavoro", moorRect(), x, y) -> { GameState.moorRequest = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    Hud.hit("mappa", x, y) -> { Controls.screen = Screen.MAP; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    Hud.near("lavori", x, y, 3 * s) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    Hud.near("camera", x, y, 3 * s) -> { Controls.cameraMode = (Controls.cameraMode + 1) % 3; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    Hud.near("motore", x, y, 4 * s) -> { if (GameState.keyT < 0f) { Controls.keyRequest = true; haptic() } }
+                    Controls.hasJack && on("lift", jackUp(), x, y) -> { jackId = id; jackDir = 1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(1); haptic() }
+                    Controls.hasJack && on("lift", jackDown(), x, y) -> { jackId = id; jackDir = -1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(-1); haptic() }
+                    Controls.hasLights && on("luci", lightsBtn(), x, y) -> { Controls.lightsOn = !Controls.lightsOn; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    on("trim", trimUp(), x, y) -> { trimId = id; trimDir = 1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(1); haptic() }
+                    on("trim", trimDown(), x, y) -> { trimId = id; trimDir = -1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(-1); haptic() }
                     camId < 0 -> { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapX0 = x; tapY0 = y; tapT0 = System.currentTimeMillis() }
                 }
                 invalidate()
@@ -360,17 +373,17 @@ class HudView(ctx: Context) : View(ctx) {
                 if (policeHud.crew.move(id, x, y)) continue
                 fishHud.move(id, x, y)
                 when (id) {
-                    leverId -> setLever(y)
-                    padId -> setPad(x)
-                    wheelId -> turnWheel(x, y)
+                    leverId -> setLever(Hud.y("leva", y))
+                    padId -> setPad(Hud.x("timone", x))
+                    wheelId -> turnWheel(Hud.x("timone", x), Hud.y("timone", y))
                     camId -> {
                         val fine = if (com.blazebaal.venice.jobs.ArmedRun.gunOut) 0.45f - 0.33f * com.blazebaal.venice.jobs.RaidRun.sight else 1f          // a pistol wants a finer thumb
                         Controls.camYawDelta += -(x - camLx) * 0.006f * fine
                         Controls.camPitchDelta += (y - camLy) * 0.004f * fine
                         camLx = x; camLy = y
                     }
-                    leftId -> if (!leftArrow().contains(x, y)) { leftId = -1; Controls.leftHeld = false }
-                    rightId -> if (!rightArrow().contains(x, y)) { rightId = -1; Controls.rightHeld = false }
+                    leftId -> if (!Hud.hit("timone", leftArrow(), x, y)) { leftId = -1; Controls.leftHeld = false }
+                    rightId -> if (!Hud.hit("timone", rightArrow(), x, y)) { rightId = -1; Controls.rightHeld = false }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
@@ -459,17 +472,18 @@ class HudView(ctx: Context) : View(ctx) {
     private var drewHidden = false; val stale get() = drewHidden != hiddenNow
     override fun onDraw(canvas: Canvas) {
         if (!com.blazebaal.venice.Bench.on("hud")) { postInvalidateOnAnimation(); return }          // the performance test: what drawing all this costs
+        if (Controls.screen == Screen.HUD) { arrange(canvas); return }; if (editor.isOpen) editor.finish()
         val hidden = hiddenNow; drewHidden = hidden
         if (hidden) { hudHiddenWas = true; return }
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
-        if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
+        if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); Hud.begin(canvas, lay); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
         // the cut to the engine: nothing but the picture
-        if (com.blazebaal.venice.jobs.Cut.bare) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); if (com.blazebaal.venice.jobs.RaceRun.filming) { veil(); val sv = canvas.save(); try { raceHud.film(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "race film", e); com.blazebaal.venice.SelfTest.fault("race film: $e") }; canvas.restoreToCount(sv); if (Controls.screen == Screen.NONE) skipKey() } else skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
+        if (com.blazebaal.venice.jobs.Cut.bare) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); Hud.begin(canvas, lay); if (com.blazebaal.venice.jobs.RaceRun.filming) { veil(); val sv = canvas.save(); try { raceHud.film(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "race film", e); com.blazebaal.venice.SelfTest.fault("race film: $e") }; canvas.restoreToCount(sv); if (Controls.screen == Screen.NONE) skipKey() } else skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
         val stop = stopping(); if (stop && !stopWas) { release(-2); Controls.lever = 0f }; stopWas = stop
-        if (com.blazebaal.venice.jobs.SceneRun.open && Controls.screen == Screen.NONE) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); try { sceneHud.talk(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }; ink.dp = base; postInvalidateOnAnimation(); return }
-        if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
+        if (com.blazebaal.venice.jobs.SceneRun.open && Controls.screen == Screen.NONE) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); Hud.begin(canvas, lay); try { sceneHud.talk(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }; ink.dp = base; postInvalidateOnAnimation(); return }
+        if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); Hud.begin(canvas, lay); policeHud.draw(lay, margin); drawEvents(); skipKey(); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
         val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)
@@ -478,6 +492,46 @@ class HudView(ctx: Context) : View(ctx) {
         val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255 * e).toInt())
         try { drawHud(canvas) } finally { canvas.restoreToCount(layer) }
         postInvalidateOnAnimation()
+    }
+    // ---------------------------------------------------------------- "Personalizza HUD": the same drawing, on the frozen game, with samples of what only a job shows
+    private val editor = HudEditor(ink, { haptic(); com.blazebaal.venice.audio.Audio.ui() }) { Settings.save(ctx); if (Controls.screen == Screen.HUD) Controls.screen = Screen.SETTINGS }
+    private fun arrange(canvas: Canvas) {
+        if (hudBlurred) { hudBlurred = false; if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(null); alpha = 1f }
+        c = canvas; ink.c = canvas; ink.dp = s; updateCutouts()
+        if (!editor.isOpen) { val J = com.blazebaal.venice.jobs.JobBook.active; Hud.leaveEditor = { editor.finish() }
+            editor.open(if (Controls.menuContext) com.blazebaal.venice.core.HudMode.DRIVE else Hud.mode(), com.blazebaal.venice.core.HudItems.run { when { Controls.menuContext -> FREE; com.blazebaal.venice.jobs.PoliceRun.on -> POLICE; com.blazebaal.venice.jobs.AmbulanceRun.on -> AMBULANCE; com.blazebaal.venice.jobs.CargoRun.on -> CARGO; J == "pesca" -> FISHING; GameState.traghettoPhase >= 0 -> GONDOLA; else -> FREE } }) }
+        stand(); Hud.begin(canvas, lay); editor.draw(lay) { p, r -> try { sample(p.item, r) } catch (e: Throwable) { android.util.Log.e("Venice", "hud sample ${p.item.id}", e) } }; ink.dp = base
+    }
+    private fun pill(r: RectF, t: String, col: Int, z: Float = 11f) { val q = min(r.height() / 2, 14 * s); ink.fill.shader = null; ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawRoundRect(r, q, q, ink.fill); var k = z; while (k > 6f && ink.width(t, k, Theme.black) > r.width() - 8 * s) k -= 0.5f; ink.label(t, r.centerX(), r.centerY() + k * 0.36f * s, k, if (Color.red(col) * 0.3f + Color.green(col) * 0.59f + Color.blue(col) * 0.11f > 130f) Theme.INK else Color.WHITE, Paint.Align.CENTER, Theme.black) }
+    private fun disc(r: RectF, t: String, col: Int, z: Float) { val q = min(r.width(), r.height()) / 2; ink.fill.shader = null; ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawCircle(r.centerX(), r.centerY(), q - 1 * s, ink.fill); ink.stroke.color = Color.argb(170, 255, 255, 255); ink.stroke.strokeWidth = 2 * s; c.drawCircle(r.centerX(), r.centerY(), q - 2 * s, ink.stroke); ink.label(t, r.centerX(), r.centerY() + z * 0.36f * s, z, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
+    private fun card(r: RectF, a: String, b: String) { ink.glass(r, 13 * s); ink.label(a, r.left + 12 * s, r.top + 17 * s, 9f, Theme.YELLOW, face = Theme.black, spacing = 0.08f); if (b.isNotEmpty()) ink.label(b, r.left + 12 * s, r.top + 33 * s, 11.5f, Theme.TEXT) }
+    /** one thing as the game draws it; what needs a job, a gun or a crew: the look of it */
+    private fun sample(i: com.blazebaal.venice.core.HudItem, r: RectF) {
+        val red = Color.rgb(214, 62, 52); val blue = Color.rgb(76, 141, 255); val navy = Color.argb(225, 40, 52, 74); val gold = taxiYellow; val foot = RectF(r.left, r.bottom - 46 * s, r.right, r.bottom)
+        when (i.id) {
+            "pausa" -> round(pauseBtn(), "pause"); "camera" -> round(camBtn(), "camera"); "lavori" -> round(jobsBtn(), "jobs"); "soldi" -> drawRow()
+            "tachimetro" -> drawSpeedo(); "mappa" -> drawMinimap(); "carburante" -> fuelGauge(); "danni" -> drawHull(); "elica" -> drawPropOut()
+            "taniche" -> { ink.glassCircle(r.centerX(), r.centerY(), 18 * s); ink.icon("can", r.centerX(), r.centerY(), Theme.TEXT, 0.8f) }
+            "leva" -> drawLever(); "timone" -> when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
+            "motore" -> { val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, Theme.TEAL) }; "trim" -> drawTrim(); "lift" -> drawJack(); "luci" -> drawLights()
+            "striscione" -> { ink.glass(r, 14 * s); ink.badge(r.left + 23 * s, r.centerY(), 14 * s, gold, "flag"); ink.label("IL LAVORO CHE STAI FACENDO", r.left + 46 * s, r.top + 18 * s, 10f, gold, face = Theme.black); ink.label("Dove andare e cosa fare", r.left + 46 * s, r.top + 35 * s, 13f, Theme.TEXT) }
+            "avvisi" -> { card(RectF(r.left, r.top, r.right, r.top + 50 * s), "CENTRALE", "Chi ti chiama e cosa ti dice"); val q = RectF(r.left, r.bottom - 22 * s, r.left + r.width() * 0.8f, r.bottom); ink.glass(q, 11 * s); ink.label("Gli avvisi, qui sotto", q.left + 12 * s, q.centerY() + 4 * s, 10.5f, Theme.TEXT) }
+            "messaggi" -> ink.label("MESSAGGI DEL GIOCO", r.centerX(), r.bottom - 6 * s, 13.6f, gold, Paint.Align.CENTER, Theme.black, 0.06f)
+            "freccia" -> { val x = r.centerX(); val y = r.top + 24 * s; ink.fill.shader = null; ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; ink.path.reset(); ink.path.moveTo(x, y - 22 * s); ink.path.lineTo(x + 16 * s, y + 13 * s); ink.path.lineTo(x, y + 5 * s); ink.path.lineTo(x - 16 * s, y + 13 * s); ink.path.close(); c.drawPath(ink.path, ink.fill); ink.label("350 m", x, y + 34 * s, 11f, Theme.TEXT, Paint.Align.CENTER) }
+            "lavoro" -> pill(RectF(r.centerX() - 60 * s, r.bottom - 54 * s, r.centerX() + 60 * s, r.bottom - 14 * s), "ORMEGGIA", gold, 13f); "approda" -> pill(r, "APPRODA", gold, 15f)
+            "azione" -> pill(foot, "ACCOSTA!", red, 15f); "sirena" -> pill(r, "SIRENA", blue, 10f); "faro" -> pill(r, "RADIO", Color.rgb(120, 230, 150), 10f); "laser" -> pill(r, "LASER", Color.rgb(90, 200, 255), 10f); "parla" -> pill(r, "PARLA", navy, 10.5f)
+            "fuoco" -> if (Hud.editing == com.blazebaal.venice.core.HudMode.GUNS) policeHud.armed.fire(c, r, s, 11, 15, -1f, false, true, 1f) else policeHud.armed.out(c, r, s)
+            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "arma" -> pill(r, "FUCILE", navy, 10.5f)
+            "arresta" -> { pill(foot, "ARRESTA", gold, 14f); pill(RectF(r.left, r.top, r.right, r.top + 38 * s), "MANDA IL COLLEGA", blue, 10.5f) }
+            "bordo" -> { card(r, "A BORDO CON UN AMICO", "Il tuo posto"); pill(RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s), "SCENDI", red, 10.5f) }
+            "cabina" -> pill(r, if (Hud.editing == com.blazebaal.venice.core.HudMode.FOOT) "AL POSTO" else "CAMMINA", blue, 10.5f); "scendi" -> pill(r, "SCENDI", red, 10.5f); "risali" -> pill(r, "SALI A BORDO", gold, 13f)
+            "passi" -> { ink.glassCircle(r.centerX(), r.centerY(), r.width() / 2, Color.argb(120, 10, 16, 26)); ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(r.centerX(), r.centerY(), r.width() * 0.18f, ink.fill) }
+            "nuota" -> disc(r, "NUOTA", Color.argb(170, 18, 60, 120), 14f); "mulinello" -> disc(r, "MULINELLO", Color.rgb(38, 130, 88), 13f); "lampeggianti" -> disc(r, "SIRENA", Color.rgb(20, 80, 200), 6.5f); "equilibrio" -> disc(r, "EQUILIBRIO", Theme.GLASS, 7f)
+            "canna" -> { ink.glass(r, 24 * s); ink.label("CANNA · trascina", r.centerX(), r.top + 18 * s, 10f, Theme.TEXT_DIM, Paint.Align.CENTER); ink.fill.color = blue; c.drawCircle(r.centerX(), r.centerY() + 6 * s, 20 * s, ink.fill) }
+            "remo" -> { val q = RectF(r.centerX() - 40 * s, r.top, r.centerX() + 40 * s, r.bottom); ink.glass(q, 40 * s, Color.argb(215, 62, 42, 32)); disc(RectF(q.left + 7 * s, q.top + 9 * s, q.right - 7 * s, q.top + 75 * s), "REMO", Color.rgb(178, 118, 62), 10f) }
+            "paziente" -> card(r, "IL PAZIENTE", "92 battiti")
+            else -> { ink.glass(r, 12 * s); ink.label(i.name, r.centerX(), r.centerY() + 4 * s, 10f, Theme.TEXT, Paint.Align.CENTER) }
+        }
     }
     /** SALTA, low on the right, over whatever takes the picture away (jobs/Cut); null: nothing to skip */
     private var skipBox: RectF? = null
@@ -500,7 +554,7 @@ class HudView(ctx: Context) : View(ctx) {
             }
         } else if (overlay) return
         c = canvas; ink.c = canvas; ink.dp = s
-        updateCutouts()
+        updateCutouts(); Hud.begin(canvas, lay)
         // the wreck: no HUD at all, only WASTED over the red slow motion
         if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
         val profile = com.blazebaal.venice.Bench.perf
@@ -510,28 +564,28 @@ class HudView(ctx: Context) : View(ctx) {
         val away = com.blazebaal.venice.jobs.FishingRun.away
         if (away && !awayWas) { release(-2); Controls.lever = 0f }
         awayWas = away
-        if (!GameState.noMotor && !away) drawSpeedo()
-        if (Settings.damage && !away && !GameState.noMotor) { drawHull(); if (com.blazebaal.venice.jobs.JobBook.active == null) drawRepairTow() }
+        if (!GameState.noMotor && !away) Hud.at("tachimetro") { drawSpeedo() }
+        if (Settings.damage && !away && !GameState.noMotor) { Hud.at("danni") { drawHull() }; if (com.blazebaal.venice.jobs.JobBook.active == null) Hud.at("lavoro") { drawRepairTow() } }
         val startMap = if (profile) System.nanoTime() else 0L
-        if (!away) drawMinimap()
+        if (!away) Hud.at("mappa") { drawMinimap() }
         val mapNs = if (profile) System.nanoTime()-startMap else 0L
         drawTags()
         drawTopRight()
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
-        if (GameState.propOut && !away && !GameState.noMotor) drawPropOut()
+        if (GameState.propOut && !away && !GameState.noMotor) Hud.at("elica") { drawPropOut() }
         if (!GameState.serviceBoat && !away) drawFuel() else fuelR.setEmpty()
         val carried = com.blazebaal.venice.jobs.CrewRun.riding
         if (!GameState.noMotor && !away && !carried) drawRightColumn()
         val rv = c.save(); try { raceHud.draw(lay); if (raceHud.openOn.isNotEmpty()) { raceOpen = raceHud.openOn; raceHud.openOn = "" } } catch (e: Throwable) { android.util.Log.e("Venice", "race hud", e); com.blazebaal.venice.SelfTest.fault("race hud: $e") }; c.restoreToCount(rv)
-        if (raceHud.bottom <= 0f || com.blazebaal.venice.jobs.Banners.now() != null) jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
+        if (raceHud.bottom <= 0f || com.blazebaal.venice.jobs.Banners.now() != null) Hud.at("striscione") { jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance())) }
         val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
         val sc = c.save(); try { cargoHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "cargo hud", e); com.blazebaal.venice.jobs.CargoRun.hudFault = e }; c.restoreToCount(sc)
         policeHud.draw(lay, jobBanner.bottom); if (com.blazebaal.venice.jobs.PoliceRun.on) try { sceneHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "scene hud", e) }
         val fv = c.save(); try { fishHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing hud", e); com.blazebaal.venice.jobs.FishingRun.hudFault = e }; c.restoreToCount(fv)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
-        if (!away && !carried && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
-        if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
+        if (!away && !carried && !GameState.noMotor) Hud.at("timone") { when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() } }
+        if (GameState.hasWaypoint() && !GameState.wpJob && !away) Hud.at("freccia") { drawWaypointArrow() }
         drawEvents()
         skipKey(104 * s)          // (beside the lever and the trim, not over them)
         kotlin.math.max(com.blazebaal.venice.jobs.ArmedRun.black, com.blazebaal.venice.jobs.RaidRun.black).let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
@@ -861,7 +915,7 @@ class HudView(ctx: Context) : View(ctx) {
             val nw = ink.width(nm, 11f); val dw = ink.width(dist, 9f)
             val r = RectF(x - (nw + dw) / 2 - 14 * s, y - 24 * s, x + (nw + dw) / 2 + 14 * s, y)
             // boats lying together (a grid): one name above the other, the nearest where it belongs
-            var up = 0; while (up < 6 && tagBoxes.any { RectF.intersects(it, r) }) { r.offset(0f, -26 * s); up++ }; if (up == 6 && t.dist > 120f || r.left < mapRect().right && r.top < mapRect().bottom + 30 * s) continue; tagBoxes.add(RectF(r))
+            var up = 0; while (up < 6 && tagBoxes.any { RectF.intersects(it, r) }) { r.offset(0f, -26 * s); up++ }; if (up == 6 && t.dist > 120f || Hud.box("mappa").let { q -> q != null && r.right > q.left && r.left < q.right && r.top < q.bottom + 30 * s && r.bottom > q.top }) continue; tagBoxes.add(RectF(r))
             ink.glass(r, 9 * s, Color.argb(((if (t.ghost) 80 else 150) * a).toInt(), 10, 14, 20))
             ink.label(nm, r.left + 9 * s, r.top + 16 * s, 11f, if (t.place == 1) Color.argb((255 * a).toInt(), 255, 214, 60) else Color.argb(((if (t.ghost) 170 else 255) * a).toInt(), 255, 255, 255), face = Theme.condensedBold)
             // somebody one goes through: he is racing and you aren't, or the other way round
@@ -916,12 +970,16 @@ class HudView(ctx: Context) : View(ctx) {
         ink.label(placeName, r.left + 86 * s, r.centerY() + 4 * s, 10.5f, Theme.YELLOW, spacing = 0.1f)
     }
 
+    private fun round(p: PointF, icon: String) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(icon, p.x, p.y) }
     private fun drawTopRight() {
-        for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera", jobsBtn() to "jobs")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
+        Hud.at("pausa") { round(pauseBtn(), "pause") }; Hud.at("camera") { round(camBtn(), "camera") }; Hud.at("lavori") { round(jobsBtn(), "jobs") }
         if (fishHud.cardUp) { rowLeft = width - margin - 118 * s; return }          // the catch card's place
         // the weather, small, under the buttons: its icon and the temperature (the ride's result card takes the place
         // while it shows)
         if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) { rowLeft = width - margin - 118 * s; return }
+        rowLeft = width - margin - 118 * s; Hud.at("soldi") { drawRow() }
+    }
+    private fun drawRow() {
         // one row under the buttons, right to left: the weather, the bank account (all the money you have, counting
         // up to a new total when a fare is paid), and the online room's players
         val onJob = jobBanner.bottom > 0f            // the banner needs the room: only the money stays in the row
@@ -990,18 +1048,21 @@ class HudView(ctx: Context) : View(ctx) {
         if (com.blazebaal.venice.jobs.StationVisit.offer == null || Controls.screen != Screen.NONE) { stationKey.setEmpty(); return }
         // in the column of RIPARTI and FINE TURNO (core/PoliceBoxes), over them
         val kr = width - margin - 170 * s; val kh = 34 * s; stationKey.set(kr - 124 * s, height - margin - 134 * s, kr, height - margin - 100 * s)
+        Hud.at("azione") {
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(225, 20, 52, 96); c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.fill); ink.stroke.color = Color.argb(150, 150, 200, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.stroke)
-        ink.label("ENTRA", stationKey.centerX(), stationKey.centerY() + 4.4f * s, 13f, Theme.TEXT, Paint.Align.CENTER)
+        ink.label("ENTRA", stationKey.centerX(), stationKey.centerY() + 4.4f * s, 13f, Theme.TEXT, Paint.Align.CENTER) }
     }
     /** what somebody says, under the map; then the boat's own words: big, coloured, no box, they pop in, hold and fade out */
     private fun drawEvents() {
         drawTaxiHud(); drawStationKey(); drawVoice(); drawWords()
     }
+    /** what the notices have to stand beside, on the left */
+    private fun stand() { com.blazebaal.venice.core.PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f }
     private fun drawVoice() {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now, true)
         if (cur == null && out == null) return
-        com.blazebaal.venice.core.PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f; val job = com.blazebaal.venice.jobs.PoliceRun.on; val most = if (job && (com.blazebaal.venice.jobs.RaidRun.offer != null || com.blazebaal.venice.jobs.PoliceRun.missionOffer != null)) 1 else 3
+        stand(); val job = com.blazebaal.venice.jobs.PoliceRun.on; val most = if (job && (com.blazebaal.venice.jobs.RaidRun.offer != null || com.blazebaal.venice.jobs.PoliceRun.missionOffer != null)) 1 else 3
         if (out != null) { val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f); notice.line(lay, out, 1f - 0.6f * k, (1f - k) * (1f - k), most) }
         if (cur != null) { val t = (now - cur.t0).toFloat(); val inK = (t / 220f).coerceIn(0f, 1f); val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f); notice.line(lay, cur, inK * (2f - inK), min(1f, t / 140f) * (1f - endK) * (if (out != null) ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f), most) }
     }
@@ -1015,7 +1076,7 @@ class HudView(ctx: Context) : View(ctx) {
                 else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
         // the catch card: the face and the fish are where the words would be; they go to the foot of the picture
         val card = com.blazebaal.venice.jobs.JobBook.active == "pesca" && com.blazebaal.venice.jobs.JobBook.fishing.phase == com.blazebaal.venice.core.Fishing.Phase.CARD
-        eventLines(now, cur, out, outT0, if (card) height - margin - 14 * s else y)
+        Hud.at("messaggi") { eventLines(now, cur, out, outT0, if (card) height - margin - 14 * s else y) }
     }
     private fun eventLines(now: Long, cur: Events.E?, out: Events.E?, outT0: Long, y: Float) {
         // the one being replaced: lifts up a little, grows and fades out quickly
@@ -1142,8 +1203,14 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun drawRightColumn() {
         // engine
-        val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, if (Controls.engineOn) Theme.TEAL else Theme.RED)
+        Hud.at("motore") { val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, if (Controls.engineOn) Theme.TEAL else Theme.RED) }
         // trim: + / - and a gauge showing the motor angle and the boat's attitude between them
+        Hud.at("trim") { drawTrim() }
+        if (Controls.hasLights || Hud.editing != null) Hud.at("luci") { drawLights() }
+        if (Controls.hasJack || Hud.editing != null) Hud.at("lift") { drawJack() }
+        Hud.at("leva") { drawLever() }
+    }
+    private fun drawTrim() {
         val up = trimUp(); val dn = trimDown()
         // the two buttons on one rail (a single control, not three loose things), the buttons the same size as always
         spine(up.x, up.y, dn.y, Controls.trimPct / 100f, if (Controls.trimPct >= 85) Theme.RED else if (Controls.trimPct >= 60) Theme.YELLOW else Theme.TEAL)
@@ -1151,23 +1218,22 @@ class HudView(ctx: Context) : View(ctx) {
         ink.glassCircle(dn.x, dn.y, 20 * s); motorGlyph(dn.x, dn.y, -1, tilt = true)
         val tp = Controls.trimPct; val ti = Controls.tiltPct
         if (ti > 0) between(up, dn, "TILT", "$ti", Theme.RED, ti / 100f, false) else between(up, dn, "TRIM", "$tp", if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, tp / 100f, true)
-
-        // the lights' switch
-        if (Controls.hasLights) {
+    }
+    /** the lights' switch */
+    private fun drawLights() {
             val l = lightsBtn(); ink.glassCircle(l.x, l.y, 20 * s)
             ink.icon("bulb", l.x, l.y, if (Controls.lightsOn) Theme.YELLOW else Theme.TEXT_DIM)
-        }
-        // the power lift: an arrow up, an arrow down, the % between them, and a warning when the prop is ventilating
-        if (Controls.hasJack) {
+    }
+    /** the power lift: an arrow up, an arrow down, the % between them, and a warning when the prop is ventilating */
+    private fun drawJack() {
             val ju = jackUp(); val jd = jackDown()
             val vent = GameState.propVent
             spine(ju.x, ju.y, jd.y, Controls.jackPct / 100f, if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEAL)
             ink.glassCircle(ju.x, ju.y, 20 * s); ink.glassCircle(jd.x, jd.y, 20 * s)
             motorGlyph(ju.x, ju.y, 1, tilt = false); motorGlyph(jd.x, jd.y, -1, tilt = false)
             between(ju, jd, if (vent > 0.3f) "ELICA FUORI" else if (vent > 0.05f) "VENTILA" else "LIFT", "${Controls.jackPct}", if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Controls.jackPct / 100f, false)
-        }
-
-        // throttle lever
+    }
+    private fun drawLever() {
         val r = leverRect()
         ink.glass(r, 16 * s)
         val trackX = r.centerX()

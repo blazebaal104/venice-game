@@ -114,6 +114,7 @@ class MainActivity : Activity(), GameActions {
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
         var lastOverlay = false
+        var lastEdit = false
         var fixedFor = -1L
         var requestedRate = -1
         var benchBootT = 0L; var benchApplied = false
@@ -161,7 +162,8 @@ class MainActivity : Activity(), GameActions {
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
                 if (Bench.phone && Controls.screen != Screen.NONE) glView.queueEvent { Bench.stopPhone() }
-                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.RACE
+                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.RACE || Controls.screen == Screen.HUD
+                val edit = Controls.screen == Screen.HUD; if (edit != lastEdit) { lastEdit = edit; hud.invalidate(); glView.requestRender() }      // the frozen picture behind it: sharp, then blurred again
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay || hud.stale) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want

@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "skins": [
+    {
+      "id": "factory",
+      "name": "Ordinanza",
+      "price": 0,
+      "rank": 0,
+      "file": ""
+    },
+    {
+      "id": "avorio",
+      "name": "Avorio",
+      "price": 180,
+      "rank": 0,
+      "file": "skin_avorio.png"
+    },
+    {
+      "id": "notte",
+      "name": "Blu notte",
+      "price": 240,
+      "rank": 0,
+      "file": "skin_notte.png"
+    },
+    {
+      "id": "argilla",
+      "name": "Terracotta",
+      "price": 300,
+      "rank": 1,
+      "file": "skin_argilla.png"
+    },
+    {
+      "id": "bricola",
+      "name": "Bricola",
+      "price": 620,
+      "rank": 1,
+      "file": "skin_bricola.png"
+    },
+    {
+      "id": "marea",
+      "name": "Alta marea",
+      "price": 880,
+      "rank": 2,
+      "file": "skin_marea.png"
+    },
+    {
+      "id": "nebbia",
+      "name": "Nebbia digitale",
+      "price": 1050,
+      "rank": 2,
+      "file": "skin_nebbia.png"
+    },
+    {
+      "id": "regata",
+      "name": "Regata",
+      "price": 1450,
+      "rank": 3,
+      "file": "skin_regata.png"
+    },
+    {
+      "id": "ponte",
+      "name": "Ponti di rame",
+      "price": 1950,
+      "rank": 4,
+      "file": "skin_ponte.png"
+    },
+    {
+      "id": "vetro",
+      "name": "Vetro di Murano",
+      "price": 2650,
+      "rank": 4,
+      "file": "skin_vetro.png"
+    },
+    {
+      "id": "burano",
+      "name": "Isole di Burano",
+      "price": 3450,
+      "rank": 5,
+      "file": "skin_burano.png"
+    },
+    {
+      "id": "doge",
+      "name": "Oro del Doge",
+      "price": 4800,
+      "rank": 6,
+      "file": "skin_doge.png"
+    },
+    {
+      "id": "fenice",
+      "name": "La Fenice",
+      "price": 7200,
+      "rank": 8,
+      "file": "skin_fenice.png"
+    }
+  ],
+  "sights": [
+    {
+      "id": "optic_reddot",
+      "file": "ret_optic_reddot.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 145
+    },
+    {
+      "id": "optic_holo",
+      "file": "ret_optic_holo.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 145
+    },
+    {
+      "id": "optic_scope4",
+      "file": "ret_optic_scope4.png",
+      "zoom": 4,
+      "steps": [
+        4
+      ],
+      "adsMs": 282
+    },
+    {
+      "id": "optic_scope8",
+      "file": "ret_optic_scope8.png",
+      "zoom": 8,
+      "steps": [
+        4,
+        8
+      ],
+      "adsMs": 415
+    },
+    {
+      "id": "iron_p1",
+      "file": "ret_iron_p1.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 151
+    },
+    {
+      "id": "iron_p2",
+      "file": "ret_iron_p2.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 157
+    },
+    {
+      "id": "iron_p3",
+      "file": "ret_iron_p3.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 163
+    },
+    {
+      "id": "iron_p4",
+      "file": "ret_iron_p4.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 169
+    },
+    {
+      "id": "iron_p5",
+      "file": "ret_iron_p5.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 175
+    },
+    {
+      "id": "iron_ar1",
+      "file": "ret_iron_ar1.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 151
+    },
+    {
+      "id": "iron_ar2",
+      "file": "ret_iron_ar2.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 157
+    },
+    {
+      "id": "iron_ar3",
+      "file": "ret_iron_ar3.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 163
+    },
+    {
+      "id": "iron_ar4",
+      "file": "ret_iron_ar4.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 169
+    },
+    {
+      "id": "iron_ar5",
+      "file": "ret_iron_ar5.png",
+      "zoom": 1,
+      "steps": [
+        1
+      ],
+      "adsMs": 175
+    },
+    {
+      "id": "optic_prism2",
+      "file": "ret_optic_prism2.png",
+      "zoom": 2,
+      "steps": [
+        2
+      ],
+      "adsMs": 196
+    },
+    {
+      "id": "optic_marine3",
+      "file": "ret_optic_marine3.png",
+      "zoom": 3,
+      "steps": [
+        3
+      ],
+      "adsMs": 240
+    },
+    {
+      "id": "optic_var6",
+      "file": "ret_optic_var6.png",
+      "zoom": 6,
+      "steps": [
+        1,
+        3,
+        6
+      ],
+      "adsMs": 355
+    }
+  ],
+  "buttons": [
+    {
+      "id": "arma_light",
+      "name": "Torcia",
+      "file": "btn_light.png",
+      "for": [
+        "side_light",
+        "side_light_wide",
+        "side_laser_light",
+        "side_light_spot"
+      ],
+      "action": "light"
+    },
+    {
+      "id": "arma_laser",
+      "name": "Laser",
+      "file": "btn_laser.png",
+      "for": [
+        "side_laser",
+        "side_laser_green",
+        "side_laser_light"
+      ],
+      "action": "laser"
+    },
+    {
+      "id": "arma_reticle",
+      "name": "Reticolo",
+      "file": "btn_reticle.png",
+      "for": [
+        "optic_reddot",
+        "optic_holo",
+        "optic_scope4",
+        "optic_scope8",
+        "iron_p1",
+        "iron_p2",
+        "iron_p3",
+        "iron_p4",
+        "iron_p5",
+        "iron_ar1",
+        "iron_ar2",
+        "iron_ar3",
+        "iron_ar4",
+        "iron_ar5",
+        "optic_prism2",
+        "optic_marine3",
+        "optic_var6"
+      ],
+      "action": "reticle"
+    },
+    {
+      "id": "arma_zoom",
+      "name": "Ingrandisci",
+      "file": "btn_zoom.png",
+      "for": [
+        "optic_var6",
+        "optic_scope8"
+      ],
+      "action": "zoom"
+    }
+  ]
+}
