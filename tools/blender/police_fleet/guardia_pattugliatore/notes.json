@@ -18,8 +18,13 @@
         0.0,
         1.456
       ],
-      "axis": "slide +Y 0.72",
-      "yaw": 0
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -3.953,
+        0.355,
+        1.456
+      ]
     },
     {
       "mesh": "doorlight",
@@ -28,8 +33,13 @@
         0.0,
         1.456
       ],
-      "axis": "door child",
-      "yaw": 0
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -3.953,
+        0.355,
+        1.456
+      ]
     },
     {
       "mesh": "radarbar",
@@ -54,9 +64,9 @@
     {
       "mesh": "prop",
       "xyz": [
-        -10.55,
+        -10.616,
         -0.938,
-        -0.946
+        -1.196
       ],
       "axis": "spin X",
       "yaw": 0
@@ -74,9 +84,9 @@
     {
       "mesh": "prop",
       "xyz": [
-        -10.55,
+        -10.616,
         0.938,
-        -0.946
+        -1.196
       ],
       "axis": "spin X",
       "yaw": 0
@@ -124,18 +134,18 @@
     {
       "mesh": "rack",
       "xyz": [
-        -3.738,
-        0.724,
-        1.45
+        -3.281,
+        1.88,
+        1.46
       ],
       "axis": "fixed",
-      "yaw": 0
+      "yaw": -1.570796
     }
   ],
   "sizes_triangles_bytes": {
     "body": [
-      39736,
-      475059
+      39820,
+      475885
     ],
     "glass": [
       8,
@@ -163,7 +173,7 @@
       -9.98,
       -0.66,
       -3.97,
-      0.66,
+      0.27,
       1.45
     ],
     [
@@ -190,7 +200,7 @@
   ],
   "ceiling": 3.8899999999999997,
   "standing_height_m": 2.415,
-  "door_note": "Duck under header during passage. Slide externally to port.",
+  "door_note": "Open aft about the port hinge, then duck under the header. Keep the swing sector vacant until open.",
   "eyes": [
     [
       2.06,
@@ -203,7 +213,7 @@
       2.743
     ]
   ],
-  "layout": "guardia_pattugliatore max=4 helm=sit,2.06,-0.7,1.957,0,1.45 wheel=2.567,-0.7,2.24,0.19,0.527 lever=2.51,-0.974,2.163 seat=2.06,0.7,1.957,1.45,0,chair seat=-10.36,-0.64,1.927,1.45,0,chair seat=-10.36,0.64,1.927,1.45,0,chair board=-7.15,-2.6817,2.1 board=-7.15,2.6817,2.1 prop=-10.55,-0.938,-0.946 prop=-10.55,0.938,-0.946 stand=-4.4,0.0,1.45,0.0 stand=-3.32,0.0,1.45,0.0 walk=-9.98,-0.66,-3.97,0.66 walk=-3.97,-0.29,-3.61,0.29 walk=-3.61,-0.64,1.68,0.64 walk=1.68,-0.45,2.56,0.45 low=3.865 # hand",
+  "layout": "guardia_pattugliatore max=4 helm=sit,2.06,-0.7,1.957,0,1.45 wheel=2.567,-0.7,2.24,0.19,0.527 lever=2.51,-0.974,2.163 seat=2.06,0.7,1.957,1.45,0,chair seat=-10.36,-0.64,1.927,1.45,0,chair seat=-10.36,0.64,1.927,1.45,0,chair board=-7.15,-2.6817,2.1 board=-7.15,2.6817,2.1 prop=-10.616,-0.938,-1.196 prop=-10.616,0.938,-1.196 stand=-4.4,0.0,1.45,0.0 stand=-3.32,0.0,1.45,0.0 walk=-9.98,-0.66,-3.97,0.27 walk=-3.97,-0.29,-3.61,0.29 walk=-3.61,-0.64,1.68,0.64 walk=1.68,-0.45,2.56,0.45 low=3.865 # hand",
   "seats": [
     [
       2.06,
@@ -227,8 +237,8 @@
     ]
   ],
   "near_tris_bytes_with_instances": [
-    74504,
-    912508
+    74588,
+    913334
   ],
   "source_reference": "https://teleromagna.it/it/Cronaca/2016/7/6/romagna-guardacoste-gdf-salva-due-velisti-a-largo-coste-croate",
   "design": "Long bridge, service aisles, mast truss, aft davits and a stowed auxiliary boat. No below-deck quarters.",

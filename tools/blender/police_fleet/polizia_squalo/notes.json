@@ -18,8 +18,13 @@
         0.0,
         0.846
       ],
-      "axis": "slide +Y 0.72",
-      "yaw": 0
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -2.293,
+        0.355,
+        0.846
+      ]
     },
     {
       "mesh": "doorlight",
@@ -28,8 +33,13 @@
         0.0,
         0.846
       ],
-      "axis": "door child",
-      "yaw": 0
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -2.293,
+        0.355,
+        0.846
+      ]
     },
     {
       "mesh": "radarbar",
@@ -54,9 +64,9 @@
     {
       "mesh": "prop",
       "xyz": [
-        -6.85,
+        -6.916,
         -0.71188,
-        -0.645
+        -0.895
       ],
       "axis": "spin X",
       "yaw": 0
@@ -74,9 +84,9 @@
     {
       "mesh": "prop",
       "xyz": [
-        -6.85,
+        -6.916,
         0.71188,
-        -0.645
+        -0.895
       ],
       "axis": "spin X",
       "yaw": 0
@@ -124,18 +134,18 @@
     {
       "mesh": "rack",
       "xyz": [
-        -2.078,
-        0.724,
-        0.84
+        -1.621,
+        1.45,
+        0.85
       ],
       "axis": "fixed",
-      "yaw": 0
+      "yaw": -1.570796
     }
   ],
   "sizes_triangles_bytes": {
     "body": [
-      32462,
-      405401
+      32546,
+      406221
     ],
     "glass": [
       8,
@@ -163,7 +173,7 @@
       -6.279999999999999,
       -0.66,
       -2.31,
-      0.66,
+      0.27,
       0.84
     ],
     [
@@ -190,7 +200,7 @@
   ],
   "ceiling": 3.06,
   "standing_height_m": 2.195,
-  "door_note": "Duck under header during passage. Slide externally to port.",
+  "door_note": "Open aft about the port hinge, then duck under the header. Keep the swing sector vacant until open.",
   "eyes": [
     [
       0.83,
@@ -203,7 +213,7 @@
       2.133
     ]
   ],
-  "layout": "polizia_squalo max=4 helm=sit,0.83,-0.62,1.347,0,0.84 wheel=1.337,-0.62,1.63,0.19,0.527 lever=1.28,-0.894,1.553 seat=0.83,0.62,1.347,0.84,0,chair seat=-6.66,-0.64,1.317,0.84,0,chair seat=-6.66,0.64,1.317,0.84,0,chair board=-4.745,-2.03522,1.53 board=-4.745,2.03522,1.53 prop=-6.85,-0.71188,-0.645 prop=-6.85,0.71188,-0.645 stand=-2.74,0.0,0.84,0.0 stand=-1.66,0.0,0.84,0.0 walk=-6.28,-0.66,-2.31,0.66 walk=-2.31,-0.29,-1.95,0.29 walk=-1.95,-0.64,0.45,0.64 walk=0.45,-0.37,1.33,0.37 low=3.035 # hand",
+  "layout": "polizia_squalo max=4 helm=sit,0.83,-0.62,1.347,0,0.84 wheel=1.337,-0.62,1.63,0.19,0.527 lever=1.28,-0.894,1.553 seat=0.83,0.62,1.347,0.84,0,chair seat=-6.66,-0.64,1.317,0.84,0,chair seat=-6.66,0.64,1.317,0.84,0,chair board=-4.745,-2.03522,1.53 board=-4.745,2.03522,1.53 prop=-6.916,-0.71188,-0.895 prop=-6.916,0.71188,-0.895 stand=-2.74,0.0,0.84,0.0 stand=-1.66,0.0,0.84,0.0 walk=-6.28,-0.66,-2.31,0.27 walk=-2.31,-0.29,-1.95,0.29 walk=-1.95,-0.64,0.45,0.64 walk=0.45,-0.37,1.33,0.37 low=3.035 # hand",
   "seats": [
     [
       0.83,
@@ -227,8 +237,8 @@
     ]
   ],
   "near_tris_bytes_with_instances": [
-    67230,
-    843120
+    67314,
+    843940
   ],
   "source_reference": "https://www.ivg.it/2012/06/da-savona-alla-sardegna-in-doppiavela-solidale/",
   "design": "Enclosed lower helm, ladder and shaded observation deck. The upper bench positions are scenery only.",

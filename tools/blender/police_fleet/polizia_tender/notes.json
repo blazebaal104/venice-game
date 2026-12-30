@@ -16,7 +16,7 @@
       "xyz": [
         1.61,
         0.0,
-        0.401
+        0.7085
       ],
       "axis": "fixed Ry=-1.570796",
       "yaw": 0
@@ -84,8 +84,8 @@
   ],
   "sizes_triangles_bytes": {
     "body": [
-      21480,
-      304381
+      21504,
+      304638
     ],
     "glass": [
       2,
@@ -131,8 +131,8 @@
     ]
   ],
   "near_tris_bytes_with_instances": [
-    47594,
-    635542
+    47618,
+    635799
   ],
   "source_reference": "https://www.larena.it/territorio-veronese/garda-baldo/polizia-locale-nasce-la-pattuglia-nautica-1.8823967",
   "design": "Compact launch with a single outboard. Horizontal rack facing up beneath the forward locker lid. Keep crew seated.",
