@@ -1,1 +1,1 @@
-Holding only tools/blender/police_fleet/ on assets/police-fleet for ten offline model kits. No app, runtime or live boat edits. Will respect police-coop release window.
+Released tools/blender/police_fleet/. PR #202 merged b270af01 [skip ci]. All 10 reserve kits outside app, no live or NPC changes. See README.md and notes.json for 3 LODs, 36 seat positions, transforms and constraints. PR build and tests passed. Animated character clearance, integration and phone performance still need future work.
