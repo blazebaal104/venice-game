@@ -392,7 +392,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 if (th.isAlive) return false
             }
             SelfTest.gl("before", label)
-            step()
+            val from = System.nanoTime(); step(); val ms = (System.nanoTime() - from) / 1000000L
+            if (SelfTest.on) android.util.Log.i("VeniceTest", "TOP BOOT $ms ms $label")
             SelfTest.gl("loading", label)
             bootStep++
             GameState.bootProgress = bootStep.toFloat() / boot.size
