@@ -19,21 +19,21 @@ class Notice(private val ink: Ink) {
      */
     fun card(lay: HudSafe.Layout, who: String, title: String, text: String, side: String, icon: String, col: Int, left: Float, age: Float, a: String, b: String, blink: Boolean = false): RectF {
         s = lay.s; yes.setEmpty(); no.setEmpty(); val q = PoliceBoxes(lay).offer(0f); val keys = a.isNotEmpty(); val rows = if (text.isEmpty()) emptyList() else wrap(text, q[2] - q[0] - 20 * s, 9.8f, most = if (keys) 2 else 4)
-        val h = 36 * s + rows.size * 12 * s + (if (keys) 32 * s else 5 * s); val r = RectF(q[0], q[1], q[2], q[1] + h); val c = ink.c; val e = 1f - (1f - (age / 0.3f).coerceIn(0f, 1f)).pow(3); val sv = c.save(); c.translate((e - 1f) * (r.width() + 20 * s), 0f)
+        val h = 36 * s + rows.size * 12 * s + (if (keys) 32 * s else 5 * s); val r = RectF(q[0], q[1], q[2], q[1] + h); Hud.at("avvisi") { val c = ink.c; val e = 1f - (1f - (age / 0.3f).coerceIn(0f, 1f)).pow(3); val sv = c.save(); c.translate((e - 1f) * (r.width() + 20 * s), 0f)
         ink.panel(r, 13 * s, if (blink && (System.currentTimeMillis() / 300L) % 2L == 0L) Color.WHITE else col)
         if (!left.isNaN()) { ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = col; c.drawRoundRect(RectF(r.left + 13 * s, r.top + 1.6f * s, r.left + 13 * s + (r.width() - 26 * s) * left.coerceIn(0f, 1f), r.top + 3.8f * s), 1.2f * s, 1.2f * s, ink.fill) }
         ink.badge(r.left + 18 * s, r.top + 19 * s, 10.5f * s, col, icon); val x = r.left + 34 * s; val w = r.right - 10 * s - x; val sw = if (side.isEmpty()) 0f else min(66 * s, ink.width(side, 11.5f, Theme.black) + 6 * s)
         fit(who.uppercase(), x, r.top + 14 * s, w - sw, 7.8f, col, Theme.black, sp = 0.08f); fit(title, x, r.top + 28.5f * s, w - sw, 12.8f, Theme.TEXT, Theme.black); if (sw > 0f) fit(side, r.right - 10 * s, r.top + 25 * s, sw, 11.5f, Theme.TEXT, Theme.black, Paint.Align.RIGHT)
         var y = r.top + 43 * s; for (l in rows) { ink.label(l, r.left + 10 * s, y, 9.8f, Theme.TEXT_DIM, face = Theme.condensed); y += 12 * s }
         if (keys) { val m = if (b.isEmpty()) r.left + 8 * s else r.left + r.width() * 0.42f; yes.set(m + 3 * s, r.bottom - 31 * s, r.right - 8 * s, r.bottom - 6 * s); key(yes, a, col, true); if (b.isNotEmpty()) { no.set(r.left + 8 * s, yes.top, m - 3 * s, yes.bottom); key(no, b, Color.GRAY, false) } }
-        c.restoreToCount(sv); return r
+        c.restoreToCount(sv) }; return r
     }
     /** a finger on one of the keys, with some room round it */
-    fun hit(r: RectF, x: Float, y: Float) = !r.isEmpty && RectF(r.left - 3 * s, r.top - 6 * s, r.right + 3 * s, r.bottom + 6 * s).contains(x, y)
+    fun hit(r: RectF, x: Float, y: Float) = !r.isEmpty && RectF(r.left - 3 * s, r.top - 6 * s, r.right + 3 * s, r.bottom + 6 * s).let { Hud.hit("avvisi", it, x, y) }
 
     /** one line of ui/Events, its foot at the slot's foot: the dot of its colour, who says it, the words in as many lines as they need */
     fun line(lay: HudSafe.Layout, e: Events.E, grow: Float, a: Float, most: Int) {
-        if (a <= 0.01f) return; s = lay.s; val q = PoliceBoxes(lay).slot; val c = ink.c; val z = if (e.speech) 10.2f else 11f; val face = if (e.speech) Theme.condensedBold else Theme.black; val room = q[2] - q[0] - 30 * s
+        if (a <= 0.01f) return; s = lay.s; Hud.at("avvisi") { val q = PoliceBoxes(lay).slot; val c = ink.c; val z = if (e.speech) 10.2f else 11f; val face = if (e.speech) Theme.condensedBold else Theme.black; val room = q[2] - q[0] - 30 * s
         val head = if (e.speech && e.sub.isNotEmpty()) e.sub else ""; val sub = if (!e.speech && e.sub.isNotEmpty() && most > 1) e.sub else ""; val rows = wrap(if (e.speech) e.text else e.text.uppercase(), room, z, face, most); val small = if (sub.isEmpty()) emptyList() else wrap(sub, room, 9f, Theme.condensed, 1)
         val h = (9f + rows.size * (z + 2.2f) + small.size * 11f + (if (head.isEmpty()) 0f else 10f)) * s; val w = min(q[2] - q[0], max(max(rows.maxOf { ink.width(it, z, face) }, small.maxOfOrNull { ink.width(it, 9f, Theme.condensed) } ?: 0f), if (head.isEmpty()) 0f else ink.width(head.uppercase(), 7.4f, Theme.black, 0.06f)) + 30 * s)
         val r = RectF(q[0], q[3] - h, q[0] + w, q[3]); val sv = c.saveLayerAlpha(r.left - 4 * s, r.top - 4 * s, r.right + 8 * s, r.bottom + 4 * s, (a * 255).toInt().coerceIn(0, 255)); c.translate((grow - 1f) * 26 * s, 0f)
@@ -41,6 +41,6 @@ class Notice(private val ink: Ink) {
         var y = r.top + 4.5f * s; if (head.isNotEmpty()) { y += 8f * s; ink.label(head.uppercase(), r.left + 20 * s, y, 7.4f, Color.rgb(150, 190, 255), face = Theme.black, spacing = 0.06f); y += 1.5f * s }
         for (l in rows) { y += z * s; ink.label(l, r.left + 20 * s, y, z, if (e.speech) Theme.TEXT else e.color, face = face); y += 2.2f * s }
         for (l in small) { y += 8.5f * s; ink.label(l, r.left + 20 * s, y, 9f, Theme.TEXT_DIM, face = Theme.condensed) }
-        c.restoreToCount(sv)
+        c.restoreToCount(sv) }
     }
 }

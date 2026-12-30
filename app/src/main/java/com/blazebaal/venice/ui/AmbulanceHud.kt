@@ -42,23 +42,23 @@ class AmbulanceHud(private val ink: Ink) {
             Ambulance.Phase.CALL -> call(c, r, lay)
             Ambulance.Phase.RESULT -> result(c, r, lay)
             Ambulance.Phase.RESCUE, Ambulance.Phase.HANDOVER -> {
-                fast.set(w / 2f - 70 * s, h - lay.margin - 48 * s, w / 2f + 70 * s, h - lay.margin - 12 * s)
+                fast.set(w / 2f - 70 * s, h - lay.margin - 48 * s, w / 2f + 70 * s, h - lay.margin - 12 * s); Hud.at("lavoro") {
                 val on = AmbulanceRun.hurry; button(c, fast, if (on) "VELOCE" else "TIENI PER ACCELERARE", if (on) Color.rgb(255, 190, 150) else Color.rgb(70, 84, 104), if (on) Color.rgb(232, 96, 54) else Color.rgb(36, 46, 62), if (on) Color.rgb(50, 14, 4) else Theme.TEXT, false)
                 if (r.choosing) r.call?.let { k ->
                     // between the wheel and the right column, never under either
                     val la = HudSafe.lane(lay); val mid = (la[0] + la[1]) / 2f; val bw = min(126 * s, (la[1] - la[0] - 16 * s) / 3f); val y = h - lay.margin - 104 * s
                     fit("COSA PRENDI? ${k.symptoms}", mid, y - 8 * s, la[1] - la[0], 11.5f, 7f, Theme.TEXT, Theme.black, Paint.Align.CENTER)
                     for (i in 0..2) { val x = mid + (i - 1) * (bw + 8 * s); kits[i].set(x - bw / 2, y, x + bw / 2, y + 40 * s); button(c, kits[i], k.kits[i].title, Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false) }
-                }
+                } }
             }
             else -> {}
         }
         if (r.driving) {
-            if (r.canMoor) { moor.set(w / 2f - 60 * s, h - lay.margin - 54 * s, w / 2f + 60 * s, h - lay.margin - 14 * s); button(c, moor, "ORMEGGIA", Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Color.rgb(30, 22, 4), true) }
-            else if (r.hint.isNotEmpty() && r.hint != "Avvicinati al punto") ink.label(r.hint.uppercase(), w / 2f, h - lay.margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
-            sirenKey(c, lay, r)
+            if (r.canMoor) Hud.at("lavoro") { moor.set(w / 2f - 60 * s, h - lay.margin - 54 * s, w / 2f + 60 * s, h - lay.margin - 14 * s); button(c, moor, "ORMEGGIA", Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Color.rgb(30, 22, 4), true) }
+            else if (r.hint.isNotEmpty() && r.hint != "Avvicinati al punto") Hud.at("lavoro") { ink.label(r.hint.uppercase(), w / 2f, h - lay.margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f) }
+            Hud.at("lampeggianti") { sirenKey(c, lay, r) }
         }
-        if (r.loaded || r.phase == Ambulance.Phase.HANDOVER && r.t < 14f) r.state?.let { vitals(c, lay, it) }
+        if (r.loaded || r.phase == Ambulance.Phase.HANDOVER && r.t < 14f) r.state?.let { Hud.at("paziente") { _ -> vitals(c, lay, it) } }
     }
 
     // ------------------------------------------------------------------ the call
@@ -140,10 +140,10 @@ class AmbulanceHud(private val ink: Ink) {
     // ------------------------------------------------------------------ touches
     fun down(id: Int, x: Float, y: Float): Boolean {
         val r = AmbulanceRun.run; if (r == null || !AmbulanceRun.on) return false
-        if (!moor.isEmpty && moor.contains(x, y)) { AmbulanceRun.moorTap = true; return true }
-        if (!siren.isEmpty && hypot(x - siren.centerX(), y - siren.centerY()) < siren.width() * 0.62f) { AmbulanceRun.sirenTap = true; return true }
-        for (i in kits.indices) if (!kits[i].isEmpty && kits[i].contains(x, y)) { AmbulanceRun.kitTap = i; return true }
-        if (!fast.isEmpty && fast.contains(x, y)) { hurryId = id; AmbulanceRun.hurry = true; return true }
+        if (!moor.isEmpty && Hud.hit("lavoro", moor, x, y)) { AmbulanceRun.moorTap = true; return true }
+        if (!siren.isEmpty && Hud.near("lampeggianti", x, y, 3 * s)) { AmbulanceRun.sirenTap = true; return true }
+        for (i in kits.indices) if (!kits[i].isEmpty && Hud.hit("lavoro", kits[i], x, y)) { AmbulanceRun.kitTap = i; return true }
+        if (!fast.isEmpty && Hud.hit("lavoro", fast, x, y)) { hurryId = id; AmbulanceRun.hurry = true; return true }
         if (!card.isEmpty && card.contains(x, y)) { if (r.phase == Ambulance.Phase.CALL) AmbulanceRun.acceptTap = true else AmbulanceRun.closeTap = true; return true }
         return false
     }
