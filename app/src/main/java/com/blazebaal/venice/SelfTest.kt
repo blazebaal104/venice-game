@@ -273,16 +273,18 @@ object SelfTest {
         val spots = listOf(Triple("santalucia", 45.44045 to 12.32190, 45.44120 to 12.32080), Triple("liberta", 45.44560 to 12.30450, 45.45000 to 12.29900), Triple("rialto", 45.43690 to 12.33480, 45.43800 to 12.33590),
             Triple("sanmarco", 45.43180 to 12.34080, 45.43370 to 12.33980), Triple("canalgrande", 45.43210 to 12.32960, 45.43130 to 12.33180))
         for ((when_, hour, wx) in listOf(Triple("giorno", 13f, 1), Triple("notte", 22.5f, 1), Triple("pioggia", 17f, 3))) for ((n, p, to) in spots) {
-            val g = if (simple) "semplice" else "realistica"; var d0 = 0; var v0 = 0L; var c0 = 0L; var f0 = -1; val cats = LongArray(Bench.catVerts.size)
-            l += Step("luogo-$n-$when_-$g", 200f, { f0 = -1; if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx
+            val g = if (simple) "semplice" else "realistica"; var d0 = 0; var v0 = 0L; var c0 = 0L; var f0 = -1; var ok = 0; var shotAt = 0; val cats = LongArray(Bench.catVerts.size)
+            l += Step("luogo-$n-$when_-$g", 260f, { f0 = -1; ok = 0; shotAt = 0; if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx
                 val a = at(p.first, p.second); val w = water(a[0], a[1]); val b = at(to.first, to.second); go(w[0], w[1], atan2(b[1] - w[1], b[0] - w[0])); helm(0f, 0f) }) {
-                if (f0 < 0 && t > 12f && frames > 45) { f0 = frames; d0 = Bench.draws; v0 = Bench.verts; Bench.catVerts.copyInto(cats); Bench.byName.clear(); c0 = android.os.Debug.threadCpuTimeNanos() }
+                if (shotAt > 0) return@Step frames > shotAt + 12          // (the picture is taken from outside: stay until it is)
+                if (GameState.loading || GameState.tilesLoaded < GameState.tilesWanted) ok = frames
+                if (f0 < 0 && t > 12f && frames > ok + 40) { f0 = frames; d0 = Bench.draws; v0 = Bench.verts; Bench.catVerts.copyInto(cats); Bench.byName.clear(); c0 = android.os.Debug.threadCpuTimeNanos() }
                 if (f0 < 0 || frames < f0 + 20) return@Step false
                 val f = frames - f0; val s = com.blazebaal.venice.MemTrack.snapshot(); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP PLACE $n $when_ $g draws %.0f ktris %.0f cpu %.1f tex ${x.optInt("mb")} | $s | ".format((Bench.draws - d0) / f.toFloat(), (Bench.verts - v0) / 3000f / f, (android.os.Debug.threadCpuTimeNanos() - c0) / 1e6f / f) +
                     Bench.CATS.indices.filter { Bench.catVerts[it] > cats[it] }.joinToString(" ") { "${Bench.CATS[it]}=${(Bench.catVerts[it] - cats[it]) / 3000 / f}" })
                 Log.i(TAG, "TOP MODELS $n $when_ $g " + Bench.byName.entries.sortedByDescending { it.value }.take(14).joinToString(" ") { "${it.key.substringAfterLast('/').removeSuffix(".mesh")}=%.1f".format(it.value / 3000f / f) })
-                shot("luogo-$n-$when_-${g.take(4)}"); true }
+                shot("luogo-$n-$when_-${g.take(4)}"); shotAt = frames; false }
         }
         l += Step("luoghi-fine", 5f, {}) { true }
         return l
