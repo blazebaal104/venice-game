@@ -125,16 +125,16 @@ object PoliceRun {
     /** who goes over to the stopped boat, or puts the handcuffs on: a player's number, 0 the driver */ @Volatile var boarder = 0
     /** whoever is over there now is me */ val mineToBoard get() = if (boarder == 0) !CrewRun.riding else boarder == com.blazebaal.venice.core.net.Wire.me
     /** and is it the one who rides, not the one at the wheel */ val mateBoards get() = if (CrewRun.riding) boarder == com.blazebaal.venice.core.net.Wire.me || boarder != 0 && boarder != CrewRun.driverWho else boarder != 0 && boarder != com.blazebaal.venice.core.net.Wire.me
-    fun mirror() = CrewLink.State(run, gone, line, missionOffer, mission, going, gut, freeSiren, radioOn, search, standing, canBoard, hint, hisHull, boarder, PoliceVoice.desk, direct, if (GameState.wpJob) GameState.wpX else Float.NaN, GameState.wpY, if (GameState.wpJob) GameState.wpName else "", CrewLink.lamp.copyOf(), CrewLink.lampOn, System.currentTimeMillis())
-    fun mirrored(s: CrewLink.State?) {
+    fun mirror() = com.blazebaal.venice.core.net.CrewState(run, gone, mission, going, gut).also { s -> val now = System.currentTimeMillis(); line?.let { s.lineWho = it.who; s.lineText = it.text; s.lineOf = it.incident; s.lineAge = (now - it.at).toInt() }; missionOffer?.let { s.big = it.mission; s.bigAge = (now - it.at).toInt() }
+        s.siren = freeSiren; s.radio = radioOn; s.search = search; s.standing = standing; s.canBoard = canBoard; s.hint = hint; s.hull = hisHull; s.boarder = boarder; s.desk = PoliceVoice.desk; s.direct = direct; if (GameState.wpJob) { s.wpX = GameState.wpX; s.wpY = GameState.wpY; s.wpName = GameState.wpName }; if (CrewLink.lampHeld) { s.lampYaw = CrewLink.lamp[0]; s.lampPitch = CrewLink.lamp[1] }; s.lampOn = CrewLink.lampOn }
+    /** the driver's call as it is now, on this phone (null: nothing is heard of him) */
+    fun mirrored(s: com.blazebaal.venice.core.net.CrewState?) {
         if (s == null) { run = null; gone = null; line = null; missionOffer = null; mission = null; going = null; gut = null; canBoard = false; hint = ""; boarder = 0; marks = emptyList(); unpin(); return }
-        // his clock isn't yours: what began at some moment there began so long ago here
-        val d = System.currentTimeMillis() - s.wall; s.line?.let { if (it !== line || it.at != lineAt) { it.at += d; lineAt = it.at } }; s.big?.let { it.at += d }
-        if (s.run != null && run == null) { lock = null; result = null }
-        run = s.run; gone = s.gone; line = s.line; missionOffer = s.big; mission = s.mission; going = s.going; gut = s.gut; freeSiren = s.siren; radioOn = s.radio; search = s.search; standing = s.standing; canBoard = s.canBoard; hint = s.hint; hisHull = s.hull; boarder = s.boarder; PoliceVoice.desk = s.desk.coerceIn(0, 3); direct = s.direct; CrewLink.lampOn = s.speaker
+        val now = System.currentTimeMillis(); line = if (s.lineText.isEmpty()) null else line?.takeIf { it.text == s.lineText && it.incident === s.lineOf } ?: Line(s.lineWho, s.lineText, s.lineOf).also { it.at = now - s.lineAge }
+        missionOffer = s.big?.let { b -> missionOffer?.takeIf { it.mission === b } ?: MissionOffer(b).also { it.at = now - s.bigAge } }; if (s.run != null && run == null) { lock = null; result = null }
+        run = s.run; gone = s.gone; mission = s.mission; going = s.going; gut = s.gut; freeSiren = s.siren; radioOn = s.radio; search = s.search; standing = s.standing; canBoard = s.canBoard; hint = s.hint; hisHull = s.hull; boarder = s.boarder; PoliceVoice.desk = s.desk.coerceIn(0, 3); direct = s.direct; CrewLink.lampOn = s.lampOn
         if (s.wpX.isNaN()) { if (GameState.wpJob) GameState.clearWaypoint() } else GameState.jobWaypoint(s.wpX, s.wpY, s.wpName)
     }
-    private var lineAt = 0L
     /** your part of what the crew has earned */
     fun share(e: Float, stars: Int, what: String) { val c = ctx ?: return; count++; earned += e; Jobs.credit(e); JobStats.task("polizia", e, stars.toFloat()); standing = min(5f, standing + 0.12f); save(c); result = Result(e, stars, what) }
     /** the boat of the traffic with that number is the one meant, with the speed somebody aboard has measured */

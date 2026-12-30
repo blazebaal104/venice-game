@@ -13,11 +13,6 @@ import com.blazebaal.venice.ui.GameState
 import kotlin.math.*
 
 object CrewLink {
-    /** everything of the police's a friend aboard has to see */
-    class State(@JvmField var run: Pursuit?, @JvmField var gone: Pursuit?, @JvmField var line: PoliceRun.Line?, @JvmField var big: PoliceRun.MissionOffer?, @JvmField var mission: PoliceMission?, @JvmField var going: PatrolRadio.Incident?, @JvmField var gut: Instinct?,
-                @JvmField var siren: Boolean, @JvmField var radio: Boolean, @JvmField var search: Boolean, @JvmField var standing: Float, @JvmField var canBoard: Boolean, @JvmField var hint: String, @JvmField var hull: String, @JvmField var boarder: Int, @JvmField var desk: Int, @JvmField var direct: Boolean,
-                @JvmField var wpX: Float, @JvmField var wpY: Float, @JvmField var wpName: String, @JvmField var lamp: FloatArray, @JvmField var speaker: Boolean, @JvmField var wall: Long)
-    enum class Do { ANSWER, BIG, ORDER, BOARD, SIREN, LAMP, RADIO, PAPERS, ACT, VERDICT, REPLY, TONE, GUT, STOP, PURSUE, SAVED, SKIP, RAID, AIM, SPEAK }
     private const val POST = 1; private const val VOICE = 2; private const val SOUND = 3; private const val PAY = 4; private const val CUT = 5; private const val SKIP = 6
     private const val STATE_S = 0.38f; private const val AT_S = 0.12f; const val PAY_MOST = 6000f
     private var stT = 0f; private var atT = 0f; private var seq = 0; private var wired = false; private var world: WorldMap? = null
@@ -29,7 +24,7 @@ object CrewLink {
         Wire.post.on("mate/") { m -> try { when {
             of(m, "st") && fromDriver(m) -> piece(m.data); of(m, "at") && fromDriver(m) -> java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { val at = readDouble(); val n = readUnsignedByte(); repeat(n) { told(readInt()).put(readFloat(), readFloat(), readFloat(), readFloat(), at, Wire.now()) } }
             of(m, "ev") && fromDriver(m) -> java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { while (available() > 0) heard(this) }
-            of(m, "do") && fromMate(m) -> java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { does(m.who, Do.values()[readUnsignedByte()], readInt(), readFloat(), readFloat()) } } } catch (e: Exception) { android.util.Log.w("Venice", "crew link ${m.topic}", e) } } }
+            of(m, "do") && fromMate(m) -> java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { does(m.who, CrewDo.values()[readUnsignedByte()], readInt(), readFloat(), readFloat()) } } } catch (e: Exception) { android.util.Log.w("Venice", "crew link ${m.topic}", e) } } }
 
     // ---------------------------------------------------------------- the driver's side
     /** round the police's own frame: what is said and heard in it goes to those aboard too */
@@ -37,9 +32,8 @@ object CrewLink {
     fun end(dt: Float) {
         Events.ear = null; PoliceVoice.ear = null; Audio.ear = null; if (!sharing) { said.reset(); return }; flush()
         atT -= dt; if (atT <= 0f) { atT = AT_S; val l = ArrayList<FloatArray>(); PoliceRun.run?.boat?.let { l.add(floatArrayOf(1f, it.x, it.y, it.heading, it.surge)) }; PoliceRun.last0?.boat?.let { l.add(floatArrayOf(2f, it.x, it.y, it.heading, it.surge)) }; PoliceRun.mission?.boats?.forEach { if (!it.gone) l.add(floatArrayOf(it.id.toFloat(), it.x, it.y, it.h, it.v)) }
-            if (l.isNotEmpty()) Wire.post.cast("mate/$crew/at", Post.build { writeDouble(Wire.now()); writeByte(l.size); for (q in l) { writeInt(q[0].toInt()); for (i in 1..4) writeFloat(q[i]) } }) }
-        stT -= dt; if (stT > 0f) return; stT = STATE_S; seq = (seq + 1) and 0x7fff; val b = Mirror.pack(Mirror().write(PoliceRun.mirror())); val n = (b.size + 2599) / 2600; if (n > 8) return
-        for (i in 0 until n) Wire.post.cast("mate/$crew/st", Post.build { writeShort(seq); writeByte(i); writeByte(n); writeInt(Wire.build); write(b, i * 2600, min(2600, b.size - i * 2600)) })
+            CrewWire.places(Wire.post, crew, Wire.now(), l) }
+        stT -= dt; if (stT > 0f) return; stT = STATE_S; seq = (seq + 1) and 0x7fff; CrewWire.state(Wire.post, crew, seq, Wire.build, PoliceRun.mirror())
     }
     private val said = java.io.ByteArrayOutputStream(); private val out = java.io.DataOutputStream(said); private var sounds = 0
     private fun flush() { sounds = 0; if (said.size() == 0) return; val b = said.toByteArray(); said.reset(); if (b.size <= Post.DATA) Wire.post.event("mate/$crew/ev", b) }
@@ -56,14 +50,14 @@ object CrewLink {
     fun tick(dt: Float) { wire(); cutting(dt); loudT -= dt; lampT += dt }
 
     /** a tap of [who]'s, done here */
-    private fun does(who: Int, d: Do, a: Int, f: Float, g: Float) {
+    private fun does(who: Int, d: CrewDo, a: Int, f: Float, g: Float) {
         val P = PoliceRun; when (d) {
-            Do.ANSWER -> P.answer = a; Do.BIG -> P.tapMission = a; Do.ORDER -> P.tapOrder = true; Do.SIREN -> P.tapSiren = true; Do.LAMP -> P.tapLamp = true; Do.RADIO -> P.tapRadio = true
-            Do.BOARD -> if (P.canBoard) { P.boarder = who; P.tapBoard = true }
-            Do.PAPERS -> { P.decided = Papers.Verdict.values().getOrNull(a); if (P.decided == Papers.Verdict.ARREST) hands(who) }; Do.ACT -> P.tapAct = PatrolCheck.Act.values().getOrNull(a); Do.VERDICT -> { val v = PatrolCheck.Verdict.values().getOrNull(a); if (v == PatrolCheck.Verdict.ARREST) arrest(who, v) else P.tapVerdict = v }
-            Do.REPLY -> P.tapAnswer = a; Do.TONE -> P.tapTone = PatrolCheck.Tone.values().getOrNull(a); Do.GUT -> P.tapGut = a
-            Do.SAVED -> P.saved(a, f); Do.STOP -> if (P.choose(a, f)) P.tapStop = true; Do.PURSUE -> if (P.choose(a, f)) P.tapPursue = true
-            Do.SKIP -> P.skipCustody = true; Do.RAID -> if (RaidRun.offer != null) RaidRun.tapAnswer = a; Do.AIM -> { lamp = floatArrayOf(f, g); lampT = 0f; lampWho = who; if (a == 1) lampOn = !lampOn }; Do.SPEAK -> speaker(a) }
+            CrewDo.ANSWER -> P.answer = a; CrewDo.BIG -> P.tapMission = a; CrewDo.ORDER -> P.tapOrder = true; CrewDo.SIREN -> P.tapSiren = true; CrewDo.LAMP -> P.tapLamp = true; CrewDo.RADIO -> P.tapRadio = true
+            CrewDo.BOARD -> if (P.canBoard) { P.boarder = who; P.tapBoard = true }
+            CrewDo.PAPERS -> { P.decided = Papers.Verdict.values().getOrNull(a); if (P.decided == Papers.Verdict.ARREST) hands(who) }; CrewDo.ACT -> P.tapAct = PatrolCheck.Act.values().getOrNull(a); CrewDo.VERDICT -> { val v = PatrolCheck.Verdict.values().getOrNull(a); if (v == PatrolCheck.Verdict.ARREST) arrest(who, v) else P.tapVerdict = v }
+            CrewDo.REPLY -> P.tapAnswer = a; CrewDo.TONE -> P.tapTone = PatrolCheck.Tone.values().getOrNull(a); CrewDo.GUT -> P.tapGut = a
+            CrewDo.SAVED -> P.saved(a, f); CrewDo.STOP -> if (P.choose(a, f)) P.tapStop = true; CrewDo.PURSUE -> if (P.choose(a, f)) P.tapPursue = true
+            CrewDo.SKIP -> P.skipCustody = true; CrewDo.RAID -> if (RaidRun.offer != null) RaidRun.tapAnswer = a; CrewDo.AIM -> { lamp = floatArrayOf(f, g); lampT = 0f; lampWho = who; if (a == 1) lampOn = !lampOn }; CrewDo.SPEAK -> speaker(a) }
     }
     private fun hands(who: Int) { if (PoliceRun.boarder != who) PoliceRun.boarder = who }
     /** the handcuffs are put on by whoever says so: if it is the one who was covering, they change places in a dark moment */
@@ -76,25 +70,20 @@ object CrewLink {
     /** as they were recorded (assets/jobs/voices.txt, yh) */ val LOUD = listOf("Accosta" to "Polizia locale, accosta!", "Motori" to "Polizia! Spegnete i motori, subito!", "Mani" to "Mani bene in vista, non muovetevi!", "Ultimo avviso" to "Ultimo avviso: fermate la barca!", "Fate largo" to "Fate largo, polizia!", "Via di qui" to "Allontanatevi subito!")
     private var loudT = 0f
     /** a line over the loudspeaker of the launch: everybody near hears it; [n]: which */
-    fun speaker(n: Int) { if (loudT > 0f) return; val t = LOUD.getOrNull(n)?.second ?: return; loudT = 2.6f; if (CrewRun.riding) { send(Do.SPEAK, n); return }
+    fun speaker(n: Int) { if (loudT > 0f) return; val t = LOUD.getOrNull(n)?.second ?: return; loudT = 2.6f; if (CrewRun.riding) { send(CrewDo.SPEAK, n); return }
         if (sharing) { Events.ear = ::posted; PoliceVoice.ear = ::spoken }; Events.post(t, android.graphics.Color.WHITE, "Altoparlante", cooldownMs = 0, life = 3200L, speech = true); PoliceVoice.say(t, PoliceVoice.YOU_LOUD, PoliceVoice.CALL, PoliceVoice.YOU) { floatArrayOf(GameState.x, GameState.y, 2.6f) }; Events.ear = null; PoliceVoice.ear = null; flush()
         if ((n == 0 || n == 3) && PoliceRun.run?.canOrder == true) PoliceRun.tapOrder = true; if (PoliceRun.run?.phase == Pursuit.Phase.FLEE) PoliceRun.run?.hail() }
     /** both, once a frame: [yaw], [pitch] where you look, against the bow */
-    fun hold(dt: Float, yaw: Float, pitch: Float) { if (!CrewRun.riding) { if (holdLamp) holdLamp = false; return }; if (!holdLamp) return; lamp = floatArrayOf(yaw, pitch); lampT = 0f; sendT -= dt; if (sendT <= 0f) { sendT = 0.12f; send(Do.AIM, 0, yaw, pitch) } }
+    fun hold(dt: Float, yaw: Float, pitch: Float) { if (!CrewRun.riding) { if (holdLamp) holdLamp = false; return }; if (!holdLamp) return; lamp = floatArrayOf(yaw, pitch); lampT = 0f; sendT -= dt; if (sendT <= 0f) { sendT = 0.12f; send(CrewDo.AIM, 0, yaw, pitch) } }
     private var sendT = 0f
-    fun lampSwitch() { holdLamp = !holdLamp; send(Do.AIM, 1, lamp[0].takeIf { !it.isNaN() } ?: 0f, lamp[1]) }
+    fun lampSwitch() { holdLamp = !holdLamp; send(CrewDo.AIM, 1, lamp[0].takeIf { !it.isNaN() } ?: 0f, lamp[1]) }
 
     // ---------------------------------------------------------------- the passenger's side
-    fun send(d: Do, a: Int = 0, f: Float = 0f, g: Float = 0f) { if (crew.isEmpty()) return; val b = Post.build { writeByte(d.ordinal); writeInt(a); writeFloat(f); writeFloat(g) }; if (d == Do.AIM && a == 0) Wire.post.cast("mate/$crew/do", b) else Wire.post.event("mate/$crew/do", b) }
+    fun send(d: CrewDo, a: Int = 0, f: Float = 0f, g: Float = 0f) { if (crew.isNotEmpty()) CrewWire.act(Wire.post, crew, d, a, f, g) }
     private val tolds = HashMap<Int, Told>(); private fun told(id: Int) = tolds.getOrPut(id) { Told(id) }
-    private var parts = arrayOfNulls<ByteArray>(1); private var partOf = -1; private var state: State? = null; private var fresh: State? = null; /** when the last whole state came */ var stateAt = 0.0; private set
-    /** his game is another build: his calls can't be shown here */ @Volatile var odd = false; private set
-    private fun piece(b: ByteArray) {
-        if (b.size < 9) return; val d = java.io.DataInputStream(java.io.ByteArrayInputStream(b)); val s = d.readUnsignedShort(); val i = d.readUnsignedByte(); val n = d.readUnsignedByte(); val build = d.readInt(); if (n !in 1..8 || i >= n) return; odd = build != Wire.build; if (odd) return
-        if (s != partOf) { partOf = s; parts = arrayOfNulls(n) }; if (parts.size != n) return; parts[i] = b.copyOfRange(8, b.size); if (parts.any { it == null }) return
-        val o = java.io.ByteArrayOutputStream(); for (p in parts) o.write(p!!); partOf = -1
-        try { val q = Mirror(listOfNotNull(world)).read(Mirror.unpack(o.toByteArray()), state) as? State ?: return; state = q; fresh = q; stateAt = Wire.now() } catch (e: Exception) { state = null; android.util.Log.w("Venice", "crew state", e) }
-    }
+    private val inbox = CrewWire.Inbox(); private var state: CrewState? = null; private var fresh: CrewState? = null; /** when the last whole state came */ var stateAt = 0.0; private set
+    /** his game is another build: his calls can't be shown here */ val odd get() = inbox.odd
+    private fun piece(b: ByteArray) { try { val q = inbox.piece(b, Wire.build, listOfNotNull(world)) ?: return; state = q; fresh = q; stateAt = Wire.now() } catch (e: Exception) { state = null; android.util.Log.w("Venice", "crew state", e) } }
     private fun heard(d: java.io.DataInputStream) {
         when (d.readUnsignedByte()) {
             POST -> { val t = d.readUTF(); val c = d.readInt(); val s = d.readUTF(); val l = d.readInt(); Events.post(t, c, s, cooldownMs = 0, life = l.toLong().coerceIn(500, 15000), speech = d.readBoolean()) }
@@ -108,7 +97,7 @@ object CrewLink {
     /** once a frame while you are carried: his call as it is now, and your taps on the way to him */
     fun ride(dt: Float, w: WorldMap) {
         wire(); world = w; val P = PoliceRun
-        fresh?.let { fresh = null; P.mirrored(it); if (!it.lamp[0].isNaN() && !holdLamp) { lamp = it.lamp; lampT = 0f }; for (b in listOf(1 to it.run?.boat, 2 to it.gone?.boat)) if (b.second == null) tolds.remove(b.first) }
+        fresh?.let { fresh = null; P.mirrored(it); if (!it.lampYaw.isNaN() && !holdLamp) { lamp = floatArrayOf(it.lampYaw, it.lampPitch); lampT = 0f }; for (b in listOf(1 to it.run?.boat, 2 to it.gone?.boat)) if (b.second == null) tolds.remove(b.first) }
         // nothing heard for a while (he is indoors, or his line is cut): it stands still; later there is nothing
         if (state != null && Wire.now() - stateAt > 6000) { state = null; tolds.clear(); P.mirrored(null) }
         val now = Wire.now(); val o = FloatArray(4); fun move(b: Boat?, id: Int) { b ?: return; val t = tolds[id]; if (t == null) { b.x += cos(b.heading) * b.surge * dt; b.y += sin(b.heading) * b.surge * dt } else { t.at(now, o); b.x = o[0]; b.y = o[1]; b.heading = o[2]; b.surge = o[3] } }
@@ -116,10 +105,10 @@ object CrewLink {
         // a point you put on the map is everybody's mark
         if (!GameState.wpJob && !GameState.wpX.isNaN() && (GameState.wpX != markX || GameState.wpY != markY)) { markX = GameState.wpX; markY = GameState.wpY; Wire.post.event(Ping.TOPIC, Ping(Ping.Kind.HERE, markX, markY).write()); Events.post("PUNTO SEGNATO", Events.GOOD, "lo vede tutto l'equipaggio", cooldownMs = 0) }
         // ---- your taps
-        if (P.answer != 0) { send(Do.ANSWER, P.answer); P.answer = 0 }; if (P.tapMission != 0) { send(Do.BIG, P.tapMission); P.tapMission = 0 }; if (P.tapOrder) { P.tapOrder = false; send(Do.ORDER) }; if (P.tapBoard) { P.tapBoard = false; send(Do.BOARD) }; if (P.tapSiren) { P.tapSiren = false; send(Do.SIREN) }; if (P.tapLamp) { P.tapLamp = false; send(Do.LAMP) }; if (P.tapRadio) { P.tapRadio = false; send(Do.RADIO) }
-        P.decided?.let { send(Do.PAPERS, it.ordinal); P.decided = null }; P.tapAct?.let { send(Do.ACT, it.ordinal); P.tapAct = null }; P.tapVerdict?.let { send(Do.VERDICT, it.ordinal); P.tapVerdict = null }; if (P.tapAnswer >= 0) { send(Do.REPLY, P.tapAnswer); P.tapAnswer = -1 }; P.tapTone?.let { send(Do.TONE, it.ordinal); P.tapTone = null }; if (P.tapGut != 0) { send(Do.GUT, P.tapGut); P.tapGut = 0 }
-        if (P.tapStop || P.tapPursue) { val l = P.lock; if (l != null) send(if (P.tapStop) Do.STOP else Do.PURSUE, l.id, l.saved); P.tapStop = false; P.tapPursue = false }; if (P.skipCustody && !skipSaid) send(Do.SKIP); skipSaid = P.skipCustody
+        if (P.answer != 0) { send(CrewDo.ANSWER, P.answer); P.answer = 0 }; if (P.tapMission != 0) { send(CrewDo.BIG, P.tapMission); P.tapMission = 0 }; if (P.tapOrder) { P.tapOrder = false; send(CrewDo.ORDER) }; if (P.tapBoard) { P.tapBoard = false; send(CrewDo.BOARD) }; if (P.tapSiren) { P.tapSiren = false; send(CrewDo.SIREN) }; if (P.tapLamp) { P.tapLamp = false; send(CrewDo.LAMP) }; if (P.tapRadio) { P.tapRadio = false; send(CrewDo.RADIO) }
+        P.decided?.let { send(CrewDo.PAPERS, it.ordinal); P.decided = null }; P.tapAct?.let { send(CrewDo.ACT, it.ordinal); P.tapAct = null }; P.tapVerdict?.let { send(CrewDo.VERDICT, it.ordinal); P.tapVerdict = null }; if (P.tapAnswer >= 0) { send(CrewDo.REPLY, P.tapAnswer); P.tapAnswer = -1 }; P.tapTone?.let { send(CrewDo.TONE, it.ordinal); P.tapTone = null }; if (P.tapGut != 0) { send(CrewDo.GUT, P.tapGut); P.tapGut = 0 }
+        if (P.tapStop || P.tapPursue) { val l = P.lock; if (l != null) send(if (P.tapStop) CrewDo.STOP else CrewDo.PURSUE, l.id, l.saved); P.tapStop = false; P.tapPursue = false }; if (P.skipCustody && !skipSaid) send(CrewDo.SKIP); skipSaid = P.skipCustody
     }
     private var skipSaid = false; private var markX = Float.NaN; private var markY = Float.NaN
-    fun left() { state = null; fresh = null; tolds.clear(); parts = arrayOfNulls(1); partOf = -1; holdLamp = false; lamp = floatArrayOf(Float.NaN, 0f); lampOn = false; odd = false; Events.ear = null; PoliceVoice.ear = null; Audio.ear = null; if (cutT >= 0f) { cutT = -1f; GameState.black = 0f }; then = null }
+    fun left() { state = null; fresh = null; tolds.clear(); inbox.clear(); holdLamp = false; lamp = floatArrayOf(Float.NaN, 0f); lampOn = false; Events.ear = null; PoliceVoice.ear = null; Audio.ear = null; if (cutT >= 0f) { cutT = -1f; GameState.black = 0f }; then = null }
 }

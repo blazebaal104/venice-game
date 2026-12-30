@@ -101,7 +101,7 @@ object RaidRun {
         offer = o; offerT += dt; beepT -= dt; if (beepT <= 0f && offerT < 8f) { beepT = 1.6f; Audio.event(Audio.EV_BEEP, 0.7f) }
         val t = tapAnswer; tapAnswer = 0
         // carried: your yes or no is the crew's, the boat goes when its driver's phone says so
-        if (CrewRun.riding) { if (t != 0) CrewLink.send(CrewLink.Do.RAID, t); if (offerT > OFFER_S) offer = null; return }
+        if (CrewRun.riding) { if (t != 0) CrewLink.send(CrewDo.RAID, t); if (offerT > OFFER_S) offer = null; return }
         if (t == 1) { PoliceRun.handOver(); q.answer(o); offer = null; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; PoliceRun.siren(true); PoliceRun.onAir(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.") }
         else if (t == 2 || offerT > OFFER_S && PoliceRun.run == null) { q.refuse(o); offer = null }
     }

@@ -12,12 +12,12 @@ import java.util.zip.Inflater
 
 class Mirror(private val given: List<Any> = emptyList()) {
     companion object {
-        private const val PKG = "com.blazebaal.venice."; private val SKIP = setOf("WorldMap", "RoutePlanner", "MapData", "BoatCatalog"); /** lists every phone has for itself */ private val EMPTY = setOf("points", "places"); private const val MOST = 60_000
+    /** only their numbers: what they keep about the walls round them is each phone's own */ private val LEAN = setOf("Boat", "Pilot"); private const val PKG = "com.blazebaal.venice."; private val SKIP = setOf("WorldMap", "RoutePlanner", "MapData", "BoatCatalog"); /** lists every phone has for itself */ private val EMPTY = setOf("points", "places"); private const val MOST = 60_000
         private const val NULL = 0; private const val AGAIN = 1; private const val OBJ = 2; private const val STR = 3; private const val ENUM = 4; private const val LIST = 5; private const val MAP = 6; private const val SET = 7; private const val FLOATS = 8; private const val INTS = 9; private const val BOOLS = 10
         private const val INT = 11; private const val FLOAT = 12; private const val BOOL = 13; private const val LONG = 14; private const val DOUBLE = 15; private const val PAIR = 16; private const val TRIPLE = 17; private const val OBJS = 18; private const val LONGS = 19; private const val DICE = 20
         private val known = java.util.concurrent.ConcurrentHashMap<Class<*>, Array<Field>>()
-        private fun may(c: Class<*>) = c.name.startsWith(PKG + "core.") || c.name.startsWith(PKG + "jobs.PoliceRun$") || c.name.startsWith(PKG + "jobs.CrewLink$")
-        fun fields(c: Class<*>): Array<Field> = known.getOrPut(c) { val l = ArrayList<Field>(); var k: Class<*>? = c; while (k != null && k != Any::class.java) { l.addAll(k.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !skipped(it) }.sortedBy { it.name }); k = k.superclass }; l.forEach { it.isAccessible = true }; l.toTypedArray() }
+        private fun may(c: Class<*>) = c.name.startsWith(PKG + "core.")
+        fun fields(c: Class<*>): Array<Field> = known.getOrPut(c) { val l = ArrayList<Field>(); var k: Class<*>? = c; while (k != null && k != Any::class.java) { l.addAll(k.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !skipped(it) && (it.type.isPrimitive || k!!.simpleName !in LEAN) }.sortedBy { it.name }); k = k.superclass }; l.forEach { it.isAccessible = true }; l.toTypedArray() }
         private fun skipped(f: Field): Boolean { val t = f.type; return t.simpleName in SKIP || t.name.startsWith("kotlin.jvm.functions") || t.name.startsWith("java.util.concurrent") || Thread::class.java.isAssignableFrom(t) || t.name.startsWith("android.") }
         private val unsafe: Any? by lazy { try { val u = Class.forName("sun.misc.Unsafe"); u.getDeclaredField("theUnsafe").also { it.isAccessible = true }.get(null) } catch (e: Throwable) { null } }
         private val make by lazy { unsafe?.javaClass?.getMethod("allocateInstance", Class::class.java) }
@@ -54,12 +54,13 @@ class Mirror(private val given: List<Any> = emptyList()) {
             MAP -> { val n = d.readUnsignedShort(); val l = LinkedHashMap<Any?, Any?>(); repeat(n) { val k = get(d, null, seen, names); l[k] = get(d, null, seen, names) }; l }; OBJS -> { val name = d.readUTF(); val n = d.readUnsignedShort(); if (n > 512 || !(name == "java.lang.String" || name == "java.util.List" || name == "[F" || name == "[I" || name.startsWith(PKG + "core."))) throw IOException("array $name")
                 @Suppress("UNCHECKED_CAST") val a = ((old as? Array<Any?>)?.takeIf { it.size == n } ?: java.lang.reflect.Array.newInstance(Class.forName(name, false, Mirror::class.java.classLoader), n)) as Array<Any?>; for (i in 0 until n) a[i] = get(d, a[i], seen, names); a }
             AGAIN -> seen[d.readUnsignedShort()]
-            OBJ -> { val c = cls(false); val o = if (old != null && old.javaClass == c) old else make!!.invoke(unsafe, c)!!; seen.add(o); val fresh = o !== old
+            OBJ -> { val c = cls(false); val o = if (old != null && old.javaClass == c) old else made(c) ?: make!!.invoke(unsafe, c)!!; seen.add(o); val fresh = o !== old
                 for (f in fields(c)) when (f.type) { java.lang.Float.TYPE -> f.setFloat(o, d.readFloat()); Integer.TYPE -> f.setInt(o, d.readInt()); java.lang.Boolean.TYPE -> f.setBoolean(o, d.readBoolean()); java.lang.Long.TYPE -> f.setLong(o, d.readLong()); java.lang.Double.TYPE -> f.setDouble(o, d.readDouble())
                     else -> { val was = f.get(o); val v = get(d, was, seen, names); if (f.name in EMPTY) { if (was == null) f.set(o, emptyList<Any>()) } else if (v !== was) f.set(o, if (v is ArrayList<*> && !f.type.isInstance(v)) kotlin.collections.ArrayDeque(v) else v) } }
                 if (fresh) { var k: Class<*>? = c; while (k != null && k != Any::class.java) { for (f in k.declaredFields) if (!Modifier.isStatic(f.modifiers) && !f.type.isPrimitive && (skipped(f) || Modifier.isTransient(f.modifiers))) { f.isAccessible = true; given.firstOrNull { f.type.isInstance(it) }?.let { g -> f.set(o, g) } }; k = k.superclass } }
                 o }
             else -> throw IOException("kind $t") }
     }
+    private fun made(c: Class<*>): Any? = when (c) { com.blazebaal.venice.core.Boat::class.java -> com.blazebaal.venice.core.Boat(0f, 0f, 0f); com.blazebaal.venice.core.Pilot::class.java -> given.firstOrNull { it is com.blazebaal.venice.core.WorldMap }?.let { com.blazebaal.venice.core.Pilot(it as com.blazebaal.venice.core.WorldMap) }; else -> null }
     private fun min(a: Int, b: Int) = if (a < b) a else b
 }
