@@ -1,0 +1,249 @@
+{
+  "model": "carabinieri",
+  "dimensions_m": [
+    11.2,
+    2.8
+  ],
+  "suggestion": {
+    "knots": 43,
+    "laden_kg": 5500,
+    "hull_100": 67,
+    "crew": 4
+  },
+  "instances": [
+    {
+      "mesh": "door",
+      "xyz": [
+        -1.746,
+        0.0,
+        0.376
+      ],
+      "axis": "slide +Y 0.72",
+      "yaw": 0
+    },
+    {
+      "mesh": "doorlight",
+      "xyz": [
+        -1.746,
+        0.0,
+        0.376
+      ],
+      "axis": "door child",
+      "yaw": 0
+    },
+    {
+      "mesh": "radarbar",
+      "xyz": [
+        -1.11,
+        0.0,
+        2.716
+      ],
+      "axis": "spin Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "lamp",
+      "xyz": [
+        -0.69,
+        0.49,
+        2.481
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.15,
+        -0.469,
+        -0.43
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -4.18,
+        -0.469,
+        0.175
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.15,
+        0.469,
+        -0.43
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -4.18,
+        0.469,
+        0.175
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "wheel",
+      "xyz": [
+        0.727,
+        -0.52,
+        1.16
+      ],
+      "axis": "local X, rest Ry=-2.614",
+      "yaw": 0
+    },
+    {
+      "mesh": "lever",
+      "xyz": [
+        0.67,
+        -0.794,
+        1.083
+      ],
+      "axis": "local Y",
+      "yaw": 0
+    },
+    {
+      "mesh": "laser",
+      "xyz": [
+        1.074,
+        -0.52,
+        1.47
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "rack",
+      "xyz": [
+        -1.558,
+        0.724,
+        0.37
+      ],
+      "axis": "fixed",
+      "yaw": 0
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      21560,
+      280764
+    ],
+    "glass": [
+      8,
+      178
+    ],
+    "interior": [
+      20764,
+      247047
+    ],
+    "mid": [
+      3770,
+      57700
+    ],
+    "far": [
+      160,
+      2302
+    ]
+  },
+  "door_clear_width_height": [
+    0.704,
+    1.8
+  ],
+  "walk_rects_x0_y0_x1_y1_z": [
+    [
+      -4.58,
+      -0.66,
+      -1.79,
+      0.66,
+      0.37
+    ],
+    [
+      -1.79,
+      -0.29,
+      -1.43,
+      0.29,
+      0.37
+    ],
+    [
+      -1.43,
+      -0.64,
+      -0.16,
+      0.64,
+      0.37
+    ],
+    [
+      -0.16,
+      -0.27,
+      0.72,
+      0.27,
+      0.37
+    ]
+  ],
+  "ceiling": 2.36,
+  "standing_height_m": 1.965,
+  "door_note": "Duck under header during passage. Slide externally to port.",
+  "eyes": [
+    [
+      0.22,
+      -0.52,
+      1.663
+    ],
+    [
+      0.22,
+      0.52,
+      1.663
+    ]
+  ],
+  "layout": "carabinieri max=4 helm=sit,0.22,-0.52,0.877,0,0.37 wheel=0.727,-0.52,1.16,0.19,0.527 lever=0.67,-0.794,1.083 seat=0.22,0.52,0.877,0.37,0,chair seat=-4.96,-0.465,0.847,0.37,0,chair seat=-4.96,0.465,0.847,0.37,0,chair board=-3.64,-1.34085,1.101 board=-3.64,1.34085,1.101 prop=-5.15,-0.469,-0.43 prop=-5.15,0.469,-0.43 stand=-2.22,0.0,0.37,0.0 stand=-1.14,0.0,0.37,0.0 walk=-4.58,-0.66,-1.79,0.66 walk=-1.79,-0.29,-1.43,0.29 walk=-1.43,-0.64,-0.16,0.64 walk=-0.16,-0.27,0.72,0.27 low=2.335 # hand",
+  "seats": [
+    [
+      0.22,
+      -0.52,
+      0.877
+    ],
+    [
+      0.22,
+      0.52,
+      0.877
+    ],
+    [
+      -4.959999999999999,
+      -0.465,
+      0.847
+    ],
+    [
+      -4.959999999999999,
+      0.465,
+      0.847
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    55768,
+    713129
+  ],
+  "source_reference": "https://www.forumdephotos.com/topic/78921-giro-in-italia-s%C3%A9rie-venezia-2006-les-services-locaux-en-bateau/",
+  "design": "Dark topsides, narrow red stripe, swept shoulders and a forward radar dome.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "door",
+    "doorlight",
+    "radarbar",
+    "lamp",
+    "prop",
+    "prop",
+    "wheel",
+    "lever",
+    "laser"
+  ],
+  "drive_note": "Two diesel service modules below the sole. Animate both prop instances. The layout line is a proposal, use instances for dual drives."
+}

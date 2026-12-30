@@ -1,0 +1,150 @@
+{
+  "model": "polizia_tender",
+  "dimensions_m": [
+    4.2,
+    1.85
+  ],
+  "suggestion": {
+    "knots": 23,
+    "laden_kg": 340,
+    "hull_100": 24,
+    "crew": 2
+  },
+  "instances": [
+    {
+      "mesh": "rack",
+      "xyz": [
+        1.61,
+        0.0,
+        0.401
+      ],
+      "axis": "fixed Ry=-1.570796",
+      "yaw": 0
+    },
+    {
+      "mesh": "radarbar",
+      "xyz": [
+        -1.59,
+        0.0,
+        1.566
+      ],
+      "axis": "spin Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "lamp",
+      "xyz": [
+        -1.17,
+        0.49,
+        1.331
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "outboardS",
+      "xyz": [
+        -2.01,
+        0.0,
+        0.293
+      ],
+      "axis": "steer Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "wheel",
+      "xyz": [
+        -0.143,
+        -0.32,
+        0.92
+      ],
+      "axis": "local X, rest Ry=-2.614",
+      "yaw": 0
+    },
+    {
+      "mesh": "lever",
+      "xyz": [
+        -0.2,
+        -0.594,
+        0.843
+      ],
+      "axis": "local Y",
+      "yaw": 0
+    },
+    {
+      "mesh": "laser",
+      "xyz": [
+        0.204,
+        -0.32,
+        1.23
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      21480,
+      304381
+    ],
+    "glass": [
+      2,
+      85
+    ],
+    "interior": [
+      12724,
+      145403
+    ],
+    "mid": [
+      6418,
+      95808
+    ],
+    "far": [
+      300,
+      3988
+    ]
+  },
+  "walk_rects_x0_y0_x1_y1_z": [],
+  "eyes": [
+    [
+      -0.65,
+      -0.32,
+      1.423
+    ],
+    [
+      -0.65,
+      0.32,
+      1.423
+    ]
+  ],
+  "layout": "polizia_tender max=2 helm=sit,-0.65,-0.32,0.637,0,0.13 wheel=-0.143,-0.32,0.92,0.19,0.527 lever=-0.2,-0.594,0.843 seat=-0.65,0.32,0.637,0.13,0,chair board=-1.209,-0.73268,0.293 board=-1.209,0.73268,0.293 motor=-2.01,0.0,0.293 # hand",
+  "seats": [
+    [
+      -0.65,
+      -0.32,
+      0.637
+    ],
+    [
+      -0.65,
+      0.32,
+      0.637
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    47594,
+    635542
+  ],
+  "source_reference": "https://www.larena.it/territorio-veronese/garda-baldo/polizia-locale-nasce-la-pattuglia-nautica-1.8823967",
+  "design": "Compact launch with a single outboard. Horizontal rack facing up beneath the forward locker lid. Keep crew seated.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "radarbar",
+    "lamp",
+    "outboardS",
+    "wheel",
+    "lever",
+    "laser"
+  ],
+  "drive_note": "Steering rotates the complete outboard. Propeller blades are fixed within the lower unit."
+}

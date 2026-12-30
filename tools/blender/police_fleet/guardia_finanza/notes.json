@@ -1,0 +1,249 @@
+{
+  "model": "guardia_finanza",
+  "dimensions_m": [
+    12,
+    2.9
+  ],
+  "suggestion": {
+    "knots": 47,
+    "laden_kg": 6700,
+    "hull_100": 72,
+    "crew": 4
+  },
+  "instances": [
+    {
+      "mesh": "door",
+      "xyz": [
+        -2.216,
+        0.0,
+        0.386
+      ],
+      "axis": "slide +Y 0.72",
+      "yaw": 0
+    },
+    {
+      "mesh": "doorlight",
+      "xyz": [
+        -2.216,
+        0.0,
+        0.386
+      ],
+      "axis": "door child",
+      "yaw": 0
+    },
+    {
+      "mesh": "radarbar",
+      "xyz": [
+        -1.58,
+        0.0,
+        2.696
+      ],
+      "axis": "spin Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "lamp",
+      "xyz": [
+        -1.16,
+        0.49,
+        2.461
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.55,
+        -0.48575,
+        -0.473
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -4.58,
+        -0.48575,
+        0.185
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.55,
+        0.48575,
+        -0.473
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -4.58,
+        0.48575,
+        0.185
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "wheel",
+      "xyz": [
+        0.667,
+        -0.53,
+        1.17
+      ],
+      "axis": "local X, rest Ry=-2.614",
+      "yaw": 0
+    },
+    {
+      "mesh": "lever",
+      "xyz": [
+        0.61,
+        -0.804,
+        1.093
+      ],
+      "axis": "local Y",
+      "yaw": 0
+    },
+    {
+      "mesh": "laser",
+      "xyz": [
+        1.014,
+        -0.53,
+        1.48
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "rack",
+      "xyz": [
+        -2.028,
+        0.724,
+        0.38
+      ],
+      "axis": "fixed",
+      "yaw": 0
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      24160,
+      307789
+    ],
+    "glass": [
+      8,
+      178
+    ],
+    "interior": [
+      20764,
+      246573
+    ],
+    "mid": [
+      3910,
+      58109
+    ],
+    "far": [
+      160,
+      2289
+    ]
+  },
+  "door_clear_width_height": [
+    0.704,
+    1.8
+  ],
+  "walk_rects_x0_y0_x1_y1_z": [
+    [
+      -4.98,
+      -0.66,
+      -2.2600000000000002,
+      0.66,
+      0.38
+    ],
+    [
+      -2.2600000000000002,
+      -0.29,
+      -1.9000000000000001,
+      0.29,
+      0.38
+    ],
+    [
+      -1.9000000000000001,
+      -0.64,
+      -0.22,
+      0.64,
+      0.38
+    ],
+    [
+      -0.22,
+      -0.28,
+      0.66,
+      0.28,
+      0.38
+    ]
+  ],
+  "ceiling": 2.34,
+  "standing_height_m": 1.935,
+  "door_note": "Duck under header during passage. Slide externally to port.",
+  "eyes": [
+    [
+      0.16,
+      -0.53,
+      1.673
+    ],
+    [
+      0.16,
+      0.53,
+      1.673
+    ]
+  ],
+  "layout": "guardia_finanza max=4 helm=sit,0.16,-0.53,0.887,0,0.38 wheel=0.667,-0.53,1.17,0.19,0.527 lever=0.61,-0.804,1.093 seat=0.16,0.53,0.887,0.38,0,chair seat=-5.36,-0.465,0.857,0.38,0,chair seat=-5.36,0.465,0.857,0.38,0,chair board=-3.9,-1.38874,1.076 board=-3.9,1.38874,1.076 prop=-5.55,-0.48575,-0.473 prop=-5.55,0.48575,-0.473 stand=-2.69,0.0,0.38,0.0 stand=-1.61,0.0,0.38,0.0 walk=-4.98,-0.66,-2.26,0.66 walk=-2.26,-0.29,-1.9,0.29 walk=-1.9,-0.64,-0.22,0.64 walk=-0.22,-0.28,0.66,0.28 low=2.315 # hand",
+  "seats": [
+    [
+      0.16,
+      -0.53,
+      0.887
+    ],
+    [
+      0.16,
+      0.53,
+      0.887
+    ],
+    [
+      -5.359999999999999,
+      -0.465,
+      0.857
+    ],
+    [
+      -5.359999999999999,
+      0.465,
+      0.857
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    58368,
+    739680
+  ],
+  "source_reference": "https://www.pressmare.it/en/shipyards/effebi/2020-09-24/delivers-first-hybrid-patrol-boat-guardia-finanza-28189",
+  "design": "Dark fast launch with yellow accents, long roof and louvred aft fairings.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "door",
+    "doorlight",
+    "radarbar",
+    "lamp",
+    "prop",
+    "prop",
+    "wheel",
+    "lever",
+    "laser"
+  ],
+  "drive_note": "Two diesel service modules below the sole. Animate both prop instances. The layout line is a proposal, use instances for dual drives."
+}

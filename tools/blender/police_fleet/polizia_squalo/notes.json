@@ -1,0 +1,249 @@
+{
+  "model": "polizia_squalo",
+  "dimensions_m": [
+    14.6,
+    4.25
+  ],
+  "suggestion": {
+    "knots": 32,
+    "laden_kg": 15800,
+    "hull_100": 87,
+    "crew": 4
+  },
+  "instances": [
+    {
+      "mesh": "door",
+      "xyz": [
+        -2.266,
+        0.0,
+        0.846
+      ],
+      "axis": "slide +Y 0.72",
+      "yaw": 0
+    },
+    {
+      "mesh": "doorlight",
+      "xyz": [
+        -2.266,
+        0.0,
+        0.846
+      ],
+      "axis": "door child",
+      "yaw": 0
+    },
+    {
+      "mesh": "radarbar",
+      "xyz": [
+        0.55,
+        0.0,
+        3.419
+      ],
+      "axis": "spin Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "lamp",
+      "xyz": [
+        0.97,
+        0.49,
+        3.184
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -6.85,
+        -0.71188,
+        -0.645
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -5.88,
+        -0.71188,
+        0.645
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -6.85,
+        0.71188,
+        -0.645
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -5.88,
+        0.71188,
+        0.645
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "wheel",
+      "xyz": [
+        1.337,
+        -0.62,
+        1.63
+      ],
+      "axis": "local X, rest Ry=-2.614",
+      "yaw": 0
+    },
+    {
+      "mesh": "lever",
+      "xyz": [
+        1.28,
+        -0.894,
+        1.553
+      ],
+      "axis": "local Y",
+      "yaw": 0
+    },
+    {
+      "mesh": "laser",
+      "xyz": [
+        1.684,
+        -0.62,
+        1.94
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "rack",
+      "xyz": [
+        -2.078,
+        0.724,
+        0.84
+      ],
+      "axis": "fixed",
+      "yaw": 0
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      32462,
+      405401
+    ],
+    "glass": [
+      8,
+      175
+    ],
+    "interior": [
+      21324,
+      252404
+    ],
+    "mid": [
+      5774,
+      82077
+    ],
+    "far": [
+      172,
+      2446
+    ]
+  },
+  "door_clear_width_height": [
+    0.704,
+    1.8
+  ],
+  "walk_rects_x0_y0_x1_y1_z": [
+    [
+      -6.279999999999999,
+      -0.66,
+      -2.31,
+      0.66,
+      0.84
+    ],
+    [
+      -2.31,
+      -0.29,
+      -1.95,
+      0.29,
+      0.84
+    ],
+    [
+      -1.95,
+      -0.64,
+      0.44999999999999996,
+      0.64,
+      0.84
+    ],
+    [
+      0.44999999999999996,
+      -0.37,
+      1.33,
+      0.37,
+      0.84
+    ]
+  ],
+  "ceiling": 3.06,
+  "standing_height_m": 2.195,
+  "door_note": "Duck under header during passage. Slide externally to port.",
+  "eyes": [
+    [
+      0.83,
+      -0.62,
+      2.133
+    ],
+    [
+      0.83,
+      0.62,
+      2.133
+    ]
+  ],
+  "layout": "polizia_squalo max=4 helm=sit,0.83,-0.62,1.347,0,0.84 wheel=1.337,-0.62,1.63,0.19,0.527 lever=1.28,-0.894,1.553 seat=0.83,0.62,1.347,0.84,0,chair seat=-6.66,-0.64,1.317,0.84,0,chair seat=-6.66,0.64,1.317,0.84,0,chair board=-4.745,-2.03522,1.53 board=-4.745,2.03522,1.53 prop=-6.85,-0.71188,-0.645 prop=-6.85,0.71188,-0.645 stand=-2.74,0.0,0.84,0.0 stand=-1.66,0.0,0.84,0.0 walk=-6.28,-0.66,-2.31,0.66 walk=-2.31,-0.29,-1.95,0.29 walk=-1.95,-0.64,0.45,0.64 walk=0.45,-0.37,1.33,0.37 low=3.035 # hand",
+  "seats": [
+    [
+      0.83,
+      -0.62,
+      1.347
+    ],
+    [
+      0.83,
+      0.62,
+      1.347
+    ],
+    [
+      -6.659999999999999,
+      -0.64,
+      1.317
+    ],
+    [
+      -6.659999999999999,
+      0.64,
+      1.317
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    67230,
+    843120
+  ],
+  "source_reference": "https://www.ivg.it/2012/06/da-savona-alla-sardegna-in-doppiavela-solidale/",
+  "design": "Enclosed lower helm, ladder and shaded observation deck. The upper bench positions are scenery only.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "door",
+    "doorlight",
+    "radarbar",
+    "lamp",
+    "prop",
+    "prop",
+    "wheel",
+    "lever",
+    "laser"
+  ],
+  "drive_note": "Two diesel service modules below the sole. Animate both prop instances. The layout line is a proposal, use instances for dual drives."
+}
