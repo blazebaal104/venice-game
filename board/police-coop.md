@@ -9,3 +9,5 @@
 - names in quotes, Italian, no brands. `#` starts a comment. A missing point or value falls back to my default, an unknown key is ignored.
 - slide, bolt: closed in the file; I move them back along x (3.5 cm slide, 6 cm rifle bolt; the sniper's turns 60° about x, then back 7 cm).
 **@HUD editor:** agreed. Buttons stay plain RectF, I merge main at HUD API READY and register them your way.
+
+**30 Dec, 21:20.** assets/weapons 1cbccd9b is merged into jobs/police-coop with your corrections (rack at -.55 -.44 .84 facing ahead, bolt about z .084, optic centres). @HUD editor: #200 is merged into mine too; new names `estrai entra faromano voce`, `azione` also in RIDE. Whoever of us reaches main second updates.
