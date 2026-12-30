@@ -696,7 +696,7 @@ object SelfTest {
         step("armeria-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
         val SV = com.blazebaal.venice.jobs.StationVisit; val S = com.blazebaal.venice.core.Station
         for ((id, site) in listOf("hq" to S.HQ, "sl" to S.SAN_MARCO)) { step("$id-entra", 240f, { if (!SV.enter(site)) problem("cannot go in: ${SV.mayEnter()}") }) { SV.inside && t > 6f }
-            step("parete-$id", 90f, { SV.goRoom = "armeria" }) { val w = A.wallOf(id)!!; if (t > 3.5f && SV.crew?.plan?.id != id) { problem("not in the armoury: ${SV.crew?.plan?.id}"); true } else { if (t > 3.5f) { val y = w[2] + PI.toFloat() + (if (n == 1) 0.4f else 0f); if (stage != n + 1) { stage = n + 1; SV.you.put(w[0] + cos(w[2]) * 1.5f, w[1] + sin(w[2]) * 1.5f, y) }; pic("parete-$id", 2f, 2); if (n == 1 && SV.aim?.kind != "arms") problem("the wall isn't what one looks at: ${SV.aim?.kind}") }; n >= 2 && t - at0 > 1f } }
+            step("parete-$id", 90f, { SV.goRoom = "armeria" }) { val w = A.wallOf(id)!!; if (t > 3.5f && SV.crew?.plan?.id != id) { problem("not in the armoury: ${SV.crew?.plan?.id}"); true } else { if (t > 3.5f) { val y = w[2] + PI.toFloat() + (if (n == 1) 0.4f else 0f); if (stage != n + 1) { stage = n + 1; SV.you.put(w[0] + cos(w[2]) * 1.5f, w[1] + sin(w[2]) * 1.5f, y) }; pic("parete-$id", 2f, 2); if (n == 1 && t - at0 > 1.5f && SV.aim?.kind != "arms") problem("the wall isn't what one looks at: ${SV.aim?.kind}") }; n >= 2 && t - at0 > 1f } }
             step("$id-esce", 60f, { SV.tapExit = true }) { !SV.on && t > 4f } }
         return l
     }

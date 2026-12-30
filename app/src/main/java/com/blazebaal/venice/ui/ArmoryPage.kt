@@ -70,7 +70,7 @@ class ArmoryPage(private val ink: Ink, private val gui: Gui) {
         stat(rx, sy, sw, "Danno", a.power / 2.6f, b.power / 2.6f, "${(b.power * 34).roundToInt()}"); sy += st
         stat(rx, sy, sw, "Cadenza", min(1f, 0.09f / a.every), min(1f, 0.09f / b.every), "${(60f / b.every).roundToInt()}/min"); sy += st
         stat(rx, sy, sw, "Stabilità", 1f - a.sway * 0.7f, 1f - b.sway * 0.7f, "${((1f - b.sway * 0.7f) * 100).roundToInt()}"); sy += st
-        stat(rx, sy, sw, "Controllo rinculo", 1f - a.kick / 2f, 1f - b.kick / 2f, "${((1f - b.kick / 2f) * 100).roundToInt()}"); sy += st
+        stat(rx, sy, sw, "Controllo rinculo", 1f - a.kick / 3f, 1f - b.kick / 3f, "${((1f - b.kick / 3f) * 100).roundToInt()}"); sy += st
         stat(rx, sy, sw, "Caricatore", a.mag / 62f, b.mag / 62f, "${b.mag} colpi"); sy += st
         stat(rx, sy, sw, "Ricarica", 1f - a.load / 4.6f, 1f - b.load / 4.6f, String.format(java.util.Locale.ITALY, "%.1f s", b.load))
         if (b.zoom > 1.01f) fit("Ingrandimento ${String.format(java.util.Locale.ITALY, "%.1f", b.zoom)}x" + (if (b.quiet) " · silenziata" else ""), rx, pr.bottom + 13 * dp, rw, 10f, blue) else if (b.quiet) fit("Silenziata", rx, pr.bottom + 13 * dp, rw, 10f, blue)

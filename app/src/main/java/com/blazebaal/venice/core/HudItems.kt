@@ -97,6 +97,7 @@ object HudItems {
         // carried, and on your feet
         add(HudItem("entra", "Entra ed esci dalla cabina", RIDE or FOOT, POLICE) { if (mode == HudMode.FOOT) corner(32f, 154f, 62f, 34f) else left(164f, 71f, 104f, 34f) })
         add(HudItem("faromano", "Faro a mano", RIDE, POLICE) { corner(40f, 154f, 74f, 34f) })
+        add(HudItem("esiti", "Leggi il controllo (chi copre)", GUNS, POLICE, never = "timone leva motore trim lift luci") { left(56f, 71f, 104f, 34f) })
         add(HudItem("voce", "Altoparlante", RIDE, POLICE) { corner(140f, 154f, 74f, 34f) })
         add(HudItem("bordo", "A bordo con…, scendi", RIDE or GUNS, POLICE, never = "timone leva motore trim lift luci") { floatArrayOf(m, h - m - 50 * s, m + 214 * s, h - m) })
         add(HudItem("cabina", "Cammina, torna al posto", RIDE or FOOT, POLICE) { if (mode == HudMode.FOOT) left(172f, 66f, 104f, 39f) else left(52f, 77f, 104f, 38f) })
