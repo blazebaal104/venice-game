@@ -4093,8 +4093,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (police.on && police.swimming) { police.lookBy(Controls.camYawDelta * Settings.cameraSensitivity); camYawOff = 0f } else camYawOff += Controls.camYawDelta * Settings.cameraSensitivity
         Controls.camYawDelta = 0f
         // whoever rides looks where he looks: the boat turns under him, not his view (his body follows, core/Fighter.deck). Seated beside the driver it goes with the boat
-        val hd = boat.heading; if (com.blazebaal.venice.jobs.CrewRun.riding && !com.blazebaal.venice.jobs.CrewRun.seated && Controls.cameraMode == 2 && !rideHead.isNaN()) camYawOff -= LiveBoats.wrap(hd - rideHead).let { if (abs(it) > 0.5f) 0f else it }
+        val hd = boat.heading; if (com.blazebaal.venice.jobs.CrewRun.riding && !com.blazebaal.venice.jobs.CrewRun.seated && Controls.cameraMode == 2 && police.talk <= 0f && !rideHead.isNaN()) camYawOff -= LiveBoats.wrap(hd - rideHead).let { if (abs(it) > 0.5f) 0f else it }
         rideHead = if (com.blazebaal.venice.jobs.CrewRun.riding) hd else Float.NaN
+        // over on the other boat your eyes go with your body: where you were looking aboard counts no more, only what the finger adds
+        if (com.blazebaal.venice.jobs.CrewRun.riding && police.talk > 0f && time - camTouchT > 0.6f) { val q = exp(-dt * 4f); camYawOff *= q; helmPitch *= q }
         camYawOff = LiveBoats.wrap(camYawOff)
         // from the helm too the view goes all the way round, like outside: the head turns with it up to its limit and,
         // past straight behind, swings over to look over the other shoulder (the same wrap as the outside camera)

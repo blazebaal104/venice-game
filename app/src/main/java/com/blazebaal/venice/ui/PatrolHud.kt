@@ -34,14 +34,14 @@ class PatrolHud(private val ink: Ink) {
 
     /** true: the check's panel is up, nothing else of the police's is drawn */
     fun draw(lay: HudSafe.Layout, bannerBottom: Float): Boolean {
-        s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay); next.clear()
+        s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay); next.clear(); PoliceRun.checkOpen = false
         val r = PoliceRun.run; val k = r?.check
         if (r != null && r.phase == Pursuit.Phase.CHECK && r.overboard) { water(lay); swap(); return true }
         if (r != null && r.custody) { val q = SwimBoxes(lay).sign; val b = RectF(q[0], q[1], q[2], q[3]); ink.glass(b, 14 * s, Color.argb(180, 10, 24, 44)); fit(r.custodyText, b.centerX(), b.centerY() + 5 * s, b.width() - 24 * s, 13.5f, Theme.TEXT, Theme.black, Paint.Align.CENTER); swap(); return true }
         // the one who covers has the picture free; the check is a key away, and he can ask, look and decide in it like the other
         val covers = !PoliceRun.mineToBoard && (com.blazebaal.venice.jobs.CrewRun.riding || com.blazebaal.venice.jobs.CrewLink.sharing); if (r == null || r.phase != Pursuit.Phase.CHECK) peek = false
         if (r != null && k != null && r.phase == Pursuit.Phase.CHECK && covers && !peek) { talkR.setEmpty(); actR.setEmpty(); Hud.at("azione") { val q = box!!.end; chip(RectF(q[0], q[1], q[2], q[3]), "CONTROLLO", blue, true, true, 12f, "azione") { peek = true } }; k.log.lastOrNull()?.let { l -> val z = SwimBoxes(lay).sign; val b = RectF(z[0], z[1], z[2], z[3]); ink.glass(b, 14 * s, Color.argb(150, 10, 24, 44)); fit("${l.who}: ${l.text}", b.left + 12 * s, b.centerY() + 4 * s, b.width() - 24 * s, 11.5f, Theme.TEXT) }; swap(); return false }
-        if (r != null && k != null && r.phase == Pursuit.Phase.CHECK) { panel(lay, r, k); if (covers) { Hud.at("estrai") { chip(RectF(it), "COPRI", blue, true, true, 10f, "estrai") { peek = false } } }; swap(); return true }
+        if (r != null && k != null && r.phase == Pursuit.Phase.CHECK) { PoliceRun.checkOpen = true; panel(lay, r, k); if (covers) { Hud.at("estrai") { chip(RectF(it), "COPRI", blue, true, true, 10f, "estrai") { peek = false } } }; swap(); return true }
         of = null
         if (r == null) { bark(lay); sights(lay) }
         swap(); return false

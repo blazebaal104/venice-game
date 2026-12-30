@@ -194,7 +194,7 @@ object RaidRun {
         if (down || !hot && g.wanted && rd.stage > Raid.Stage.STOPPED) g.holster(gv)
         g.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
         while (ArmedRun.tapFire > 0) { ArmedRun.tapFire--; val e = ArmedRun.eye; if (hot && !down && !e[0].isNaN() && g.trigger(gv)) round(q, c, rd, e.copyOf(), ArmedRun.barrel.copyOf(), g) }
-        for (e in gv) { val k = when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> 12f; Sidearm.Ev.SHOT -> { PoliceRun.buzz = 1; 0f }; Sidearm.Ev.CLICK -> 13f; else -> 2f }; Audio.event(Audio.EV_GUN, if (e == Sidearm.Ev.SHOT) 1f else 0.7f, Float.NaN, Float.NaN, k) }; ArmedRun.gunOut2.addAll(gv)
+        for (e in gv) { val k = when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> 12f; Sidearm.Ev.SHOT -> { PoliceRun.buzz = 1; if (g.st.quiet) (if (g.arm == Arm.SNIPER) 23f else 22f) else if (g.arm == Arm.RIFLE) 20f else if (g.arm == Arm.SNIPER) 21f else 0f }; Sidearm.Ev.CLICK -> 13f; else -> 2f }; Audio.event(Audio.EV_GUN, if (e == Sidearm.Ev.SHOT) 1f else 0.7f, Float.NaN, Float.NaN, k) }; ArmedRun.gunOut2.addAll(gv)
     }
     // ---- how each holds his gun, for the others' screens: which, how far up, where he aims (against his boat), the reloading
     class Held(val arm: Arm, val up: Float, val yaw: Float, val pitch: Float, val reload: Float, val kick: Float, val at: Double, /** what is fitted to it */ val fit: List<Weapons.Att> = emptyList())
