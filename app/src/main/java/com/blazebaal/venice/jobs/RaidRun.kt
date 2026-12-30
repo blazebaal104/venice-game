@@ -56,7 +56,7 @@ object RaidRun {
 
     // ---------------------------------------------------------------- a frame
     fun tick(dt: Float, boat: Boat, world: WorldMap, ctx: Context, others: List<Pair<Int, FloatArray>>) {
-        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0) }; this.ctx = ctx.applicationContext; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it }
+        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0); Armory.load(ctx) }; this.ctx = ctx.applicationContext; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it }
         if (stop == null) stop = Wire.post.on("heal/") { m -> if (m.isEvent && m.topic == "heal/" + Post.hex(Wire.me) && down) up("Un collega ti ha rimesso in piedi") }
         while (true) (back.poll() ?: break)()
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
@@ -68,11 +68,11 @@ object RaidRun {
         words(dt, boat)
         alert(dt, q, boat); val c = q.mine; val rd = c?.raid
         if (tapLeave) { tapLeave = false; c?.let { q.leave(it); reset(); Events.post("INTERVENTO LASCIATO", Events.WARN, "ci pensano le altre pattuglie", cooldownMs = 0) } }
-        tellGun(dt)
-        if (c == null || rd == null) { if (gun != null || pinned || board != null || dip > 0f) reset(); return }
+        tellGun(dt); Armory.tell(dt)
+        if (c == null || rd == null) { if (pinned || board != null || dip > 0f) reset(); free(dt, boat); return }
         shoot(dt, q, c, rd, boat); body(dt, boat); arrest(dt, q, c, rd, boat); point(dt, c, rd, boat); end(dt, c, rd, boat)
     }
-    private fun reset() { prey = null; board = null; auto = null; dip = 0f; askT = 0f; canMate = false; gun = null; may = false; aimed = false; sight = 0f; held = false; canCuff = false; canHelp = ""; help = 0f; marks = emptyList(); if (pinned) { pinned = false; if (GameState.wpJob) GameState.clearWaypoint() }; if (scene < 0f) black = 0f; if (down) up(""); civil = 0 }
+    private fun reset() { prey = null; board = null; auto = null; dip = 0f; askT = 0f; canMate = false; gun?.let { rounds[it.arm] = it.rounds }; gun = null; may = false; aimed = false; sight = 0f; held = false; canCuff = false; canHelp = ""; help = 0f; marks = emptyList(); if (pinned) { pinned = false; if (GameState.wpJob) GameState.clearWaypoint() }; if (scene < 0f) black = 0f; if (down) up(""); civil = 0 }
 
     // ---- a chase of my own that ended with them giving up (jobs/ArmedRun): from here on it is one of these
     /** the one that is not to be seen yet: its people are being dressed (the renderer says when: [dressed]); 0: none */ @Volatile var quiet = 0; private set; @Volatile var dressed = false; private var quietT = 0f; private var shown: (() -> Unit)? = null
@@ -174,32 +174,38 @@ object RaidRun {
     @Volatile var arrests = 0; private set
     /** the self-test's: everything fitted */ fun film(n: Int) { arrests = n; gun = null }
     fun fitted(p: Part) = arrests >= p.at
-    private fun arrested(ctx: Context) { arrests++; ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putInt("police_arrests", arrests).apply(); Part.values().firstOrNull { it.at == arrests }?.let { Events.post(it.title.uppercase(), Events.GOOD, "montato sulle tue armi", cooldownMs = 0); gun = null } }
+    private fun arrested(ctx: Context) { arrests++; ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putInt("police_arrests", arrests).apply(); Armory.gifts(); Weapons.RANKS.firstOrNull { it.second == arrests }?.let { Events.post("PROMOSSO: ${it.first.uppercase()}", Events.GOOD, "nuovo materiale in armeria", cooldownMs = 0, life = 4200L) } }
     private var read = false
-    /** the lamp under the barrel lights where you aim */ val torch get() = fitted(Part.LIGHT) && (gun?.up ?: 0f) > 0.6f
+    /** the gun of your choice in your hand, with as many rounds in it as when it was put away */ private val rounds = HashMap<Arm, Int>()
+    private fun inHand(): Sidearm = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, Armory.stats(arm)).also { n -> gun?.let { rounds[it.arm] = it.rounds }; rounds[arm]?.let { n.keep(it) }; gun = n }
+    /** something else has been fitted to it */ fun refit() { gun?.let { rounds.remove(it.arm); gun = null } }
+    /** no robbery on: the gun is yours to hold all the same (jobs/Armory) */
+    private fun free(dt: Float, boat: Boat) { if (ArmedRun.a != null) { gun = null; may = false; return }; val hold = Armory.mayHold(); val g0 = gun; if (!hold && g0 == null) { may = false; aimed = false; sight = 0f; return }; val g = inHand(); ArmedRun.pass(dt); look(dt, g); Armory.idle(dt, g, boat); may = hold; if (!hold && g.up <= 0.02f) { rounds[g.arm] = g.rounds; gun = null } }
+    /** an arrest of yours: it counts for your rank */ fun arrestMade(c: Context) = arrested(c)
+    /** the lamp under the barrel lights where you aim */ val torch get() = Armory.light
     /** the finger is held on the trigger: the rifle goes on by itself */ @Volatile var held = false
     /** nearer to the eye, for whoever has [g] in his hand */ fun look(dt: Float, g: Sidearm) { if (!g.wanted || g.reload >= 0f) aimed = false; sight += ((if (aimed && g.up > 0.8f) 1f else 0f) - sight) * min(1f, dt * 9f) }
     private fun shoot(dt: Float, q: Raids, c: Raids.Case, rd: Raid, boat: Boat) {
         if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
-        ArmedRun.pass(dt); val g = gun?.takeIf { it.arm == arm } ?: Sidearm(r.nextLong(), arm, if (fitted(Part.MAGAZINE)) arm.mag / 2 else 0, if (fitted(Part.GRIP)) 1f else 0f).also { gun = it }; look(dt, g); if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
+        ArmedRun.pass(dt); val g = inHand(); look(dt, g); g.eyeK = sight; if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
-        may = scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
-        if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }
+        may = !CrewRun.seated && scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
+        if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }; Armory.swap(g, gv)
         if (down || !hot && g.wanted && rd.stage > Raid.Stage.STOPPED) g.holster(gv)
         g.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
         while (ArmedRun.tapFire > 0) { ArmedRun.tapFire--; val e = ArmedRun.eye; if (hot && !down && !e[0].isNaN() && g.trigger(gv)) round(q, c, rd, e.copyOf(), ArmedRun.barrel.copyOf(), g) }
         for (e in gv) { val k = when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> 12f; Sidearm.Ev.SHOT -> { PoliceRun.buzz = 1; 0f }; Sidearm.Ev.CLICK -> 13f; else -> 2f }; Audio.event(Audio.EV_GUN, if (e == Sidearm.Ev.SHOT) 1f else 0.7f, Float.NaN, Float.NaN, k) }; ArmedRun.gunOut2.addAll(gv)
     }
     // ---- how each holds his gun, for the others' screens: which, how far up, where he aims (against his boat), the reloading
-    class Held(val arm: Arm, val up: Float, val yaw: Float, val pitch: Float, val reload: Float, val kick: Float, val at: Double)
+    class Held(val arm: Arm, val up: Float, val yaw: Float, val pitch: Float, val reload: Float, val kick: Float, val at: Double, /** what is fitted to it */ val fit: List<Weapons.Att> = emptyList())
     private val guns = java.util.concurrent.ConcurrentHashMap<Int, Held>(); private var toldT = 0f; private var toldUp = false; private var hears = false
-    /** a colleague's gun as he holds it now, null: he has none in his hand */ fun gunOf(who: Int): Held? = guns[who]?.takeIf { Wire.now() - it.at < 700 }?.let { h -> val s = ((Wire.now() - h.at) / 1000).toFloat(); if (h.reload >= 0f) Held(h.arm, h.up, h.yaw, h.pitch, h.reload + s, h.kick, h.at) else h }
+    /** a colleague's gun as he holds it now, null: he has none in his hand */ fun gunOf(who: Int): Held? = guns[who]?.takeIf { Wire.now() - it.at < 700 }?.let { h -> val s = ((Wire.now() - h.at) / 1000).toFloat(); if (h.reload >= 0f) Held(h.arm, h.up, h.yaw, h.pitch, h.reload + s, h.kick, h.at, h.fit) else h }
     private fun tellGun(dt: Float) {
-        if (!hears) { hears = true; Wire.post.on("arm") { m -> if (m.who != Wire.me && m.data.size >= 18) try { java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { val a = Arm.values().getOrElse(readUnsignedByte()) { Arm.PISTOL }; val up = readUnsignedByte() / 255f; guns[m.who] = Held(a, up, readFloat(), readFloat(), readFloat(), readFloat(), Wire.now()) } } catch (e: Exception) { } } }
-        val g = gun; val up = (g?.up ?: 0f) > 0.02f; toldT -= dt; if (!Wire.shared || toldT > 0f || !up && !toldUp) return; toldT = 0.11f; toldUp = up; Wire.post.cast("arm", Post.build { writeByte((g?.arm ?: Arm.PISTOL).ordinal); writeByte(((g?.up ?: 0f) * 255f).toInt()); writeFloat(g?.yaw ?: 0f); writeFloat(g?.pitch ?: 0f); writeFloat(g?.reload ?: -1f); writeFloat(g?.kick ?: 0f) })
+        if (!hears) { hears = true; Wire.post.on("arm") { m -> if (m.who != Wire.me && m.data.size >= 18) try { java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { val a = Arm.values().getOrElse(readUnsignedByte()) { Arm.PISTOL }; val up = readUnsignedByte() / 255f; guns[m.who] = Held(a, up, readFloat(), readFloat(), readFloat(), readFloat(), Wire.now(), if (available() >= 4) Weapons.of(readInt()) else emptyList()) } } catch (e: Exception) { } } }
+        val g = gun; val up = (g?.up ?: 0f) > 0.02f; toldT -= dt; if (!Wire.shared || toldT > 0f || !up && !toldUp) return; toldT = 0.11f; toldUp = up; Wire.post.cast("arm", Post.build { writeByte((g?.arm ?: Arm.PISTOL).ordinal); writeByte(((g?.up ?: 0f) * 255f).toInt()); writeFloat(g?.yaw ?: 0f); writeFloat(g?.pitch ?: 0f); writeFloat(g?.reload ?: -1f); writeFloat(g?.kick ?: 0f); writeInt(if (g == null) 0 else Weapons.mask(Armory.fitted(g.arm))) })
     }
     private fun round(q: Raids, c: Raids.Case, rd: Raid, o: FloatArray, d: FloatArray, g: Sidearm) {
-        val fr = c.officers.filter { it != Wire.me }.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y, it.h, 4.1f, 1.25f) }; val m = rd.ray(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats + fr); val p = g.arm.power
+        val fr = c.officers.filter { it != Wire.me }.mapNotNull { cop(it) }.map { floatArrayOf(it.x, it.y, it.h, 4.1f, 1.25f) }; val m = rd.ray(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats + fr); val p = g.st.power
         when (m.what) { 4 -> { q.hitMotor(c, m.n, 0.145f * p); ArmedRun.mark(true) }
             3 -> { ArmedRun.mark(false); val k = rd.craft[m.n].boat; if ((m.x - k.x) * cos(k.heading) + (m.y - k.y) * sin(k.heading) < -rd.craft[m.n].len * 0.3f) q.hitMotor(c, m.n, 0.05f * p) }
             5 -> if (rd.men[m.n].does == Raid.Does.HANDS) wrong("Si è arreso: non sparare!") else { q.hitMan(c, m.n, 0.36f * p); ArmedRun.mark(false) }

@@ -27,7 +27,7 @@ class CrewHud(private val ink: Ink) {
     }
     /** the sight of the rifle: everything black but a disc, and a thin cross */
     fun scope(lay: HudSafe.Layout) {
-        val k = RaidRun.sight; if (k < 0.55f || RaidRun.gun?.arm != Arm.RIFLE) return; s = lay.s; val c = ink.c; val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val x = lay.w / 2; val y = lay.h / 2; if (!RaidRun.fitted(RaidRun.Part.SCOPE)) return; val r = lay.h * 0.44f
+        val k = RaidRun.sight; if (k < 0.55f || !com.blazebaal.venice.jobs.Armory.scoped) return; s = lay.s; val c = ink.c; val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val x = lay.w / 2; val y = lay.h / 2; val r = lay.h * 0.44f
         ink.path.reset(); ink.path.fillType = Path.FillType.EVEN_ODD; ink.path.addRect(0f, 0f, lay.w, lay.h, Path.Direction.CW); ink.path.addCircle(x, y, r, Path.Direction.CW); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((255 * a).toInt(), 3, 3, 4); c.drawPath(ink.path, ink.fill); ink.path.fillType = Path.FillType.WINDING
         ink.stroke.color = Color.argb((235 * a).toInt(), 8, 8, 9); ink.stroke.strokeWidth = 1.3f * s; val g = 9 * s; c.drawLine(x - r, y, x - g, y, ink.stroke); c.drawLine(x + g, y, x + r, y, ink.stroke); c.drawLine(x, y + g, x, y + r, ink.stroke); for (i in 1..4) { val w = (6 - i) * 2 * s; c.drawLine(x - w, y + i * r * 0.13f, x + w, y + i * r * 0.13f, ink.stroke) }
         ink.stroke.strokeWidth = 4 * s; c.drawLine(x - r, y, x - r * 0.55f, y, ink.stroke); c.drawLine(x + r * 0.55f, y, x + r, y, ink.stroke); c.drawLine(x, y + r * 0.62f, x, y + r, ink.stroke); ink.fill.color = Color.argb((255 * a).toInt(), 255, 58, 44); c.drawCircle(x, y, 1.9f * s, ink.fill)

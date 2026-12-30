@@ -41,11 +41,12 @@ class Fighter(seed: Int) {
     }
     private var low = false; private var lowT = 9f
     /** an officer who is carried, astern: on his feet, down on a knee to shoot or under a bridge, lying when he is hit. [to]: where he looks */
-    fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean, /** leaning out past the cabin to look ahead: to the left (+), rad */ out: Float = 0f) {
+    fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean, /** leaning out past the cabin to look ahead: to the left (+), rad */ out: Float = 0f, /** something in his hands; without, they hang */ holds: Boolean = true) {
         t += dt; lowT += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; if (yaw.isNaN()) yaw = to; if (kneels != low) { low = kneels; lowT = 0f }
         val off = Pilot.wrap(to - yaw); if (abs(off) > 0.12f) yaw = Pilot.wrap(yaw + off.coerceIn(-4.5f * dt, 4.5f * dt)); a.yaw = yaw; armed = !down
         if (down) { if (was != Raid.Does.DOWN) { was = Raid.Does.DOWN; lowT = 0f }; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(lowT, k.seconds)); return }; was = Raid.Does.COVER
-        val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else clip("f_pstand", t)
+        val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else if (holds) clip("f_pstand", t) else { act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; act.clipHead = 0f; act.stand = Mocap.clip("idle"); act.standT = t }
+        armed = armed && holds
         // the lean is the boat's sideways, whichever way he faces
         a.clipSide = out * cos(yaw); a.clipLean = out * sin(yaw)
     }
