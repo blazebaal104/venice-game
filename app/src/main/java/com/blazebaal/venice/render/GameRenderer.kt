@@ -801,8 +801,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") || it.endsWith("_atlas.etc") }.map { it.substringBeforeLast("_atlas.") }.filter { it != "bridges" }.distinct().associateWith { loadAtlas("bridges/${it}_atlas.jpg") }  // models baked on their own sheet
         val g = 1.1f
         val headroom = ArrayList<FloatArray>(); val blocks = ArrayList<FloatArray>()
-        val pool = java.util.concurrent.Executors.newFixedThreadPool((Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 4)) { t -> Thread(t, "bridges").apply { isDaemon = true } }
-        val work = ArrayList<java.util.concurrent.Future<Pair<FloatArray?, ArrayList<FloatArray>>>>()
+        // where boats fit under them and where their feet stand: worked out when the app was built
+        val baked = try { com.blazebaal.venice.core.BridgeBake.read(ctx.assets.open("bridges/blocks.bin")) } catch (e: Exception) { android.util.Log.w("Venice", "bridges not baked: $e"); null }
+        baked?.let { headroom.addAll(it.headroom); blocks.addAll(it.blocks) }
         for ((li, line) in lines.withIndex()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
@@ -829,12 +830,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 steps = if (lift != 0f) null else lodSteps("bridges/${p[0]}"), low = if (lift != 0f) emptyList() else lowMeshes("bridges/${p[0]}")))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
-            // where boats fit under it and where its feet stand: worked out on the other cores, put together in the bridges' order below
-            work.add(pool.submit(java.util.concurrent.Callable { val b = ArrayList<FloatArray>(4); val room = BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)
-                BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, b, skew) { px, py -> world.solid(px, py) < 0.3f }; room to b }))
+            if (baked == null) com.blazebaal.venice.core.BridgeBake.place(li, line, mapEdits)?.let { q -> val (room, b) = com.blazebaal.venice.core.BridgeBake.one(q, ms.third, world); room?.let { headroom.add(it) }; blocks.addAll(b) }
         }
-        pool.shutdown()
-        for (w in work) { while (!w.isDone) { Thread.sleep(4); yield(Unit) }; val (room, b) = w.get(); room?.let { headroom.add(it) }; blocks.addAll(b) }
         // the Arsenale's water gate: the wall the hung walkway is on, with its arch (render/ArsenaleGate)
         try {
             landmarks.add(Landmark(ArsenaleGate.mesh(), ArsenaleGate.model(), ArsenaleGate.cx, ArsenaleGate.cy, atlas, r = ArsenaleGate.HALF_LEN + 4f))

@@ -65,6 +65,14 @@ float sunShadow(vec3 wpos, vec3 n) {
 }
 // how much of the ground at a place is land: 1 where the picture ends
 float landAt(highp vec2 p) { highp vec2 t = (p - uShoreAt.xy) * uShoreAt.z; return min(t.x, t.y) < 0.01 || max(t.x, t.y) > 0.99 ? 1.0 : textureLod(uShoreT, t, 0.0).r; }
+// is the water at a place in the sun: the city's shadow alone and one look at it (what it lights up is a blur; the whole of sunShadow a second
+// time was a tenth of the wall shader, which already keeps more than a Mali has registers for)
+float waterSun(highp vec2 p) {
+    float cl = cloudShade(vec3(p, 0.1)); if (uShadowOn < 0.5) return cl;
+    highp vec4 lp = uLightVP * vec4(p, 0.22, 1.0); highp vec3 c = lp.xyz / lp.w * 0.5 + 0.5;
+    vec2 e = smoothstep(vec2(0.0), vec2(0.08), vec2(c.xy)) * smoothstep(vec2(1.0), vec2(0.92), vec2(c.xy));
+    return c.z >= 1.0 ? cl : cl * mix(1.0, texture(uShadow, vec3(c.xy, c.z - 0.0008)), e.x * e.y);
+}
 // gibigiana: the net of light the canal throws up on what stands over it, within 6 m of the water, where the water below is in the
 // sun. Two layers of the noise cross each other; where they are equal runs a bright thread
 vec3 dance(vec3 alb, vec3 n, highp vec3 w) {
@@ -76,7 +84,7 @@ vec3 dance(vec3 alb, vec3 n, highp vec3 w) {
     vec2 warp = vec2(sin(float(q.y) * 1.7 + uTime * 0.9) + sin(float(q.x) * 0.8 - uTime * 0.5), sin(float(q.x) * 1.9 - uTime * 0.7) + sin(float(q.y) * 0.7 + uTime * 0.6)) * 0.16;
     float a = noise(q * 1.9 + warp * 1.3 + vec2(uTime * 0.33, uTime * 0.12)), b = noise(q * 2.3 - warp * 1.1 + vec2(17.0 - uTime * 0.26, 5.0 + uTime * 0.19));
     float t = 1.0 - smoothstep(0.0, 0.16, abs(a - b)); t *= t;
-    float lit = sunShadow(vec3(foot - uSunDir.xy * 0.3, 0.1), vec3(0.0, 0.0, 1.0));
+    float lit = waterSun(foot - uSunDir.xy * 0.3);
     return alb * uSunCol * (uDance * far * wet * lit * (0.02 + t) * mix(0.25, 0.60, under) * (1.0 - smoothstep(0.5, 6.0, w.z)) * smoothstep(-0.05, 0.25, w.z));
 }
 

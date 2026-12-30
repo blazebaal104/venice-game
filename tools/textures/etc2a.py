@@ -105,19 +105,25 @@ def blocks(a): h, w = a.shape[:2]; return a.reshape(h // 4, 4, w // 4, 4, -1).tr
 def pad(a):
     h, w = a.shape[:2]; return np.pad(a, ((0, -h % 4), (0, -w % 4), (0, 0)), 'edge')
 
-def main(src, dst):
-    im = np.asarray(Image.open(src).convert('RGBA')).astype(np.float32); lv = []; a = im
+def main(src, dst): write(np.asarray(Image.open(src).convert('RGBA')).astype(np.float32), dst, os.path.basename(src))
+def in_parts(f, b, n=16384): return np.concatenate([f(b[i:i + n]) for i in range(0, len(b), n)])
+def write(im, dst, name, alpha=True, most=99):
+    """[im] (h, w, 4) floats; [alpha] False: the plain RGB format (4 bits a pixel); [most] levels"""
+    lv = []; a = im
     while True:
         q = pad(np.clip(np.round(a), 0, 255).astype(np.uint8)); b = blocks(q)
-        col = colour_blocks(b[..., :3]); al = alpha_blocks(b[..., 3])
-        lv.append(np.stack([al, col], 1).astype('>u8').tobytes())
-        if len(lv) == 1: err = np.abs(decode_alpha(al).astype(int) - b[..., 3].astype(int)); print(os.path.basename(src), 'mask off by', round(float(err.mean()), 2), 'at most', int(err.max()), '| colour PSNR %.1f dB' % (10 * np.log10(255 ** 2 / max(1e-9, ((decode(col) - b[..., :3].astype(int)) ** 2).mean()))))
+        col = in_parts(colour_blocks, b[..., :3]); al = in_parts(alpha_blocks, b[..., 3]) if alpha else None
+        lv.append((np.stack([al, col], 1) if alpha else col).astype('>u8').tobytes())
+        if len(lv) == 1: err = np.abs(decode_alpha(al).astype(int) - b[..., 3].astype(int)) if alpha else np.zeros(1); print(name, 'mask off by', round(float(err.mean()), 2), 'at most', int(err.max()), '| colour PSNR %.1f dB' % (10 * np.log10(255 ** 2 / max(1e-9, ((decode(col) - b[..., :3].astype(int)) ** 2).mean()))))
         h, w = a.shape[:2]
-        if h == 1 and w == 1: break
+        if h == 1 and w == 1 or len(lv) == most: break
+        # (an odd edge: half of it rounded down, as GL counts its levels)
+        if h > 1 and h % 2: a = a[:-1]; h -= 1
+        if w > 1 and w % 2: a = a[:, :-1]; w -= 1
         # (box filter, as glGenerateMipmap made them)
         a = a.reshape(max(1, h // 2), h // max(1, h // 2), max(1, w // 2), w // max(1, w // 2), 4).mean((1, 3))
     h, w = im.shape[:2]
     with open(dst, 'wb') as f:
-        f.write(b'ETCA' + struct.pack('>iii', w, h, len(lv)))
+        f.write((b'ETCA' if alpha else b'ETC2') + struct.pack('>iii', w, h, len(lv)))
         for b in lv: f.write(struct.pack('>i', len(b))); f.write(b)
 if __name__ == '__main__': main(*sys.argv[1:3])

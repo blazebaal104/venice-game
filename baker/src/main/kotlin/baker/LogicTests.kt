@@ -1185,7 +1185,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
         out.joinToString("; ")
     }
     ferryTests()
-    packTests()
+    packTests(); limitTests()
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     heliTests(world) { n, f -> test(n, f) }
@@ -3443,6 +3443,15 @@ private fun Suite.packTests() {
             val db = 10 * kotlin.math.log10(255.0 * 255.0 / (e / (w * h * 3))); check(db > least) { "$n: $db dB" }; check(!alpha || mask <= 28) { "$n: the mask is $mask off" }; out.add("$n %.1f dB".format(db)) }
         out.joinToString()
     }
+    test("bridges: what the build works out for the boats is what the game would, and comes back whole from the file") {
+        val lines = File(assets, "bridges/bridges.txt").readLines(); val e = MapEdits.parse(File(assets, "map_edits.txt").takeIf { it.isFile }?.readText() ?: "")
+        val mesh = { n: String -> File(assets, "bridges/$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) } }; val b = BridgeBake.all(lines, e, mesh, world)
+        val f = java.io.ByteArrayOutputStream(); BridgeBake.write(b, f); val c = BridgeBake.read(f.toByteArray().inputStream())
+        check(b.headroom.size == c.headroom.size && b.blocks.size == c.blocks.size && b.headroom.indices.all { b.headroom[it].contentEquals(c.headroom[it]) } && b.blocks.indices.all { b.blocks[it].contentEquals(c.blocks[it]) }) { "changed on the way" }
+        // the way the routes are planned (FleetBake) has always had it: the same boxes, the editor's changes apart
+        if (e.objects.keys.none { it.startsWith("hb:") }) { val was = Obstacles.headroom; try { val o = FleetBake.bridgeBlocks(lines, mesh, world); check(o.size == b.blocks.size && o.indices.all { o[it].contentEquals(b.blocks[it]) }) { "${b.blocks.size} boxes, the routes have ${o.size}" } } finally { Obstacles.headroom = was } }
+        check(b.headroom.size > 300) { "${b.headroom.size} bridges" }; "${b.headroom.size} bridges, ${b.blocks.size} boxes, ${f.size() / 1024} KB"
+    }
     test("landmarks: cut into runs, every triangle in view is drawn, once, and most of what is behind is not") {
         val rnd = java.util.Random(7); val out = ArrayList<String>()
         for (n in listOf("west_ple_roma", "piazza", "west_liberta_3")) {
@@ -3477,6 +3486,39 @@ private fun Suite.packTests() {
         val near = read(11); check(near.meshes[2] == null && (near.meshes[3]?.expand(STRIDE) ?: FloatArray(0)).contentEquals(a[3])) { "skipping the detail lost the rest" }
         val only = read(4); check(only.meshes[0] == null && only.meshes[2]!!.expand(STRIDE).contentEquals(a[2])) { "the detail alone" }
         "${a.sumOf { it.size } * 4 / 1024} KB in ${p.size / 1024} KB"
+    }
+}
+
+/** what the heavy places send to the GPU, against tools/limits/limits.txt */
+private fun Suite.limitTests() {
+    test("limits: monuments and bridges at the heavy places: triangles, draw calls, models in memory") {
+        val lim = File(assets, "../../../../tools/limits/limits.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.associate { l -> l.trim().split(Regex("\\s+")).let { it[0] to it[1].toFloat() } }
+        class M(val runs: MeshRuns?, val tris: Int, val bytes: Long)
+        class L(val name: String, val lv: List<File>, val at: FloatArray, val x: Float, val y: Float, val model: FloatArray, var r: Float, val shared: Boolean)
+        val cache = HashMap<File, M?>(); fun mesh(f: File): M? = cache.getOrPut(f) { if (!f.isFile) null else { val a = f.inputStream().use { FleetBake.readMesh(it) }; val n = a.size / STRIDE; val w = MeshIndex.weld(a, n, STRIDE); M(MeshRuns.of(a), n / 3, (w?.verts ?: n) * 40L + (if (w != null) n * (if (w.verts <= 65535) 2L else 4L) else 0L)) } }
+        fun radius(f: File): Float { val a = f.inputStream().use { FleetBake.readMesh(it) }; var r = 0f; var i = 0; while (i < a.size) { r = max(r, hypot(a[i], a[i + 1])); i += STRIDE }; return r }
+        val all = ArrayList<L>()
+        fun add(dir: String, lines: List<String>) { val rs = HashMap<String, Float>(); for (l in lines) { if (l.isBlank() || l.startsWith("#")) continue; val p = l.trim().split(Regex("\\s+")); if (p[0].startsWith("z_") || p[0].endsWith("#hung")) continue; val f = File(assets, "$dir/${p[0]}.mesh"); if (!f.isFile) continue
+            val st = File(assets, "$dir/${p[0]}.lods").takeIf { it.isFile }?.let { LodSteps.parse(it.readLines()) }; val rot = Math.toRadians(p[3].toDouble()).toFloat(); val k = if (dir == "bridges") max(p[4].toFloat(), p[5].toFloat()) else 1f
+            all.add(L(p[0], listOf(f) + (1..(st?.at?.size ?: 1)).map { File(assets, "$dir/${p[0]}${LodSteps.file(it)}.mesh") }, st?.at ?: floatArrayOf(110f), p[1].toFloat(), p[2].toFloat(), Mat4.mul(Mat4.translation(p[1].toFloat(), p[2].toFloat(), 0f), Mat4.rotZ(rot)), rs.getOrPut(p[0]) { radius(f) } * k, p[0].startsWith("bridge_k_"))) } }
+        add("landmarks", File(assets, "landmarks/landmarks.txt").readLines()); add("bridges", File(assets, "bridges/bridges.txt").readLines())
+        val out = ArrayList<String>(); val spots = listOf("Santa Lucia" to (45.44045 to 12.32190), "Liberta" to (45.44560 to 12.30450), "Rialto" to (45.43690 to 12.33480), "San Marco" to (45.43180 to 12.34080), "Canal Grande" to (45.43210 to 12.32960))
+        for ((mode, k, farAt, reach) in listOf(listOf("simple", 0.7f, 110f, 420f), listOf("real", 1f, 200f, 700f)).map { it }) { k as Float; farAt as Float; reach as Float
+            var worst = 0 to ""; var calls = 0; var mb = 0L
+            for ((n, ll) in spots) { val p = Places.project(ll.first, ll.second, world.map.lat0, world.map.lon0); val cx = p[0]; val cy = p[1]; val there = HashSet<File>()
+                fun level(l: L): Int { val d = max(0f, hypot(l.x - cx, l.y - cy) - l.r * 0.5f); if (d < farAt) return 0; var v = 1; for (i in 1 until l.at.size) if (max(hypot(l.x - cx, l.y - cy) - l.r, farAt) > l.at[i] * k) v = i + 1; return v }
+                for (l in all) if (hypot(l.x - cx, l.y - cy) - l.r < reach) { val v = level(l); there.add(l.lv[min(v, l.lv.size - 1)]); if (v == 0) there.add(l.lv.getOrElse(1) { l.lv[0] }) }
+                mb = max(mb, there.sumOf { mesh(it)?.bytes ?: 0L })
+                for (h in 0 until 8) { val a = h * PI.toFloat() / 4f; var t = 0; var c = 0
+                    // a view 100 degrees wide
+                    fun seen(x: Float, y: Float, r: Float): Boolean { val f = (x - cx) * cos(a) + (y - cy) * sin(a); val s = abs(-(x - cx) * sin(a) + (y - cy) * cos(a)); return f > -r && s * 0.643f - f * 0.766f < r }
+                    for (l in all) { if (hypot(l.x - cx, l.y - cy) - l.r > reach || !seen(l.x, l.y, l.r)) continue; var f = l.lv[min(level(l), l.lv.size - 1)]; if (!f.isFile) f = l.lv[0]; val m = mesh(f) ?: continue
+                        if (m.runs == null) { t += m.tris; c++ } else m.runs.each(l.model, { x, y, _, r -> seen(x, y, r) }) { _, q -> t += q / 3; c++ } }
+                    if (t > worst.first) worst = t to "$n, ${h * 45} degrees"; calls = max(calls, c) } }
+            check(worst.first <= lim["$mode.ktris"]!! * 1000) { "$mode: ${worst.first} triangles at ${worst.second}, the limit is ${lim["$mode.ktris"]} thousand (tools/limits/limits.txt)" }
+            check(calls <= lim["$mode.draws"]!!) { "$mode: $calls draw calls, the limit is ${lim["$mode.draws"]}" }; check(mb / 1048576f <= lim["$mode.mb"]!!) { "$mode: ${mb / 1048576} MB of models round one place, the limit is ${lim["$mode.mb"]}" }
+            out.add("$mode ${worst.first / 1000}k triangles (${worst.second}), $calls draws, ${mb / 1048576} MB") }
+        out.joinToString("; ")
     }
 }
 

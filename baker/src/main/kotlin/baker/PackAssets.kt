@@ -1,8 +1,12 @@
 package baker
 
+import com.blazebaal.venice.core.BridgeBake
 import com.blazebaal.venice.core.ChrPack
 import com.blazebaal.venice.core.FleetBake
+import com.blazebaal.venice.core.MapData
+import com.blazebaal.venice.core.MapEdits
 import com.blazebaal.venice.core.MeshPack
+import com.blazebaal.venice.core.WorldMap
 import java.io.File
 import java.util.stream.Collectors
 
@@ -20,6 +24,9 @@ fun main(args: Array<String>) {
     fun unread(n: String) = ((n.startsWith("landmarks/") || n.startsWith("bridges/")) && n.endsWith("_atlas.jpg") || n in sheets) && n.substringBeforeLast('.') + ".etc" in names
     // the photo materials (render/Gl TexArrays): the .etc alone; the PNGs and JPEGs stay for the map editor's tools
     fun material(n: String) = n.startsWith("tex/") && (n.endsWith(".png") || n.endsWith(".jpg")) && n.substringBeforeLast('.') + ".etc" in names
+    // the stations' rooms (render/StationRooms): the compressed sheets (tools/textures/station.py). prints.jpg stays: a page shows it too
+    fun room(n: String): Boolean { if (!n.startsWith("jobs/station/") || !n.endsWith(".jpg") || n.endsWith("/prints.jpg")) return false
+        val b = n.removeSuffix(".jpg"); return b.removeSuffix("_lamp").removeSuffix("_day") + "_light.etc" in names || b.removeSuffix("_a") + ".etc" in names }
     // a garment taken out of the wardrobe (core/Look: hidden, a saved look that wears it opens without) and the pictures only such ones have
     val (gone, worn) = files.filter { it.name.endsWith(".chr") }.partition { f -> com.blazebaal.venice.core.Wardrobe.all.any { it.hidden && "characters/" + it.asset == f.relativeTo(from).invariantSeparatorsPath } }
     val used = worn.map { String(ChrPack.open(it.inputStream()), Charsets.ISO_8859_1) }
@@ -27,12 +34,17 @@ fun main(args: Array<String>) {
     println("left out: ${old.size} files of clothes, ${files.count { material(it.relativeTo(from).invariantSeparatorsPath) }} plain materials")
     val sizes = files.parallelStream().map { f ->
         val n = f.relativeTo(from).invariantSeparatorsPath
-        if (unread(n) || material(n) || n in old) return@map longArrayOf(f.length(), 0)
+        if (unread(n) || material(n) || room(n) || n in old) return@map longArrayOf(f.length(), 0)
         val out = File(to, n); out.parentFile.mkdirs()
         val packed = if (n.endsWith(".mesh")) pack(f) else if (n.endsWith(".chr")) person(f) else null
         if (packed != null) out.writeBytes(packed) else f.copyTo(out, true)
         longArrayOf(f.length(), out.length())
     }.collect(Collectors.toList())
+    // what the bridges mean to a boat (core/BridgeBake)
+    val t0 = System.currentTimeMillis(); val edits = MapEdits.parse(File(from, "map_edits.txt").takeIf { it.isFile }?.readText() ?: "")
+    val world = WorldMap(MapData(File(from, "venice.map").inputStream().buffered(1 shl 16))).also { if (edits.objects.isNotEmpty()) it.edits = edits }
+    val baked = BridgeBake.all(File(from, "bridges/bridges.txt").readLines(), edits, { n -> File(from, "bridges/$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) } }, world)
+    BridgeBake.write(baked, File(to, "bridges/blocks.bin").outputStream()); println("bridges: ${baked.headroom.size} with their headroom, ${baked.blocks.size} boxes in the water, ${System.currentTimeMillis() - t0} ms")
     println("assets: ${files.size} files, ${sizes.sumOf { it[0] } / 1_000_000} MB -> ${sizes.sumOf { it[1] } / 1_000_000} MB")
 }
 

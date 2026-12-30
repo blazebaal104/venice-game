@@ -15,7 +15,7 @@ import java.nio.ByteOrder
 import kotlin.math.*
 
 class StationRoomScene(private val ctx: Context) {
-    private class Loaded(val id: String, val plan: StationPlan, val pics: List<Pair<String, Bitmap>>, val parts: Map<String, FloatArray>, /** which light picture each piece reads */ val of: Map<String, Int>, val lights: List<Pair<ByteBuffer, Int>>, val tiles: Bitmap, val prints: Bitmap, val meta: FloatArray) { val feed = MeshFeed(parts.values.toList()) }
+    private class Loaded(val id: String, val plan: StationPlan, val pics: List<Pair<String, Etc.Data>>, val parts: Map<String, FloatArray>, /** which light picture each piece reads */ val of: Map<String, Int>, val lights: List<Etc.Data>, val tiles: Etc.Data, val prints: Etc.Data, val meta: FloatArray, /** levels left out (a phone short of memory): the walls and the light ; the objects */ val drop: Int, val dropFine: Int) { val feed = MeshFeed(parts.values.toList()) }
     @Volatile private var loaded: Loaded? = null; @Volatile private var loading: String? = null
     var plan: StationPlan? = null; private set
     val ready get() = plan != null
@@ -49,13 +49,11 @@ class StationRoomScene(private val ctx: Context) {
                 // the house itself (hq), then every room that came later (hq-operativa ..): each with a light picture of its own
                 val sets = listOf(id) + names.filter { it.startsWith("$id-") && it.endsWith(".txt") }.map { it.dropLast(4) }.sorted(); val txt = sets.flatMap { s -> ctx.assets.open("$dir$s.txt").bufferedReader().readLines() }
                 for ((i, s) in sets.withIndex()) for (n in names) if (n.startsWith("${s}_") && n.endsWith(".mesh")) readMeshFloats(ctx, dir + n)?.let { val k = n.substring(s.length + 1, n.length - 5); m[k] = it; of[k] = i }
-                fun pic(n: String, half: Boolean): Bitmap { val o = BitmapFactory.Options(); if (half) o.inSampleSize = 2; return ctx.assets.open(dir + n).use { BitmapFactory.decodeStream(it, null, o) }!! }
-                val lights = sets.map { s -> val a = pic("${s}_lamp.jpg", !hi); val d = pic("${s}_day.jpg", !hi); val n = a.width; val b = ByteBuffer.allocateDirect(n * n * 4).order(ByteOrder.nativeOrder()); val ra = IntArray(n); val rd = IntArray(n)
-                for (y in 0 until n) { a.getPixels(ra, 0, n, 0, y, n, 1); d.getPixels(rd, 0, n, 0, y, n, 1); for (x in 0 until n) { val c = ra[x]; b.put((c shr 16).toByte()); b.put((c shr 8).toByte()); b.put(c.toByte()); b.put((rd[x] and 255).toByte()) } }
-                b.flip(); a.recycle(); d.recycle(); b to n }; val mt = FloatArray(64); ctx.assets.open("${dir}rooms.txt").bufferedReader().readLines().forEach { l -> val p = l.split(' '); if (p.size >= 5) { val i = p[0].toInt(); for (k in 0..3) mt[i * 4 + k] = p[1 + k].toFloat() } }
-                val plan_ = StationPlan(id, txt); val pics = ArrayList<Pair<String, Bitmap>>()
-                for (n in plan_.props.map { it.name }.distinct()) { for (q in arrayOf("", "_far")) try { readMeshFloats(ctx, "${dir}props/$n$q.mesh")?.let { m["p:$n$q"] = it } } catch (_: Exception) {}; pics.add(n to withAlpha(pic("props/$n.jpg", !fine), pic("props/${n}_a.jpg", !fine))) }
-                loaded = Loaded(id, plan_, pics, m, of, lights, pic("rooms.jpg", !hi), pic("prints.jpg", !hi), mt)
+                fun pic(n: String) = Etc.read(ctx, "$dir$n.etc") ?: throw java.io.IOException("$n.etc")
+                val lights = sets.map { s -> pic("${s}_light") }; val mt = FloatArray(64); ctx.assets.open("${dir}rooms.txt").bufferedReader().readLines().forEach { l -> val p = l.split(' '); if (p.size >= 5) { val i = p[0].toInt(); for (k in 0..3) mt[i * 4 + k] = p[1 + k].toFloat() } }
+                val plan_ = StationPlan(id, txt); val pics = ArrayList<Pair<String, Etc.Data>>()
+                for (n in plan_.props.map { it.name }.distinct()) { for (q in arrayOf("", "_far")) try { readMeshFloats(ctx, "${dir}props/$n$q.mesh")?.let { m["p:$n$q"] = it } } catch (_: Exception) {}; pics.add(n to pic("props/$n")) }
+                loaded = Loaded(id, plan_, pics, m, of, lights, pic("rooms"), pic("prints"), mt, if (hi) 0 else 1, if (fine) 0 else 1)
             } catch (e: Throwable) { android.util.Log.e("Venice", "station load", e) } finally { loading = null }
         }.apply { name = "station-load"; priority = Thread.MIN_PRIORITY + 1 }.start()
     }
@@ -67,19 +65,20 @@ class StationRoomScene(private val ctx: Context) {
         // the pictures: one a frame
         when (val q = stage++) {
             0 -> { drop(); return false }
-            1 -> { tiles = tex(l.tiles); return false }
-            in 3 until 3 + l.lights.size -> { val (b, n) = l.lights[q - 3]; val t = IntArray(1); glGenTextures(1, t, 0); lights += t[0]; glBindTexture(GL_TEXTURE_2D, t[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, b); par(GL_LINEAR, false); return false }
-            2 -> { prints = tex(l.prints); return false }
-            in 3 + l.lights.size until 3 + l.lights.size + l.pics.size -> { val (n, b) = l.pics[q - 3 - l.lights.size]; stuff[n] = tex(b); b.recycle(); return false }
+            1 -> { tiles = sheet(l.tiles, l.drop); return false }
+            in 3 until 3 + l.lights.size -> { lights += sheet(l.lights[q - 3], l.drop, 1); return false }
+            2 -> { prints = sheet(l.prints, l.drop); return false }
+            in 3 + l.lights.size until 3 + l.lights.size + l.pics.size -> { val (n, b) = l.pics[q - 3 - l.lights.size]; stuff[n] = sheet(b, l.dropFine); return false }
         }
-        stage = 0; for ((k, v) in l.parts) l.feed.take(v)?.let { parts[k] = it }; meta = l.meta; of = l.of; plan = l.plan; loaded = null; l.tiles.recycle(); l.prints.recycle(); return true
+        stage = 0; for ((k, v) in l.parts) l.feed.take(v)?.let { parts[k] = it }; meta = l.meta; of = l.of; plan = l.plan; loaded = null; return true
     }
     private fun par(min: Int, rep: Boolean) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); val w = if (rep) GL_REPEAT else GL_CLAMP_TO_EDGE; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, w); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, w) }
-    /** a colour picture with [a]'s grey (half as big) for its fourth channel */
-    private fun withAlpha(c: Bitmap, a: Bitmap): Bitmap {
-        val w = c.width; val h = c.height; val px = IntArray(w * h); c.getPixels(px, 0, w, 0, 0, w, h); val aw = a.width; val ah = a.height; val q = IntArray(aw * ah); a.getPixels(q, 0, aw, 0, 0, aw, ah); c.recycle(); a.recycle()
-        for (y in 0 until h) { val r = min(ah - 1, y * ah / h) * aw; for (x in 0 until w) px[y * w + x] = (px[y * w + x] and 0xffffff) or ((q[r + min(aw - 1, x * aw / w)] and 255) shl 24) }
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.isPremultiplied = false; b.setPixels(px, 0, w, 0, 0, w, h); return b
+    /** a compressed picture (tools/textures/station.py) from its level [drop] on, [most] levels of it: a quarter of the memory, and handed over in one frame
+     *  where sixteen megabytes of plain pixels made the picture stick on the way in */
+    private fun sheet(e: Etc.Data, drop: Int, most: Int = 99): Int {
+        val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); val from = min(drop, e.levels.size - 1); val n = min(most, e.levels.size - from)
+        for (k in 0 until n) { val b = e.levels[from + k]; b.position(0); glCompressedTexImage2D(GL_TEXTURE_2D, k, e.format, max(1, e.w shr (from + k)), max(1, e.h shr (from + k)), 0, b.capacity(), b) }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, n - 1); par(if (n > 1) GL_LINEAR_MIPMAP_LINEAR else GL_LINEAR, false); return t[0]
     }
     private fun tex(b: Bitmap, old: Int = 0): Int {
         val w = b.width; val h = b.height; val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h); val o = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder()); val i = o.asIntBuffer(); for (k in px.indices) { val c = px[k]; px[k] = (c and 0xff00ff00.toInt()) or ((c shr 16) and 255) or ((c and 255) shl 16) }; i.put(px)
