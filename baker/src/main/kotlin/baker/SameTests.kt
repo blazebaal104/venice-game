@@ -1,0 +1,44 @@
+package baker
+
+import com.blazebaal.venice.core.net.*
+import kotlin.math.*
+
+/** Two phones in one room must see the same boats in the same places, and run into nothing that isn't in their picture (core/net/SameBoats). Each has his own idea of the
+ *  vaporetti (another delay, some trips the other hasn't, one of them no timetable at all) and boats only he makes (whoever he is after, the patrols of his radio) */
+fun sameTests(test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) {
+    class Ph(val p: PhoneLine.Phone, val l: PhoneLine, val late: Float, val skip: Int, val able: Boolean, val x: Float, val y: Float) {
+        val same = SameBoats(p.post) { l.now }; val shown = HashMap<Int, FloatArray>(); val solid = HashMap<Int, FloatArray>(); val own = HashMap<Int, FloatArray>(); var shift = HashMap<Int, Float>(); var on = true
+        /** where his own timetable has vaporetto k: round a bend of the canal at 3 m/s */
+        fun mine(k: Int): FloatArray { val t = (l.now / 1000).toFloat() - (shift[k] ?: late) + k * 37f; val a = t * 0.03f; return floatArrayOf(cos(a) * 100f + k * 15f, sin(a) * 100f, a + PI.toFloat() / 2f, 3f) }
+        fun frame(share: Boolean, others: List<Ph>) {
+            shown.clear(); solid.clear(); val o = FloatArray(4); val all = (others + this).map { floatArrayOf(it.x, it.y) }
+            if (share) same.lead(able)
+            if (share && same.led) for (t in same.heard()) { t.at(l.now, o); shown[t.id] = o.copyOf(); shift[t.id] = t.late }
+            else if (able) { for (k in 0 until 14) if (k != skip) shown[k] = mine(k); if (share) same.tell(shown.map { (k, q) -> SameBoats.Vap(k, q[0], q[1], q[2], q[3], 0, 2, .5f, shift[k] ?: late, "1") }, all) }
+            for ((k, q) in own) shown[100 + k] = q
+            if (share) { same.tellOwn(own.keys.toList(), own.values.toList(), own.map { floatArrayOf(4f, 2f) }, others.map { floatArrayOf(it.x, it.y) }); for (t in same.ownBoats()) shown[100 + t.kind] = t.pose.copyOf() }
+            solid.putAll(shown) } }
+    /** how many boats are only in one of the pictures, and the farthest apart of those in both */
+    fun gap(a: Ph, b: Ph): Pair<Int, Float> { var d = 0f; for ((k, q) in a.shown) b.shown[k]?.let { d = max(d, hypot(q[0] - it[0], q[1] - it[1])) }; return (a.shown.keys - b.shown.keys).size + (b.shown.keys - a.shown.keys).size to d }
+    fun room(seed: Long, cuts: Double) = PhoneLine(seed, cuts).let { l -> l to listOf(Ph(l.Phone("Anna", seed * 10 + 1), l, 0f, 3, true, 0f, 0f), Ph(l.Phone("Bruno", seed * 10 + 2), l, 41f, 8, true, 120f, 40f), Ph(l.Phone("senza orari", seed * 10 + 3), l, 0f, -1, false, 60f, -80f)) }
+    fun run(l: PhoneLine, ph: List<Ph>, s: Float, share: Boolean, f: () -> Unit = {}) { repeat((s * 62.5f).toInt()) { l.step(); for (q in ph) if (q.on) { q.own.forEach { (k, v) -> v[2] = (l.now / 1000).toFloat() * 0.2f + k; v[0] = 40f + sin(v[2]) * 40f; v[1] = 30f - cos(v[2]) * 40f; v[4] = 8f }; q.frame(share, ph.filter { it !== q && it.on }) }; f() } }
+    test("same boats: as it was, two phones each with his own: other boats, in other places") {
+        val (l, ph) = room(1, 0.0); ph[0].own[1] = FloatArray(16); run(l, ph, 5f, false); val (n, d) = gap(ph[0], ph[1]); need(n >= 3 && d > 50f) { "nothing to mend? $n, $d m" }; "$n boats in one picture only, the others up to ${d.toInt()} m apart" }
+    test("same boats: one fleet for the room: the same ones, in the same places, also without a timetable, on a bad line") {
+        var worst = 0f; var alone = 0; var looks = 0; var most = 0
+        for (seed in 1L..6L) { val (l, ph) = room(seed, 0.0); ph[0].own[1] = FloatArray(16); ph[1].own[2] = FloatArray(16); run(l, ph, 6f, true)
+            run(l, ph, 40f, true) { for (b in ph.drop(1)) { val (n, d) = gap(ph[0], b); looks++; if (n > 0) alone++; most = max(most, n); worst = max(worst, d) } }; need(ph.count { it.same.boss } == 1) { "$seed: ${ph.count { it.same.boss }} sail the fleet" }; need(ph[2].shown.size == 15) { "$seed: ${ph[2].shown.size} boats" } }
+        need(worst < 2.5f) { "$worst m apart" }; need(alone * 100 < looks) { "$alone of $looks looks with a boat in one picture only" }; "at most ${"%.2f".format(worst)} m apart, $alone of $looks looks with a boat the other hasn't (at most $most)" }
+    test("same boats: whoever sails them hangs up, or falls asleep: another goes on from where they are, and none jumps") {
+        var jump = 0f; var wait = 0f
+        for (seed in 1L..8L) { val (l, ph) = room(seed, 0.0); run(l, ph, 8f, true); val boss = ph.first { it.same.boss }; val rest = ph.filter { it !== boss }; val was = HashMap<Pair<Ph, Int>, FloatArray>()
+            boss.on = false; if (seed % 2 == 0L) { boss.p.gone = true; l.room.leave(boss.p.id) }; var t = 0f; var had = false
+            run(l, ph, 20f, true) { for (q in rest) for ((k, v) in q.shown) { was[q to k]?.let { jump = max(jump, hypot(v[0] - it[0], v[1] - it[1])) }; was[q to k] = v }; if (!had) { t += 0.016f; had = rest.any { it.same.boss } } }
+            need(had) { "$seed: nobody goes on" }; wait = max(wait, t); val (n, d) = gap(rest[0], rest[1]); need(n == 0 && d < 2.5f) { "$seed: $n, $d m" } }
+        need(jump < 4f) { "a jump of $jump m" }; "at most $wait s without anybody, no step over ${"%.2f".format(jump)} m" }
+    test("same boats: the boat a phone alone makes is the others' too, and gone with it, picture and hull together") {
+        val (l, ph) = room(5, 0.0); val pose = FloatArray(16) { it.toFloat() }; ph[0].own[1] = pose; run(l, ph, 4f, true); for (b in ph.drop(1)) { val q = b.shown[101] ?: error("not seen"); need(q[3] == 3f && q[15] == 15f) { "another boat" }; need(b.solid.keys == b.shown.keys) { "solid and unseen" } }
+        ph[0].own.clear(); var t = 0f; while (ph[1].shown.containsKey(101) && t < 5f) { run(l, ph, 0.1f, true); t += 0.1f }; need(t < 1.7f) { "$t s still there" }; ph[0].own[1] = pose; run(l, ph, 2f, true); ph[0].on = false; run(l, ph, 1.8f, true); need(!ph[1].shown.containsKey(101)) { "left behind by one who is gone" }; "gone ${"%.1f".format(t)} s after it is over" }
+    test("same boats: the line cut now and then: a second later they agree again") {
+        var bad = 0; var n = 0; for (seed in 1L..6L) { val (l, ph) = room(seed, 0.0008); run(l, ph, 60f, true) { if (ph.all { it.p.id != 0 && it.p.post.ready }) { n++; val (m, d) = gap(ph[0], ph[1]); if (m > 0 || d > 4f) bad++ } } }; need(bad * 8 < n) { "$bad of $n looks" }; "${"%.1f".format(100f * bad / n)}% of the looks differ, right after a cut" }
+}

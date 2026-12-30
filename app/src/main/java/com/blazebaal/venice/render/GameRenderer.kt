@@ -295,7 +295,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
             if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
             LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
-            live = LiveBoats(world); live.setStops(stopList); stopLay = stopList
+            live = LiveBoats(world); live.same = same; live.setStops(stopList); stopLay = stopList
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh"); fleetSteps[i] = lodSteps("live/$n"); fleetLow[i] = lowMeshes("live/$n") }
 
             smokeMesh = InstMesh(6, intArrayOf(3, 3), LiveBoats.MAX_SMOKE)
@@ -618,6 +618,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
     private var netRoom = ""
+    /** everybody in the room sees the same boats: the vaporetti, and what each phone alone knows of (core/net/SameBoats) */
+    private val same = com.blazebaal.venice.core.net.SameBoats(com.blazebaal.venice.core.net.Wire.post) { com.blazebaal.venice.core.net.Wire.now() }
+    private val ownIds = ArrayList<Int>(); private val ownPoses = ArrayList<FloatArray>(); private val ownSizes = ArrayList<FloatArray>(); private var oddAt = HashMap<Int, Long>(); private var warnT = 0f
+    /** the boats only this phone makes go to the others; theirs come into the traffic's lists, seen and solid at once, never one without the other */
+    private fun sameOwn() {
+        val on = net?.online == true && !com.blazebaal.venice.jobs.RaceRun.apart; if (!on) return; ownIds.clear(); ownPoses.clear(); ownSizes.clear()
+        for (i in npcIds.indices) { val id = npcIds[i]; val mine = id in 990010..990059 || id == 990001 && (com.blazebaal.venice.jobs.PoliceRun.shown?.call?.npc ?: -1) < 0 && !com.blazebaal.venice.jobs.CrewRun.riding; if (mine) { ownIds.add(id); ownPoses.add(npcPoses[i]); ownSizes.add(npcSizes[i]) } }
+        same.tellOwn(ownIds, ownPoses, ownSizes, remotes.map { floatArrayOf(it.second[0], it.second[1]) })
+        val vs = moored?.catalog?.variants?.size ?: 0; val dr = com.blazebaal.venice.jobs.CrewRun.let { if (it.riding) it.driverWho else 0 }
+        for (q in same.ownBoats { who, kind -> who == dr && kind == 990001 }) { if (q.pose[3].toInt() !in 0 until vs) continue; npcIds.add(q.id); npcPoses.add(q.pose); npcSizes.add(floatArrayOf(q.half, q.beam)) }
+    }
+    /** what is drawn of the others' own boats is solid, and nothing else */
+    private fun sameSolid() { if (net?.online != true || com.blazebaal.venice.jobs.RaceRun.apart) return; val l = same.ownBoats { who, kind -> com.blazebaal.venice.jobs.CrewRun.riding && who == com.blazebaal.venice.jobs.CrewRun.driverWho && kind == 990001 }.filter { hypot(it.pose[0] - boat.x, it.pose[1] - boat.y) < 150f }; if (l.isNotEmpty()) Obstacles.npc = Obstacles.npc + l.map { floatArrayOf(it.pose[0], it.pose[1], it.pose[2], it.half * 0.94f, it.beam / 2f, 5f, cos(it.pose[2]) * it.pose[4], sin(it.pose[2]) * it.pose[4]) } }
+    /** friends with another version of the game: said when they come, again every three minutes, and in the online page all the time */
+    private fun versions(dt: Float) {
+        warnT -= dt; if (warnT > 0f) return; warnT = 1f; val w = com.blazebaal.venice.core.net.Wire; if (w.build == 0) w.build = com.blazebaal.venice.Updater.installed(ctx); val l = if (net?.online == true) w.odd() else emptyList(); val now = System.currentTimeMillis()
+        com.blazebaal.venice.core.net.Online.warn = if (l.isEmpty()) "" else if (l.any { it.second }) "La tua versione del gioco è vecchia: aggiornala per giocare insieme" else l.joinToString(", ") { it.first.name } + (if (l.size == 1) " ha" else " hanno") + " una versione vecchia del gioco"
+        for ((c, old) in l) { if (now - (oddAt[c.who] ?: 0L) < 180_000L) continue; oddAt[c.who] = now
+            if (old) Events.post("AGGIORNA IL GIOCO", Events.WARN, "${c.name} ha una versione più nuova della tua: non vedete le stesse cose", cooldownMs = 0, life = 9000L, key = "ver") else Events.post("VERSIONE DIVERSA", Events.WARN, "${c.name} deve aggiornare il gioco: non vedete le stesse cose", cooldownMs = 0, life = 9000L, key = "ver") }
+        oddAt.keys.retainAll(l.map { it.first.who }.toSet())
+    }
     private var knownNames: Map<Int, String> = emptyMap()
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
     private val remoteModel = FloatArray(16)
@@ -3930,6 +3951,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         LiveBoats.away = com.blazebaal.venice.jobs.RaceRun.apart; if (com.blazebaal.venice.jobs.RaceRun.apart && Obstacles.boats.isNotEmpty()) Obstacles.boats = emptyList()
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
+        live.players = if (net?.online == true) everybody.map { floatArrayOf(it.second[0], it.second[1]) } else emptyList()
         live.update(if (through) cityDt else if (paused) 0f else dt, camX, camY)
         moored?.keep = if (cams != null) CityCams.eyes else emptyList(); moored?.update(camX, camY, if (camShot >= 0) min(150f, mooredDist()) else mooredDist())
         npcBoats?.let { nb ->
@@ -3985,13 +4007,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             scenePoses(npcPoses, npcIds, npcSizes); raceSafe("crowd") { crowdPoses(npcPoses, npcIds, npcSizes) }
             raidSafe("poses") { raidPoses() }
             com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> suspectPose(p)?.let { npcPoses.add(it); npcIds.add(990001); npcSizes.add(suspectSize) } }
+            sameOwn()
             moored?.let { mb -> mb.sameId = 990001; mb.sameAs = com.blazebaal.venice.jobs.PoliceRun.shown?.call?.npc ?: -1; if (police.hullFrame == null) police.hullFrame = { q, m, now -> mb.catalog.variants.getOrNull(q[3].toInt())?.also { v -> mb.frameOf(q, v, boat.time, boat.waveAmp, m, 990001); mb.ride(990001)?.into(now, asin(m[6].coerceIn(-1f, 1f)), asin(m[2].coerceIn(-1f, 1f)), q[4]) } }; if (mb.aboard == null) mb.aboard = { folk.folkOf(it) ?: police.folkOf(it) } }
             moored?.hiddenId = if (police.hullReady) 990001 else -1
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = if (com.blazebaal.venice.jobs.RaceRun.apart) emptyList() else nb.boxes()
         }
         Bench.sec(18)
-        updateNet(); raceTick(dt, paused)
+        updateNet(); sameSolid(); versions(dt); raceTick(dt, paused)
         moored?.let { mb -> mb.ride(if (paused) 0f else dt, camX, camY, boat.time, boat.waveAmp); mb.playerWheel = wheelAng
             if (!paused) mb.inTheWay(dt, boat.x, boat.y, abs(boat.surge)) { x, y -> Audio.event(Audio.EV_HORN, 1f, x, y, Audio.HORN_SMALL) } }
         raidSafe("folk") { moored?.let { mb -> folk.update(if (paused) 0f else dt, npcIds, npcPoses, mb, boat.time, boat.waveAmp, camX, camY, if (police.on && Scope.active) com.blazebaal.venice.jobs.PoliceRun.lock?.id ?: -1 else -1, if (com.blazebaal.venice.jobs.RaidRun.marks.isNotEmpty() || StationVisit.on) 0 else peopleRoom(dt)); mb.bodied = folk.shown; MooredBoats.SEEN_M = if (Settings.simple) 245f else 410f; if (mb.personPaint == null) mb.personPaint = { id, k, v -> com.blazebaal.venice.jobs.NpcPeople.let { n -> n.paint(id, n.of(id, v.hp.toInt(), v.len), k, com.blazebaal.venice.core.PoliceFleet.isPolice(v.model)) } } } }
@@ -5512,7 +5535,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, if (boat.outboard) Outboard.packedOf(boat.leg) else 0.12f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
         if (!n.online) { remotes.clear(); everybody.clear(); GameState.players = emptyList(); return }
-        if (n.odd > oddSaid) Events.post(if (n.odd == 1) "UN GIOCATORE HA UN'ALTRA VERSIONE" else "${n.odd} GIOCATORI HANNO UN'ALTRA VERSIONE", Events.INFO, "vedono barche diverse: aggiornate il gioco", key = "odd"); oddSaid = n.odd
+        if (n.odd > oddSaid && com.blazebaal.venice.core.net.Online.warn.isEmpty()) Events.post(if (n.odd == 1) "UN GIOCATORE HA UN'ALTRA VERSIONE" else "${n.odd} GIOCATORI HANNO UN'ALTRA VERSIONE", Events.WARN, "vedono barche diverse: aggiornate il gioco", life = 8000L, key = "odd"); oddSaid = n.odd
         n.players.sample(n.serverNow(), remotes)   // per-peer delay inside Interp
         smoothRemotes(); everybody.clear(); everybody.addAll(remotes); com.blazebaal.venice.jobs.CrewRun.hide(remotes)      // before the map, the names and what is solid: who is carried has no boat
         val nm = n.names

@@ -13,14 +13,17 @@ object Wire {
     fun now(): Double = session?.serverNow() ?: (System.nanoTime() / 1e6)
 
     // ---- who I am for the others: whoever owns a field sets it, frame() sends the card when it changed
-    @Volatile var name = ""; @Volatile var role = Role.NONE; @Volatile var crew = ""; @Volatile var place = ""; @Volatile var sign = ""; @Volatile var health = 1f
-    val card: Card get() = Card(me, session?.myId?.coerceAtLeast(0) ?: 0, name, role, crew, place, sign, health, homeX, homeY)
+    @Volatile var name = ""; @Volatile var role = Role.NONE; @Volatile var crew = ""; @Volatile var place = ""; @Volatile var sign = ""; @Volatile var health = 1f; /** this game's build: phones with another one may see other things */ @Volatile var build = 0
+    val card: Card get() = Card(me, session?.myId?.coerceAtLeast(0) ?: 0, name, role, crew, place, sign, health, homeX, homeY, build)
     @Volatile var homeX = 0f; @Volatile var homeY = 0f
 
     /** everybody in the room but me, by their number */
     fun others(): List<Card> = post.under("p/").mapNotNull { Card.read(it.data) }.filter { it.who != me }
     fun of(who: Int): Card? = if (who == me) card else post.get(Card.topic(who))?.let { Card.read(it.data) }
     fun officers(): List<Card> = others().filter { it.role == Role.OFFICER }
+
+    /** whoever has another build: his name, and whether ours is the older one */
+    fun odd(): List<Pair<Card, Boolean>> = if (build == 0) emptyList() else others().filter { it.build != build }.map { it to (it.build > build) }
 
     /** once a frame; [net]: the online link, null when playing alone */
     fun frame(net: NetSession?) {
@@ -31,7 +34,7 @@ object Wire {
             if (t - tickAt > 500) { tickAt = t; r.tick() }
         }
         val c = card; val s = said; val on = post.get(c.topic)
-        if (post.ready && (s == null || on == null || c.seat != s.seat || c.name != s.name || c.role != s.role || c.crew != s.crew || c.place != s.place || c.sign != s.sign || kotlin.math.abs(c.health - s.health) > 0.02f || (c.health <= 0f) != (s.health <= 0f) || c.x != s.x || c.y != s.y) &&
+        if (post.ready && (s == null || on == null || c.seat != s.seat || c.name != s.name || c.role != s.role || c.crew != s.crew || c.place != s.place || c.sign != s.sign || kotlin.math.abs(c.health - s.health) > 0.02f || (c.health <= 0f) != (s.health <= 0f) || c.x != s.x || c.y != s.y || c.build != s.build) &&
             System.nanoTime() / 1e6 > sentAt + 150) { said = c; sentAt = System.nanoTime() / 1e6; post.set(c.topic, c.write(), ttl = 3) }
         post.pump()
     }
