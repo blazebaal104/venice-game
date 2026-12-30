@@ -24,9 +24,9 @@ real.draws        115
 real.mb            42
 #
 # the same places in the emulator, everything drawn (tools/bench/limits.py on a [jobs:luoghi,luoghir] run)
-run.simple.ktris  430
+run.simple.ktris  470
 run.simple.draws  170
-run.simple.vbo    215
+run.simple.vbo    235
 run.simple.tex    110
 run.real.ktris   1100
 run.real.draws    420

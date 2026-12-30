@@ -217,7 +217,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun stage(label: String, run: suspend SequenceScope<Unit>.() -> Unit) = label to run
         private val boot: List<Pair<String, suspend SequenceScope<Unit>.() -> Unit>> = listOf(
         stage("Leggo la mappa di Venezia") {
-            Ahead.now?.close(); Ahead.now = Ahead(ctx, bootMeshes(), (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 3), if (deviceRamMb() in 1..4500) 3 else 6)
+            Ahead.now?.close(); Ahead.now = Ahead(ctx.applicationContext, bootMeshes(), (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 3), if (deviceRamMb() in 1..4500) 3 else 6)
             NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
             // one map for as long as the app lives: a page made again finds it there, and whatever still held the old page's (route planners, the jobs) holds this same one
             world = oneWorld ?: MapData.shared { ctx.assets.open("venice.map") }.let { m -> mapCrc = m.crc; WorldMap(m).also { oneWorld = it } }
