@@ -69,6 +69,7 @@ object Bench {
     val CATS = arrayOf("other", "ground", "facade", "facadeLod", "generic", "detail", "veg", "landmarks", "vaporetti", "moored", "boat", "refl")
     @JvmField var cat = 0
     @JvmField val catVerts = LongArray(12)
+    /** corners drawn by model file, while the self-test runs */ @JvmField val byName = HashMap<String, Long>()
     private val phCatVerts = LongArray(12)
     fun cat(c: Int) { cat = c }
     /** chunks uploaded / render targets re-created this frame (hitch attribution) */

@@ -276,11 +276,12 @@ object SelfTest {
             val g = if (simple) "semplice" else "realistica"; var d0 = 0; var v0 = 0L; var c0 = 0L; var f0 = -1; val cats = LongArray(Bench.catVerts.size)
             l += Step("luogo-$n-$when_-$g", 200f, { f0 = -1; if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx
                 val a = at(p.first, p.second); val w = water(a[0], a[1]); val b = at(to.first, to.second); go(w[0], w[1], atan2(b[1] - w[1], b[0] - w[0])); helm(0f, 0f) }) {
-                if (f0 < 0 && t > 12f && frames > 45) { f0 = frames; d0 = Bench.draws; v0 = Bench.verts; Bench.catVerts.copyInto(cats); c0 = android.os.Debug.threadCpuTimeNanos() }
+                if (f0 < 0 && t > 12f && frames > 45) { f0 = frames; d0 = Bench.draws; v0 = Bench.verts; Bench.catVerts.copyInto(cats); Bench.byName.clear(); c0 = android.os.Debug.threadCpuTimeNanos() }
                 if (f0 < 0 || frames < f0 + 20) return@Step false
                 val f = frames - f0; val s = com.blazebaal.venice.MemTrack.snapshot(); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP PLACE $n $when_ $g draws %.0f ktris %.0f cpu %.1f tex ${x.optInt("mb")} | $s | ".format((Bench.draws - d0) / f.toFloat(), (Bench.verts - v0) / 3000f / f, (android.os.Debug.threadCpuTimeNanos() - c0) / 1e6f / f) +
                     Bench.CATS.indices.filter { Bench.catVerts[it] > cats[it] }.joinToString(" ") { "${Bench.CATS[it]}=${(Bench.catVerts[it] - cats[it]) / 3000 / f}" })
+                Log.i(TAG, "TOP MODELS $n $when_ $g " + Bench.byName.entries.sortedByDescending { it.value }.take(14).joinToString(" ") { "${it.key.substringAfterLast('/').removeSuffix(".mesh")}=%.1f".format(it.value / 3000f / f) })
                 shot("luogo-$n-$when_-${g.take(4)}"); true }
         }
         l += Step("luoghi-fine", 5f, {}) { true }

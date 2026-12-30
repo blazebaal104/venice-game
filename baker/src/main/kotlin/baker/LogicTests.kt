@@ -3456,6 +3456,24 @@ private fun Suite.packTests() {
         if (e.objects.keys.none { it.startsWith("hb:") }) { val was = Obstacles.headroom; try { val o = FleetBake.bridgeBlocks(lines, mesh, world); check(o.size == b.blocks.size && o.indices.all { o[it].contentEquals(b.blocks[it]) }) { "${b.blocks.size} boxes, the routes have ${o.size}" } } finally { Obstacles.headroom = was } }
         check(b.headroom.size > 300) { "${b.headroom.size} bridges" }; "${b.headroom.size} bridges, ${b.blocks.size} boxes, ${f.size() / 1024} KB"
     }
+    test("Santa Lucia: a train is left out only where the station stands before all of it") {
+        val a = File(assets, "landmarks/ferrovia.mesh").inputStream().use { FleetBake.readMesh(it) }; val rnd = java.util.Random(3); val c = cos(Math.toRadians(51.3)).toFloat(); val s = sin(Math.toRadians(51.3)).toFloat()
+        val n = a.size / STRIDE / 3; fun v(t: Int, k: Int, i: Int) = a[(t * 3 + k) * STRIDE + i]
+        fun blocked(e: FloatArray, p: FloatArray): Boolean { val d = FloatArray(3) { p[it] - e[it] }
+            for (t in 0 until n) { val ax = v(t, 0, 0); val ay = v(t, 0, 1); val az = v(t, 0, 2); val ux = v(t, 1, 0) - ax; val uy = v(t, 1, 1) - ay; val uz = v(t, 1, 2) - az; val wx = v(t, 2, 0) - ax; val wy = v(t, 2, 1) - ay; val wz = v(t, 2, 2) - az
+                val px = d[1] * wz - d[2] * wy; val py = d[2] * wx - d[0] * wz; val pz = d[0] * wy - d[1] * wx; val det = ux * px + uy * py + uz * pz; if (abs(det) < 1e-7f) continue
+                val sx = e[0] - ax; val sy = e[1] - ay; val sz = e[2] - az; val q = (sx * px + sy * py + sz * pz) / det; if (q < 0f || q > 1f) continue
+                val rx = sy * uz - sz * uy; val ry = sz * ux - sx * uz; val rz = sx * uy - sy * ux; val w = (d[0] * rx + d[1] * ry + d[2] * rz) / det; if (w < 0f || q + w > 1f) continue
+                val h = (wx * rx + wy * ry + wz * rz) / det; if (h > 0f && h < 0.995f) return true }
+            return false }
+        var hidden = 0; var open = 0; var seen = 0
+        repeat(1500) { val e = floatArrayOf(-160f + rnd.nextFloat() * 400f, -130f + rnd.nextFloat() * 122f, 1.5f + rnd.nextFloat() * 7f); val o = floatArrayOf(-80f + rnd.nextFloat() * 200f, 55f + rnd.nextFloat() * 150f, 2.5f)
+            fun wx(u: Float, v: Float) = -1418.3f + u * c - v * s
+            fun wy(u: Float, v: Float) = 756.2f + u * s + v * c
+            if (!SantaLucia.hides(wx(e[0], e[1]), wy(e[0], e[1]), e[2], wx(o[0], o[1]), wy(o[0], o[1]), o[2], 9.5f)) { seen++; return@repeat }; hidden++
+            if (!blocked(e, floatArrayOf(o[0] + (rnd.nextFloat() - 0.5f) * 18f, o[1] + (rnd.nextFloat() - 0.5f) * 18f, rnd.nextFloat() * 4.3f + 0.8f))) open++ }
+        check(hidden > 300 && seen > 300) { "$hidden hidden, $seen drawn" }; check(open * 50 <= hidden) { "$open of $hidden sight lines to a hidden train are open" }; "$hidden hidden, $seen drawn, $open sight lines through a slit"
+    }
     test("landmarks: cut into runs, every triangle in view is drawn, once, and most of what is behind is not") {
         val rnd = java.util.Random(7); val out = ArrayList<String>()
         for (n in listOf("west_ple_roma", "piazza", "west_liberta_3")) {

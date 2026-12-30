@@ -101,6 +101,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
     val vao: Int; val vbo: Int
     /** a big model's runs of triangles (core/MeshRuns), to draw only those in view */
     var runs: com.blazebaal.venice.core.MeshRuns? = null
+    /** which file (only while the self-test runs: SelfTest.places says what a place draws) */ var name: String? = null
     private var ibo = 0; private var type = 0; private var isz = 0
     private var from: IntArray? = null; private var ten = false        // dynamic: where each distinct vertex comes from
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
@@ -242,7 +243,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         if (n <= 0) return
         glBindVertexArray(vao)
         if (ibo != 0) glDrawElements(GL_TRIANGLES, n, type, first * isz) else glDrawArrays(GL_TRIANGLES, first, n)
-        com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong()
+        com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong(); name?.let { com.blazebaal.venice.Bench.byName.merge(it, n.toLong(), Long::plus) }
     }
     fun release() {
         glDeleteBuffers(if (ibo != 0) 2 else 1, intArrayOf(vbo, ibo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0)

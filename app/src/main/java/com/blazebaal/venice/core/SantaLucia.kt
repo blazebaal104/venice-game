@@ -5,6 +5,17 @@ import kotlin.math.*
 
 /** Seconds on the Venice clock. No simulation history or per-client random state. */
 object SantaLucia {
+    private const val COS = 0.62524277f; private const val SIN = 0.78043040f          // the building, turned by 51.3 degrees about (-1418.3, 756.2)
+    /** is a ball behind the station for an eye on the canal's side, all of it? The sight lines to its two sides and its top have to cross the
+     *  front, 110 m wide and higher than 9 m. (The trains were drawn behind it, the whole time one was before Santa Lucia) */
+    fun hides(ex: Float, ey: Float, ez: Float, x: Float, y: Float, z: Float, r: Float): Boolean {
+        val eu = (ex + 1418.3f) * COS + (ey - 756.2f) * SIN; val ev = -(ex + 1418.3f) * SIN + (ey - 756.2f) * COS
+        val u = (x + 1418.3f) * COS + (y - 756.2f) * SIN; val v = -(x + 1418.3f) * SIN + (y - 756.2f) * COS
+        if (ev > -1f || ez > 8.5f || v - r < 9f) return false
+        for (k in -1..1 step 2) for (n in -1..1 step 2) { val t = (6f - ev) / (v + n * r - ev); if (eu + (u + k * r - eu) * t !in -13f..93f) return false }
+        return max(z + r, ez) < 8.8f || ez + (z + r - ez) * (6f - ev) / (v - r - ev) < 8.8f
+    }
+
     const val PERIOD = 1800
     const val DWELL = 900
     const val PITCH = 24.5f

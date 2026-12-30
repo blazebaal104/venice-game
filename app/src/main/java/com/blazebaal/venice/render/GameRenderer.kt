@@ -576,7 +576,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     m.uploadedFloats+=n
                 }
                 if(m.uploadedFloats>=all) {
-                    partial.runs=data.runs; m.mesh=partial; m.partial=null; m.data=null; m.state=0
+                    partial.runs=data.runs; if(SelfTest.on) partial.name=m.asset; m.mesh=partial; m.partial=null; m.data=null; m.state=0
                     landmarkInFlight.decrementAndGet()
                 }
             }
@@ -5029,7 +5029,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     val f = ((reach - e) / (reach * 0.3f)).coerceIn(0f, 1f); glUniform1f(dith, if (f < 1f) max(f, 0.01f) else 0f); mesh.draw() } }
             glUniform1f(dith, 0f); lodFade.clear(); lodFine.clear()
         }
-        if (!reflection) railway?.draw(generic,camX,camY,maxDist,::sphereVisible)
+        if (!reflection) railway?.draw(generic,camX,camY,camZ,maxDist,::sphereVisible)
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (leanMirror) 110f else if (reflection) 160f else maxDist + 30f
