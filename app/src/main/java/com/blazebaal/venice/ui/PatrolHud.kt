@@ -14,7 +14,7 @@ class PatrolHud(private val ink: Ink) {
     private var s = 1f; private var box: PoliceBoxes? = null; private var top = 0f
     /** 0 talk, 1 check, 2 control room, 3 papers, 4 decide */
     private var tab = 0; private var of: PatrolCheck? = null; private var sure: PatrolCheck.Verdict? = null; private var sureAt = 0L
-    private class Hit(val r: RectF, val f: () -> Unit)
+    private class Hit(val r: RectF, val of: String, val f: () -> Unit)
     private val hits = ArrayList<Hit>(); private val next = ArrayList<Hit>()
     private fun rf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
     private fun fit(t: String, x: Float, y: Float, w: Float, size: Float, col: Int, face: Typeface = Theme.condensedBold, align: Paint.Align = Paint.Align.LEFT) {
@@ -23,12 +23,12 @@ class PatrolHud(private val ink: Ink) {
         ink.label(t, x, y, z, col, align, face); ink.text.textScaleX = 1f
     }
     private fun wrap(t: String, w: Float, size: Float, face: Typeface): List<String> { val o = ArrayList<String>(); var l = ""; for (q in t.split(" ")) { val n = if (l.isEmpty()) q else "$l $q"; if (ink.width(n, size, face) > w && l.isNotEmpty()) { o.add(l); l = q } else l = n }; o.add(l); return o }
-    private fun chip(r: RectF, t: String, col: Int, on: Boolean, live: Boolean = true, size: Float = 11f, f: () -> Unit) {
+    private fun chip(r: RectF, t: String, col: Int, on: Boolean, live: Boolean = true, size: Float = 11f, of: String = "", f: () -> Unit) {
         val c = ink.c; val rr = min(r.height() / 2, 11 * s); ink.fill.style = Paint.Style.FILL; ink.fill.shader = null
         ink.fill.color = if (on) col else Color.argb(if (live) 62 else 26, 255, 255, 255); c.drawRoundRect(r, rr, rr, ink.fill)
         val lum = Color.red(col) * 0.3f + Color.green(col) * 0.59f + Color.blue(col) * 0.11f
         fit(t, r.centerX(), r.centerY() + size * 0.36f * s, r.width() - 10 * s, size, if (on) (if (lum > 130f) Color.rgb(8, 16, 30) else Color.WHITE) else if (live) Theme.TEXT else Color.argb(110, 235, 240, 245), Theme.black, Paint.Align.CENTER)
-        if (live) next.add(Hit(RectF(r), f))
+        if (live) next.add(Hit(RectF(r), of, f))
     }
 
     /** true: the check's panel is up, nothing else of the police's is drawn */
@@ -44,7 +44,7 @@ class PatrolHud(private val ink: Ink) {
     }
     // ---------------------------------------------------------------- in the canal: where the way out is, the arms, out
     private var stroke = -1; private val pull = RectF()
-    fun hold(id: Int, x: Float, y: Float): Boolean { if (PoliceRun.run?.overboard != true || !PoliceRun.swim.inWater || !pull.contains(x, y)) return false; stroke = id; PoliceRun.swimOn = true; return true }
+    fun hold(id: Int, x: Float, y: Float): Boolean { if (PoliceRun.run?.overboard != true || !PoliceRun.swim.inWater || !Hud.hit("nuota", pull, x, y)) return false; stroke = id; PoliceRun.swimOn = true; return true }
     fun up(id: Int) { if (stroke >= 0 && (id == stroke || id == -2)) { stroke = -1; PoliceRun.swimOn = false } }
     private fun water(lay: HudSafe.Layout) {
         val w = PoliceRun.swim; if (w.step != com.blazebaal.venice.core.Swim.Step.WATER) return; val c = ink.c; val b = SwimBoxes(lay)
@@ -52,9 +52,9 @@ class PatrolHud(private val ink: Ink) {
         c.save(); c.rotate(-Math.toDegrees(PoliceRun.ladderAt.toDouble()).toFloat(), cx, cy); tail.reset(); tail.moveTo(cx, cy - 11 * s); tail.lineTo(cx + 8 * s, cy + 8 * s); tail.lineTo(cx, cy + 3.5f * s); tail.lineTo(cx - 8 * s, cy + 8 * s); tail.close(); ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = gold; c.drawPath(tail, ink.fill); c.restore()
         fit(if (w.near) "Aggrappati alla pedana" else "Torna alla pedana di poppa", r.left + 44 * s, cy - 1 * s, r.width() - 54 * s, 13f, Theme.TEXT, Theme.black)
         fit("${PoliceRun.ladderM.toInt().coerceAtLeast(1)} m · trascina per girarti, tieni premuto NUOTA", r.left + 44 * s, cy + 13 * s, r.width() - 54 * s, 9.5f, Theme.TEXT_DIM)
-        val p = b.pull; pull.set(p[0], p[1], p[2], p[3]); val on = PoliceRun.swimOn; ink.fill.color = if (on) blue else Color.argb(120, 18, 60, 120); c.drawCircle(pull.centerX(), pull.centerY(), pull.width() / 2, ink.fill); ink.label("NUOTA", pull.centerX(), pull.centerY() + 5 * s, 14f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-        val o = b.out; if (w.near) chip(RectF(o[0], o[1], o[2], o[3]), "SALI A BORDO", gold, true, true, 13f) { PoliceRun.tapHaul = true }
-        else if (w.wet > 35f) chip(RectF(o[0], o[1], o[2], o[3]), "FATTI TIRARE SU", blue, true, true, 12f) { PoliceRun.tapHook = true }
+        Hud.at("nuota") { val p = b.pull; pull.set(p[0], p[1], p[2], p[3]); val on = PoliceRun.swimOn; ink.fill.color = if (on) blue else Color.argb(120, 18, 60, 120); c.drawCircle(pull.centerX(), pull.centerY(), pull.width() / 2, ink.fill); ink.label("NUOTA", pull.centerX(), pull.centerY() + 5 * s, 14f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
+        val o = b.out; if (w.near) Hud.at("risali") { chip(RectF(o[0], o[1], o[2], o[3]), "SALI A BORDO", gold, true, true, 13f, "risali") { PoliceRun.tapHaul = true } }
+        else if (w.wet > 35f) Hud.at("risali") { chip(RectF(o[0], o[1], o[2], o[3]), "FATTI TIRARE SU", blue, true, true, 12f, "risali") { PoliceRun.tapHook = true } }
     }
     /** somebody on a boat going by says something: a balloon over them */
     private fun bark(lay: HudSafe.Layout) {
@@ -67,7 +67,7 @@ class PatrolHud(private val ink: Ink) {
     private val tail = Path()
     private fun swap() { hits.clear(); hits.addAll(next) }
     fun down(x: Float, y: Float): Boolean {
-        for (i in hits.indices.reversed()) if (hits[i].r.contains(x, y)) { hits[i].f(); return true }
+        for (i in hits.indices.reversed()) if (if (hits[i].of.isEmpty()) hits[i].r.contains(x, y) else Hud.hit(hits[i].of, hits[i].r, x, y)) { hits[i].f(); return true }
         val b = box ?: return false
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return talkR.contains(x, y) || actR.contains(x, y)
         // a boat touched in the picture: that is the one
@@ -89,6 +89,7 @@ class PatrolHud(private val ink: Ink) {
         }
         if (Telelaser.ready && Controls.cameraMode == 2) return
         if (com.blazebaal.venice.jobs.RaidRun.offer != null || PoliceRun.missionOffer != null || PoliceRun.line?.let { it.open || System.currentTimeMillis() - it.at < 7000L } == true) { stop(); return }
+        Hud.at("avvisi") {
         val o = rf(box!!.radio(top)); val r = RectF(o.left, o.top, o.right, o.top + 82 * s)
         ink.panel(r, 14 * s, if (t.over > 0f) red else blue)
         val seen = t.seen; ink.label(if (seen) "${t.kmh.roundToInt()}" else "--", r.left + 14 * s, r.top + 37 * s, 27f, if (t.over > 0f) red else Theme.TEXT, face = Theme.black)
@@ -99,13 +100,13 @@ class PatrolHud(private val ink: Ink) {
         val x = r.left + 100 * s; val bw = (r.right - 8 * s - x - 5 * s) / 2; val w = r.right - 8 * s - x
         fit(t.name, x, r.top + 18 * s, w, 13f, Theme.TEXT, Theme.black); fit("${t.plate}  ·  ${t.dist.roundToInt()} m  ·  ${t.water}", x, r.top + 33 * s, w, 10f, Theme.TEXT_DIM)
         fit(if (!seen) "Coperta alla vista" else if (t.saved > 0f) "Lettura salvata: ${t.saved.roundToInt()} km/h" else if (t.over > 0f) "Oltre il limite di ${t.over.roundToInt()} km/h" else "Nei limiti", x, r.top + 46 * s, w, 10f, if (t.saved > 0f) gold else if (t.over > 0f) red else green)
-        chip(RectF(x, r.bottom - 29 * s, x + bw, r.bottom - 6 * s), if (t.saved > 0f) "SALVATA" else "SALVA", gold, t.saved > 0f, seen && t.saved == 0f, 10f) { PoliceRun.tapSave = true }
-        chip(RectF(x + bw + 5 * s, r.bottom - 29 * s, r.right - 8 * s, r.bottom - 6 * s), "LASCIA", Color.GRAY, false, true, 10f) { PoliceRun.unlock() }
+        chip(RectF(x, r.bottom - 29 * s, x + bw, r.bottom - 6 * s), if (t.saved > 0f) "SALVATA" else "SALVA", gold, t.saved > 0f, seen && t.saved == 0f, 10f, "avvisi") { PoliceRun.tapSave = true }
+        chip(RectF(x + bw + 5 * s, r.bottom - 29 * s, r.right - 8 * s, r.bottom - 6 * s), "LASCIA", Color.GRAY, false, true, 10f, "avvisi") { PoliceRun.unlock() } }
         stop()
     }
     /** the big key */
     private fun stop() {
-        val c = ink.c; if (PoliceRun.canStop) { val m = rf(box!!.main); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(m.left, m.top + 3 * s, m.right, m.bottom + 3 * s), 16 * s, 16 * s, ink.fill); chip(RectF(m.left - pk * 2 * s, m.top - pk * s, m.right + pk * 2 * s, m.bottom + pk * s), "ALT, POLIZIA!", red, true, true, 14f) { PoliceRun.tapStop = true } }
+        val c = ink.c; if (PoliceRun.canStop) Hud.at("azione") { val m = rf(box!!.main); val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 230f); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(m.left, m.top + 3 * s, m.right, m.bottom + 3 * s), 16 * s, 16 * s, ink.fill); chip(RectF(m.left - pk * 2 * s, m.top - pk * s, m.right + pk * 2 * s, m.bottom + pk * s), "ALT, POLIZIA!", red, true, true, 14f, "azione") { PoliceRun.tapStop = true } }
     }
 
     // ---------------------------------------------------------------- alongside

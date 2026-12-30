@@ -15,7 +15,7 @@ class RaceHud(private val ink: Ink) {
     fun draw(lay: HudSafe.Layout) {
         clear(); val c = ink.c; val v = RaceRun.view; val now = System.currentTimeMillis(); val r = v.race?.route
         if (v.step == RaceRun.Step.COUNT && RaceRun.film == RaceRun.Film.LINE) { if (r != null) line(lay, v, now); return }
-        if (v.step == RaceRun.Step.RACE) { if (r != null) bar(c, lay, v, r, now); return }
+        if (v.step == RaceRun.Step.RACE) { if (r != null) Hud.at("striscione") { bar(c, lay, v, r, now) }; return }
         if (v.step == RaceRun.Step.DONE || RaceRun.apart) return
         if ((v.step == RaceRun.Step.LOBBY || v.step == RaceRun.Step.COUNT) && r != null) { val q = v.race!!; one(lay, if (v.step == RaceRun.Step.LOBBY) "GARA IN ATTESA" else "SI PARTE", r.name + " · " + q.men.size + (if (q.men.size == 1) " barca" else " barche"), RaceMap.colour(r)); return }
         // the mark of an illegal one close by: one drives up to it, slowly, and its page opens; from a little farther a tap does it. (The others are entered from their page)
@@ -34,7 +34,7 @@ class RaceHud(private val ink: Ink) {
     companion object { /** the filmed run presses the way out */ @Volatile var press = false }
     /** on the line, in one's own boat again: full throttle, then three, two, one */
     private fun line(lay: HudSafe.Layout, v: RaceRun.View, now: Long) {
-        val s = lay.s; val cx = lay.w / 2; val cy = lay.h * 0.34f; val g = RaceRun.gas; val bx = lay.banner(true, true, false).box; way(bx[0], bx[1], s, v, now)
+        val s = lay.s; val cx = lay.w / 2; val cy = lay.h * 0.34f; val g = RaceRun.gas; val bx = lay.banner(true, true, false).box; Hud.at("striscione") { way(bx[0], bx[1], s, v, now) }
         if (g != null) { val p = 1f + 0.05f * sin(now / 110f); val mine = RaceRun.myGas; lit(s) { ink.label(if (mine) "MOTORE AL MASSIMO" else "GAS AL MASSIMO", cx, cy + 12 * s, (if (mine) 30f else 33f * p), if (mine) Color.rgb(110, 245, 150) else Theme.YELLOW, Paint.Align.CENTER, Theme.black, 0.02f)
                 ink.label(if (mine) (if (g.first >= g.second) "si parte" else "tienilo giù: aspettiamo gli altri") else "leva tutta avanti: chi non lo fa parte più piano", cx, cy + 32 * s, 13f, Theme.TEXT, Paint.Align.CENTER) }
             if (g.second > 1) { val w = 13 * s; val x0 = cx - (g.second - 1) * w / 2; for (i in 0 until g.second) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(170, 0, 0, 0); ink.c.drawCircle(x0 + i * w, cy + 48 * s, 5.4f * s, ink.fill); ink.fill.color = if (i < g.first) Color.rgb(110, 245, 150) else Color.argb(120, 255, 255, 255); ink.c.drawCircle(x0 + i * w, cy + 48 * s, 4 * s, ink.fill) } } }
@@ -62,7 +62,7 @@ class RaceHud(private val ink: Ink) {
         if (q == null || !q.live) return; val name = RectF(cx - 92 * s, y, cx + 92 * s, y + 40 * s); prev.set(name.left - 50 * s, y, name.left - 6 * s, y + 40 * s); next.set(name.right + 6 * s, y, name.right + 50 * s, y + 40 * s); how.set(next.right + 10 * s, y, min(lay.w - m, next.right + 138 * s), y + 40 * s); for (b in listOf(name, prev, next, how)) ink.glass(b, 12 * s)
         ink.icon("back", prev.centerX(), prev.centerY(), Theme.TEXT, 0.9f); ink.icon("next", next.centerX(), next.centerY(), Theme.TEXT, 0.9f); fit(RaceRun.watched, name.centerX(), name.centerY() + 5 * s, name.width() - 16 * s, 15f, Theme.YELLOW, Theme.black, Paint.Align.CENTER); ink.icon("camera", how.left + 20 * s, how.centerY(), Theme.ACCENT, 0.8f); fit(RaceRun.way.label, how.left + 38 * s, how.centerY() + 4.5f * s, how.width() - 46 * s, 12.5f, Theme.TEXT, Theme.black)
     }
-    private fun one(lay: HudSafe.Layout, a: String, b: String, col: Int) { val s = lay.s; val g = lay.banner(false, false, false).box; val w = min(g[2] - g[0], 280 * s); val x = (g[0] + g[2]) / 2; pill.set(x - w / 2, g[1], x + w / 2, g[1] + 42 * s); ink.glass(pill, 16 * s); ink.badge(pill.left + 22 * s, pill.centerY(), 13 * s, col, "flag"); fit(a, pill.left + 42 * s, pill.top + 16 * s, w - 90 * s, 9.5f, col, Theme.black); fit(b, pill.left + 42 * s, pill.top + 32 * s, w - 90 * s, 13f, Theme.TEXT, Theme.black); ink.label("APRI", pill.right - 12 * s, pill.centerY() + 4 * s, 11f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black); bottom = pill.bottom }
+    private fun one(lay: HudSafe.Layout, a: String, b: String, col: Int) = Hud.at("striscione") { val s = lay.s; val g = lay.banner(false, false, false).box; val w = min(g[2] - g[0], 280 * s); val x = (g[0] + g[2]) / 2; pill.set(x - w / 2, g[1], x + w / 2, g[1] + 42 * s); ink.glass(pill, 16 * s); ink.badge(pill.left + 22 * s, pill.centerY(), 13 * s, col, "flag"); fit(a, pill.left + 42 * s, pill.top + 16 * s, w - 90 * s, 9.5f, col, Theme.black); fit(b, pill.left + 42 * s, pill.top + 32 * s, w - 90 * s, 13f, Theme.TEXT, Theme.black); ink.label("APRI", pill.right - 12 * s, pill.centerY() + 4 * s, 11f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black); bottom = pill.bottom }
     private fun fit(t: String, x: Float, y: Float, w: Float, size: Float, col: Int, face: Typeface, al: Paint.Align = Paint.Align.LEFT) { var z = size; while (z > 6.5f && ink.width(t, z, face) > w) z -= 0.25f; ink.label(t, x, y, z, col, al, face) }
 
     private fun bar(c: Canvas, lay: HudSafe.Layout, v: RaceRun.View, r: RaceRoute, now: Long) {
@@ -88,7 +88,7 @@ class RaceHud(private val ink: Ink) {
         // the television's picture, at the great events
         else if (go && r.champ > 0 && RaceRun.helis.isNotEmpty()) { telly.set(b.right - 60 * s, b.bottom + 8 * s, b.right, b.bottom + 44 * s); ink.glass(telly, 12 * s, if (RaceRun.tv) Color.argb(235, 170, 28, 36) else Theme.GLASS); ink.label("TV", telly.centerX(), telly.centerY() + 5 * s, 14f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
     }
-    fun down(x: Float, y: Float): Boolean { if (!stay.isEmpty && stay.contains(x, y)) { quitAt = 0L; return true }
+    fun down(fx: Float, fy: Float): Boolean { val x = if (RaceRun.filming) fx else Hud.x("striscione", fx); val y = if (RaceRun.filming) fy else Hud.y("striscione", fy); if (!stay.isEmpty && stay.contains(x, y)) { quitAt = 0L; return true }
         if (!quit.isEmpty && quit.contains(x, y)) { val t = System.currentTimeMillis(); if (t - quitAt < 5000L) { if (t - quitAt > 350L) { quitAt = 0L; RaceRun.leave() } } else quitAt = t; return true }
         if (!back.isEmpty && back.contains(x, y)) { RaceRun.back(); return true }; if (!telly.isEmpty && telly.contains(x, y)) { RaceRun.tv = !RaceRun.tv; return true }; if (!exit.isEmpty && exit.contains(x, y)) { RaceRun.leave(); return true }
         if (!prev.isEmpty && prev.contains(x, y)) { RaceRun.whom--; return true }; if (!next.isEmpty && next.contains(x, y)) { RaceRun.whom++; return true }; if (!how.isEmpty && how.contains(x, y)) { RaceRun.way = RaceEye.Way.values()[(RaceRun.way.ordinal + 1) % 3]; return true }

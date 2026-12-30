@@ -26,8 +26,9 @@ class RowingHud(private val ink: Ink) {
         val t = TraghettoRun.run ?: return; val r = t.rowing; val now = (System.nanoTime() / 1_000_000L % 10_000_000L).toFloat()
         if (t.phase != Traghetto.Phase.ROW) { if (id >= 0) up(id); return }
         ink.fill.style = Paint.Style.FILL; ink.fill.shader = null
-        // ---- the groove: dark walnut, a pale line down it, chevrons running back while nothing is held
         val gr = RectF(gx - 40 * s, gy - 42 * s, gx + 40 * s, gy + travel + 42 * s)
+        Hud.at("remo") {
+        // ---- the groove: dark walnut, a pale line down it, chevrons running back while nothing is held
         ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(gr.left, gr.top + 3 * s, gr.right, gr.bottom + 3 * s), 40 * s, 40 * s, ink.fill)
         ink.fill.shader = LinearGradient(gr.left, 0f, gr.right, 0f, intArrayOf(Color.argb(215, 24, 17, 15), Color.argb(215, 62, 42, 32), Color.argb(215, 24, 17, 15)), null, Shader.TileMode.CLAMP); c.drawRoundRect(gr, 40 * s, 40 * s, ink.fill); ink.fill.shader = null
         ink.stroke.strokeWidth = 1.5f * s; ink.stroke.color = Color.argb(120, 236, 206, 128); c.drawRoundRect(gr, 40 * s, 40 * s, ink.stroke)
@@ -55,9 +56,10 @@ class RowingHud(private val ink: Ink) {
         val g = r.grade
         if (g != null && r.gradeAge < 1.1f) { val a = ((1.1f - r.gradeAge) / 0.4f).coerceIn(0f, 1f); val (tx, col) = when (g) { Rowing.Grade.PERFECT -> "PERFETTO" to Color.rgb(255, 220, 120); Rowing.Grade.GOOD -> "BENE" to Color.rgb(150, 236, 170); Rowing.Grade.EARLY -> "TROPPO PRESTO" to Color.rgb(255, 168, 120); Rowing.Grade.LATE -> "TARDI" to Color.rgb(190, 210, 230); Rowing.Grade.SLIP -> "PIÙ PIANO: SCIVOLA" to Color.rgb(255, 130, 110) }
             val wd = ink.width(tx, 13f, Theme.black, 0.06f); ink.label(tx, min(gx, w - m - wd / 2f), gr.top - (12 + 8 * r.gradeAge) * s, 13f, Color.argb((255 * a).toInt(), Color.red(col), Color.green(col), Color.blue(col)), Paint.Align.CENTER, Theme.black, 0.06f) }
-        balance(c, t)
+        }
+        Hud.at("equilibrio") { balance(c, t) }
         // ---- landing
-        if (t.canLand) { val b = landRect(); val k = 0.5f + 0.5f * sin(now / 220f); val sv = c.save(); c.scale(1f + 0.03f * k, 1f + 0.03f * k, b.centerX(), b.centerY())
+        if (t.canLand) Hud.at("approda") { val b = landRect(); val k = 0.5f + 0.5f * sin(now / 220f); val sv = c.save(); c.scale(1f + 0.03f * k, 1f + 0.03f * k, b.centerX(), b.centerY())
             ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 226, 120), Color.rgb(226, 160, 34), Shader.TileMode.CLAMP); c.drawRoundRect(b, 22 * s, 22 * s, ink.fill); ink.fill.shader = null
             ink.label("APPRODA", b.centerX(), b.centerY() + 5.5f * s, 16f, Color.rgb(44, 28, 6), Paint.Align.CENTER, Theme.black, 0.1f); c.restoreToCount(sv) }
         val tip = t.lesson.text
@@ -77,8 +79,8 @@ class RowingHud(private val ink: Ink) {
     fun down(i: Int, x: Float, y: Float): Boolean {
         if (GameState.traghettoPhase != Traghetto.Phase.ROW.ordinal) return false
         val t = TraghettoRun.run ?: return false
-        if (t.canLand && landRect().contains(x, y)) { TraghettoRun.land = true; return true }
-        if (id < 0 && x > w * 0.56f && y > h * 0.34f) { id = i; x0 = x; y0 = y; TraghettoRun.drag = 0f; TraghettoRun.side = 0f; TraghettoRun.finger = true; return true }
+        if (t.canLand && Hud.hit("approda", landRect(), x, y)) { TraghettoRun.land = true; return true }
+        if (id < 0 && !Hud.near("mappa", x, y, 0f) && Hud.x("remo", x) > w * 0.56f && Hud.x("remo", x) < w * 1.2f && Hud.y("remo", y) > h * 0.34f) { id = i; x0 = x; y0 = y; TraghettoRun.drag = 0f; TraghettoRun.side = 0f; TraghettoRun.finger = true; return true }
         return false
     }
     fun move(i: Int, x: Float, y: Float): Boolean {

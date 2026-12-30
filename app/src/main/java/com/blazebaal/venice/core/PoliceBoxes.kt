@@ -11,7 +11,8 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     private val mid = (l + r) / 2
     // ---- three small keys side by side in the corner on the right, under the money and over the throttle: nothing of the police's
     // stands in the picture any more (they used to be a column in front of the windscreen)
-    private val keyB = min(lay.margin + 122 * s, lay.h * 0.40f - 8 * s); private val keyT = keyB - 34 * s
+    // (a low screen or a large HUD: lower keys, so that they fit between the money and the throttle)
+    private val keyB = min(lay.margin + 122 * s, max(lay.h * 0.40f - 8 * s, min(lay.margin + 118 * s, lay.h * 0.40f - 2 * s))); private val keyT = max(keyB - 34 * s, lay.margin + 84 * s)
     private fun key(i: Int): FloatArray { val x = lay.w - lay.margin - (i + 1) * 50 * s; return floatArrayOf(x + 4 * s, keyT, x + 50 * s, keyB) }
     /** the right thumb's own place while guns are out */
     val fire get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 166 * s, r, lay.h - lay.margin - 4 * s)
@@ -27,7 +28,7 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     // ---- the notices: on the left between the map and the steering, never in the middle of the picture (ui/Notice)
     /** all of it: the card hangs from its top, the short lines stand on its foot */
-    val slot: FloatArray get() { val y0 = lay.margin + 118 * s; val y1 = lay.h - lay.margin - 90 * s; val x = if (aside in 1f..150f) lay.damage()[2] + 8 * s else lay.margin + aside * s; val w = min((if (aside > 0f) 204 else 236) * s, lay.w * 0.34f); val dx = HudSafe.shiftX(x, y0, x + w, y1, lay.cuts, lay.w, 6 * s); return floatArrayOf(x + dx, y0, x + dx + w, y1) }
+    val slot: FloatArray get() { val y0 = lay.margin + 118 * s; val y1 = lay.h - lay.margin - 90 * s; val x = if (aside in 1f..150f) lay.damage()[2] + 8 * s else lay.margin + aside * s; val w = min((if (aside > 0f) 204 else 236) * s, lay.w * 0.34f).let { min(it, max(150 * s, lay.w / 2 - 12 * s - x)) }; val dx = HudSafe.shiftX(x, y0, x + w, y1, lay.cuts, lay.w, 6 * s); return floatArrayOf(x + dx, y0, x + dx + w, y1) }
     /** a call's card */
     fun offer(top: Float): FloatArray { val q = slot; return floatArrayOf(q[0], q[1], q[2], q[1] + 94 * s) }
     /** what the radio says, what you are at */
