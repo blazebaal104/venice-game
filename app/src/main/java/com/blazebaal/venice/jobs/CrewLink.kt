@@ -53,7 +53,7 @@ object CrewLink {
     private fun does(who: Int, d: CrewDo, a: Int, f: Float, g: Float) {
         val P = PoliceRun; when (d) {
             CrewDo.ANSWER -> P.answer = a; CrewDo.BIG -> P.tapMission = a; CrewDo.ORDER -> P.tapOrder = true; CrewDo.SIREN -> P.tapSiren = true; CrewDo.LAMP -> P.tapLamp = true; CrewDo.RADIO -> P.tapRadio = true
-            CrewDo.BOARD -> if (P.canBoard) { P.boarder = who; P.tapBoard = true }
+            CrewDo.BOARD -> if (P.canBoard) { P.boardBy = who; P.tapBoard = true }
             CrewDo.PAPERS -> { P.decided = Papers.Verdict.values().getOrNull(a); if (P.decided == Papers.Verdict.ARREST) hands(who) }; CrewDo.ACT -> P.tapAct = PatrolCheck.Act.values().getOrNull(a); CrewDo.VERDICT -> { val v = PatrolCheck.Verdict.values().getOrNull(a); if (v == PatrolCheck.Verdict.ARREST) arrest(who, v) else P.tapVerdict = v }
             CrewDo.REPLY -> P.tapAnswer = a; CrewDo.TONE -> P.tapTone = PatrolCheck.Tone.values().getOrNull(a); CrewDo.GUT -> P.tapGut = a
             CrewDo.SAVED -> P.saved(a, f); CrewDo.STOP -> if (P.choose(a, f)) P.tapStop = true; CrewDo.PURSUE -> if (P.choose(a, f)) P.tapPursue = true

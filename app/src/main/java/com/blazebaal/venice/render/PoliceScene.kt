@@ -72,11 +72,12 @@ class PoliceScene(private val ctx: Context) {
 
     /** once a frame before anything is drawn. [frame] the launch's matrix (MooredBoats.playerModel); [look] the player in uniform */
     fun update(dt: Float, frame: FloatArray, wheelTurn: Float, thr: Float, look: String, visible: (Float, Float, Float) -> Boolean) {
-        if (!on) { if (asked || hull != null) release(); have = false; return }
+        if (!on) { PoliceRun.overThere = false; if (asked || hull != null) release(); have = false; return }
         load(); made.poll()?.invoke()
         if (slid > 0f) slid -= dt else if (!helmWalk.away && relief == null) helmWalk.close(dt); time += dt; wheel = wheelTurn; throttle += (thr - throttle) * min(1f, dt * 6f)
         frame.copyInto(me); have = frame[15] != 0f
         val p = PoliceRun.shown
+        PoliceRun.overThere = feet && PoliceRun.mineToBoard && p != null
         crewAct(p, dt, look)
         val f = PoliceRun.flashing; val t = (time * 1.9f) % 1f
         flashL = f && (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f); flashR = f && (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f)

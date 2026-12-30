@@ -18,6 +18,7 @@ object ArmoryView {
     @Volatile var arm = Arm.PISTOL; @Volatile var slot: Weapons.Slot? = null; /** looked at, not fitted yet */ @Volatile var preview: Weapons.Att? = null
     @Volatile var yaw = 0.35f; @Volatile var pitch = 0.12f; @Volatile var zoom = 1f; @Volatile var spin = 0f; /** the finger is on it */ @Volatile var held = false
     /** where each slot is in the picture, 0..1 (x, y), by its number; NaN: not on this weapon */ val at = Array(Weapons.Slot.values().size) { floatArrayOf(Float.NaN, 0f) }
+    /** the part of the picture that is free for it, 0..1: left, top, right, bottom - between the lists, over the cards, with room for the labels */ val room = floatArrayOf(0.27f, 0.25f, 0.70f, 0.66f)
     /** what it wears in the picture: what is fitted, with the one looked at in its place */
     fun worn(): List<Weapons.Att> { val f = Armory.fitted(arm); val p = preview ?: return f; return f.filter { it.slot != p.slot } + p }
     fun show(a: Arm) { arm = a; slot = null; preview = null; zoom = 1f; yaw = 0.35f; pitch = 0.12f }
@@ -74,7 +75,7 @@ class ArmoryPage(private val ink: Ink, private val gui: Gui) {
         stat(rx, sy, sw, "Ricarica", 1f - a.load / 4.6f, 1f - b.load / 4.6f, String.format(java.util.Locale.ITALY, "%.1f s", b.load))
         if (b.zoom > 1.01f) fit("Ingrandimento ${String.format(java.util.Locale.ITALY, "%.1f", b.zoom)}x" + (if (b.quiet) " · silenziata" else ""), rx, pr.bottom + 13 * dp, rw, 10f, blue) else if (b.quiet) fit("Silenziata", rx, pr.bottom + 13 * dp, rw, 10f, blue)
         // ---- the bottom: what there is for the place touched, or the weapon itself
-        val bh = 74 * dp; val bx = m + lw + 14 * dp; row = RectF(bx, H - m - bh, W - m, H - m); free.set(bx, top, pr.left - 6 * dp, row.top - 6 * dp); val sl = V.slot
+        val bh = 74 * dp; val bx = m + lw + 14 * dp; row = RectF(bx, H - m - bh, W - m, H - m); free.set(bx, top, pr.left - 6 * dp, row.top - 6 * dp); V.room.let { it[0] = (free.left + 10 * dp) / W; it[1] = (free.top + 30 * dp) / H; it[2] = (free.right - 10 * dp) / W; it[3] = (free.bottom - 24 * dp) / H }; val sl = V.slot
         if (sl == null) { rowW = 0f; val r = RectF(row.left, row.bottom - 44 * dp, row.left + 210 * dp, row.bottom)
             if (!own) { val why = Armory.locked(def.rank, def.price); if (key(r, if (why.isEmpty()) "ACQUISTA · € ${JobStats.euro(def.price.toFloat())}" else why.uppercase(), gold, why.isEmpty())) if (why.isEmpty()) Armory.buy(def.arm.id) }
             else if (def.arm.long) { val on = Armory.long == def.arm; if (key(r, if (on) "RIPONI NELL'ARMADIO" else "PORTA CON TE", if (on) Color.rgb(74, 88, 112) else green)) Armory.carry(if (on) null else def.arm) }
@@ -87,10 +88,11 @@ class ArmoryPage(private val ink: Ink, private val gui: Gui) {
                 val hit = key(kr, if (on) "TOGLI" else if (has) "MONTA" else if (why.isNotEmpty()) why else "€ ${JobStats.euro(q.price.toFloat())}", if (on) Color.rgb(74, 88, 112) else if (has) green else gold, why.isEmpty(), 10.5f)
                 if (hit && why.isEmpty()) { if (!has) Armory.buy(q.id); if (Armory.has(q.id)) { if (!on || has) Armory.toggle(V.arm, q); V.preview = null } } else if (hit || gui.tapped(r)) { V.preview = if (V.preview === q) null else q; com.blazebaal.venice.audio.Audio.ui() } }
             c.restoreToCount(sv) }
-        // ---- the places on it
+        // ---- the places on it: no label over another
+        val put = ArrayList<RectF>()
         for (q in Weapons.Slot.values()) { val p = V.at[q.ordinal]; if (p[0].isNaN()) continue; val px = p[0] * W; val py = p[1] * H; val f = Armory.fittedIn(V.arm, q); val up = q == Weapons.Slot.OPTIC || q == Weapons.Slot.STOCK || q == Weapons.Slot.SIDE; val w = max(ink.width(q.title, 10f, Theme.black), ink.width(f?.name ?: "vuoto", 9f)) + 20 * dp
-            val dx = when (q) { Weapons.Slot.MUZZLE -> 26f; Weapons.Slot.STOCK -> -30f; Weapons.Slot.SIDE -> 44f; Weapons.Slot.UNDER -> 34f; Weapons.Slot.MAG -> -34f; else -> 0f } * dp; val cx = (px + dx).coerceIn(free.left + w / 2, max(free.left + w / 2, free.right - w / 2)); val cy = (py + (if (up) -58 else 58) * dp).coerceIn(free.top + 17 * dp, max(free.top + 17 * dp, free.bottom - 17 * dp)); val r = RectF(cx - w / 2, cy - 16 * dp, cx + w / 2, cy + 16 * dp)
-            ink.stroke.color = Color.argb(150, 190, 214, 255); ink.stroke.strokeWidth = 1.2f * dp; c.drawLine(px, py, cx, if (up) r.bottom else r.top, ink.stroke); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (V.slot == q) gold else Color.WHITE; c.drawCircle(px, py, 3.4f * dp, ink.fill)
+            val dx = when (q) { Weapons.Slot.MUZZLE -> 26f; Weapons.Slot.STOCK -> -30f; Weapons.Slot.SIDE -> 44f; Weapons.Slot.UNDER -> 34f; Weapons.Slot.MAG -> -34f; else -> 0f } * dp; val cx = (px + dx).coerceIn(free.left + w / 2, max(free.left + w / 2, free.right - w / 2)); val cy = (py + (if (up) -58 else 58) * dp).coerceIn(free.top + 17 * dp, max(free.top + 17 * dp, free.bottom - 17 * dp)); val r = RectF(cx - w / 2, cy - 16 * dp, cx + w / 2, cy + 16 * dp); for (k in 0..5) { val o = put.firstOrNull { RectF.intersects(it, r) } ?: break; val left = o.left - 5 * dp - w; if (left >= free.left && k < 3) r.offsetTo(left, r.top) else r.offsetTo(r.left, if (up) o.bottom + 5 * dp else o.top - 5 * dp - 32 * dp) }; put.add(RectF(r))
+            ink.stroke.color = Color.argb(150, 190, 214, 255); ink.stroke.strokeWidth = 1.2f * dp; c.drawLine(px, py, r.centerX(), if (up) r.bottom else r.top, ink.stroke); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (V.slot == q) gold else Color.WHITE; c.drawCircle(px, py, 3.4f * dp, ink.fill)
             box(r, if (V.slot == q) Color.argb(240, 30, 62, 124) else Color.argb(205, 12, 20, 34), 9f); rim(r, if (V.slot == q) gold else Color.argb(90, 200, 220, 255), 1.3f, 9f); ink.label(q.title, r.centerX(), r.top + 13 * dp, 10f, Theme.TEXT, Paint.Align.CENTER, Theme.black); ink.label(f?.name ?: "vuoto", r.centerX(), r.top + 25 * dp, 9f, if (f != null) green else Theme.TEXT_DIM, Paint.Align.CENTER)
             if (gui.tapped(r)) { V.slot = if (V.slot == q) null else q; V.preview = null; scroll = 0f; com.blazebaal.venice.audio.Audio.ui() } }
     }

@@ -122,10 +122,10 @@ object PoliceRun {
     }
     private var ctx: Context? = null
     // ---- for those aboard (jobs/CrewLink)
-    /** who goes over to the stopped boat, or puts the handcuffs on: a player's number, 0 the driver */ @Volatile var boarder = 0
+    /** who goes over to the stopped boat, or puts the handcuffs on: a player's number, 0 the driver */ @Volatile var boarder = 0; /** the tap to go over was this colleague's (CrewLink); 0: yours */ @Volatile var boardBy = 0; /** your own feet are over there, the handcuffs too (render/PoliceScene) */ @Volatile var overThere = false
     /** whoever is over there now is me */ val mineToBoard get() = if (boarder == 0) !CrewRun.riding else boarder == com.blazebaal.venice.core.net.Wire.me
     /** and is it the one who rides, not the one at the wheel */ val mateBoards get() = if (CrewRun.riding) boarder == com.blazebaal.venice.core.net.Wire.me || boarder != 0 && boarder != CrewRun.driverWho else boarder != 0 && boarder != com.blazebaal.venice.core.net.Wire.me
-    /** yours are the feet on the other boat */ val busyBoarding get() = mineToBoard && (run ?: gone)?.let { it.phase == Pursuit.Phase.BOARD || it.phase == Pursuit.Phase.CHECK || it.custody } == true
+    /** yours are the feet on the other boat */ val busyBoarding get() = mineToBoard && (run ?: gone)?.let { it.phase == Pursuit.Phase.BOARD || it.phase == Pursuit.Phase.CHECK || it.custody } == true || overThere
     /** the check's page is on the screen (ui/PatrolHud) */ @Volatile var checkOpen = false
     fun mirror() = com.blazebaal.venice.core.net.CrewState(run, gone, mission, going, gut).also { s -> val now = System.currentTimeMillis(); line?.let { s.lineWho = it.who; s.lineText = it.text; s.lineOf = it.incident; s.lineAge = (now - it.at).toInt() }; missionOffer?.let { s.big = it.mission; s.bigAge = (now - it.at).toInt() }
         s.siren = freeSiren; s.radio = radioOn; s.search = search; s.standing = standing; s.canBoard = canBoard; s.hint = hint; s.hull = hisHull; s.boarder = boarder; s.desk = PoliceVoice.desk; s.direct = direct; if (GameState.wpJob) { s.wpX = GameState.wpX; s.wpY = GameState.wpY; s.wpName = GameState.wpName }; if (CrewLink.lampHeld) { s.lampYaw = CrewLink.lamp[0]; s.lampPitch = CrewLink.lamp[1] }; s.lampOn = CrewLink.lampOn }
@@ -144,7 +144,7 @@ object PoliceRun {
     fun saved(id: Int, kmh: Float) { tracks.firstOrNull { it.id == id }?.let { if (kmh > 0f && kmh < 200f) it.saved = kmh } }
     private fun wage(dt: Float, ctx: Context) { wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) } }
     private fun alone(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
-        if (tapBoard) boarder = 0; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
+        if (tapBoard) { boarder = boardBy; boardBy = 0 }; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
         if (tapVerdict == PatrolCheck.Verdict.ARREST && !mineToBoard && CrewLink.sharing) { tapVerdict = null; CrewLink.arrest(com.blazebaal.venice.core.net.Wire.me, PatrolCheck.Verdict.ARREST) }
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
