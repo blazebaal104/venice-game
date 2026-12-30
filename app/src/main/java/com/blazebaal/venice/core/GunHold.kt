@@ -37,7 +37,7 @@ class GunHold {
     private val x1 = FloatArray(3); private val x2 = FloatArray(3)
     private fun one(v: FloatArray) { val n = max(1e-5f, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); for (i in 0..2) v[i] /= n }
     /** the act of whoever holds it: the hands to it */
-    fun into(a: Act) { a.yaw -= T[5]; a.lookYaw += T[5]; a.right = right; a.left = if (two || inn > 0.02f) left else null; a.reach = 0.12f }
+    fun into(a: Act) { a.yaw -= T[5]; a.lookYaw += T[5]; a.right = right; a.left = if (two || inn > 0.02f) left else null; a.reach = 0.40f }
     /** the hand as it came out: [p] the middle of its hold, [z] from the little finger to the index, [y] out of the palm (BodyPose.hands, handTurn): the gun goes there */
     fun hang(p: FloatArray, z: FloatArray, y: FloatArray, dt: Float = 0f) {
         val r = sqrt((p[0] - right.p[0]).pow(2) + (p[1] - right.p[1]).pow(2) + (p[2] - right.p[2]).pow(2)); if (dt > 0f) {

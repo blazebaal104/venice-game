@@ -39,13 +39,13 @@ class Fighter(seed: Int) {
         if (helm) { a.z = z; pose(0f, Raid.Does.WHEEL, 1f, x, y, z, to, WHEEL, turn, 0f); return }
         a.z = floor; a.body = Act.Body.STAND; yaw = Pilot.wrap(yaw + Pilot.wrap(to - yaw).coerceIn(-2.4f * dt, 2.4f * dt)); a.yaw = yaw; armed = true; clip(if (aims) "f_pkneel" else "f_pstand", t); was = Raid.Does.COVER
     }
-    private var low = false; private var lowT = 9f
+    private var low = false; private var lowT = 9f; /** how far he stands like somebody with a gun, 0..1 */ private var ready = 1f; /** he has stood with empty hands: his feet stay as they were then, only the arms go up */ private var loose = false
     /** an officer who is carried, astern: on his feet, down on a knee to shoot or under a bridge, lying when he is hit. [to]: where he looks */
     fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean, /** leaning out past the cabin to look ahead: to the left (+), rad */ out: Float = 0f, /** something in his hands; without, they hang */ holds: Boolean = true) {
         t += dt; lowT += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; if (yaw.isNaN()) yaw = to; if (kneels != low) { low = kneels; lowT = 0f }
         val off = Pilot.wrap(to - yaw); if (abs(off) > 0.12f) yaw = Pilot.wrap(yaw + off.coerceIn(-4.5f * dt, 4.5f * dt)); a.yaw = yaw; armed = !down
         if (down) { if (was != Raid.Does.DOWN) { was = Raid.Does.DOWN; lowT = 0f }; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(lowT, k.seconds)); return }; was = Raid.Does.COVER
-        val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else if (holds) clip("f_pstand", t) else { act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; act.clipHead = 0f; act.stand = Mocap.clip("idle"); act.standT = t }
+        val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else { ready = (ready + (if (holds) dt else -dt) / 0.35f).coerceIn(0f, 1f); val k = ready * ready * (3f - 2f * ready); if (!holds) loose = true; if (k > 0f) { clip("f_pstand", t, if (loose) 0f else 1f, k); act.clipHead = k } else { act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; act.clipHead = 0f }; if (loose) { act.stand = Mocap.clip("idle"); act.standT = t } }
         armed = armed && holds
         // the lean is the boat's sideways, whichever way he faces
         a.clipSide = out * cos(yaw); a.clipLean = out * sin(yaw)

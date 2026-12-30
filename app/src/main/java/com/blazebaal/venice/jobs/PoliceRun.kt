@@ -117,8 +117,8 @@ object PoliceRun {
         if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); StationRun.tick(dt, boat, false, false, ctx); return }
         if (dt <= 0f) return
         // carried by a friend: his call, on this screen too (jobs/CrewLink). The wage of being out there is yours as well
-        if (CrewRun.riding) { CrewLink.ride(dt, world); lastX = boat.x; lastY = boat.y; wage(dt, ctx); this.ctx = ctx; if (boat.others.isNotEmpty()) boat.others = emptyList(); GameState.policePhase = run?.phase?.ordinal ?: -1; return }
-        this.ctx = ctx; CrewLink.begin(world); try { alone(dt, boat, steps, world, ctx) } finally { CrewLink.end(dt) }
+        if (CrewRun.riding) { CrewLink.ride(dt, world); lastX = boat.x; lastY = boat.y; wage(dt, ctx); this.ctx = ctx.applicationContext; if (boat.others.isNotEmpty()) boat.others = emptyList(); GameState.policePhase = run?.phase?.ordinal ?: -1; return }
+        this.ctx = ctx.applicationContext; CrewLink.begin(world); try { alone(dt, boat, steps, world, ctx) } finally { CrewLink.end(dt) }
     }
     private var ctx: Context? = null
     // ---- for those aboard (jobs/CrewLink)

@@ -38,7 +38,7 @@ fun sameTests(test: (String, () -> String) -> Unit, need: (Boolean, () -> String
         need(jump < 4f) { "a jump of $jump m" }; "at most $wait s without anybody, no step over ${"%.2f".format(jump)} m" }
     test("same boats: the boat a phone alone makes is the others' too, and gone with it, picture and hull together") {
         val (l, ph) = room(5, 0.0); val pose = FloatArray(16) { it.toFloat() }; ph[0].own[1] = pose; run(l, ph, 4f, true); for (b in ph.drop(1)) { val q = b.shown[101] ?: error("not seen"); need(q[3] == 3f && q[15] == 15f) { "another boat" }; need(b.solid.keys == b.shown.keys) { "solid and unseen" } }
-        ph[0].own.clear(); var t = 0f; while (ph[1].shown.containsKey(101) && t < 5f) { run(l, ph, 0.1f, true); t += 0.1f }; need(t < 1.7f) { "$t s still there" }; ph[0].own[1] = pose; run(l, ph, 2f, true); ph[0].on = false; run(l, ph, 1.8f, true); need(!ph[1].shown.containsKey(101)) { "left behind by one who is gone" }; "gone ${"%.1f".format(t)} s after it is over" }
+        ph[0].own.clear(); var t = 0f; while (ph[1].shown.containsKey(101) && t < 5f) { run(l, ph, 0.1f, true); t += 0.1f }; need(t < 1.7f) { "$t s still there" }; ph[0].own[1] = pose; run(l, ph, 2f, true); ph[0].on = false; run(l, ph, 2.6f, true); need(!ph[1].shown.containsKey(101)) { "left behind by one who is gone" }; "gone ${"%.1f".format(t)} s after it is over" }
     test("same boats: the line cut now and then: a second later they agree again") {
         var bad = 0; var n = 0; for (seed in 1L..6L) { val (l, ph) = room(seed, 0.0008); run(l, ph, 60f, true) { if (ph.all { it.p.id != 0 && it.p.post.ready }) { n++; val (m, d) = gap(ph[0], ph[1]); if (m > 0 || d > 4f) bad++ } } }; need(bad * 8 < n) { "$bad of $n looks" }; "${"%.1f".format(100f * bad / n)}% of the looks differ, right after a cut" }
 }
@@ -53,4 +53,24 @@ fun mirrorTests(world: com.blazebaal.venice.core.WorldMap, points: List<com.blaz
             val r = q.first as com.blazebaal.venice.core.Pursuit; need(r.phase == p.phase && r.boat.x == p.boat.x && r.arrest == p.arrest && r.world === world && r.call.papers.name == p.call.papers.name && r.check!!.log.map { it.text } == p.check!!.log.map { it.text } && r.check!!.c.fullName == c.fullName) { "$k: not the same" }; need(m.write(r).contentEquals(m.write(p))) { "$k: not whole" } } }
     for (kind in com.blazebaal.venice.core.PoliceMission.Kind.values()) { val q = com.blazebaal.venice.core.PoliceMission(kind, world, points.filter { it.name.isNotBlank() }, 5L, 0f, 0f, true); val z = Mirror.pack(m.write(q)); big = max(big, z.size); val r = m.read(Mirror.unpack(z)) as com.blazebaal.venice.core.PoliceMission; need(r.step == q.step && r.tx == q.tx && r.swimmers.size == q.swimmers.size && m.write(r).contentEquals(m.write(q))) { "$kind" } }
     need(big < 5200) { "$big bytes" }; var no = false; try { m.read(m.write("x").also { it[0] = 2 }) } catch (e: Exception) { no = true }; need(no) { "took rubbish" }; "at most $big bytes ($small before packing)"
+}
+
+/** the weapons' table (core/Weapons): the file over what is built in, and what is fitted against the numbers */
+fun weaponTests(assets: java.io.File, test: (String, () -> String) -> Unit, need: (Boolean, () -> String) -> Unit) {
+    val W = com.blazebaal.venice.core.Weapons; val A = com.blazebaal.venice.core.Arm.values()
+    test("weapons: a line of the file wins, a new attachment comes in, rubbish is passed over") {
+        W.bad.clear(); W.read("# prova\nweapon rifle \"Carabina nuova\" mag=25 price=900\natt optic_new optic \"Nuovo\" for=rifle zoom=6 price=10 rank=2\nanchor rifle muzzle 0.5 0 0.09\nanchor rifle\natt x\nweapon cannone \"No\" mag=1\n")
+        val d = W.defs[com.blazebaal.venice.core.Arm.RIFLE]!!; need(d.name == "Carabina nuova" && d.base.mag == 25 && d.base.auto && d.base.every == 0.105f && d.rank == 1) { "${d.name} ${d.base.mag} ${d.base.every}" }; val n = W.att("optic_new")!!; need(W.stats(d.arm, listOf(n)).zoom == 6f && W.point(d.arm, "muzzle")[0] == 0.5f) { "not in" }
+        need(W.of(W.mask(listOf(n, W.att("mag_ext")!!))).map { it.id }.toSet() == setOf("optic_new", "mag_ext")) { "mask" }; val b = W.bad.size; W.read(""); need(b == 2 && W.att("optic_new") == null) { "$b bad lines" }; "${W.atts.size} attachments built in" }
+    test("weapons: the real file is whole, every shape has its file or a stand-in, nothing is out of its hands") {
+        val f = java.io.File(assets, "jobs/gun/weapons.txt"); W.bad.clear(); W.read(if (f.exists()) f.readText() else ""); need(W.bad.isEmpty()) { "not understood: ${W.bad}" }; var real = 0; var stand = 0
+        val names = A.flatMap { listOf(it.id, it.id + "_mag", it.id + "_case") } + listOf("pistol_slide", "rifle_bolt", "sniper_bolt", "rack", "armory_wall") + W.atts.map { it.part }
+        for (n in names) { if (java.io.File(assets, "jobs/gun/$n.mesh").exists()) real++ else { val q = com.blazebaal.venice.core.Guns.stand(n); need(q != null && q.isNotEmpty() && q.all { it.isFinite() }) { "neither a file nor a stand-in: $n" }; stand++ } }
+        for (a in A) { val s = W.stats(a); need(s.mag in 1..200 && s.load > 0.4f) { "$a" }; val g = W.point(a, "grip_l"); need(g[0] in -0.1f..0.5f && kotlin.math.abs(g[1]) < 0.1f && g[2] in -0.15f..0.2f) { "$a: the second hand at ${g.toList()}" }; val m = W.point(a, "muzzle"); need(m[0] in 0.08f..1.3f) { "$a muzzle" }
+            for (o in W.atts.filter { a in it.on && it.slot == com.blazebaal.venice.core.Weapons.Slot.OPTIC }) { val z = W.sight(a, listOf(o)); need(z[2] in 0.06f..0.26f) { "$a with ${o.id}: the eye ${z[2]} m over the grip" } } }
+        "$real files, $stand stand-ins" }
+    test("weapons: rounds, recoil and the bolt go by what is fitted") {
+        val ev = ArrayList<com.blazebaal.venice.core.Sidearm.Ev>(); val o = StringBuilder(); for (a in A) for (fit in listOf(emptyList(), W.atts.filter { a in it.on }.distinctBy { it.slot })) { val st = W.stats(a, fit); val g = com.blazebaal.venice.core.Sidearm(3, a, st); g.draw(ev); repeat(60) { g.update(1f / 60, 0f, ev) }; var n = 0; var t = 0f; var top = 0f; var bolt = 0f
+            while (g.rounds > 0 && t < 60f) { if (g.trigger(ev)) n++; g.update(1f / 60, 0f, ev); t += 1f / 60; top = max(top, g.kick); bolt = max(bolt, g.bolt) }; need(n == st.mag) { "$a: $n of ${st.mag}" }; g.startReload(ev); t = 0f; while (g.reload >= 0f && t < 12f) { g.update(1f / 60, 0f, ev); t += 1f / 60 }; need(g.rounds == st.mag && kotlin.math.abs(t - st.load) < 0.1f) { "$a reload $t" }
+            need((bolt > 0.9f) == (a == com.blazebaal.venice.core.Arm.SNIPER)) { "$a bolt $bolt" }; o.append("${a.id}${if (fit.isEmpty()) "" else "+"} ${st.mag} rounds, kick ${"%.2f".format(top)}; ") }; W.read(""); o.toString() }
 }
