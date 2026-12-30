@@ -2039,7 +2039,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
     private fun playingOnline() = Settings.online && net?.online == true
-    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.RACE
+    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.RACE || Controls.screen == Screen.HUD
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
     private fun freezeFrame() {
@@ -2067,7 +2067,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun drawFrozen() {
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); glDisable(GL_DEPTH_TEST)
-        copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomA!!.tex); copyP.i("uTex", 0); copyP.vec3("uTint", 0.72f, 0.72f, 0.75f); skyTri?.draw()
+        copyP.use(); glActiveTexture(GL_TEXTURE0); val sharp = Controls.screen == Screen.HUD && frzTex != 0      // the HUD is arranged over the game as it looks, not over a blur
+        glBindTexture(GL_TEXTURE_2D, if (sharp) frzTex else bloomA!!.tex); copyP.i("uTex", 0); if (sharp) copyP.vec3("uTint", 0.9f, 0.9f, 0.9f) else copyP.vec3("uTint", 0.72f, 0.72f, 0.75f); skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
     }
     private var mirrorPitch = 0f; private var mirrorFov = 0f

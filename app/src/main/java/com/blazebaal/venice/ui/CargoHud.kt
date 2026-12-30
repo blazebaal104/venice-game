@@ -38,11 +38,11 @@ class CargoHud(private val ink: Ink) {
         s = lay.s; w = lay.w; h = lay.h; val top = max(bannerBottom, lay.margin) + 8 * s; val bot = h - lay.margin
         when (j.phase) {
             CargoJob.Phase.TO_DEPOT, CargoJob.Phase.RUN -> {
-                if (j.canMoor) { moor.set(w / 2f - 60 * s, bot - 40 * s, w / 2f + 60 * s, bot); button(c, moor, "ORMEGGIA", Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Color.rgb(30, 22, 4), true) }
-                else if (j.hint.isNotEmpty() && j.hint != "Avvicinati al punto") ink.label(j.hint.uppercase(), w / 2f, bot - 16 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
+                if (j.canMoor) Hud.at("lavoro") { moor.set(w / 2f - 60 * s, bot - 40 * s, w / 2f + 60 * s, bot); button(c, moor, "ORMEGGIA", Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Color.rgb(30, 22, 4), true) }
+                else if (j.hint.isNotEmpty() && j.hint != "Avvicinati al punto") Hud.at("lavoro") { ink.label(j.hint.uppercase(), w / 2f, bot - 16 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f) }
             }
             CargoJob.Phase.ORDERS -> j.orders?.let { board(c, it, top, j.loadLevel, lay) }
-            CargoJob.Phase.LOAD, CargoJob.Phase.UNLOAD -> work(c, j, bot, lay)
+            CargoJob.Phase.LOAD, CargoJob.Phase.UNLOAD -> Hud.at("lavoro") { work(c, j, bot, lay) }
             else -> {}
         }
         if (CargoRun.resultT > 0f) j.result?.let { result(c, it, lay) }
@@ -122,17 +122,18 @@ class CargoHud(private val ink: Ink) {
     private fun pull(r: RectF, v: Float, c: Float): Float { val k = ((v - c) / (r.width() * 0.36f)).coerceIn(-1f, 1f); return if (abs(k) < 0.14f) 0f else k }
     fun down(id: Int, x: Float, y: Float): Boolean {
         val j = CargoRun.job; if (j == null || !CargoRun.on) return false
-        if (!moor.isEmpty && moor.contains(x, y)) { CargoRun.moorTap = true; return true }
+        if (!moor.isEmpty && Hud.hit("lavoro", moor, x, y)) { CargoRun.moorTap = true; return true }
         for (i in cards.indices) if (!cards[i].isEmpty && cards[i].contains(x, y)) { CargoRun.pick = i; return true }
-        if (!auto.isEmpty && auto.contains(x, y)) { CargoRun.byHand = !CargoRun.byHand; return true }
-        if (!fast.isEmpty && fast.contains(x, y)) { hurryId = id; CargoRun.hurry = true; return true }
-        if (!padL.isEmpty && padL.contains(x, y)) { lId = id; move(id, x, y); return true }
-        if (!padR.isEmpty && padR.contains(x, y)) { rId = id; move(id, x, y); return true }
+        if (!auto.isEmpty && Hud.hit("lavoro", auto, x, y)) { CargoRun.byHand = !CargoRun.byHand; return true }
+        if (!fast.isEmpty && Hud.hit("lavoro", fast, x, y)) { hurryId = id; CargoRun.hurry = true; return true }
+        if (!padL.isEmpty && Hud.hit("lavoro", padL, x, y)) { lId = id; move(id, x, y); return true }
+        if (!padR.isEmpty && Hud.hit("lavoro", padR, x, y)) { rId = id; move(id, x, y); return true }
         if (!card.isEmpty && card.contains(x, y)) { CargoRun.closeTap = true; return true }
         return false
     }
     /** a finger holding a lever moves; true: it is one of ours */
-    fun move(id: Int, x: Float, y: Float): Boolean {
+    fun move(id: Int, x0: Float, y0: Float): Boolean {
+        val x = Hud.x("lavoro", x0); val y = Hud.y("lavoro", y0)
         if (id == lId && !padL.isEmpty) { CargoRun.slew = -pull(padL, x, padL.centerX()); CargoRun.reach = -pull(padL, y, padL.centerY()); return true }
         if (id == rId && !padR.isEmpty) { CargoRun.rope = -pull(padR, y, padR.centerY()); return true }
         return id == lId || id == rId

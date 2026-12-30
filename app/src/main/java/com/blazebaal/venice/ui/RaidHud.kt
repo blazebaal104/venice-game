@@ -46,11 +46,11 @@ class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
         val e = rf(b.escape(top)); ink.glass(e, e.height() / 2, Color.argb(170, 10, 16, 26)); ink.label("TU", e.left + 10 * s, e.centerY() + 3.2f * s, 9f, Theme.TEXT_DIM); bar(RectF(e.left + 28 * s, e.centerY() - 3 * s, e.left + 118 * s, e.centerY() + 3 * s), RaidRun.hp, if (RaidRun.hp < 0.35f) red else green)
         val free = rd.men.count { it.free }; val given = rd.men.count { it.does == Raid.Does.HANDS }; val out = rd.men.count { it.does == Raid.Does.CUFFED || it.does == Raid.Does.DOWN }; val n = RaidRun.case?.officers?.size ?: 1
         fit("In fuga $free · Arresi $given · Presi $out" + (if (n > 1) " · Agenti $n" else ""), e.left + 128 * s, e.centerY() + 3.4f * s, e.width() - 138 * s, 9.5f, Theme.TEXT)
-        val f = rf(b.fire); try { armed.draw(c, f, s, lay.w, lay.h) } catch (q: Throwable) { android.util.Log.e("Venice", "raid gun hud", q) }
+        try { armed.draw(c, s, lay.w, lay.h) } catch (q: Throwable) { android.util.Log.e("Venice", "raid gun hud", q) }
         // the one thing to do now, over the gun
-        val r = if (armed.takes) RectF(f.left - 132 * s, f.bottom - 50 * s, f.left - 10 * s, f.bottom - 4 * s) else rf(b.main)
-        if (RaidRun.canHelp.isNotEmpty()) { act = r; button(r, "RIANIMA ${RaidRun.canHelp.uppercase()}", green, 12f, if (RaidRun.help > 0f) RaidRun.help else -1f) } else if (RaidRun.boarding) fit("Accostiamo…", r.right, r.centerY(), 200 * s, 13f, Theme.TEXT, true, Paint.Align.RIGHT) else if (RaidRun.canCuff) { act = r; button(r, "ARRESTA", amber, 14f + pk); if (RaidRun.canMate) { val q = RectF(r.left, r.top - 46 * s, r.right, r.top - 8 * s); mate = q; button(q, "MANDA IL COLLEGA", blue, 10.5f) } }
-        button(rf(b.siren), "SIRENA", if (PoliceRun.freeSiren) blue else Color.rgb(60, 68, 82), 10f); button(rf(b.lamp), "FARO", if (PoliceRun.search) Color.rgb(255, 226, 150) else Color.rgb(60, 68, 82), 10f); button(rf(b.scan), "LASCIA", Color.rgb(74, 60, 64), 9f)
+        Hud.at("arresta") { h -> val r = RectF(h.left, h.bottom - 46 * s, h.right, h.bottom)
+        if (RaidRun.canHelp.isNotEmpty()) { act = r; button(r, "RIANIMA ${RaidRun.canHelp.uppercase()}", green, 12f, if (RaidRun.help > 0f) RaidRun.help else -1f) } else if (RaidRun.boarding) fit("Accostiamo…", r.right, r.centerY(), 200 * s, 13f, Theme.TEXT, true, Paint.Align.RIGHT) else if (RaidRun.canCuff) { act = r; button(r, "ARRESTA", amber, 14f + pk); if (RaidRun.canMate) { val q = RectF(r.left, r.top - 46 * s, r.right, r.top - 8 * s); mate = q; button(q, "MANDA IL COLLEGA", blue, 10.5f) } } }
+        Hud.at("sirena") { button(it, "SIRENA", if (PoliceRun.freeSiren) blue else Color.rgb(60, 68, 82), 10f) }; Hud.at("faro") { button(it, "FARO", if (PoliceRun.search) Color.rgb(255, 226, 150) else Color.rgb(60, 68, 82), 10f) }; Hud.at("laser") { button(it, "LASCIA", Color.rgb(74, 60, 64), 9f) }
         return true
     }
     private fun bar(r: RectF, k: Float, col: Int) { val c = ink.c; val q = r.height() / 2; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(r, q, q, ink.fill); if (k > 0.01f) { ink.fill.color = col; c.drawRoundRect(RectF(r.left, r.top, r.left + max(2 * q, r.width() * k.coerceIn(0f, 1f)), r.bottom), q, q, ink.fill) } }
@@ -63,8 +63,8 @@ class RaidHud(private val ink: Ink, private val armed: ArmedHud) {
     /** true: the touch was for this */
     fun down(x: Float, y: Float, b: PoliceBoxes): Boolean {
         card?.let { r -> if (notice.hit(notice.yes, x, y)) { RaidRun.tapAnswer = 1; return true }; if (notice.hit(notice.no, x, y)) { RaidRun.tapAnswer = 2; return true }; if (r.contains(x, y)) return true }
-        if (!RaidRun.busy) return false; if (RaidRun.down || RaidRun.scene >= 0f || RaidRun.taking) return true; mate?.let { if (it.contains(x, y)) { RaidRun.tapMate = true; return true } }; act?.let { if (it.contains(x, y)) { if (RaidRun.canHelp.isNotEmpty()) RaidRun.tapHelp = true else RaidRun.tapCuff = true; return true } }
-        if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true }; if (rf(b.scan).contains(x, y)) { RaidRun.tapLeave = true; return true }
+        if (!RaidRun.busy) return false; if (RaidRun.down || RaidRun.scene >= 0f || RaidRun.taking) return true; mate?.let { if (Hud.hit("arresta", it, x, y)) { RaidRun.tapMate = true; return true } }; act?.let { if (Hud.hit("arresta", it, x, y)) { if (RaidRun.canHelp.isNotEmpty()) RaidRun.tapHelp = true else RaidRun.tapCuff = true; return true } }
+        if (Hud.hit("sirena", x, y)) { PoliceRun.tapSiren = true; return true }; if (Hud.hit("faro", x, y)) { PoliceRun.tapLamp = true; return true }; if (Hud.hit("laser", x, y)) { RaidRun.tapLeave = true; return true }
         return armed.takes && armed.down(x, y)
     }
 }

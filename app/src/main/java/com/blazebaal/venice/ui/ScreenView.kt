@@ -96,7 +96,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     fun open(s: Screen) {
         val from = Controls.screen
         when (s) {
-            Screen.SETTINGS -> { settingsReturn = if (from == Screen.SETTINGS) settingsReturn else from; scrollY = 0f }
+            Screen.SETTINGS -> { settingsReturn = if (from == Screen.SETTINGS || from == Screen.HUD) settingsReturn else from; scrollY = 0f }
             Screen.CREDITS -> creditsReturn = if (from == Screen.CREDITS) creditsReturn else from
             Screen.ONLINE -> onlineReturn = if (from == Screen.ONLINE) onlineReturn else from
             Screen.MAP -> { mapReturn = if (from == Screen.MAP) mapReturn else from; centreMapOnBoat(); selX = Float.NaN }
@@ -132,6 +132,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.STATION -> stationPage.back()
             Screen.ARMORY -> if (!armoryPage.back()) open(armoryReturn)
             Screen.RACE -> if (!racePage.back()) open(Screen.NONE)
+            Screen.HUD -> Hud.leaveEditor?.invoke() ?: open(Screen.SETTINGS)
         }
         return true
     }
@@ -141,7 +142,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (!GameState.booted) return true
         if (e.actionMasked == MotionEvent.ACTION_DOWN && inviteCard.on) { val k = inviteCard.down(e.x, e.y); if (k > 0) { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); if (k == 2) { jobsPage.leaveLive(); open(Screen.RACE) }; swallow = true; invalidate(); return true } }
         if (swallow) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL || e.actionMasked == MotionEvent.ACTION_DOWN) swallow = false; if (e.actionMasked != MotionEvent.ACTION_DOWN) return true }
-        if (Controls.screen == Screen.NONE) return false
+        if (Controls.screen == Screen.NONE || Controls.screen == Screen.HUD) return false
         if (Controls.screen == Screen.RACE) { if (!racePage.touch(e)) gui.touch(e); invalidate(); return true }
         if (Controls.screen == Screen.MAP) {
             fun ownGesture() {
@@ -250,7 +251,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) { jobView = 0; jobsPage.reset() }
         }
-        if (sc == Screen.NONE) { if (inviteCard.on) { c = canvas; ink.c = canvas; inviteCard.draw(W, H, dp) }; return }
+        if (sc == Screen.HUD) return; if (sc == Screen.NONE) { if (inviteCard.on) { c = canvas; ink.c = canvas; inviteCard.draw(W, H, dp) }; return }
         c = canvas; ink.c = canvas
         when (sc) {
             Screen.MENU -> drawMenu()
@@ -1059,6 +1060,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     private fun hud(x: Float, y0: Float, w: Float): Float {
         var y = section(x, y0, "HUD")
+        if (gui.button(row(x, y, w, "Personalizza HUD", (if (Hud.layout.touched) "La tua disposizione" else Hud.layout.preset.label) + (if (Hud.layout.left) " · mancino" else "") + ": sposta, ingrandisci, nascondi ogni comando"), "APRI", 1)) { Settings.save(context); open(Screen.HUD); return y + ROW }; y += ROW
         Settings.speedUnit = gui.segmented(row(x, y, w, "Unità di velocità"), listOf("km/h", "nodi", "mph"), Settings.speedUnit); y += ROW
         Settings.hudScale = gui.slider("hs", row(x, y, w, "Dimensione HUD", "${(Settings.hudScale * 100).roundToInt()}%"), Settings.hudScale, 0.8f, 1.25f, 0.05f); y += ROW
         y = section(x, y, "MINIMAPPA")

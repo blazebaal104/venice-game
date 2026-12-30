@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL, STATION, RACE, ARMORY }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL, STATION, RACE, ARMORY, /** the HUD being arranged (ui/HudEditor) */ HUD }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -452,7 +452,7 @@ object Settings {
         sharpen = if (p.getInt("settingsVersion", 1) < 3) 0.5f else p.getFloat("sharpen", 0.5f); fogDensity = p.getInt("fog", 1)
         showFps = if (p.getInt("settingsVersion", 1) < 4) false else p.getBoolean("showFps", false)
         analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f); shake = p.getFloat("shake", 1f); flashes = p.getFloat("flashes", 1f)
-        vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
+        vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f); Hud.text = p.getString("hudLayout", "") ?: ""
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
         liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); tutorial = p.all["tutorial"] as? Boolean ?: true; colorGrade = p.getBoolean("colorGrade", true); wetStone = p.getBoolean("wetStone", true); wetWater = p.getBoolean("wetWater", true); canalLight = p.getBoolean("canalLight", true); dither = p.getBoolean("dither", true); eye = p.getBoolean("eye", true); hdrScreen = p.getBoolean("hdrScreen", false); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
@@ -492,7 +492,7 @@ object Settings {
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)
             .putFloat("sharpen", sharpen).putInt("fog", fogDensity).putBoolean("showFps", showFps)
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity).putFloat("shake", shake).putFloat("flashes", flashes)
-            .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
+            .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putString("hudLayout", Hud.text).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("tutorial", tutorial).putBoolean("colorGrade", colorGrade).putBoolean("wetStone", wetStone).putBoolean("wetWater", wetWater).putBoolean("canalLight", canalLight).putBoolean("dither", dither).putBoolean("eye", eye).putBoolean("hdrScreen", hdrScreen).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volVoice", volVoice).putFloat("volSiren", volSiren).putFloat("volTraffic", volTraffic)

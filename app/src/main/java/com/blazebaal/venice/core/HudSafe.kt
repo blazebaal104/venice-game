@@ -8,6 +8,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 object HudSafe {
+    /** px a dp for the HUD: the phone's own times what the player chose, never so large that the thumbs' controls and the gauges no longer fit one over the other */
+    fun scale(base: Float, wanted: Float, w: Float, h: Float) = if (h <= 0f) base * wanted else min(base * wanted, max(base * 0.8f, min(h / 305f, w / 650f)))
     /**
      * How far (px, + to the right) the box l t r b must move sideways to clear every cutout (each l t r b) by [gap].
      * A cutout on the left half pushes it right, one on the right half pushes it left; 0 when it is clear already.

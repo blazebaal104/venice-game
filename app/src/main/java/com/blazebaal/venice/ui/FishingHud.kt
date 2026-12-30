@@ -92,15 +92,15 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (ph != Phase.CARD) { FishingRun.cardPic = null; spinA = -1; spinB = -1 }
         val g = f.gear
         if (g.busy) { hauling(b, pk); return }
-        if (g.laying) { button(rf(b.prepare), "CHIUDI LA RETE · ${g.out.toInt()} m", gold, true, pk, 13f); return }
+        if (g.laying) { Hud.at("lavoro") { button(rf(b.prepare), "CHIUDI LA RETE · ${g.out.toInt()} m", gold, true, pk, 13f) }; return }
         if (!f.away && !FishingRun.visit.busy && GameState.fishMarket.isEmpty() && abs(GameState.speedKmh) < 20f) {
             val near = FishingRun.nearGear; val nl = g.left(SetGear.Kind.NET); val tl = g.left(SetGear.Kind.TRAP)
-            if (near != null) button(rf(b.net), if (near == SetGear.Kind.NET) "SALPA LA RETE" else "SALPA LA NASSA", gold, true, pk, 11.5f) else if (nl > 0) button(rf(b.net), "CALA LA RETE", Color.GRAY, false, 0f, 11f)
-            if (tl > 0) button(rf(b.trap), "CALA NASSA · $tl", Color.GRAY, false, 0f, 11f)
+            Hud.at("lavoro") { if (near != null) button(rf(b.net), if (near == SetGear.Kind.NET) "SALPA LA RETE" else "SALPA LA NASSA", gold, true, pk, 11.5f) else if (nl > 0) button(rf(b.net), "CALA LA RETE", Color.GRAY, false, 0f, 11f) }
+            if (tl > 0) Hud.at("lavoro") { button(rf(b.trap), "CALA NASSA · $tl", Color.GRAY, false, 0f, 11f) }
         }
         if (!f.away) {
-            if (ph == Phase.READY) button(rf(b.prepare), "PREPARA LA CANNA", blue, true, pk, 15f)
-            if (!FishingRun.visit.busy) { market.wheel(b, s, pk); return }
+            if (ph == Phase.READY) Hud.at("lavoro") { button(rf(b.prepare), "PREPARA LA CANNA", blue, true, pk, 15f) }
+            if (!FishingRun.visit.busy) { Hud.at("lavoro") { market.wheel(b, s, pk) }; return }
             market.visit(b, s, top, pk)
         }
         if (canQuit(ph)) button(rf(b.quit), "SMETTI DI PESCARE", Color.GRAY, false, 0f, 11f)
@@ -186,6 +186,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val e = RectF(r.left + w * 0.50f, y - 11 * s, r.right, y - 1 * s); fill.color = Color.argb(180, 6, 14, 24); c.drawRoundRect(e, 5 * s, 5 * s, fill)
         fill.color = if (g.stamina < 0.25f) green else gold; e.right = e.left + max(8 * s, e.width() * g.stamina); c.drawRoundRect(e, 5 * s, 5 * s, fill)
         // ---- the reel under one thumb
+        Hud.at("mulinello") {
         val o = rf(b.reel); val cx = o.centerX(); val cy = o.centerY(); val rr = o.width() / 2 - 5 * s; val on = f.reeling; val col = if (give) red else green
         fill.color = Color.argb(110, 0, 0, 0); c.drawCircle(cx, cy + 3 * s, rr, fill)
         fill.shader = RadialGradient(cx, cy - rr * 0.3f, rr * 1.3f, mix(col, Color.WHITE, if (on) 0.5f else 0.12f), mix(col, Color.BLACK, if (on) 0.2f else 0.5f), Shader.TileMode.CLAMP); fill.alpha = 255; c.drawCircle(cx, cy, if (on) rr * 0.95f else rr, fill); fill.shader = null
@@ -193,15 +194,16 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val a0 = Math.toDegrees((g.wound * 2.2f % (2f * PI.toFloat())).toDouble()).toFloat(); ink.stroke.color = Color.argb(200, 255, 255, 255); ink.stroke.strokeWidth = 5 * s
         for (n in 0..2) c.drawArc(RectF(cx - rr * 0.78f, cy - rr * 0.78f, cx + rr * 0.78f, cy + rr * 0.78f), a0 + 120f * n, 62f, false, ink.stroke)
         ink.label(if (give && on) "MOLLA!" else "MULINELLO", cx, cy + 5 * s, if (give && on) 16f else 13f, Color.WHITE, Paint.Align.CENTER, Theme.black)
-        ink.label(if (on) "recuperi" else "tieni premuto", cx, cy + 19 * s, 9.5f, Color.WHITE, Paint.Align.CENTER)
+        ink.label(if (on) "recuperi" else "tieni premuto", cx, cy + 19 * s, 9.5f, Color.WHITE, Paint.Align.CENTER) }
         // ---- the rod under the other
+        Hud.at("canna") {
         val t = rf(b.rod); ink.glass(t, 24 * s, Color.argb(150, 13, 31, 56)); val half = t.width() / 2 - 32 * s; val my = t.centerY() + 6 * s
         val wantL = hint == FishFight.Hint.ROD_LEFT; val wantR = hint == FishFight.Hint.ROD_RIGHT; val hot = mix(gold, Color.WHITE, pk); val dim = Color.argb(130, 255, 255, 255)
         fill.style = Paint.Style.FILL; fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(t.left + 26 * s, my - 3 * s, t.right - 26 * s, my + 3 * s, 3 * s, 3 * s, fill)
         arrow(t.left + 17 * s, my, (if (wantL) 11 + 2 * pk else 9f) * s, -90f, if (wantL) hot else dim); arrow(t.right - 17 * s, my, (if (wantR) 11 + 2 * pk else 9f) * s, 90f, if (wantR) hot else dim)
         ink.label("CANNA · trascina", t.centerX(), t.top + 18 * s, 10f, if (wantL || wantR) hot else Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.06f)
         val kx = t.centerX() - half * f.rod; fill.color = Color.argb(110, 0, 0, 0); c.drawCircle(kx, my + 2 * s, 21 * s, fill); fill.color = if (rodId >= 0) Color.WHITE else blue; c.drawCircle(kx, my, 20 * s, fill)
-        ink.stroke.color = Color.rgb(10, 40, 56); ink.stroke.strokeWidth = 4 * s; c.drawLine(kx + 6 * s * f.rod, my + 10 * s, kx - 8 * s * f.rod, my - 11 * s, ink.stroke)
+        ink.stroke.color = Color.rgb(10, 40, 56); ink.stroke.strokeWidth = 4 * s; c.drawLine(kx + 6 * s * f.rod, my + 10 * s, kx - 8 * s * f.rod, my - 11 * s, ink.stroke) }
     }
 
     /** what to do with the net, in as few words as it takes; nothing over the fish itself */
@@ -250,7 +252,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
     }
 
     // ---------------------------------------------------------------- the fingers, each with its own work
-    private var castId = -1; private var castX = 0f; private var reelId = -1; private var rodId = -1; private var rodX = 0f; private var swipeId = -1; private var swipeY = 0f
+    private var castId = -1; private var castX = 0f; private var reelId = -1; private var rodId = -1; private var rodX = 0f; private var rodK = 0f; private var swipeId = -1; private var swipeY = 0f
     private var spinA = -1; private var spinB = -1; private var ax = 0f; private var ay = 0f; private var bx = 0f; private var by = 0f; private var spinFor: Any? = null; private var turned = false
 
     /** a finger down: true if the fishing took it. Away from the wheel it takes all but the round buttons at the top right */
@@ -258,22 +260,24 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (GameState.fishPhase < 0) return false
         val b = box ?: return false; val ph = f.phase; val lay = b.lay
         fun on(a: FloatArray) = x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3]
+        fun job(a: FloatArray) = Hud.hit("lavoro", rf(a), x, y)
+        val menu = Hud.near("camera", x, y, 3 * s) || Hud.near("lavori", x, y, 3 * s)
         val g = f.gear
         if (g.busy) {
-            if (x > lay.w - lay.margin - 156 * s && y < lay.margin + 50 * s) return false
+            if (menu) return false
             if (g.step == SetGear.Step.HAUL) FishingRun.tug() else if (g.step == SetGear.Step.SORT) { val a = b.card(top); if (on(b.keep(a))) { tick(); FishingRun.sort(false) } else if (g.items.any { it.c.banned } && on(b.free(a))) { tick(); FishingRun.sort(true) } }
             return true
         }
-        if (g.laying) { if (on(b.prepare)) { tick(); FishingRun.net(); return true }; return false }
+        if (g.laying) { if (job(b.prepare)) { tick(); FishingRun.net(); return true }; return false }
         if (!f.away && !FishingRun.visit.busy && GameState.fishMarket.isEmpty() && abs(GameState.speedKmh) < 20f) {
-            if (on(b.net) && (FishingRun.nearGear != null || g.left(SetGear.Kind.NET) > 0)) { tick(); if (FishingRun.nearGear != null) FishingRun.haul() else FishingRun.net(); return true }
-            if (on(b.trap) && g.left(SetGear.Kind.TRAP) > 0) { tick(); FishingRun.trap(); return true }
+            if (job(b.net) && (FishingRun.nearGear != null || g.left(SetGear.Kind.NET) > 0)) { tick(); if (FishingRun.nearGear != null) FishingRun.haul() else FishingRun.net(); return true }
+            if (job(b.trap) && g.left(SetGear.Kind.TRAP) > 0) { tick(); FishingRun.trap(); return true }
         }
         if (!f.away) {
-            if (ph == Phase.READY && on(b.prepare)) { tick(); FishingRun.prepare(); return true }
-            if (!FishingRun.visit.busy) { val took = market.wheelDown(b, x, y); if (took) tick(); return took }
+            if (ph == Phase.READY && job(b.prepare)) { tick(); FishingRun.prepare(); return true }
+            if (!FishingRun.visit.busy) { val took = Hud.shown("lavoro") && market.wheelDown(b, Hud.x("lavoro", x), Hud.y("lavoro", y)); if (took) tick(); return took }
         }
-        if (x > lay.w - lay.margin - 156 * s && y < lay.margin + 50 * s) return false
+        if (menu) return false
         if (FishingRun.visit.busy) { market.visitDown(b, top, x, y); return true }
         if (canQuit(ph) && on(b.quit)) { tick(); FishingRun.quit(); return true }
         when (ph) {
@@ -284,8 +288,9 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
             Phase.FIGHT -> {
                 val o = b.reel; val r = b.rod
                 // the reel answers a little outside its edge: nobody looks at a thumb in a fight
-                if (reelId < 0 && x > o[0] - 14 * s && y > o[1] - 14 * s) { reelId = id; FishingRun.reel(true) }
-                else if (rodId < 0 && x < lay.w * 0.55f) { rodId = id; rodX = if (on(r)) (r[0] + r[2]) / 2 else x; steer(x) }
+                val ox = Hud.x("mulinello", x); val oy = Hud.y("mulinello", y); val rx = Hud.x("canna", x); val ry = Hud.y("canna", y)
+                if (reelId < 0 && ox in o[0] - 14 * s..o[2] + 30 * s && oy in o[1] - 14 * s..o[3] + 30 * s) { reelId = id; FishingRun.reel(true) }
+                else if (rodId < 0 && (if (Hud.layout.left) x > lay.w * 0.45f else x < lay.w * 0.55f)) { rodId = id; val hold = rx in r[0]..r[2] && ry in r[1]..r[3]; rodK = if (hold) rx - x else 0f; rodX = if (hold) (r[0] + r[2]) / 2 else x; steer(x) }
             }
             Phase.CARD -> {
                 val a = b.card(top)
@@ -298,7 +303,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         return true
     }
     private fun apart(x: Float, y: Float) = sqrt(x * x + y * y)
-    private fun steer(x: Float) { val r = box?.rod ?: return; FishingRun.rod(FishBoxes.rod(x - rodX, (r[2] - r[0]) / 2)) }
+    private fun steer(x: Float) { val r = box?.rod ?: return; FishingRun.rod(FishBoxes.rod(x + rodK - rodX, (r[2] - r[0]) / 2)) }
     fun move(id: Int, x: Float, y: Float) {
         val b = box ?: return
         if (id == castId) FishingRun.aim = FishBoxes.aim(x - castX, b.lay.w)

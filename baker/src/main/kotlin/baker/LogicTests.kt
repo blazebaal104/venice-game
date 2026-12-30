@@ -1192,6 +1192,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     towerTests(world) { n, f -> test(n, f) }
     voiceTests(assets) { n, f -> test(n, f) }
     armedTests(assets, world) { n, f -> test(n, f) }
+    HudLayoutTests.run(assets) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }; policeFleetTests(assets) { n, f -> test(n, f) }
     trafficTests(assets) { n, f -> test(n, f) }
