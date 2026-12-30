@@ -10,11 +10,15 @@ import java.nio.FloatBuffer
 /** see core/FastMath.kt: a plain sqrt instead of the slow library hypot (this one wins inside the package) */
 fun hypot(x: Float, y: Float): Float = kotlin.math.sqrt(x * x + y * y)
 
-class Program(vs: String, fs: String, name: String) {
-    val id: Int
+/** [later]: compiled when it is first used, or by [build]: a shader this phone may never need costs it nothing */
+class Program(private val vs: String, private val fs: String, private val name: String, later: Boolean = false) {
+    private var made = 0
+    val id: Int get() { if (made == 0) build(); return made }
     private val locs = HashMap<String, Int>()
 
-    init {
+    init { if (!later) build() }
+    fun build() {
+        if (made != 0) return
         fun compile(type: Int, src: String): Int {
             val s = glCreateShader(type)
             glShaderSource(s, src); glCompileShader(s)
@@ -22,11 +26,13 @@ class Program(vs: String, fs: String, name: String) {
             if (ok[0] == 0) { val log = glGetShaderInfoLog(s); Log.e("Venice", "$name shader error: $log"); throw RuntimeException("$name: $log") }
             return s
         }
-        id = glCreateProgram()
-        glAttachShader(id, compile(GL_VERTEX_SHADER, vs)); glAttachShader(id, compile(GL_FRAGMENT_SHADER, fs))
+        val from = System.nanoTime(); val a = compile(GL_VERTEX_SHADER, vs); val b = compile(GL_FRAGMENT_SHADER, fs); val id = glCreateProgram()
+        glAttachShader(id, a); glAttachShader(id, b)
         glLinkProgram(id)
         val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
         if (ok[0] == 0) { val log = glGetProgramInfoLog(id); Log.e("Venice", "$name link error: $log"); throw RuntimeException("$name: $log") }
+        glDeleteShader(a); glDeleteShader(b)          // (the program keeps what it needs: the sources and their trees went on taking memory)
+        made = id; BootLog.shader(name, (System.nanoTime() - from) / 1000000L)
     }
 
     // Redundant state never reaches the driver. Every common() call used to send ~25 uniforms and every chunk its
@@ -85,6 +91,8 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
            /** will be changed in place by something that depends on the vertex alone (dents): stays welded */
            private val dynamic: Boolean = false) {
     val vao: Int; val vbo: Int
+    /** a big model's runs of triangles (core/MeshRuns), to draw only those in view */
+    var runs: com.blazebaal.venice.core.MeshRuns? = null
     private var ibo = 0; private var type = 0; private var isz = 0
     private var from: IntArray? = null; private var ten = false        // dynamic: where each distinct vertex comes from
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
@@ -323,16 +331,17 @@ object Aniso {
  *  straight from the APK with no Bitmap decode (no big RAM spike while loading). */
 object Etc {
     const val RGB8 = 0x9274          // GL_COMPRESSED_RGB8_ETC2
+    const val RGBA8 = 0x9278         // GL_COMPRESSED_RGBA8_ETC2_EAC
     /** "Qualità delle texture: Bassa" (set by the renderer when it starts) */
     @JvmField var halveBig = false
-    class Data(val w: Int, val h: Int, val levels: List<ByteBuffer>)
+    class Data(val w: Int, val h: Int, val levels: List<ByteBuffer>, val format: Int = RGB8)
     fun read(ctx: android.content.Context, asset: String): Data? = try {
         val s = ctx.assets.open(asset); com.blazebaal.venice.SelfTest.stall(asset)
         java.io.DataInputStream(s.buffered(1 shl 16)).use { d ->
             val magic = ByteArray(4); d.readFully(magic)
-            if (String(magic) != "ETC2") null else {
+            val alpha = String(magic) == "ETCA"; if (!alpha && String(magic) != "ETC2") null else {
                 val w = d.readInt(); val h = d.readInt(); val n = d.readInt()
-                Data(w, h, List(n) { val len = d.readInt(); val b = ByteArray(len); d.readFully(b); ByteBuffer.allocateDirect(len).order(ByteOrder.nativeOrder()).put(b).also { it.position(0) } })
+                Data(w, h, List(n) { val len = d.readInt(); val b = ByteArray(len); d.readFully(b); ByteBuffer.allocateDirect(len).order(ByteOrder.nativeOrder()).put(b).also { it.position(0) } }, if (alpha) RGBA8 else RGB8)
             }
         }
     } catch (e: java.io.IOException) { null }
@@ -344,7 +353,7 @@ object Etc {
         val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
         val drop = if (halveBig && e.w >= 2048 && e.levels.size > 2) 1 else 0
         var w = maxOf(1, e.w shr drop); var h = maxOf(1, e.h shr drop); val lv = e.levels.drop(drop)
-        for ((n, b) in lv.withIndex()) { glCompressedTexImage2D(GL_TEXTURE_2D, n, RGB8, w, h, 0, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
+        for ((n, b) in lv.withIndex()) { glCompressedTexImage2D(GL_TEXTURE_2D, n, e.format, w, h, 0, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if (lv.size > 1) GL_LINEAR_MIPMAP_LINEAR else GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         val wrap = if (repeat) GL_REPEAT else GL_CLAMP_TO_EDGE
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap)
@@ -354,64 +363,38 @@ object Etc {
 }
 
 object TexArrays {
-    /** drop = 1: half resolution (256 px instead of 512), a quarter of the memory and texture traffic - for low-end GPUs */
-    fun load(ctx: android.content.Context, count: Int, drop: Int = 0): IntArray {
-        val ids = IntArray(2); glGenTextures(2, ids, 0)
-        val size = 512 shr drop
-        for ((k, prefix) in listOf(Pair("c_", "png"), Pair("n_", "jpg")).withIndex()) {
-            glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
-            if (k == 1) {
-                while (glGetError() != GL_NO_ERROR) { }
-                val ok = loadEtcArray(ctx, count, drop)
-                var err = 0; while (true) { val e = glGetError(); if (e == GL_NO_ERROR) break; if (err == 0) err = e }
-                if (ok && err == 0) continue
-                // a driver that refuses compressed arrays (or a layer missing): the plain pictures, in a fresh texture
-                // (the storage of the old one is fixed) - otherwise every wall would be lit by garbage
+    /** albedo and normals of the photo materials, pre-compressed (tools/textures/etc2a.py, etc2.py). [drop] = 1: half resolution
+     *  (256 px instead of 512), the finest level left out - for low-end GPUs. A layer at a time, the screen handed back in between */
+    suspend fun SequenceScope<Unit>.load(ctx: android.content.Context, count: Int, drop: Int, ids: IntArray) {
+        glGenTextures(2, ids, 0)
+        for ((k, prefix) in listOf("c_", "n_").withIndex()) {
+            fun layer(i: Int) = Etc.read(ctx, "tex/$prefix${"%02d".format(i)}.etc") ?: throw IllegalStateException("texture $prefix$i is missing")
+            while (glGetError() != GL_NO_ERROR) { }
+            glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k]); val first = layer(0); val levels = first.levels.size - drop; val size = first.w shr drop
+            // the levels as they are in the file; a driver that refuses compressed arrays gets them undone (core/EtcDecode)
+            glTexStorage3D(GL_TEXTURE_2D_ARRAY, levels, first.format, size, size, count)
+            val err = glGetError(); val plain = err != GL_NO_ERROR
+            if (plain) {
                 Log.w("Venice", "compressed texture array refused (0x${Integer.toHexString(err)}): using the plain ones")
-                glDeleteTextures(1, ids, 1); glGenTextures(1, ids, 1); glBindTexture(GL_TEXTURE_2D_ARRAY, ids[1])
+                glDeleteTextures(1, ids, k); glGenTextures(1, ids, k); glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
+                glTexStorage3D(GL_TEXTURE_2D_ARRAY, levels, GL_RGBA8, size, size, count)
             }
-            glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10 - drop, GL_RGBA8, size, size, count)
-            val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {
-                val opts = android.graphics.BitmapFactory.Options().apply { inPremultiplied = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
-                // half size straight from the decoder (inSampleSize): no Canvas involved, which refuses the
-                // non-premultiplied bitmaps the textures need (that was the crash at "Carico pietra, intonaco e legno")
-                opts.inSampleSize = 1 shl drop
-                val bmp = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
-                if (bmp.width != size || bmp.height != size) { bmp.recycle(); throw IllegalStateException("texture $i: ${bmp.width} px, wanted $size") }
-                buf.position(0); bmp.copyPixelsToBuffer(buf); buf.position(0)
-                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf)
-                bmp.recycle()
+                val e = if (i == 0) first else layer(i); if (e.w != first.w || e.h != first.h) throw IllegalStateException("texture $prefix$i: ${e.w} px, wanted ${first.w}")
+                glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
+                for (lv in 0 until levels) { val b = e.levels[lv + drop]; val w = max1(size shr lv)
+                    if (!plain) glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv, 0, 0, i, w, w, 1, e.format, b.capacity(), b)
+                    else { val p = com.blazebaal.venice.core.EtcDecode.rgba(b, w, w, e.format == Etc.RGBA8); val d = ByteBuffer.allocateDirect(p.size).put(p); d.position(0); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv, 0, 0, i, w, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, d) } }
+                yield(Unit)
             }
-            glGenerateMipmap(GL_TEXTURE_2D_ARRAY)
+            glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
             glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
             glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT)
             Aniso.apply(GL_TEXTURE_2D_ARRAY, 8f)
         }
-        return ids
     }
-
-    /** the normal/roughness layers pre-compressed (n_XX.etc): 8x less GPU memory than RGBA8 */
-    private fun loadEtcArray(ctx: android.content.Context, count: Int, drop: Int): Boolean {
-        val first = Etc.read(ctx, "tex/n_00.etc") ?: return false
-        if (first.levels.size <= drop) return false
-        // dropping the top mip levels = the same texture at half (quarter...) resolution, no re-encoding
-        glTexStorage3D(GL_TEXTURE_2D_ARRAY, first.levels.size - drop, Etc.RGB8, first.w shr drop, first.h shr drop, count)
-        for (i in 0 until count) {
-            val e = if (i == 0) first else (Etc.read(ctx, "tex/n_${"%02d".format(i)}.etc") ?: return false)
-            var w = e.w; var h = e.h
-            for ((lv, b) in e.levels.withIndex()) {
-                if (lv >= drop) glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv - drop, 0, 0, i, w, h, 1, Etc.RGB8, b.capacity(), b)
-                w = maxOf(1, w / 2); h = maxOf(1, h / 2)
-            }
-        }
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT)
-        Aniso.apply(GL_TEXTURE_2D_ARRAY, 8f)
-        return true
-    }
+    private fun max1(v: Int) = if (v < 1) 1 else v
 }
 
 /** Off-screen colour target with depth; tries half-float HDR first. */

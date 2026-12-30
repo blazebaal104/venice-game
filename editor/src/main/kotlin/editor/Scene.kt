@@ -98,7 +98,7 @@ class Scene(val ctx: Context) {
             flat = Program(EditorShaders.FLAT_VS, EditorShaders.FLAT_FS, "flat")
         },
         "Stone, plaster and wood" to {
-            texArr = TexArrays.load(ctx, L.COUNT, 0)
+            iterator<Unit> { with(TexArrays) { load(ctx, L.COUNT, 0, texArr) } }.forEach { }
             whiteArr = whiteArrays(L.COUNT)
             white = whiteTex()
         },

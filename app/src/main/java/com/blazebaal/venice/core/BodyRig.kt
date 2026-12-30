@@ -416,7 +416,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         class Skin(val kind: Int, val tex: String, val nVerts: Int, val verts: ByteBuffer, val idx: IntArray)
         /** reads a .chr without its pictures (tools and tests: the game loads it with render/ChrData) */
         fun read(s: InputStream, skins: ArrayList<Skin>? = null): BodyRig {
-            val b = ByteBuffer.wrap(java.util.zip.InflaterInputStream(s).use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
+            val b = ByteBuffer.wrap(ChrPack.open(s)).order(ByteOrder.LITTLE_ENDIAN)
             fun str(): String { val a = ByteArray(b.short.toInt() and 0xffff); b.get(a); return String(a, Charsets.UTF_8) }
             b.position(4); val ver = b.short.toInt(); repeat(6) { b.float }
             val n = b.short.toInt() and 0xffff; val par = IntArray(n); val rest = FloatArray(n * 3)

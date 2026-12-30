@@ -69,7 +69,7 @@ class ChrData(val id: String) {
         /** [texKinds]: when set (donor files, see cached), only those parts' pictures are decoded */
         private fun loadPath(ctx: Context, path: String, id: String, halfTextures: Boolean, texKinds: IntArray? = null): ChrData {
             val c = ChrData(id)
-            val bytes = InflaterInputStream(ctx.assets.open(path), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
+            val bytes = com.blazebaal.venice.core.ChrPack.open(ctx.assets.open(path))
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             fun str(): String { val n = b.short.toInt() and 0xffff; val a = ByteArray(n); b.get(a); return String(a, Charsets.UTF_8) }
             require(bytes[0] == 'C'.code.toByte() && bytes[1] == 'H'.code.toByte() && bytes[2] == 'R'.code.toByte()) { "not a character file" }
