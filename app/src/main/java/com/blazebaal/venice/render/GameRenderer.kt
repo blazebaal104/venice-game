@@ -3365,7 +3365,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var lookBase = ""; private var lookJob = ""; private var lookCode = ""
     /** your character, dressed for the job */
     /** the officers in this launch and in the others' (render/CrewScene) */
-    /** the launch's heading a moment ago, while you ride in it (NaN: you don't) */ private var rideHead = Float.NaN
+    /** the launch's heading a moment ago, while you ride in it (NaN: you don't) */ private var rideHead = Float.NaN; private var rideSat = false
     private val gangEye = FloatArray(3); private val gangEye2 = FloatArray(3)
     private fun crewFrame(dt: Float) {
         for (w in com.blazebaal.venice.jobs.RaidRun.shooters) crew.fired(w); com.blazebaal.venice.jobs.RaidRun.shooters.clear(); val c = com.blazebaal.venice.jobs.CrewRun; if (!c.riding && !online()) { crew.release(); return }
@@ -4095,6 +4095,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // whoever rides looks where he looks: the boat turns under him, not his view (his body follows, core/Fighter.deck). Seated beside the driver it goes with the boat
         val hd = boat.heading; if (com.blazebaal.venice.jobs.CrewRun.riding && !com.blazebaal.venice.jobs.CrewRun.seated && Controls.cameraMode == 2 && police.talk <= 0f && !rideHead.isNaN()) camYawOff -= LiveBoats.wrap(hd - rideHead).let { if (abs(it) > 0.5f) 0f else it }
         rideHead = if (com.blazebaal.venice.jobs.CrewRun.riding) hd else Float.NaN
+        // sitting down beside the driver, or getting up again: you look ahead
+        com.blazebaal.venice.jobs.CrewRun.let { if (it.riding && it.seated != rideSat && Controls.cameraMode == 2) { camYawOff = 0f; helmPitch = 0f }; rideSat = it.riding && it.seated }
         // over on the other boat your eyes go with your body: where you were looking aboard counts no more, only what the finger adds
         if (com.blazebaal.venice.jobs.CrewRun.riding && police.talk > 0f && time - camTouchT > 0.6f) { val q = exp(-dt * 4f); camYawOff *= q; helmPitch *= q }
         camYawOff = LiveBoats.wrap(camYawOff)
