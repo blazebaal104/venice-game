@@ -56,7 +56,7 @@ class HudPlaces(val lay: HudSafe.Layout, val mode: HudMode, val steer: Int, val 
         /** the way back to the menus: at least this big and this clear */ const val LOCK_K = 0.8f; const val LOCK_A = 0.6f
         private val controls = setOf("leva", "timone", "motore", "trim", "lift", "luci", "lavoro", "azione", "sirena", "faro", "laser", "parla", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta", "cabina", "scendi", "passi", "nuota", "risali", "lampeggianti", "mulinello", "canna", "remo", "approda")
         /** what stands round the throttle: with the camera's hole on that side of the phone all of it moves in together */
-        private val column = setOf("leva", "motore", "trim", "lift", "luci", "lampeggianti", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta")
+        private val column = setOf("leva", "motore", "trim", "lift", "luci", "lampeggianti", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta", "azione")
         private val thumbs = setOf("fuoco", "mira", "ricarica", "riponi", "arma")
         private val extras = setOf("soldi", "danni", "lavori", "camera", "messaggi", "elica")
         fun touch(id: String) = id in controls || HudItems[id]?.locked == true

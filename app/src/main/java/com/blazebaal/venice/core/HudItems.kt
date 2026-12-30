@@ -75,7 +75,7 @@ object HudItems {
         add(HudItem("timone", "Timone", wheel, MOTOR) { when (steer) { 0 -> floatArrayOf(m, h - m - 86 * s, m + 250 * s, h - m); 1 -> floatArrayOf(m + 4 * s, h - m - 72 * s, m + 160 * s, h - m); else -> floatArrayOf(m + 6 * s, h - m - 156 * s, m + 158 * s, h - m - 4 * s) } })
         add(HudItem("motore", "Motore", wheel, MOTOR) { if (mode == HudMode.GUNS) null else round(lay.engineC[0], lay.engineC[1], 22f) })
         add(HudItem("trim", "Trim", wheel, MOTOR) { if (mode == HudMode.GUNS) null else floatArrayOf(lay.trimUpC[0] - 23 * s, lay.trimUpC[1] - 21 * s, lay.trimUpC[0] + 23 * s, lay.trimDownC[1] + 21 * s) })
-        add(HudItem("lift", "Power lift", wheel, FREE or FISHING) { if (mode == HudMode.GUNS) null else floatArrayOf(lay.jackX - 23 * s, lay.trimUpC[1] - 21 * s, lay.jackX + 23 * s, lay.trimDownC[1] + 21 * s) })
+        add(HudItem("lift", "Power lift", wheel, MOTOR, never = "lampeggianti") { if (mode == HudMode.GUNS) null else floatArrayOf(lay.jackX - 23 * s, lay.trimUpC[1] - 21 * s, lay.jackX + 23 * s, lay.trimDownC[1] + 21 * s) })
         add(HudItem("luci", "Luci della barca", wheel, MOTOR) { if (mode == HudMode.GUNS) null else round(lay.jackX, lay.engineC[1], 20f) })
         add(HudItem("lavoro", "Ormeggia e benzina", DRIVE, MOTOR and POLICE.inv()) { val a = HudSafe.lane(lay); val c = (a[0] + a[1]) / 2; floatArrayOf(max(a[0], c - 96 * s), h - m - 88 * s, min(a[1], c + 96 * s), h - m) })
 
