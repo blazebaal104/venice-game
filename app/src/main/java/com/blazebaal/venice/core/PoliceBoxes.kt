@@ -23,6 +23,10 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     val lamp get() = key(1)
     /** the scanner's button */
     val scan get() = key(2)
+    /** the fifth of the row: the gun out, while no robbery is on */
+    val arm get() = key(4)
+    /** whoever rides has nothing to steer: his keys stand where the wheel was. [col] 0..2 from the left, [row] 0 over the card at the foot, 1 above */
+    fun crew(col: Int, row: Int): FloatArray { val x = lay.margin + col * 112 * s; val y = lay.h - lay.margin - (96 + row * 46) * s; return floatArrayOf(x, y, x + 104 * s, y + 38 * s) }
     /** the escape's meter, hanging under the banner that ends at [top] */
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     // ---- the notices: on the left between the map and the steering, never in the middle of the picture (ui/Notice)

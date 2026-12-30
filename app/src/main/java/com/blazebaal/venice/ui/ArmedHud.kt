@@ -14,7 +14,7 @@ import kotlin.math.*
 class ArmedHud(private val ink: Ink) {
     /** it has the place of the police's three buttons */
     val takes get() = ArmedRun.may
-    private val area = RectF(); private var s = 1f; private var shown = 0f; private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var swap: RectF? = null; private val area = RectF(); private var s = 1f; private var shown = 0f; private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fx get() = area.centerX(); private val fy get() = area.bottom - 40f * s; private val fr get() = 40f * s
     private fun top(i: Int): RectF { val w = 48f * s; val g = 8f * s; val x = area.centerX() - w - g / 2 + i * (w + g); val y = fy - fr - 12f * s - 34f * s; return RectF(x, y, x + w, y + 34f * s) }
     /** [box]: where the three buttons were, in pixels */
@@ -32,14 +32,17 @@ class ArmedHud(private val ink: Ink) {
         if (g.reload >= 0f) { p.strokeWidth = 4f * s; p.color = Color.rgb(255, 214, 120); c.drawArc(RectF(fx - fr * 0.8f, fy - fr * 0.8f, fx + fr * 0.8f, fy + fr * 0.8f), -90f, 360f * (g.reload / g.load), false, p) }
         p.style = Paint.Style.FILL; ink.label(if (g.reload >= 0f) "RICARICA" else "FUOCO", fx, fy + 4.5f * s, if (g.reload >= 0f) 9.5f else 13f, Color.WHITE, Paint.Align.CENTER, Theme.black, spacing = 0.06f)
         for (i in 0..1) { val r = top(i); ink.glass(r, 12 * s, Color.argb(176, 10, 16, 26)); ink.label(if (i == 0) "RICARICA" else "RIPONI", r.centerX(), r.centerY() + 3f * s, 8.5f, if (i == 0 && g.rounds < g.mag) Color.rgb(255, 214, 120) else Theme.TEXT_DIM, Paint.Align.CENTER, Theme.black, spacing = 0.04f) }
+        // the other weapon
+        val l = com.blazebaal.venice.jobs.Armory.rack; swap = if (ArmedRun.a == null && l != null) { val r = RectF(top(0).left, top(0).top - 44f * s, top(1).right, top(0).top - 10f * s); ink.glass(r, 12 * s, Color.argb(176, 10, 16, 26)); ink.label(if (g.arm.long) "PISTOLA" else (com.blazebaal.venice.core.Weapons.defs[l]?.name ?: "FUCILE").uppercase().take(18), r.centerX(), r.centerY() + 3f * s, 8.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black, spacing = 0.04f); r } else null
         // your own boat, only once it has been hit
-        if (ArmedRun.sound < 0.99f) { val r = RectF(top(0).left, top(0).top - 13f * s, top(1).right, top(0).top - 8f * s); p.color = Color.argb(140, 10, 16, 26); c.drawRoundRect(r, 3f * s, 3f * s, p); p.color = if (ArmedRun.sound < 0.35f) Color.rgb(255, 84, 72) else Color.rgb(120, 220, 170); c.drawRoundRect(RectF(r.left, r.top, r.left + r.width() * ArmedRun.sound.coerceIn(0f, 1f), r.bottom), 3f * s, 3f * s, p) }
+        if (ArmedRun.a != null && ArmedRun.sound < 0.99f) { val r = RectF(top(0).left, top(0).top - 13f * s, top(1).right, top(0).top - 8f * s); p.color = Color.argb(140, 10, 16, 26); c.drawRoundRect(r, 3f * s, 3f * s, p); p.color = if (ArmedRun.sound < 0.35f) Color.rgb(255, 84, 72) else Color.rgb(120, 220, 170); c.drawRoundRect(RectF(r.left, r.top, r.left + r.width() * ArmedRun.sound.coerceIn(0f, 1f), r.bottom), 3f * s, 3f * s, p) }
     }
     /** true: the touch is spent. The fire button leaves it free, so that the same finger can go on and aim */
     fun down(x: Float, y: Float): Boolean {
         if (!takes) return false; val g = ArmedRun.gun ?: return false; val d = hypot(x - fx, y - fy)
         if (!g.wanted) { if (d < fr * 1.2f) { ArmedRun.tapDraw = true; return true }; return false }
         if (d < fr * 1.25f) { ArmedRun.tapFire++; com.blazebaal.venice.jobs.RaidRun.held = true; return false }
+        if (swap?.contains(x, y) == true) { com.blazebaal.venice.jobs.Armory.tapSwap = true; return true }
         if (top(0).contains(x, y)) { ArmedRun.tapReload = true; return true }; if (top(1).contains(x, y)) { ArmedRun.tapDraw = true; return true }
         return false
     }

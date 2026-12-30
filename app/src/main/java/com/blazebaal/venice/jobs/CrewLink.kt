@@ -113,11 +113,13 @@ object CrewLink {
         if (state != null && Wire.now() - stateAt > 6000) { state = null; tolds.clear(); P.mirrored(null) }
         val now = Wire.now(); val o = FloatArray(4); fun move(b: Boat?, id: Int) { b ?: return; val t = tolds[id]; if (t == null) { b.x += cos(b.heading) * b.surge * dt; b.y += sin(b.heading) * b.surge * dt } else { t.at(now, o); b.x = o[0]; b.y = o[1]; b.heading = o[2]; b.surge = o[3] } }
         P.run?.let { move(it.boat, 1); it.drift(dt) }; P.last0?.let { move(it.boat, 2); it.drift(dt) }; P.mission?.boats?.forEach { q -> tolds[q.id]?.let { it.at(now, o); q.x = o[0]; q.y = o[1]; q.h = o[2]; q.v = o[3] } }
+        // a point you put on the map is everybody's mark
+        if (!GameState.wpJob && !GameState.wpX.isNaN() && (GameState.wpX != markX || GameState.wpY != markY)) { markX = GameState.wpX; markY = GameState.wpY; Wire.post.event(Ping.TOPIC, Ping(Ping.Kind.HERE, markX, markY).write()); Events.post("PUNTO SEGNATO", Events.GOOD, "lo vede tutto l'equipaggio", cooldownMs = 0) }
         // ---- your taps
         if (P.answer != 0) { send(Do.ANSWER, P.answer); P.answer = 0 }; if (P.tapMission != 0) { send(Do.BIG, P.tapMission); P.tapMission = 0 }; if (P.tapOrder) { P.tapOrder = false; send(Do.ORDER) }; if (P.tapBoard) { P.tapBoard = false; send(Do.BOARD) }; if (P.tapSiren) { P.tapSiren = false; send(Do.SIREN) }; if (P.tapLamp) { P.tapLamp = false; send(Do.LAMP) }; if (P.tapRadio) { P.tapRadio = false; send(Do.RADIO) }
         P.decided?.let { send(Do.PAPERS, it.ordinal); P.decided = null }; P.tapAct?.let { send(Do.ACT, it.ordinal); P.tapAct = null }; P.tapVerdict?.let { send(Do.VERDICT, it.ordinal); P.tapVerdict = null }; if (P.tapAnswer >= 0) { send(Do.REPLY, P.tapAnswer); P.tapAnswer = -1 }; P.tapTone?.let { send(Do.TONE, it.ordinal); P.tapTone = null }; if (P.tapGut != 0) { send(Do.GUT, P.tapGut); P.tapGut = 0 }
         if (P.tapStop || P.tapPursue) { val l = P.lock; if (l != null) send(if (P.tapStop) Do.STOP else Do.PURSUE, l.id, l.saved); P.tapStop = false; P.tapPursue = false }; if (P.skipCustody && !skipSaid) send(Do.SKIP); skipSaid = P.skipCustody
     }
-    private var skipSaid = false
+    private var skipSaid = false; private var markX = Float.NaN; private var markY = Float.NaN
     fun left() { state = null; fresh = null; tolds.clear(); parts = arrayOfNulls(1); partOf = -1; holdLamp = false; lamp = floatArrayOf(Float.NaN, 0f); lampOn = false; odd = false; Events.ear = null; PoliceVoice.ear = null; Audio.ear = null; if (cutT >= 0f) { cutT = -1f; GameState.black = 0f }; then = null }
 }
