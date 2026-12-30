@@ -11,7 +11,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     enum class On { WATER, WALL, HULL, GLASS, MOTOR, MINE, OTHER }
     sealed class Ev {
         /** a line of core/ChaseLines */ class Say(val step: ChaseLines.Step, val who: String) : Ev()
-        /** a round struck something at (x, y, z), the surface facing (nx, ny, nz); [by] true: yours */ class Hit(val on: On, val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val by: Boolean) : Ev()
+        /** a round struck something at (x, y, z), the surface facing (nx, ny, nz); [by] true: yours; [from]: where it was fired, when it may leave a mark on a boat (where exactly is for the eye: render/ArmedScene) */ class Hit(val on: On, val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val by: Boolean, val from: FloatArray? = null) : Ev()
         /** they fired, from there, towards there */ class Theirs(val x: Float, val y: Float, val z: Float, val tx: Float, val ty: Float, val tz: Float, val near: Float) : Ev()
         object Burst : Ev(); object Surrounded : Ev(); object Weapon : Ev(); object Danger : Ev(); object Fade : Ev(); class Failed(val why: String) : Ev()
     }
@@ -75,7 +75,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
         val a = r.nextFloat() * 6.283f; val e = if (hit) 0f else 2.2f + 5f * r.nextFloat(); val c = cos(mh); val s = sin(mh); val al = if (hit) -1.2f + 4.4f * r.nextFloat() else 0f; val ac = if (hit) (r.nextFloat() - 0.5f) * 1.5f else 0f; val tx = mx + c * al - s * ac + cos(a) * e; val ty = my + s * al + c * ac + sin(a) * e; val tz = if (hit) 0.35f + 1.5f * r.nextFloat() else if (r.nextFloat() < 0.6f) 0f else 1.9f + r.nextFloat()
         ev.add(Ev.Theirs(f[0], f[1], f[2], tx, ty, tz, e))
         dir[0] = tx - f[0]; dir[1] = ty - f[1]; dir[2] = tz - f[2]; val n = sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]); for (i in 0..2) dir[i] /= n
-        if (hit) { val q = surface?.invoke(f, dir.copyOf(), true); val t = q?.get(0) ?: n; ev.add(Ev.Hit(On.MINE, f[0] + dir[0] * t, f[1] + dir[1] * t, f[2] + dir[2] * t, q?.get(1) ?: -dir[0], q?.get(2) ?: -dir[1], q?.get(3) ?: -dir[2], false)); mine -= 0.075f; if (mine < 0.35f) say(ChaseLines.Step.WARN, "mate", ev, true); if (mine <= 0f) fail("La barca non regge più", ev) }
+        if (hit) { val q = surface?.invoke(f, dir.copyOf(), true); val t = q?.get(0) ?: n; ev.add(Ev.Hit(On.MINE, f[0] + dir[0] * t, f[1] + dir[1] * t, f[2] + dir[2] * t, q?.get(1) ?: -dir[0], q?.get(2) ?: -dir[1], q?.get(3) ?: -dir[2], false, f)); mine -= 0.075f; if (mine < 0.35f) say(ChaseLines.Step.WARN, "mate", ev, true); if (mine <= 0f) fail("La barca non regge più", ev) }
         else ev.add(land(f, dir, 160f, false))
     }
     /** a point of their boat in the world */
@@ -99,11 +99,11 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
         val nb = FloatArray(3); val tb = box(o, d, b.x, b.y, b.heading, L * 0.49f, B * 0.48f, b.z - 0.3f, b.z + 1.05f, nb)
         // somebody in the way, or behind and close to the line
         for (q in others) { val t = box(o, d, q[0], q[1], q[2], q[3] + 0.6f, q[4] + 0.6f, 0f, 2.6f); if (!t.isNaN() && t < min(far, if (tb.isNaN()) 1e9f else tb)) { civil++; penalty += 1f; if (warnT <= 0f) { warnT = 6f; say(ChaseLines.Step.WARN, "mate", ev); if (civil == 2) say(ChaseLines.Step.WARN, "room", ev) }; ev.add(Ev.Hit(On.OTHER, o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, -d[0], -d[1], 0f, true)); if (civil >= 4) fail("Hai colpito delle barche innocenti", ev); return } }
-        if (!tm.isNaN() && tm < far) { hits++; ev.add(Ev.Hit(On.MOTOR, o[0] + d[0] * tm, o[1] + d[1] * tm, o[2] + d[2] * tm, n[0], n[1], n[2], true)); hurt(1f / NEED, ev); return }
+        if (!tm.isNaN() && tm < far) { hits++; ev.add(Ev.Hit(On.MOTOR, o[0] + d[0] * tm, o[1] + d[1] * tm, o[2] + d[2] * tm, n[0], n[1], n[2], true, o.copyOf(3))); hurt(1f / NEED, ev); return }
         val s = surface?.invoke(o, d, false); val t = s?.get(0) ?: tb
         if (!t.isNaN() && t < far) {
             val x = o[0] + d[0] * t; val y = o[1] + d[1] * t; val z = o[2] + d[2] * t; if (s != null) { nb[0] = s[1]; nb[1] = s[2]; nb[2] = s[3] }; val f = (x - b.x) * cos(b.heading) + (y - b.y) * sin(b.heading)
-            ev.add(Ev.Hit(if (s != null && s.size > 4 && s[4] > 0f) On.GLASS else On.HULL, x, y, z, nb[0], nb[1], nb[2], true))
+            ev.add(Ev.Hit(if (s != null && s.size > 4 && s[4] > 0f) On.GLASS else On.HULL, x, y, z, nb[0], nb[1], nb[2], true, o.copyOf(3)))
             // into the stern: some of it reaches the motor
             if (f < -L * 0.32f) hurt(0.35f / NEED, ev); if (z > b.z + 0.9f && abs(f) < L * 0.25f && warnT <= 0f) { warnT = 8f; ev.add(Ev.Say(ChaseLines.Step.WARN, "mate")) }
             return

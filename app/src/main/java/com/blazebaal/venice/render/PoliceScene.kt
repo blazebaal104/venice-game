@@ -310,7 +310,7 @@ class PoliceScene(private val ctx: Context) {
             hullFor = m.mesh; hull?.release(); hull = null; val want = m.mesh
             worker.execute { try { HullModel.load(ctx, want)?.let { h -> MeshIndex.prepare(h.data); h.glass?.let { MeshIndex.prepare(it) }; made.add { if (g == gen && hullFor == want) { h.upload(); hull = h } } } } catch (e: Throwable) { android.util.Log.e("Venice", "suspect's hull", e) } }
         }
-        if (!outboardAsked) { outboardAsked = true; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> val (low, top) = Handle.split(d, STRIDE); MeshIndex.prepare(d); MeshIndex.prepare(low); MeshIndex.prepare(top); made.add { if (g == gen) { outboard = Mesh(d); lowM = Mesh(low); cowlM = Mesh(top) } } } } }
+        if (!outboardAsked) { outboardAsked = true; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> val (low, top) = Handle.split(d, STRIDE); MeshIndex.prepare(d); MeshIndex.prepare(low); MeshIndex.prepare(top); made.add { if (g == gen) { motorData = d; outboard = Mesh(d); lowM = Mesh(low); cowlM = Mesh(top) } } } } }
     }
     /** the suspect's boat and the crates in the water, with the generic program */
     fun others(p: Program, reflection: Boolean, camX: Float, camY: Float, t: Float, amp: Float, visible: (Float, Float, Float) -> Boolean) {
@@ -503,6 +503,10 @@ class PoliceScene(private val ctx: Context) {
     }
     private val gunHands = Array(2) { GunHand() }
     /** their boat's mesh: frame, numbers, glass (for the rounds) */
+    private var motorData: FloatArray? = null
+    /** their engines, to shoot at: the mesh and where each hangs this frame, as they are drawn */
+    fun motors(): List<Pair<FloatArray, FloatArray>> { val s = PoliceRun.shown ?: return emptyList(); val h = hull ?: return emptyList(); val o = motorData ?: return emptyList(); if (h.mesh == null || handle.cowl != null) return emptyList(); val m = s.call.model; val e = h.engines(m.engines); val k = h.engineScale(m.maxHp / max(1, m.engines)); val st = if (s.armed != null && s.engine <= 0f) 0.55f else -s.pilot.steer * 0.35f; val c = cos(st) * k; val q = sin(st) * k
+        return List(e.size / 3) { i -> o to place(hisHull, floatArrayOf(e[i * 3], e[i * 3 + 1], e[i * 3 + 2]), c, q, 0f, -q, c, 0f, 0f, 0f, k).copyOf() } }
     fun theirHull(): Triple<FloatArray, FloatArray, FloatArray?>? = hull?.takeIf { it.mesh != null }?.let { Triple(hisHull, it.data, it.glass) }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
     /** your eyes while you are on your feet (world), where they look, how much the picture is theirs 0..1 */

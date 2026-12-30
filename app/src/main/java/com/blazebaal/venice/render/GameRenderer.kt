@@ -1810,7 +1810,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         com.blazebaal.venice.jobs.RaidRun.let { q -> for (e in q.bursts) blast.motor(e[0], e[1], e[2], e[3], e[4]); q.bursts.clear(); for (e in q.splashes) fx.burst(e[0], e[1], e[2]); q.splashes.clear() }
         val before = com.blazebaal.venice.jobs.ArmedRun.out.any { it === com.blazebaal.venice.core.Armed.Ev.Burst }; if (before) com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val q = a.spot(a.motorAt); blast.motor(q[0], q[1], q[2] + 0.1f, cos(a.p.boat.heading) * a.p.boat.surge, sin(a.p.boat.heading) * a.p.boat.surge) }
         ArmedScene.GameSpeed.dt = dt
-        g.update(dt, m, h?.first, h?.second, h?.third) { x, y, s -> fx.burst(x, y, s) }
+        g.update(dt, m, h?.first, h?.second, h?.third, police::motors) { x, y, s -> fx.burst(x, y, s) }
         g.hand(if (exploded || driverBroken) null else driver, m, com.blazebaal.venice.jobs.ArmedRun.eye, boat.heading, if (com.blazebaal.venice.jobs.CrewRun.riding) crew else null)
         if (g.mine.isNotEmpty() && com.blazebaal.venice.jobs.ArmedRun.a == null && abs(boat.surge) < 1.5f && Workshop.SITES.any { hypot(boat.x - it.wx(0f, 0f), boat.y - it.wy(0f, 0f)) < 45f }) { holesT += dt; if (holesT > 3f) { holesT = 0f; g.mine.clear(); g.dirty = true; Events.post("BARCA RIPARATA", Events.GOOD, "i fori sono stati chiusi", cooldownMs = 0) } } else holesT = 0f
         if (g.dirty) { g.dirty = false; pf.edit().putString("police_holes", g.save()).apply() }
@@ -4614,7 +4614,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawNavLights(vp)
         if (fishing.on) fishSafe("rings") { fishing.rings(vp, litSky(lowK())) }
         if (police.on) policeSafe("beam") {
-            val hh = police.theirHull(); val lamp = DayCycle.night * 0.35f; gunfight.holes(vp, moored?.playerModel ?: bm, hh?.first, floatArrayOf(skyAmb[0] + sunCol[0] * 0.4f + lamp, skyAmb[1] + sunCol[1] * 0.4f + lamp, skyAmb[2] + sunCol[2] * 0.4f + lamp), camX, camY, camZ, raid.holed()); gunfight.fx(vp, camX, camY, camZ, DayCycle.night); resetState()
+            val hh = police.theirHull(); val lamp = DayCycle.night * 0.35f; gunfight.holes(vp, moored?.playerModel ?: bm, hh?.first, police::motors, sunDir, sunCol, floatArrayOf(skyAmb[0] + lamp, skyAmb[1] + lamp, skyAmb[2] + lamp), camX, camY, camZ, raid.holed()); gunfight.fx(vp, camX, camY, camZ, DayCycle.night); resetState()
             if (heli.on) { heli.rotors(vp, skyAmb, litSun(1f), DayCycle.night, fogCol, fogDens); resetState() }
             val sh = heli.shaft(shaftA, shaftB); if (sh) for (i in 0..2) { shaft[i] = shaftA[i]; shaft[i + 3] = shaftB[i] }
             police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f), if (sh) shaft else null) }

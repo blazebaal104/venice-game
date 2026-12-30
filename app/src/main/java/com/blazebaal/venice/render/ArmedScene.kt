@@ -39,22 +39,57 @@ class ArmedScene(private val ctx: Context) {
     /** a weapon on the armoury's wall or its shelf, muzzle to the right; [w] the wall's frame */
     fun wall(p: Program, w: FloatArray, arms: List<Pair<Arm, List<Weapons.Att>>>) { p.mat4("uModel", w); part("armory_wall")?.draw()
         for ((arm, fit) in arms) { val a = Weapons.at("wall", arm.id) ?: continue; val g = FloatArray(16); for (i in 0..2) { g[i] = w[4 + i]; g[4 + i] = -w[i]; g[8 + i] = w[8 + i]; g[12 + i] = w[12 + i] + w[i] * a[0] + w[4 + i] * a[1] + w[8 + i] * a[2] }; g[15] = 1f; weapon(p, arm, emptyList(), g, g) } }
-    fun lost() { gen++; made.clear(); parts.clear(); sought.clear(); asked = false; fxP = null; fxM = null; holeP = null; holeM = null }
-    fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); sought.clear(); asked = false; bits.clear(); cases.clear(); guns.clear(); theirs.clear() }
+    fun lost() { gen++; made.clear(); parts.clear(); sought.clear(); asked = false; fxP = null; fxM = null; holeP = null; mine.lost(); theirs.lost(); hullAsked = false; myHull = null; myGlass = null; if (mine.isNotEmpty()) hull() }
+    fun release() { if (!asked && !hullAsked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); sought.clear(); asked = false; bits.clear(); cases.clear(); guns.clear(); theirs.clear(); theirs.release(); mine.release(); hullAsked = false; myHull = null; myGlass = null }
 
     // ---------------------------------------------------------------- what is left behind
-    /** a hole: where (the boat's frame), which way the surface faces, how big, what in (0 hull, 1 glass, 2 metal), its own turn */
-    class Hole(val p: FloatArray, val n: FloatArray, val size: Float, val kind: Int, val turn: Float)
+    /** a hole: where (the frame of what it is in), which way the surface faces, the way u runs (the round's flight), half its size, how much longer, what in (0 hull, 1 glass,
+     *  2 metal), its own chance, on which piece (0 the boat, 1.. its engines). [tri]: the very surface it lies on (core/Decal) */
+    class Hole(val p: FloatArray, val n: FloatArray, val a: FloatArray, val size: Float, val long: Float, val kind: Int, val turn: Float, val part: Int = 0) { @Volatile var tri: FloatArray? = null }
+    /** the holes of one boat, and the picture of them: made again only when one is added */
+    class Marks { val l = ArrayList<Hole>(); private var m: DynMesh? = null; private var room = 0; private var made = -1; private val from = IntArray(5); private var parts = 0; var turn = 0
+        fun isEmpty() = l.isEmpty(); fun isNotEmpty() = l.isNotEmpty(); fun clear() { l.clear(); turn++ }
+        fun add(h: Hole) { l.add(h); while (l.size > 40) l.removeAt(0); turn++ }
+        fun lost() { m = null; room = 0; made = -1 }; fun release() { m?.let { glDeleteVertexArrays(1, intArrayOf(it.vao), 0); glDeleteBuffers(1, intArrayOf(it.vbo), 0) }; lost() }
+        /** with the holes' program in use; [frame]: where piece n is now, null: not there */
+        fun draw(p: Program, frame: (Int) -> FloatArray?) {
+            if (made != turn) { made = turn; val n = l.sumOf { (it.tri?.size ?: 0) / Decal.OUT }; if (n * V > room || m == null) { val t = turn; release(); made = t; room = max(n * V * 3 / 2, 4096); m = DynMesh(V, intArrayOf(3, 3, 3, 4), room) }
+                val o = FloatArray(n * V); var k = 0; parts = 0; for (q in 0..3) { from[q] = k / V; for (h in l) if (h.part == q) h.tri?.let { t -> var i = 0; while (i < t.size) { o[k] = t[i]; o[k + 1] = t[i + 1]; o[k + 2] = t[i + 2]; o[k + 3] = t[i + 5]; o[k + 4] = t[i + 6]; o[k + 5] = t[i + 7]; o[k + 6] = h.a[0]; o[k + 7] = h.a[1]; o[k + 8] = h.a[2]; o[k + 9] = t[i + 3] * h.long; o[k + 10] = t[i + 4]; o[k + 11] = h.kind.toFloat(); o[k + 12] = h.turn + (if (h.long > 1.25f) 8f else 0f); k += V; i += Decal.OUT } } }; from[4] = k / V; m!!.upload(o, k) }
+            val g = m ?: return; if (g.count == 0) return
+            for (q in 0..3) { val n = from[q + 1] - from[q]; if (n <= 0) continue; p.mat4("uM", frame(q) ?: continue); glBindVertexArray(g.vao); glDrawArrays(GL_TRIANGLES, from[q], n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n }; glBindVertexArray(0) }
+        private companion object { const val V = 13 } }
+    /** something a round can go into: its mesh ([st] floats a vertex) as it stands in [frame] (one scale all round), what it is made of, which piece of the boat it is */
+    class Piece(val of: Marks, val data: FloatArray, val st: Int, frame: FloatArray, val kind: Int, val part: Int = 0) { val m = frame.copyOf(); val k = sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).coerceAtLeast(1e-4f)
+        fun local(v: FloatArray, at: Boolean) = FloatArray(3) { c -> var s = 0f; for (r in 0..2) s += m[c * 4 + r] * (v[r] - (if (at) m[12 + r] else 0f)); s / (if (at) k * k else k) }
+        fun world(v: FloatArray, at: Boolean) = FloatArray(3) { r -> (m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2]) / (if (at) 1f else k) + (if (at) m[12 + r] else 0f) } }
     /** in your boat, until it is repaired; in theirs */
-    val mine = ArrayList<Hole>(); private val theirs = ArrayList<Hole>(); private var theirOf: Pursuit? = null
-    private fun hole(l: ArrayList<Hole>, m: FloatArray, e: Armed.Ev.Hit, kind: Int) {
-        val x = e.x - m[12]; val y = e.y - m[13]; val z = e.z - m[14]; val p = floatArrayOf(x * m[0] + y * m[1] + z * m[2], x * m[4] + y * m[5] + z * m[6], x * m[8] + y * m[9] + z * m[10]); val n = floatArrayOf(e.nx * m[0] + e.ny * m[1] + e.nz * m[2], e.nx * m[4] + e.ny * m[5] + e.nz * m[6], e.nx * m[8] + e.ny * m[9] + e.nz * m[10])
-        l.add(Hole(p, n, when (kind) { 1 -> 0.15f; 2 -> 0.045f; else -> 0.055f } * (0.85f + 0.3f * r.nextFloat()), kind, r.nextFloat() * 6.28f)); while (l.size > 40) l.removeAt(0)
+    val mine = Marks(); private val theirs = Marks(); private var theirOf: Pursuit? = null
+    /** a round from [o] along [d]: into the first of [pieces] it really meets, no further than [far]; off the frame's thread, then [then] with where (the world) and which way it faces, null: into nothing */
+    fun shot(pieces: List<Piece>, o: FloatArray, d: FloatArray, far: Float, then: (FloatArray?, FloatArray, Int) -> Unit) {
+        val g = gen; val seed = r.nextFloat(); val s0 = 0.85f + 0.3f * r.nextFloat()
+        worker.execute { try { var best: FloatArray? = null; var of: Piece? = null; var lo = o; var ld = d
+            for (q in pieces) { val a = q.local(o, true); val b = q.local(d, false); val h = RayMesh.hit(q.data, ID, a, b, (best?.get(0) ?: far) / q.k, q.st) ?: continue; h[0] *= q.k; best = h; of = q; lo = a; ld = b }
+            val q = of; val h = best; if (q == null || h == null) { made.add { then(null, d, 0) }; return@execute }
+            val p = FloatArray(3) { lo[it] + ld[it] * h[0] / q.k }; val n = floatArrayOf(h[1], h[2], h[3]); val a = FloatArray(3); val long = Decal.along(n, ld, a); val hole = Hole(p, n, a, SIZE[q.kind] * s0 / q.k, long, q.kind, seed * 6.28f, q.part); hole.tri = Decal.on(q.data, p, n, a, hole.size, long, q.st); val w = q.world(p, true); val wn = q.world(n, false)
+            made.add { if (g == gen && hole.tri != null) { q.of.add(hole); if (q.of === mine) dirty = true }; then(w, wn, q.kind) } } catch (e: Throwable) { android.util.Log.e("Venice", "a hole", e) } }
     }
-    /** a round that went in where a ray met a hull: [q] = how far, the normal */
-    fun pierce(l: ArrayList<Hole>, m: FloatArray, o: FloatArray, d: FloatArray, q: FloatArray, kind: Int) = hole(l, m, Armed.Ev.Hit(Armed.On.HULL, o[0] + d[0] * q[0], o[1] + d[1] * q[0], o[2] + d[2] * q[0], q[1], q[2], q[3], false), kind)
-    fun save() = mine.joinToString(";") { h -> (h.p + h.n + floatArrayOf(h.size, h.kind.toFloat(), h.turn)).joinToString(",") { "%.3f".format(java.util.Locale.US, it) } }
-    fun restore(s: String) { mine.clear(); for (q in s.split(';')) { val f = q.split(',').mapNotNull { it.toFloatOrNull() }; if (f.size == 9) mine.add(Hole(floatArrayOf(f[0], f[1], f[2]), floatArrayOf(f[3], f[4], f[5]), f[6], f[7].toInt(), f[8])) } }
+    fun save() = mine.l.joinToString(";") { h -> (h.p + h.n + h.a + floatArrayOf(h.size, h.long, h.kind.toFloat(), h.turn)).joinToString(",") { "%.4f".format(java.util.Locale.US, it) } }
+    /** kept from last time; each is laid on the boat again as soon as its hull is read, and one that has no surface under it is forgotten */
+    fun restore(s: String) { mine.clear(); for (q in s.split(';')) { val f = q.split(',').mapNotNull { it.toFloatOrNull() }.toFloatArray(); val old = f.size == 9; if (f.size != 13 && !old) continue; val n = f.copyOfRange(3, 6); val a = if (old) FloatArray(3).also { Decal.along(n, n, it) } else f.copyOfRange(6, 9); val k = if (old) 6 else 9
+        mine.add(if (old) Hole(f.copyOf(3), n, a, SIZE[f[7].toInt().coerceIn(0, 2)], 1f, f[7].toInt().coerceIn(0, 2), f[8]) else Hole(f.copyOf(3), n, a, f[k], f[k + 1].coerceIn(1f, 2f), f[k + 2].toInt().coerceIn(0, 2), f[k + 3])) }; if (mine.isNotEmpty()) hull() }
+    /** your launch, to shoot at: its body and its panes, read once something needs them */
+    private var hullAsked = false
+    private fun hull() { if (hullAsked) return; hullAsked = true; val g = gen; worker.execute { try { val b = readMeshFloats(ctx, if (com.blazebaal.venice.ui.Settings.simple) "boats/police/launch_1.mesh" else "boats/police/launch_0.mesh")?.let { Decal.lean(it) }; val w = readMeshFloats(ctx, "boats/police/glass.mesh")?.let { Decal.lean(it) }
+        val old = ArrayList<Hole>(); for (h in ArrayList(mine.l)) if (h.tri == null) { h.tri = (if (h.kind == 1) w else b)?.let { Decal.on(it, h.p, h.n, h.a, h.size, h.long, 6) }; if (h.tri == null) old.add(h) }
+        made.add { if (g == gen) { myHull = b; myGlass = w; if (old.isNotEmpty()) { mine.l.removeAll(old.toSet()); dirty = true }; mine.turn++ } } } catch (e: Throwable) { android.util.Log.e("Venice", "your hull", e) } } }
+    @Volatile private var myGlass: FloatArray? = null
+    /** one of theirs that is meant for your boat, from [f] at [t]: where it really goes in; if it would go by, the nearest it can to the middle of the side */
+    private fun intoMine(me: FloatArray, f: FloatArray, t: FloatArray) {
+        hull(); val b = myHull ?: return; val l = ArrayList<Piece>(2); l.add(Piece(mine, b, 6, me, 0)); myGlass?.let { l.add(Piece(mine, it, 6, me, 1)) }; val x = ((t[0] - me[12]) * me[0] + (t[1] - me[13]) * me[1] + (t[2] - me[14]) * me[2]).coerceIn(-3.6f, 3.4f)
+        fun go(c: FloatArray, last: Boolean) { val d = FloatArray(3) { c[it] - f[it] }; val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n; shot(l, f, d, n + 9f) { w, wn, k -> if (w != null) chips(w, wn, k) else if (!last) go(l[0].world(floatArrayOf(x * 0.8f, 0f, 0.45f), true), true) } }
+        go(t, false)
+    }
+    private fun chips(w: FloatArray, n: FloatArray, kind: Int) { if (kind == 1) spray(w[0], w[1], w[2], n[0], n[1], n[2], 18, 1.5f, 5f, 0.6f, 0.009f, GLASS, 9.8f, 0.8f) else { spray(w[0], w[1], w[2], n[0], n[1], n[2], 14, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(w[0], w[1], w[2], n[0], n[1], n[2], 6, 4f, 10f, 0.16f, 0.007f, SPARK, 4f, 0.5f); if (kind == 0) spray(w[0], w[1], w[2], n[0], n[1], n[2], 5, 0.5f, 1.6f, 0.7f, 0.022f, DUST, 1.5f, 0.5f) } }
 
     // ---------------------------------------------------------------- what flies
     /** a spark, a splinter, a drop: x y z, speed, life, its length, colour; heavy: falls */
@@ -77,21 +112,23 @@ class ArmedScene(private val ctx: Context) {
     // ---------------------------------------------------------------- a frame
     private val inv = FloatArray(16); private var myFrame = FloatArray(16); private val gunAt = FloatArray(16); private var gunShown = false; private val magAt = FloatArray(16); private var magShown = false
     /** [me], [his]: the frames of the two boats' meshes; [hisData], [hisGlass]: theirs as numbers; [splash]: water thrown up at (x, y) */
-    fun update(dt: Float, me: FloatArray, his: FloatArray?, hisData: FloatArray?, hisGlass: FloatArray?, splash: (Float, Float, Float) -> Unit) {
+    fun update(dt: Float, me: FloatArray, his: FloatArray?, hisData: FloatArray?, hisGlass: FloatArray?, motors: () -> List<Pair<FloatArray, FloatArray>>, splash: (Float, Float, Float) -> Unit) {
         time += dt; made.poll()?.invoke(); val a = ArmedRun.a; me.copyInto(myFrame); flash[3] = max(0f, flash[3] - dt / 0.06f)
-        if (ArmedRun.gun != null) load()
+        if (ArmedRun.gun != null) load(); if (ArmedRun.gun != null || a != null || com.blazebaal.venice.jobs.RaidRun.raid != null) hull()
+        fun intoTheirs(e: Armed.Ev.Hit) { val f = e.from ?: return; val m = his ?: return; val b = hisData ?: return; if (a == null) return; val d = floatArrayOf(e.x - f[0], e.y - f[1], e.z - f[2]); val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n
+            val l = arrayListOf(Piece(theirs, b, 12, m, 0)); hisGlass?.let { if (it.isNotEmpty()) l.add(Piece(theirs, it, 12, m, 1)) }; for ((i, q) in motors().withIndex()) if (i < 3) l.add(Piece(theirs, q.first, 12, q.second, 2, i + 1)); shot(l, f, d, n + 3f) { _, _, _ -> } }
         if (a != null) { load(); if (theirOf !== a.p) { theirOf = a.p; theirs.clear() }
-            a.surface = { o, d, m -> if (m) myHull?.let { RayMesh.hit(it, myFrame, o, d, 160f) }?.copyOf(4) else if (his != null && hisData != null) { val h = RayMesh.hit(hisData, his, o, d, 260f); val g = hisGlass?.let { RayMesh.hit(it, his, o, d, 260f) }; if (g != null && (h == null || g[0] < h[0])) { g[4] = 1f; g } else h?.also { it[4] = 0f } } else null }
+            a.surface = { o, d, m -> if (m) null else if (his != null && hisData != null) { val h = RayMesh.hit(hisData, his, o, d, 260f); val g = hisGlass?.let { RayMesh.hit(it, his, o, d, 260f) }; if (g != null && (h == null || g[0] < h[0])) { g[4] = 1f; g } else h?.also { it[4] = 0f } } else null }
         }
         for (e in ArmedRun.out) when (e) {
             is Armed.Ev.Hit -> { val big = !e.by
                 when (e.on) {
                     Armed.On.WATER -> { splash(e.x, e.y, 0.10f); spray(e.x, e.y, 0.05f, 0f, 0f, 1f, 9, 2f, 6.5f, 0.5f, 0.018f, WET, 9.8f, 0.18f) }
                     Armed.On.WALL -> { spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 8, 2f, 7f, 0.3f, 0.008f, SPARK, 6f, 0.7f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 1f, 3f, 0.6f, 0.02f, DUST, 6f, 0.5f) }
-                    Armed.On.HULL -> { his?.let { hole(theirs, it, e, 0) }; spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 12, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 4, 4f, 9f, 0.15f, 0.007f, SPARK, 4f, 0.5f) }
-                    Armed.On.GLASS -> { his?.let { hole(theirs, it, e, 1) }; spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 1.5f, 5f, 0.6f, 0.009f, GLASS, 9.8f, 0.8f) }
-                    Armed.On.MOTOR -> { his?.let { hole(theirs, it, e, 2) }; spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 22, 3f, 12f, 0.32f, 0.010f, SPARK, 9.8f, 0.8f); bits.add(Bit(floatArrayOf(e.x, e.y, e.z), FloatArray(3), 0.07f, 0.4f, floatArrayOf(1.6f, 1.0f, 0.4f), 0f, 2)) }
-                    Armed.On.MINE -> { hole(mine, me, e, 0); dirty = true; spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 14, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 6, 4f, 10f, 0.16f, 0.007f, SPARK, 4f, 0.5f) }
+                    Armed.On.HULL -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 12, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 4, 4f, 9f, 0.15f, 0.007f, SPARK, 4f, 0.5f) }
+                    Armed.On.GLASS -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 1.5f, 5f, 0.6f, 0.009f, GLASS, 9.8f, 0.8f) }
+                    Armed.On.MOTOR -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 22, 3f, 12f, 0.32f, 0.010f, SPARK, 9.8f, 0.8f); bits.add(Bit(floatArrayOf(e.x, e.y, e.z), FloatArray(3), 0.07f, 0.4f, floatArrayOf(1.6f, 1.0f, 0.4f), 0f, 2)) }
+                    Armed.On.MINE -> e.from?.let { intoMine(me, it, floatArrayOf(e.x, e.y, e.z)) }
                     Armed.On.OTHER -> if (big || e.z < 4f) spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 8, 2f, 6f, 0.4f, 0.01f, CHIP, 9.8f, 0.6f)
                 } }
             is Armed.Ev.Theirs -> { val d = floatArrayOf(e.tx - e.x, e.ty - e.y, e.tz - e.z); val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n; muzzle(e.x + d[0] * 0.5f, e.y + d[1] * 0.5f, e.z + d[2] * 0.5f, d, 1.7f)
@@ -160,17 +197,13 @@ class ArmedScene(private val ctx: Context) {
     private fun gun(p: Program, m: FloatArray, slide: Float, mag: FloatArray?) = weapon(p, Arm.PISTOL, emptyList(), m, mag, slide)
 
     // ---------------------------------------------------------------- light and holes
-    private var fxP: Program? = null; private var fxM: DynMesh? = null; private var holeP: Program? = null; private var holeM: DynMesh? = null; private val fd = FloatArray(280 * 6 * 9); private val hd = FloatArray(82 * 6 * 7); private var bad = false
-    fun holes(vp: FloatArray, me: FloatArray, his: FloatArray?, light: FloatArray, camX: Float, camY: Float, camZ: Float, more: List<Pair<List<Hole>, FloatArray>> = emptyList()) {
-        if (bad || mine.isEmpty() && theirs.isEmpty() && more.isEmpty()) return; if (holeP == null) try { holeP = Program(HVS, HFS, "hole"); holeM = DynMesh(7, intArrayOf(3, 2, 2), hd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "holes", e); bad = true; return }
-        var o = 0
-        fun put(l: List<Hole>, m: FloatArray) { for (h in l) { if (o + 42 > hd.size) return
-            fun w(x: Float, y: Float, z: Float, at: Boolean) = FloatArray(3) { m[it] * x + m[4 + it] * y + m[8 + it] * z + (if (at) m[12 + it] else 0f) }
-            val c = w(h.p[0], h.p[1], h.p[2], true); val n = w(h.n[0], h.n[1], h.n[2], false); if (n[0] * (camX - c[0]) + n[1] * (camY - c[1]) + n[2] * (camZ - c[2]) < 0f && h.kind != 1) continue
-            val a = if (abs(n[2]) < 0.8f) floatArrayOf(-n[1], n[0], 0f) else floatArrayOf(1f, 0f, 0f); val al = max(1e-3f, sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])); for (i in 0..2) a[i] /= al; val b = floatArrayOf(n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0])
-            fun v(u: Float, q: Float) { for (i in 0..2) hd[o++] = c[i] + n[i] * 0.005f + (a[i] * u + b[i] * q) * h.size; hd[o++] = u; hd[o++] = q; hd[o++] = h.kind.toFloat(); hd[o++] = h.turn }
-            v(-1f, -1f); v(1f, -1f); v(1f, 1f); v(-1f, -1f); v(1f, 1f); v(-1f, 1f) } }
-        put(mine, me); his?.let { put(theirs, it) }; for ((l, m) in more) put(l, m); if (o == 0) return; val p = holeP!!; val m = holeM!!; m.upload(hd, o); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uLight", light[0], light[1], light[2]); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND)
+    private var fxP: Program? = null; private var fxM: DynMesh? = null; private var holeP: Program? = null; private val fd = FloatArray(280 * 6 * 9); private var bad = false
+    /** [sun], [sunCol]: the light that has a direction, [sky]: the one that hasn't; [motors]: where their engines are now; [more]: other boats' */
+    fun holes(vp: FloatArray, me: FloatArray, his: FloatArray?, motors: () -> List<Pair<FloatArray, FloatArray>>, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, camX: Float, camY: Float, camZ: Float, more: List<Pair<Marks, (Int) -> FloatArray?>> = emptyList()) {
+        if (bad || mine.isEmpty() && theirs.isEmpty() && more.isEmpty()) return; if (holeP == null) try { holeP = Program(HVS, HFS, "hole") } catch (e: Throwable) { android.util.Log.e("Venice", "holes", e); bad = true; return }
+        val p = holeP!!; glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uSun", sun[0], sun[1], sun[2]); p.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); p.vec3("uSky", sky[0], sky[1], sky[2]); p.vec3("uCam", camX, camY, camZ)
+        if (mine.isNotEmpty() && me[15] != 0f) mine.draw(p) { if (it == 0) me else null }; if (his != null && theirs.isNotEmpty()) { val e = motors(); theirs.draw(p) { if (it == 0) his else e.getOrNull(it - 1)?.second } }; for ((l, f) in more) l.draw(p, f)
+        glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
     fun fx(vp: FloatArray, camX: Float, camY: Float, camZ: Float, night: Float) {
         if (bad || bits.isEmpty()) return; if (fxP == null) try { fxP = Program(FVS, FFS, "gunfx"); fxM = DynMesh(9, intArrayOf(3, 3, 2, 1), fd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "gunfx", e); bad = true; return }
@@ -185,6 +218,7 @@ class ArmedScene(private val ctx: Context) {
     }
     /** how fast your boat goes, for what leaves the gun */ object GameSpeed { val v = FloatArray(3); /** this frame's time */ var dt = 0.016f }
     companion object {
+        /** half a mark's size: hull, glass, metal [m] */ private val SIZE = floatArrayOf(0.060f, 0.17f, 0.045f); private val ID = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         /** the rack's place aboard: behind the pilot, by the cabin's side */ private val RACK = floatArrayOf(-0.55f, -0.44f, 0.84f)
         private val SPARK = floatArrayOf(2.6f, 1.5f, 0.5f); private val CHIP = floatArrayOf(0.55f, 0.53f, 0.48f); private val GLASS = floatArrayOf(0.55f, 0.66f, 0.70f); private val WET = floatArrayOf(0.42f, 0.48f, 0.50f); private val DUST = floatArrayOf(0.30f, 0.24f, 0.18f); private val SOOT = floatArrayOf(0.9f, 0.32f, 0.08f)
         private const val FVS = """#version 300 es
@@ -203,26 +237,66 @@ void main() {
 }
 """
         private const val HVS = """#version 300 es
-layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv; layout(location=2) in vec2 aK; uniform mat4 uVP; out highp vec2 vUv; flat out highp vec2 vK;
-void main() { vUv = aUv; vK = aK; gl_Position = uVP * vec4(aP, 1.0); gl_Position.z -= 0.00004 * gl_Position.w; }
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aA; layout(location=3) in vec4 aK; uniform mat4 uVP; uniform mat4 uM; out highp vec3 vW; out highp vec3 vN; out highp vec3 vA; out highp vec2 vUv; flat out highp vec2 vK;
+void main() { vec4 w = uM * vec4(aP, 1.0); vW = w.xyz; vN = mat3(uM) * aN; vA = mat3(uM) * aA; vUv = aK.xy; vK = aK.zw; gl_Position = uVP * w; gl_Position.z -= 0.00005 * gl_Position.w; }
 """
+        // Close up it is a hole with a depth: you look down into it, its lip and the chipped coat catch the sun, the cracks are as fine as a
+        // hair and never wider than a pixel needs. u runs the way the round flew: at a slant it tore the far lip open.
         private const val HFS = """#version 300 es
 precision highp float;
-in highp vec2 vUv; flat in highp vec2 vK; uniform vec3 uLight; out vec4 o;
-float n1(float x) { return fract(sin(x * 91.7) * 4375.5); }
-float ring(float t, float s) { float k = t / 6.2831853 * 13.0; float i = floor(k); float f = fract(k); return mix(n1(mod(i, 13.0) + s), n1(mod(i + 1.0, 13.0) + s), f * f * (3.0 - 2.0 * f)); }
+in highp vec3 vW; in highp vec3 vN; in highp vec3 vA; in highp vec2 vUv; flat in highp vec2 vK; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform highp vec3 uCam; out vec4 o;
+float h1(float x) { return fract(sin(x * 91.7 + 1.3) * 4375.5); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.55); }
+float ns(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0)), f.x), f.y); }
+float ring(float t, float s, float n) { float k = t / 6.2831853 * n; float i = floor(k); float f = fract(k); return mix(h1(mod(i, n) + s), h1(mod(i + 1.0, n) + s), f * f * (3.0 - 2.0 * f)); }
+// broken, not wavy: straight from corner to corner
+float shard(float t, float s, float n) { float k = t / 6.2831853 * n; float i = floor(k); return mix(h1(mod(i, n) + s), h1(mod(i + 1.0, n) + s), fract(k)); }
+// a line of half width w, d away, never thinner than the pixel but then fainter
+float hair(float d, float w, float px) { float q = max(w, px * 0.6); return (1.0 - smoothstep(q * 0.6, q * 1.4, d)) * min(1.0, w / q); }
 void main() {
-    float r = length(vUv); float t = atan(vUv.y, vUv.x) + 3.1415927; float e = ring(t, vK.y); vec3 c; float a;
-    if (vK.x < 0.5) {            // resin and wood: a black hole, the gelcoat chipped pale round it, a grey bruise
-        float h = 0.20 + 0.07 * e; float chip = 0.34 + 0.30 * e;
-        a = 1.0 - smoothstep(0.62, 1.0, r); a *= r > chip ? 0.35 : 1.0; c = r < h ? vec3(0.004) : r < chip ? mix(vec3(0.42, 0.38, 0.30), vec3(0.66, 0.64, 0.58), smoothstep(h, chip, r)) * (0.65 + 0.5 * e) : vec3(0.05);
-    } else if (vK.x < 1.5) {     // glass: a small hole, a white crush, cracks running out of it
-        float h = 0.06 + 0.02 * e; float cr = 0.0; for (int i = 0; i < 9; i++) { float an = (float(i) + n1(float(i) + vK.y) * 0.8) * 0.698; float d = abs(sin(t - an + 0.10 * sin(r * 9.0 + float(i)))) * r; float on = step(0.0, cos(t - an)); cr = max(cr, on * (1.0 - smoothstep(0.006, 0.018, d)) * (1.0 - smoothstep(0.45 + 0.5 * n1(float(i) * 3.1 + vK.y), 1.0, r))); }
-        float web = (1.0 - smoothstep(0.008, 0.02, abs(r - 0.30 - 0.05 * e))) * 0.7; float cru = 1.0 - smoothstep(0.08, 0.22 + 0.06 * e, r); a = max(max(cr * 0.85, web), cru * 0.9); c = r < h ? vec3(0.01) : vec3(0.75, 0.80, 0.82); if (r < h) a = 1.0;
-    } else {                     // metal: a dark hole, its lip bent bright, the paint gone
-        float h = 0.26 + 0.03 * e; a = 1.0 - smoothstep(0.55 + 0.15 * e, 0.75 + 0.2 * e, r); c = r < h ? vec3(0.003) : r < h + 0.13 ? vec3(0.80) * (0.55 + 0.45 * sin(t + 0.8)) : vec3(0.22, 0.22, 0.23);
+    float seed = mod(vK.y, 8.0) * 3.7; float slant = step(7.9, vK.y); vec2 uv = vUv; float px = max(length(dFdx(uv)), length(dFdy(uv)));
+    vec3 N = normalize(vN); vec3 V = normalize(uCam - vW); vec3 A = normalize(vA - N * dot(vA, N)); vec3 B = cross(N, A); float nv = dot(N, V); if (nv < 0.0 && vK.x != 1.0) discard;
+    vec2 lk = -vec2(dot(V, A), dot(V, B)) / max(0.18, abs(nv));      // how the eye's ray slides as it goes in
+    uv.x -= slant * 0.10; float r = length(uv); float t = atan(uv.y, uv.x) + 3.1415927; float aa = px * 1.2; vec2 dir = uv / max(r, 1e-4);
+    vec3 alb = vec3(0.0); float a = 0.0; vec2 tilt = vec2(0.0); float spec = 0.0; float gloss = 24.0; float shade = 1.0;
+    if (vK.x < 0.5) {                 // gelcoat over glass and resin
+        float ho = 0.135 + 0.035 * ring(t, seed, 9.0) + slant * 0.05 * max(0.0, dir.x);
+        float jag = 0.050 * (ns(uv * 17.0 + seed) - 0.5) + 0.028 * (ns(uv * 44.0 + seed) - 0.5);
+        float lam = ho + 0.035 + 0.075 * shard(t, seed + 4.0, 17.0) + jag * 0.8;                             // the laminate, torn
+        float big = shard(t, seed + 9.0, 7.0); float chip = lam + 0.035 + 0.30 * big * big + 0.05 * shard(t, seed + 14.0, 23.0) + jag + slant * 0.10 * max(0.0, dir.x);        // where the coat flew off: a flake here, hardly anything there
+        float grain = ns(uv * 38.0 + seed); float weave = 0.5 + 0.5 * sin((uv.x + uv.y) * 95.0) * sin((uv.x - uv.y) * 95.0); weave = mix(weave, 0.5, smoothstep(0.012, 0.035, px));
+        float inHole = 1.0 - smoothstep(ho - aa, ho + aa, r); float inLam = 1.0 - smoothstep(lam - aa, lam + aa, r); float inChip = 1.0 - smoothstep(chip - aa, chip + aa, r);
+        // hair cracks in the coat: a star, and rings between its arms
+        float ck = 0.0; for (int i = 0; i < 7; i++) { float fi = float(i); float an = (fi + 0.75 * h1(fi + seed)) * 0.8976; float w = t - an + 0.12 * (ns(vec2(r * 9.0, fi * 7.0 + seed)) - 0.5); float run = 0.42 + 0.5 * h1(fi * 2.7 + seed); ck = max(ck, step(0.0, cos(w)) * hair(abs(sin(w)) * r, 0.0055 * (1.2 - r), px) * (1.0 - smoothstep(run * 0.75, run, r))); }
+        float rc = 0.60 + 0.07 * (ring(t, seed + 21.0, 7.0) - 0.5); ck = max(ck, hair(abs(r - rc), 0.004, px) * step(0.45, ring(t, seed + 30.0, 9.0)) * 0.8);
+        float smut = (1.0 - smoothstep(0.18, 0.95, r + 0.22 * (ns(uv * 5.0 + seed) - 0.5))) * 0.42;           // the bruise: lead and smoke
+        alb = vec3(0.055, 0.052, 0.05); a = max(smut, ck * 0.75); alb = mix(alb, vec3(0.03), ck);
+        vec3 bare = mix(vec3(0.60, 0.57, 0.48), vec3(0.74, 0.72, 0.66), grain); vec3 fib = mix(vec3(0.33, 0.28, 0.17), vec3(0.60, 0.53, 0.36), weave * 0.7 + grain * 0.3);
+        vec2 fc = floor(uv * 13.0 + seed); vec2 fp = fract(uv * 13.0 + seed) - 0.5; float bit = step(0.80, h2(fc)) * (1.0 - smoothstep(0.62, 0.74, r)) * (1.0 - smoothstep(0.16, 0.16 + px * 14.0, max(abs(fp.x + 0.5 * fp.y), abs(fp.y)) + 0.12 * h2(fc + 3.0))); inChip = max(inChip, bit * 0.9);      // small ones off round it
+        alb = mix(alb, bare, inChip); alb = mix(alb, fib, inLam); a = mix(a, 1.0, inChip);
+        // the step of the coat's broken edge, the slope of the torn laminate
+        float edge = (1.0 - smoothstep(0.0, 0.028 + aa, abs(r - chip))); tilt = -dir * edge * 1.1; tilt += -dir * inLam * (1.0 - inHole) * 1.3; tilt += (vec2(grain, ns(uv.yx * 41.0 + seed)) - 0.5) * 0.7 * inChip; spec = edge * 0.35; shade = mix(1.0, 0.62 + 0.38 * smoothstep(ho, lam, r), inLam);
+        if (inHole > 0.0) {           // in: the wall of the skin on the far side from the eye, then the dark
+            float wall = length(uv + lk * 0.10); float se = 1.0 - smoothstep(ho * 0.80, ho * 1.10, wall); float ply = 0.5 + 0.5 * sin((wall - ho) * 210.0); vec3 side = mix(vec3(0.20, 0.16, 0.09), vec3(0.42, 0.36, 0.23), ply) * 0.45; vec3 inn = mix(side, vec3(0.002), se); alb = mix(alb, inn, inHole); tilt *= 1.0 - inHole; spec *= 1.0 - inHole; shade = mix(shade, 1.0, inHole); }
+    } else if (vK.x < 1.5) {          // a pane
+        float ho = 0.040 + 0.012 * shard(t, seed, 9.0); float cru = 0.105 + 0.075 * shard(t, seed + 3.0, 13.0); float ck = 0.0; float gl = 0.0;
+        for (int i = 0; i < 13; i++) { float fi = float(i); float an = (fi + 0.85 * h1(fi + seed)) * 0.48332; float w = t - an + (0.16 * (ns(vec2(r * 6.0, fi * 5.0 + seed)) - 0.5)) * smoothstep(0.05, 0.6, r); float run = 0.35 + 0.65 * h1(fi * 3.1 + seed); float l = step(0.0, cos(w)) * hair(abs(sin(w)) * r, 0.0042 * (1.15 - r), px) * (1.0 - smoothstep(run * 0.85, run, r)); ck = max(ck, l); gl = max(gl, l * h1(fi * 5.3 + seed)); }
+        // the rings hang from arm to arm: straight, broken
+        for (int i = 0; i < 4; i++) { float fi = float(i); float rr = 0.17 + 0.15 * fi + 0.05 * shard(t, seed + 11.0 * fi, 13.0); ck = max(ck, hair(abs(r - rr), 0.0032, px) * step(0.30 + 0.13 * fi, h1(floor(t / 0.48332) + fi * 17.0 + seed)) * 0.85); }
+        float inCr = 1.0 - smoothstep(cru - aa, cru + 0.03 + aa, r); float gr = h2(floor(uv * 90.0) + seed); gr = mix(gr, 0.5, smoothstep(0.006, 0.02, px)); float haze = (1.0 - smoothstep(0.10, 0.42, r)) * 0.16;
+        alb = mix(vec3(0.62, 0.68, 0.70), vec3(0.88, 0.93, 0.95), gr); a = max(max(ck * 0.85, haze), inCr * (0.72 + 0.26 * gr)); tilt = (vec2(gr, h2(floor(uv.yx * 90.0) + seed)) - 0.5) * 1.6 * inCr + dir * ck * 0.8; spec = 0.9 * max(inCr * gr, ck * (0.35 + gl)); gloss = 40.0;
+        float inHole = 1.0 - smoothstep(ho - aa, ho + aa, r); alb = mix(alb, vec3(0.012), inHole); a = mix(a, 0.93, inHole); spec *= 1.0 - inHole;
+    } else {                          // sheet metal and an engine's cowling: dented round it, the lip rolled in, the paint flaked
+        float ho = 0.20 + 0.018 * ring(t, seed, 7.0) + slant * 0.06 * max(0.0, dir.x); float lip = ho + 0.075; float fl = lip + 0.05 + 0.17 * shard(t, seed + 6.0, 10.0); float inHole = 1.0 - smoothstep(ho - aa, ho + aa, r); float inLip = 1.0 - smoothstep(lip - aa, lip + aa, r); float inFl = 1.0 - smoothstep(fl - aa, fl + aa, r);
+        float brush = ns(vec2(t * 26.0, r * 7.0 + seed)); float dent = 1.0 - smoothstep(fl, 0.98, r); alb = vec3(0.03); a = dent * 0.36; alb = mix(alb, mix(vec3(0.34, 0.34, 0.35), vec3(0.56, 0.56, 0.57), brush), inFl); alb = mix(alb, vec3(0.70, 0.69, 0.67) * (0.8 + 0.3 * brush), inLip); a = mix(a, 1.0, inFl);
+        tilt = -dir * (dent * 0.35 + inFl * 0.25 + inLip * 0.8) - dir * (1.0 - smoothstep(0.0, 0.02 + aa, abs(r - fl))) * 0.8; spec = inFl * 0.6 + inLip * 0.9; gloss = 30.0;
+        if (inHole > 0.0) { float se = 1.0 - smoothstep(ho * 0.72, ho * 1.05, length(uv + lk * 0.07)); alb = mix(alb, mix(vec3(0.16, 0.155, 0.15), vec3(0.002), se), inHole); tilt *= 1.0 - inHole; spec *= 1.0 - inHole; }
     }
-    o = vec4(c * uLight, a);
+    a *= 1.0 - smoothstep(0.90, 1.0, max(abs(vUv.x) / (1.0 + slant * 0.25), abs(vUv.y)));
+    if (a < 0.004) discard;
+    vec3 n = normalize((nv < 0.0 ? -N : N) + (A * tilt.x + B * tilt.y) * 0.85); float nl = max(0.0, dot(n, uSun)); vec3 H = normalize(uSun + V); float sp = pow(max(0.0, dot(n, H)), gloss) * spec;
+    vec3 c = alb * shade * (uSky * (0.75 + 0.25 * n.z) + uSunCol * nl * 0.55) + uSunCol * sp * 0.55 + uSky * spec * 0.10;
+    o = vec4(c, clamp(a, 0.0, 1.0));
 }
 """
     }
