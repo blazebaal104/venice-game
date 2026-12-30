@@ -56,11 +56,13 @@ object PoliceVoice {
     @Synchronized fun hush() { live = false; queue.clear(); now = null; Audio.hushSpeech(); worker?.interrupt(); worker = null; synchronized(cache) { cache.clear() } }
     /** [other]: the voice to try when [who] never recorded it. [at]: where it is spoken from (x, y, z), asked again as it moves; null: in your ear */
     fun say(text: String, who: Who, level: Int = TALK, other: Who? = null, at: () -> FloatArray? = { null }) {
+        ear?.invoke(text, who, other, level, try { at() } catch (e: Exception) { null })
         if (!live) return
         if (level == NOW) { queue.removeAll { it.level <= CHAT }; now?.let { if (it.level <= CHAT) Audio.hushSpeech() } }
         if (level == CHAT && queue.size > 1 || queue.size > 5) return
         queue.add(Line(who, other, text, level, at, count++))
     }
+    /** whoever passes on what is said (jobs/CrewLink) */ @Volatile var ear: ((String, Who, Who?, Int, FloatArray?) -> Unit)? = null
     val speaking get() = now != null
     /** the self-test's: every sample found and decoded here on the phone? What is wrong, or "" ([says] how long they last) */
     fun check(says: (String) -> Unit): String { val b = book ?: return "no index"; val o = StringBuilder(); var bad = ""; for ((n, t, w) in SAMPLES) { val f = b.find(w.book, t); val s = f.pieces.sumOf { decode(it).size } / RATE.toFloat(); o.append("$n %.1f s, ".format(s)); if (f.share < 0.99f || s < t.length / 30f || s > t.length / 5f) bad += "$n: share ${f.share}, $s s; " }; says(o.toString()); return bad }

@@ -16,7 +16,7 @@ class RaidScene(private val ctx: Context) {
     private val hulls = HashMap<String, HullModel?>(); private var outboard: Mesh? = null; private var crate: Mesh? = null; private var asked = false; private var bad = false; private var idle = 0f; private var time = 0f
     private val xf = Mat4.HullTransform()
     /** a boat in the picture: its frame, the frame of its mesh, how far */
-    private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; fun turnOf() = c.boat.heading; /** its hull was drawn in the last picture: nobody stands where there is no boat */ var shown = false; var on = false; val holes = ArrayList<ArmedScene.Hole>(); /** its own paint */ var paint: BoatLook? = null; var mods: BoatMods? = null }
+    private inner class Seen(val rd: Raid, val c: Raid.Craft) { val m = FloatArray(16); val hull = FloatArray(16); var d = 0f; var model: HullModel? = null; var helm: Helms.Helm? = null; var turn = 0f; fun turnOf() = c.boat.heading; /** its hull was drawn in the last picture: nobody stands where there is no boat */ var shown = false; var on = false; val holes = ArmedScene.Marks(); /** its own paint */ var paint: BoatLook? = null; var mods: BoatMods? = null }
     private val boats = ArrayList<Seen>()
     /** somebody in the picture: whose, his body, how he moves */
     private inner class One(val key: Long, val of: Raid.Man?, var at: Seen) { val body = Actor(ctx); lateinit var way: Fighter; val gun = GunHand(); var used = true; /** through the station's door */ var gone = false; var frame = at.m; /** the cuffs hang between his wrists */ var cuffs = false; var clip = 0f; /** which boat he is on now */ private var on: Any? = null; private val was = FloatArray(16)
@@ -24,9 +24,9 @@ class RaidScene(private val ctx: Context) {
     /** an officer's launch and his clothes, by who he is (the renderer's) */ var launchOf: (Int) -> FloatArray? = { null }; var dressOf: (Int) -> String? = { null }; private var cuffsM: Mesh? = null; private val links = FloatArray(16); private val arrests = HashMap<Long, Arrest>(); private val seats = arrayOfNulls<Arrest>(4)
     /** how many people of a robbery at once (the renderer's, by how the phone is doing) */ var room = 5
     private val folk = LinkedHashMap<Long, One>()
-    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) outboard = Mesh(d) } }; readMeshFloats(ctx, "boats/police/crate.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) crate = Mesh(d) } } } }
+    private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { readMeshFloats(ctx, "dealer/outboard.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) { motorData = d; outboard = Mesh(d) } } }; readMeshFloats(ctx, "boats/police/crate.mesh")?.let { d -> MeshIndex.prepare(d); made.add { if (g == gen) crate = Mesh(d) } } } }
     private fun hull(mesh: String): HullModel? { if (mesh in hulls) return hulls[mesh]?.takeIf { it.mesh != null }; hulls[mesh] = null; val g = gen; worker.execute { try { HullModel.load(ctx, mesh)?.let { h -> MeshIndex.prepare(h.data); h.glass?.let { MeshIndex.prepare(it) }; made.add { if (g == gen) { h.upload(); hulls[mesh] = h } } } } catch (e: Throwable) { android.util.Log.e("Venice", "raid hull", e) } }; return null }
-    fun release() { if (!asked) return; gen++; made.clear(); hulls.values.forEach { it?.release() }; hulls.clear(); outboard?.release(); outboard = null; crate?.release(); crate = null; cuffsM?.release(); cuffsM = null; arrests.clear(); folk.values.forEach { it.body.release() }; folk.clear(); boats.clear(); asked = false }
+    fun release() { if (!asked) return; gen++; made.clear(); hulls.values.forEach { it?.release() }; hulls.clear(); outboard?.release(); outboard = null; crate?.release(); crate = null; cuffsM?.release(); cuffsM = null; arrests.clear(); folk.values.forEach { it.body.release() }; folk.clear(); boats.forEach { it.holes.release() }; boats.clear(); asked = false }
     /** everything of [rd] near by is loaded and posed: its boats, its people */ fun ready(rd: Raid): Boolean { val b = boats.filter { it.rd === rd }; return b.isNotEmpty() && b.all { it.c.police || it.model != null } && rd.men.all { m -> folk[rd.id * 1000L + 500 + m.n]?.body?.ready == true } }
     fun lost() { gen++; made.clear(); hulls.clear(); outboard = null; crate = null; cuffsM = null; folk.values.forEach { it.body.dropContext() }; folk.clear(); boats.clear(); asked = false }
 
@@ -36,7 +36,7 @@ class RaidScene(private val ctx: Context) {
     /** once a frame, before anything is drawn; [guns]: who draws the pistols */
     fun update(dt: Float, camX: Float, camY: Float, guns: ArmedScene?) {
         made.poll()?.invoke(); time += dt; val l = RaidRun.near(camX, camY, 460f); if (bad || l.isEmpty()) { boats.clear(); /* no boat, no people: nobody stays standing over the water */ if (folk.isNotEmpty()) { folk.values.forEach { it.body.release() }; folk.clear(); arrests.clear(); wet.clear() }; idle += dt; if (idle > 20f) release(); return }; idle = 0f; load()
-        boats.removeAll { s -> (l.none { it === s.rd } || s.c.empty).also { if (it) s.paint?.release() } }
+        boats.removeAll { s -> (l.none { it === s.rd } || s.c.empty).also { if (it) { s.paint?.release(); s.holes.release() } } }
         for (rd in l) for (c in rd.craft) { if (c.empty) continue; val s = boats.firstOrNull { it.c === c } ?: Seen(rd, c).also { boats.add(it) }; val b = c.boat; s.d = hypot(b.x - camX, b.y - camY)
             xf.set(b.x, b.y, b.z + b.porpZ, b.heading, -(b.pitch + b.porpPitch), b.roll, 1f, 0f, s.m); s.turn += (rd.steer(c) * 1.7f - s.turn) * min(1f, dt * 7f)
             if (c.police) { s.on = s.d < 420f; continue }
@@ -47,14 +47,17 @@ class RaidScene(private val ctx: Context) {
     /** the rounds that went in: on the hull itself, not on the box the shot is reckoned with; they stay with the boat */
     private fun dent(guns: ArmedScene?) {
         val l = RaidRun.dents; if (l.isEmpty()) return; val g = guns
-        if (g != null) for (k in l.takeLast(4)) { val o = floatArrayOf(k[0], k[1], k[2]); val d = floatArrayOf(k[3], k[4], k[5]); var best: FloatArray? = null; var of: Seen? = null; var kind = 0
+        if (g != null) for (k in l.takeLast(4)) { val o = floatArrayOf(k[0], k[1], k[2]); val d = floatArrayOf(k[3], k[4], k[5]); val into = ArrayList<ArmedScene.Piece>()
             for (s in boats) { val h = s.model ?: continue; if (!s.on || abs(hypot(s.c.boat.x - o[0], s.c.boat.y - o[1]) - k[6]) > s.c.len) continue
-                RayMesh.hit(h.data, s.hull, o, d, k[6] + 12f)?.let { q -> if (best == null || q[0] < best!![0]) { best = q; of = s; kind = 0 } }; h.glass?.let { RayMesh.hit(it, s.hull, o, d, k[6] + 12f) }?.let { q -> if (best == null || q[0] < best!![0]) { best = q; of = s; kind = 1 } } }
-            val q = best ?: continue; g.pierce(of!!.holes, of!!.hull, o, d, q, kind) }
+                into.add(ArmedScene.Piece(s.holes, h.data, 12, s.hull, 0)); h.glass?.let { if (it.isNotEmpty()) into.add(ArmedScene.Piece(s.holes, it, 12, s.hull, 1)) }; motorData?.let { m -> for (i in 0 until min(3, s.c.spec.engines)) motorAt(s, i)?.let { into.add(ArmedScene.Piece(s.holes, m, 12, it, 2, i + 1)) } } }
+            if (into.isNotEmpty()) g.shot(into, o, d, k[6] + 12f) { _, _, _ -> } }
         l.clear()
     }
     /** the boats with holes in them, for ArmedScene.holes */
-    fun holed(): List<Pair<List<ArmedScene.Hole>, FloatArray>> = if (boats.none { it.on && it.holes.isNotEmpty() && it.d < 90f }) emptyList() else boats.filter { it.on && it.holes.isNotEmpty() && it.d < 90f }.map { it.holes to it.hull }
+fun holed(): List<Pair<ArmedScene.Marks, (Int) -> FloatArray?>> = if (boats.none { it.on && it.holes.isNotEmpty() && it.d < 90f }) emptyList() else boats.filter { it.on && it.holes.isNotEmpty() && it.d < 90f }.map { b -> b.holes to { n: Int -> if (n == 0) b.hull else motorAt(b, n - 1) } }
+    private var motorData: FloatArray? = null
+    /** where one of its engines hangs, as it is drawn */
+    private fun motorAt(s: Seen, i: Int): FloatArray? { val h = s.model ?: return null; val sp = s.c.spec; val e = h.engines(sp.engines); if (i * 3 + 2 >= e.size) return null; engine(s.hull, e[i * 3], e[i * 3 + 1], e[i * 3 + 2], if (s.c.burst >= 0f) 0.5f else -s.rd.steer(s.c) * 0.35f, h.engineScale(sp.maxHp / max(1, sp.engines))); return pt.copyOf() }
     /** who is near enough to be somebody: the nearest first, no more than the phone can carry; he stays himself as long as he is there */
     private fun people(dt: Float, guns: ArmedScene?) {
         for (o in folk.values) { o.used = false; o.cuffs = false }; var room = this.room; hands(dt, guns)

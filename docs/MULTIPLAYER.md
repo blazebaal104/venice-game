@@ -91,3 +91,23 @@ A game in the background for 12 seconds leaves the room by itself and comes back
 
 Tests: `node --experimental-default-type=module tools/play/race/rules.mjs` (the referee), `tools/play/race/live.sh` (six real clients on lines with 60 to 240 ms, one falls off and comes back,
 one gives no throttle, one leaves), `tools/play/test/run.sh`, the logic tests `races:`, and the filmed part `[jobs:gare]`.
+
+## The same boats for everybody (core/net/SameBoats)
+- **Vaporetti.** One phone sails them for the room: the claim `fleet/boss`. It goes with him when he leaves, and is taken over when nothing is heard of him for 1.8 s. He casts `fleet` five times a second: every one within 900 m of
+  anybody. The others draw those and nothing of their own within 900 m, whatever their timetable, ACTV's report or their setting say; the lateness he tells is theirs too, so whoever goes on after him goes on from there.
+- **A phone's own boats** (the one it is after when it isn't from the traffic, its radio's patrols, a big call's): cast `own`, eight times a second, only while another player is within 900 m.
+- What isn't heard any more leaves the picture and `Obstacles` in the same frame. The traffic is still core/NpcRunner's, told by notes; online it is drawn to 420 m at least.
+- **Versions.** The card carries the build (`Card.build`). With another build in the room it is said when he comes, every three minutes after that, and all the time in the online page.
+- Tests: `same boats:` in the logic tests (three phones on uneven lines, first as it was, then with one fleet), `tools/play/same/run.sh` (two processes with the game's own LiveBoats in a real room).
+
+## One launch, two officers (jobs/CrewLink, core/net/CrewWire, Mirror)
+- The driver's phone runs the call as when he is alone. `mate/<crew>/st`: all of it, 2.6 times a second (`Mirror` writes the things of the game field by field, about 1.6 KB packed); `/at`: where its boats are, eight times a second;
+  `/ev`: every word, sound and line posted while the police's own frame runs, and the pay; `/do`: a tap of somebody aboard, done as if it had been tapped at the wheel.
+- Nothing to catch up with: whoever comes aboard in the middle, or comes back, has the next state. Only the crew's driver is believed, only who has a seat may tap. Another build: nothing is read, "Versione diversa".
+- `PoliceRun.boarder` is who goes over to the stopped boat. Every phone plays the scene (render/PoliceScene); `mineToBoard` says whose eyes it has. An arrest is made by whoever says so: a dark moment, and it is he who stands there.
+- An armed chase of one's own (jobs/ArmedRun) doesn't happen with somebody aboard: the shared robberies are the armed ones.
+- `OwnerKit` ("kit"): the owner's upgrades and LEDs. `Armory` ("gun"): what each carries. `cabin`: who sits inside.
+- Tests: `crew:` in the logic tests, `tools/play/crew/run.sh` (two real links: radio, stop, papers, a cut line, handcuffs), the filmed part `[jobs:coppia]`.
+
+## Weapons (core/Weapons, jobs/Armory, assets/jobs/gun)
+`weapons.txt` says the numbers, prices, ranks and points; a line it hasn't is built in. A shape without a file is drawn by `core/Guns.stand`. A new attachment needs its line and its mesh, no code.

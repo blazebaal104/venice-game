@@ -163,6 +163,11 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
         duck = max(0f, duck - dt * 0.8f)
     }
     private fun go(p: Phase) { phase = p; phaseT = 0f }
+    /** on a friend's phone, between one word of the driver's and the next: only time goes by */
+    fun drift(dt: Float) { phaseT += dt; for (c in crates) { c.t += dt; if (!c.got) { val k = exp(-c.t * 1.4f); c.x += c.vx * k * dt; c.y += c.vy * k * dt } }; check?.drift(dt) }
+    /** a word over the loudspeaker while they run: their heart sinks a little, not twice in a few seconds */
+    fun hail() { if (phase == Phase.FLEE && clock - hailed > 6f) { hailed = clock; arrest = min(1f, arrest + 0.05f) } }
+    private var hailed = -9f
 
     private var thr = 0f
     private var goal = 0f

@@ -180,6 +180,7 @@ object StationVisit {
         for (d in p.doors) if (d.open < 0.3f || d.main) put(score(d.mx, d.my, 1.55f)) { if (d.main) Aim("exit", "ESCI", null, d, null) else Aim("door", "APRI", null, d, null) }
         for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.6f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
         StationDeeds.target(p, { x, y, z, reach -> if (z.isNaN()) score(x, y, reach) else gaze(x, y, z, reach) }) { v, a -> put(v, a) }
+        Armory.wallOf(p.id)?.let { w -> put(score(w[0], w[1], 2.1f) * 1.7f) { Aim("arms", "ARMERIA", null, null, null) } }
         for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "disp" -> if (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false)) "" else "SIEDITI AL LAVORO"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
             if (s.kind == "seat" && (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false))) continue
             // the thing itself is behind the place where one stands to use it
@@ -197,6 +198,7 @@ object StationVisit {
         if (StationDeeds.act(a)) return
         when (a.kind) {
             "desk" -> card = Card.DUTY
+            "arms" -> { Audio.ui(); com.blazebaal.venice.ui.ArmoryView.ask = true }
             "stand" -> { you.stand(); Audio.inRoom(StationSound.of("chair"), 0.25f) }
             "seat" -> { you.sit(a.spot!!); Audio.inRoom(StationSound.of("chair"), 0.3f) }
             "door" -> { ev.clear(); c.open(a.door!!, ev); for (e in ev) tell(e, p); ev.clear() }

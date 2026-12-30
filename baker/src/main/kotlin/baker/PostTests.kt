@@ -4,7 +4,7 @@ import com.blazebaal.venice.core.net.*
 import java.util.Random
 
 /** the room's post (core/net/Post) with several phones behind a line that is late, uneven and cut now and then */
-private class Line(seed: Long, val cuts: Double) {
+internal class PhoneLine(seed: Long, val cuts: Double) {
     var now = 0.0; val room = PostRoom({ now }, 77); val rnd = Random(seed); val phones = ArrayList<Phone>(); var seats = 0
     inner class Phone(val name: String, secret: Long) {
         val post = Post(secret); val up = ArrayDeque<Pair<Double, ByteArray>>(); val down = ArrayDeque<Pair<Double, ByteArray>>(); var id = 0; var back = 0.0; var gone = false; val heard = ArrayList<String>()
@@ -26,7 +26,7 @@ fun postTests(test: (String, () -> String) -> Unit, need: (Boolean, () -> String
     test("post: three phones on a bad line: every message once, one order, one owner for every seat, the same shelf at the end") {
         var claims = 0; var cuts = 0
         for (seed in 1L..12L) {
-            val l = Line(seed, 0.004); repeat(3) { l.Phone("p$it", seed * 100 + it) }; val won = HashMap<String, ArrayList<String>>(); val said = HashMap<String, Int>(); val asked = HashMap<String, Int>(); var sent = 0; val got = l.phones.associateWith { ArrayList<String>() }
+            val l = PhoneLine(seed, 0.004); repeat(3) { l.Phone("p$it", seed * 100 + it) }; val won = HashMap<String, ArrayList<String>>(); val said = HashMap<String, Int>(); val asked = HashMap<String, Int>(); var sent = 0; val got = l.phones.associateWith { ArrayList<String>() }
             for (p in l.phones) p.post.on("say") { if (it.isEvent) got[p]!!.add(String(it.data)) }
             while (l.phones.any { !it.post.ready }) l.step()                 // (what was said before you came isn't yours to hear)
             for (k in 0 until 2500) { val was = l.seats
@@ -43,7 +43,7 @@ fun postTests(test: (String, () -> String) -> Unit, need: (Boolean, () -> String
         "$claims seats, $cuts links"
     }
     test("post: what is a player's goes when he does, waits when he is only cut off, and comes back with him") {
-        val l = Line(5, 0.0); val a = l.Phone("a", 1); val b = l.Phone("b", 2); repeat(60) { l.step() }
+        val l = PhoneLine(5, 0.0); val a = l.Phone("a", 1); val b = l.Phone("b", 2); repeat(60) { l.step() }
         a.post.claim("inc/1/boss", ttl = 1); a.post.set("inc/1", ByteArray(3)); a.post.set("p/a", ByteArray(1), ttl = 5); repeat(40) { l.step() }; need(b.post.get("inc/1/boss")?.owner == a.post.me) { "no boss" }
         a.cut(3000.0); repeat(60) { l.step() }; need(b.post.get("inc/1/boss") != null) { "too soon" }; repeat(60) { l.step() }; need(b.post.get("inc/1/boss") == null && b.post.get("p/a") != null && b.post.get("inc/1") != null) { "the boss should be gone, his card not yet" }
         var got = false; b.post.claim("inc/1/boss", ttl = 1) { got = it }; repeat(150) { l.step() }; need(got && a.post.get("inc/1/boss")?.owner == b.post.me && !a.post.owns("inc/1/boss")) { "b has it, and a knows when he is back" }; need(a.post.owns("p/a")) { "a's card" }

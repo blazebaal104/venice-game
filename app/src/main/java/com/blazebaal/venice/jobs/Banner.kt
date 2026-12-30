@@ -61,7 +61,7 @@ object Banners {
                     com.blazebaal.venice.core.Pursuit.Phase.BOARD -> b(job, "Affiancamento in corso", c.title)
                     com.blazebaal.venice.core.Pursuit.Phase.TOW -> b(job, if (r.strain > 0.35f) "Piano: la cima si tende" else "Portala a riva, sotto i 28 km/h", r.tow?.name ?: "", true, r.strain, "TENSIONE DELLA CIMA", good = false)
                     com.blazebaal.venice.core.Pursuit.Phase.CHECK -> b(job, "Leggi i documenti e decidi", c.papers.name)
-                    else -> b(job, "Servizio concluso", "")
+                    else -> if (PoliceRun.overThere || r.custody) b(job, "In arresto", "Lo porti a bordo") else b(job, "Servizio concluso", "")
                 }
             }
             "traghetto" -> {

@@ -143,8 +143,9 @@ object Audio {
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
 
     /** one-shot sound at a world position (NaN = at the player): type, strength, x, y, kind (what was hit / boat type) */
+    /** whoever passes on what is heard (jobs/CrewLink) */ @Volatile var ear: ((FloatArray) -> Unit)? = null
     fun event(type: Float, strength: Float, x: Float = Float.NaN, y: Float = Float.NaN, kind: Float = 0f) {
-        if (events.size < 48) events.add(floatArrayOf(type, strength, x, y, kind))
+        val e = floatArrayOf(type, strength, x, y, kind); ear?.invoke(e); if (events.size < 48) events.add(e)
     }
 
     private var thread: Thread? = null
@@ -517,6 +518,10 @@ object Audio {
                     7 -> { play(pick("ricochet", 3), 0.6f * near, rr(0.9f, 1.15f), q, far / 343f, lp = dull, send = 0.6f); play(pick("hit", 3), 0.4f * near, 0.7f, q, far / 343f, lp = dull) }
                     8 -> play(pick("whizz", 2), 0.75f, rr(0.9f, 1.15f), q, lp = 14000f, send = 0.15f)
                     9 -> { val t = far / 343f; val g = 1f / (1f + far / 120f); play(clip("burst"), 1.2f * g, 1f, q, t, lp = 15000f, send = 0.8f); play(clip("blast"), 1.1f * g, 1f, q, t, lp = 12000f, send = 0.9f); play(clip("boomfar"), 0.7f * g, 1f, q, t + 0.12f, lp = 5000f, send = 0.9f); for (k in 0..2) play(clip("debris$k"), 0.5f * near, rr(0.9f, 1.1f), q, t + 0.5f + 0.35f * k, lp = dull, send = 0.4f); play(clip("hiss"), 0.55f * near, 1f, q, t + 0.9f, lp = dull, send = 0.2f); synth(T_THUD, 0.8f * g, 0.9f, q, t, f = 42f) }
+                    // the carbine: shorter and higher; the precision rifle: deep, the houses answer, then its bolt; with a silencer: the bolt and a cough
+                    20 -> { play(pick("pistol", 4), 0.92f, rr(1.10f, 1.18f), CENTRE, lp = 15000f, send = 0.42f + 0.4f * nearLand); synth(T_THUD, 0.32f, 0.11f, CENTRE, f = 118f); play(pick("casing", 3), 0.12f, rr(1.0f, 1.12f), CENTRE, 0.40f + 0.12f * rnd.nextFloat(), send = 0.1f) }
+                    21 -> { play(pick("pistol", 4), 1.2f, rr(0.70f, 0.75f), CENTRE, lp = 16000f, send = 0.7f + 0.3f * nearLand); play(pick("gunfar", 2), 0.55f, rr(0.86f, 0.94f), CENTRE, 0.05f, lp = 7000f, send = 0.9f); synth(T_THUD, 0.6f, 0.28f, CENTRE, f = 62f); play(pick("slide", 4), 0.42f, rr(0.84f, 0.9f), CENTRE, 0.46f, lp = 13000f, send = 0.1f); play(pick("slide", 4), 0.46f, rr(0.92f, 0.98f), CENTRE, 0.95f, lp = 13000f, send = 0.1f); play(pick("casing", 3), 0.18f, rr(0.82f, 0.9f), CENTRE, 1.05f, send = 0.1f) }
+                    22, 23 -> { val k = if (e[4] > 22.5f) 0.8f else 1f; play(pick("pistol", 4), 0.34f, rr(0.80f, 0.86f) * k, CENTRE, lp = 1900f, send = 0.10f); play(pick("slide", 4), 0.30f, rr(1.1f, 1.2f), CENTRE, 0.015f, lp = 12000f, send = 0.05f); play(pick("casing", 3), 0.16f, rr(0.95f, 1.08f), CENTRE, 0.42f, send = 0.1f); if (k < 1f) { play(pick("slide", 4), 0.42f, 0.87f, CENTRE, 0.46f, lp = 13000f, send = 0.1f); play(pick("slide", 4), 0.46f, 0.95f, CENTRE, 0.95f, lp = 13000f, send = 0.1f) } }
                     12 -> play(clip("holster"), 0.5f * s, rr(0.95f, 1.05f), CENTRE, send = 0.05f)
                     13 -> play(clip("x_key2"), 0.5f * s, 1.5f, CENTRE, lp = 12000f, send = 0.04f)
                     14 -> { play(pick("splash", 4), 0.35f * near, rr(1.4f, 1.8f), q, far / 343f, lp = dull, send = 0.3f) }

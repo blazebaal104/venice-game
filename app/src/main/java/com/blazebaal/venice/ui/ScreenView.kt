@@ -101,6 +101,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.ONLINE -> onlineReturn = if (from == Screen.ONLINE) onlineReturn else from
             Screen.MAP -> { mapReturn = if (from == Screen.MAP) mapReturn else from; centreMapOnBoat(); selX = Float.NaN }
             Screen.CHARACTER -> if (from != Screen.CHARACTER) charPage.begin()
+            Screen.ARMORY -> { armoryReturn = if (from == Screen.ARMORY) armoryReturn else from; com.blazebaal.venice.jobs.Armory.load(context); if (from != Screen.ARMORY) ArmoryView.show(com.blazebaal.venice.jobs.Armory.long ?: com.blazebaal.venice.core.Arm.PISTOL) }
             else -> {}
         }
         if (s != Screen.MAP) MapLayer.dropRegion()
@@ -129,6 +130,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
             Screen.STATION -> stationPage.back()
+            Screen.ARMORY -> if (!armoryPage.back()) open(armoryReturn)
             Screen.RACE -> if (!racePage.back()) open(Screen.NONE)
             Screen.HUD -> Hud.leaveEditor?.invoke() ?: open(Screen.SETTINGS)
         }
@@ -180,6 +182,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.DEALER && dealerPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.WORKSHOP && workshopPage.touch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.ARMORY) { armoryPage.touch(e); invalidate(); return true }
         if (Controls.screen == Screen.STATION) { stationPage.touch(e); invalidate(); return true }
         gui.touch(e)
         invalidate()
@@ -261,7 +264,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.DEALER -> { dealerPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.WORKSHOP -> { workshopPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.FUEL -> { fuelPage.draw(c, W, H); postInvalidateOnAnimation() }
-            Screen.STATION -> { stationPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.STATION -> if (ArmoryView.ask) { ArmoryView.ask = false; open(Screen.ARMORY) } else { stationPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.ARMORY -> { armoryPage.draw(W, H, m); postInvalidateOnAnimation() }
             Screen.RACE -> { Controls.menuContext = false; racePage.draw(W, H, m, pageK()); if (Controls.screen == Screen.RACE) postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
@@ -519,6 +523,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE, Theme.C_TEAL)
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
+    private var armoryReturn = Screen.JOBS; private val armoryPage by lazy { ArmoryPage(ink, gui).also { p -> p.onClose = { open(armoryReturn) } } }
     private val racePage by lazy { RacePage(context, ink, gui).also { p -> p.onClose = { open(Screen.NONE) }; p.onJobs = { open(Screen.JOBS) }; p.redraw = { postInvalidateOnAnimation() }
         p.onOnline = { com.blazebaal.venice.online.Lobby.publicRoom { r -> if (r != null) post { joinRoom(r); if (!needsCharacter()) open(Screen.RACE) } } } } }
     private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
@@ -526,6 +531,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         p.onUpgrades = { d, t -> upDef = d; jobView = 1; upTrack = t; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
         p.onRaces = { p.leaveLive(); if (needsCharacter()) { afterCharacter = { open(Screen.RACE) }; charPage.required = true; open(Screen.CHARACTER) } else open(Screen.RACE) }
         p.onProfile = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; jobView = 4; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
+        p.onArmory = { p.leaveLive(); open(Screen.ARMORY) }
         p.onDiary = { jobView = 3; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() } } }
     private fun drawJobs() {
         // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:

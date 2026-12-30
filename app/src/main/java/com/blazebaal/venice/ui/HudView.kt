@@ -468,7 +468,7 @@ class HudView(ctx: Context) : View(ctx) {
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
     /** a page has the whole screen: nothing of the HUD; and what the last picture of it was made for, so that MainActivity can ask for another if they differ (it stayed over the station's rooms once) */
-    private val hiddenNow get() = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+    private val hiddenNow get() = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.ARMORY || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
     private var drewHidden = false; val stale get() = drewHidden != hiddenNow
     override fun onDraw(canvas: Canvas) {
         if (!com.blazebaal.venice.Bench.on("hud")) { postInvalidateOnAnimation(); return }          // the performance test: what drawing all this costs
@@ -521,7 +521,7 @@ class HudView(ctx: Context) : View(ctx) {
             "lavoro" -> pill(RectF(r.centerX() - 60 * s, r.bottom - 54 * s, r.centerX() + 60 * s, r.bottom - 14 * s), "ORMEGGIA", gold, 13f); "approda" -> pill(r, "APPRODA", gold, 15f)
             "azione" -> pill(foot, "ACCOSTA!", red, 15f); "sirena" -> pill(r, "SIRENA", blue, 10f); "faro" -> pill(r, "RADIO", Color.rgb(120, 230, 150), 10f); "laser" -> pill(r, "LASER", Color.rgb(90, 200, 255), 10f); "parla" -> pill(r, "PARLA", navy, 10.5f)
             "fuoco" -> if (Hud.editing == com.blazebaal.venice.core.HudMode.GUNS) policeHud.armed.fire(c, r, s, 11, 15, -1f, false, true, 1f) else policeHud.armed.out(c, r, s)
-            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "arma" -> pill(r, "FUCILE", navy, 10.5f)
+            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "entra" -> pill(r, "ENTRA", blue, 12f); "estrai" -> pill(r, "ARMA", red, 10f); "faromano" -> pill(r, "FARO A MANO", navy, 10f); "voce" -> pill(r, "ALTOPARLANTE", navy, 10f); "arma" -> pill(r, "CAMBIA", navy, 10.5f)
             "arresta" -> { pill(foot, "ARRESTA", gold, 14f); pill(RectF(r.left, r.top, r.right, r.top + 38 * s), "MANDA IL COLLEGA", blue, 10.5f) }
             "bordo" -> { card(r, "A BORDO CON UN AMICO", "Il tuo posto"); pill(RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s), "SCENDI", red, 10.5f) }
             "cabina" -> pill(r, if (Hud.editing == com.blazebaal.venice.core.HudMode.FOOT) "AL POSTO" else "CAMMINA", blue, 10.5f); "scendi" -> pill(r, "SCENDI", red, 10.5f); "risali" -> pill(r, "SALI A BORDO", gold, 13f)

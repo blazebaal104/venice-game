@@ -8,6 +8,7 @@ import android.graphics.*
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.Banners
 import com.blazebaal.venice.jobs.JobStats
+import com.blazebaal.venice.jobs.ArmedRun
 import com.blazebaal.venice.jobs.PoliceRun
 import com.blazebaal.venice.jobs.RaidRun
 import com.blazebaal.venice.jobs.StationRun
@@ -43,18 +44,21 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     }
 
     val armed = ArmedHud(ink)
+    private var gunKey: RectF? = null
     private val raid = RaidHud(ink, armed); val crew = CrewHud(ink)
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); if (StationRun.button.isNotEmpty()) { s = lay.s; if (box?.lay !== lay) box = PoliceBoxes(lay); Hud.at("azione") { button(rf(box!!.main), StationRun.button, blue, true, 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 210f), 12f) } }; return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
         val riding = com.blazebaal.venice.jobs.CrewRun.riding; val rd = RaidRun.busy; val asked = !Telelaser.open && PoliceRun.run?.phase != Pursuit.Phase.CHECK && raid.offer(lay)
-        try { crew.scope(lay); if (rd) raid.draw(lay, box!!, bannerBottom); crew.draw(lay, box!!, bannerBottom) } catch (e: Throwable) { android.util.Log.e("Venice", "raid hud", e) }; if (riding && !rd) PoliceRun.result?.let { val now = System.currentTimeMillis(); if (now - it.at < 5200L) result(rf(box!!.offer(bannerBottom)), it, now) }; if (rd || riding) return
+        try { crew.scope(lay); if (rd) raid.draw(lay, box!!, bannerBottom); crew.draw(lay, box!!, bannerBottom) } catch (e: Throwable) { android.util.Log.e("Venice", "raid hud", e) }; if (rd) return
         if (patrol.draw(lay, bannerBottom)) return
+        // a gun in the hand with nothing to shoot at: its keys have the right thumb's place, the rest waits
+        val out = RaidRun.gun?.wanted == true && ArmedRun.a == null; gunKey = null; if (out) { try { armed.draw(ink.c, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "gun hud", e) } } else if (RaidRun.may && ArmedRun.a == null && !Telelaser.open) Hud.at("estrai") { gunKey = RectF(it); button(it, "ARMA", Color.rgb(196, 70, 60), false, size = 10f) }
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
         if (r != null && r.armed != null) { try { armed.draw(ink.c, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "armed hud", e) }; if (armed.takes || r.armed!!.step >= com.blazebaal.venice.core.Armed.Step.BURST) return }
         val afoot = r == null && com.blazebaal.venice.jobs.SceneRun.land != null       // on your way over the quay the boat's keys are of no use
-        if (r == null && !Telelaser.open && !afoot) {
+        if (r == null && !Telelaser.open && !afoot && !riding) {
             Hud.at("azione") { val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER)
             if (StationRun.mayEnd) button(rf(b.end), "FINE TURNO", red, true, size = 11f) }
         }
@@ -74,6 +78,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             if (r.escape > 0.01f) { ink.fill.color = if (hot) red else Color.rgb(255, 176, 60); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(6 * s, bar.width() * r.escape), bar.bottom), 3 * s, 3 * s, ink.fill) }
         }
         if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { Hud.at("sirena") { button(rf(b.siren), "SIRENA", blue, r.siren, size = 10f) }; Hud.at("faro") { button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 10f) } }
+        if (out) return
         if (r.canOrder) Hud.at("azione") { button(rf(b.main), "ACCOSTA!", red, true, pk, 16f) }
         if (r.phase == Pursuit.Phase.STOPPED) if (PoliceRun.canBoard) Hud.at("azione") { button(rf(b.main), "ACCOSTA", Color.rgb(255, 199, 44), true, pk, 15f) } else if (PoliceRun.hint.isNotEmpty()) { val m = rf(b.main); Hud.at("azione") { fit(PoliceRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER, sp = 0.06f) } }
         if (r.phase == Pursuit.Phase.CHECK && r.check == null) papers(rf(b.papers), r)
@@ -160,14 +165,15 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     fun down(x: Float, y: Float): Boolean {
         if (!PoliceRun.on) { if (StationRun.button.isNotEmpty() && box != null && Hud.hit("azione", rf(box!!.main), x, y)) { StationRun.tap = true; return true }; return false }
         val b = box ?: return false
-        if (crew.down(x, y)) return true; if (com.blazebaal.venice.jobs.CrewRun.riding) return raid.down(x, y, b)
+        if (crew.down(x, y)) return true
+        if (gunKey != null && Hud.hit("estrai", x, y)) { ArmedRun.tapDraw = true; return true }; if (RaidRun.gun?.wanted == true && !RaidRun.busy && ArmedRun.a == null && armed.takes && armed.down(x, y)) return true
         if ((RaidRun.busy || RaidRun.offer != null && !Telelaser.open) && raid.down(x, y, b)) return true; if (RaidRun.busy) return false
         if (PoliceRun.run?.armed != null) { if (armed.takes) return armed.down(x, y); if (PoliceRun.run!!.phase >= Pursuit.Phase.STOPPED) return false }
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
         val r = PoliceRun.run
         if (r == null && !Telelaser.open && StationRun.button.isNotEmpty() && Hud.hit("azione", rf(b.main), x, y)) { StationRun.tap = true; return true }
-        if (r == null && StationRun.mayEnd && !Telelaser.open && Hud.hit("azione", rf(b.end), x, y)) { StationRun.tapEnd = true; return true }
+        if (r == null && !com.blazebaal.venice.jobs.CrewRun.riding && StationRun.mayEnd && !Telelaser.open && Hud.hit("azione", rf(b.end), x, y)) { StationRun.tapEnd = true; return true }
         if ((r == null || Telelaser.open) && Hud.hit("laser", rf(b.scan), x, y)) { PoliceRun.tapScan = true; return true }
         if (r == null) {
             if (big.down(x, y)) return true

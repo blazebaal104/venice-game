@@ -25,12 +25,12 @@ private fun <T> List<T>.at(i: Int) = getOrElse(i) { this[0] }
 /** a player as the others know him */
 class Card(val who: Int, /** his seat number in the room (the boats' and names' id), changes with every connection */ val seat: Int, val name: String, val role: Role = Role.NONE,
            /** the crew he sits in, "" his own boat */ val crew: String = "", /** the station he is in, "" none */ val place: String = "", /** the call sign on the radio */ val sign: String = "",
-           /** health 0..1; 0 is down */ val health: Float = 1f, /** where he waits when he has no boat in the water */ val x: Float = 0f, val y: Float = 0f) {
-    fun write() = pack(1) { writeInt(who); writeShort(seat); writeUTF(name.take(24)); writeByte(role.ordinal); writeUTF(crew); writeUTF(place.take(40)); writeUTF(sign.take(24)); writeFloat(health); writeFloat(x); writeFloat(y) }
+           /** health 0..1; 0 is down */ val health: Float = 1f, /** where he waits when he has no boat in the water */ val x: Float = 0f, val y: Float = 0f, /** the build of his game; 0: too old to say */ val build: Int = 0) {
+    fun write() = pack(1) { writeInt(who); writeShort(seat); writeUTF(name.take(24)); writeByte(role.ordinal); writeUTF(crew); writeUTF(place.take(40)); writeUTF(sign.take(24)); writeFloat(health); writeFloat(x); writeFloat(y); writeInt(build) }
     val topic get() = topic(who)
     companion object {
         fun topic(who: Int) = "p/" + Post.hex(who)
-        fun read(b: ByteArray) = unpack(b) { Card(readInt(), readUnsignedShort(), readUTF(), Role.values().toList().at(readUnsignedByte()), readUTF(), readUTF(), readUTF(), readFloat(), readFloat(), readFloat()) }
+        fun read(b: ByteArray) = unpack(b) { Card(readInt(), readUnsignedShort(), readUTF(), Role.values().toList().at(readUnsignedByte()), readUTF(), readUTF(), readUTF(), readFloat(), readFloat(), readFloat(), if (available() >= 4) readInt() else 0) }
     }
 }
 

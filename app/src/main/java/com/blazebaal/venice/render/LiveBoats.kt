@@ -72,9 +72,35 @@ class LiveBoats(private val world: WorldMap) {
         val px get() = x + offX + slotX + dodX
         val py get() = y + offY + slotY + dodY
         val docked get() = state == State.DOCKED
+        /** told by the phone that sails them for the room (core/net/SameBoats): drawn where he says, nothing decided here */ var told = false; var num = 0
     }
 
     val boats = HashMap<String, Boat>()
+    /** the room's one fleet, null: alone, every boat is this phone's */ var same: com.blazebaal.venice.core.net.SameBoats? = null
+    /** the other players on the water (x, y): whoever sails the fleet for the room minds them as he minds himself */ var players: List<FloatArray> = emptyList()
+    private val strangers = HashMap<Int, Boat>(); private val byNum = HashMap<Int, String>(); private var byNumOf: Any? = null; private val toldAt = FloatArray(4)
+    private fun numOf(id: String) = id.hashCode()
+    /** nearest of everybody's distance to a boat: how carefully it is to be sailed */
+    private fun looked(x: Float, y: Float): Float { var d = hypot(x - camX, y - camY); if (same?.boss == true) for (q in players) d = min(d, hypot(x - q[0], y - q[1])); return d }
+    /** what the room's sailor says, instead of this phone's own near everybody: true when it holds */
+    private fun follow(dt: Float): Boolean {
+        val f = same ?: return false; if (!f.led) { if (strangers.isNotEmpty()) strangers.clear(); for (b in boats.values) b.told = false; return false }
+        if (byNumOf !== tripById) { byNumOf = tripById; byNum.clear(); for (k in tripById.keys) byNum[numOf(k)] = k }
+        val now = com.blazebaal.venice.core.net.Wire.now(); val secs = secsNow(); val seen = HashSet<Int>(); list.clear(); for (b in boats.values) b.told = false
+        for (t in f.heard()) { seen.add(t.id); val id = byNum[t.id]; val b = (if (id != null) boats[id] else null) ?: strangers.getOrPut(t.id) { Boat(id ?: ("room:" + t.id)).also { it.num = t.id; it.trip = id?.let { k -> tripById[k] }; it.head = it.trip?.head ?: "" } }
+            t.at(now, toldAt); val fresh = !b.visible; b.told = true; b.visible = true; b.far = false; b.kind = Kind.values().getOrElse(t.kind) { Kind.BATTELLO }; b.line = t.line; val dh = wrap(toldAt[2] - b.h); b.yawV = if (dt > 1e-4f) (dh / dt).coerceIn(-0.4f, 0.4f) else 0f
+            b.x = toldAt[0]; b.y = toldAt[1]; b.h = toldAt[2]; b.speed = abs(toldAt[3]); b.cmd = t.cmd; b.offX = 0f; b.offY = 0f; b.slotX = 0f; b.slotY = 0f; b.dodX = 0f; b.dodY = 0f; b.drv.trip = null; b.stateT += dt
+            val st = State.values().getOrElse(t.state) { State.UNDERWAY }; if (st != b.state) { if (!fresh) { if (st == State.DOCKED) cues.add(floatArrayOf(CUE_DOCK, b.x, b.y)) else if (b.state == State.DOCKED) cues.add(floatArrayOf(CUE_DEPART, b.x, b.y)) }; b.state = st; b.stateT = 0f }
+            if (fresh) { b.rpm = abs(b.cmd); b.trailCount = 0; b.lastH = b.h }
+            // his idea of how late it runs is the room's: whoever goes on after him goes on from there
+            b.delay = t.late; b.delayFrom = t.late; b.delayAt = Float.NaN; b.delayKnown = true; b.tEff = secs - t.late; list.add(b) }
+        strangers.keys.retainAll(seen)
+        // this phone's own ones only where nobody can be: beyond what he tells
+        for (b in boats.values) if (!b.told) { if (hypot(b.x - camX, b.y - camY) < com.blazebaal.venice.core.net.SameBoats.NEAR) b.visible = false else if (b.visible) list.add(b) }
+        return true
+    }
+    private val vaps = ArrayList<com.blazebaal.venice.core.net.SameBoats.Vap>()
+    private fun tellAll() { val f = same ?: return; if (!f.boss || players.isEmpty()) return; val secs = secsNow(); vaps.clear(); for (b in list) vaps.add(com.blazebaal.venice.core.net.SameBoats.Vap(numOf(b.id), b.px, b.py, b.h, if (b.cmd < 0f && b.drv.v < 0f) -b.speed else b.speed, b.kind.ordinal, b.state.ordinal, b.cmd, if (b.tEff.isNaN()) 0f else secs - b.tEff, b.line)); f.tell(vaps, players + floatArrayOf(camX, camY)) }
     /** the boats on the water this frame (planned, within their trip) */
     val visibleBoats: List<Boat> get() = if (away) emptyList() else list
     private val list = ArrayList<Boat>()
@@ -123,7 +149,9 @@ class LiveBoats(private val world: WorldMap) {
         // the game didn't run for a while (a page open, the app away): put the fleet where it is by now. Over half
         // a second already: the per-frame step below is capped at a quarter of one, which used to lose the rest
         if (gap > 0.5f) catchUp(gap)
-        if (!Vaporetti.enabled) { boats.clear(); list.clear(); publish(); return }
+        // in a room everybody has the same vaporetti, also who has them switched off for himself: they are solid for the others
+        same?.lead(!away && Vaporetti.enabled && plan != null && berths.isNotEmpty())
+        if (!Vaporetti.enabled) { boats.clear(); if (follow(wdt)) { for (b in list) { engine(b, wdt); trail(b, camX, camY); horns(b, dt) }; smoke(dt, camX, camY) } else list.clear(); publishClock -= wdt; if (publishClock <= 0f) { publishClock = 0.05f; publish() }; return }
         ensurePlan()
         // every boat is a trip of today's timetable on its planned route; ACTV's live positions only say which boat
         // is which and how late it runs (see schedule()). Its effective timetable time only ever moves forward: a
@@ -137,10 +165,11 @@ class LiveBoats(private val world: WorldMap) {
         simClock -= wdt
         if (simClock <= 0f) { simClock = 2f; schedule() }        // ACTV reports every 15 s: matching more often is wasted
         prev.clear(); prev.addAll(list)
-        list.clear(); for (b in boats.values) { drive(b, wdt); if (b.visible && !races(b, wdt)) list.add(b) }
-        slots(wdt)
+        val led = same?.led == true; list.clear(); for (b in boats.values) { if (led && hypot(b.x - camX, b.y - camY) < com.blazebaal.venice.core.net.SameBoats.NEAR) { if (!b.told) farOnly(b); continue }; drive(b, wdt); if (b.visible && !races(b, wdt)) list.add(b) }
+        val led2 = follow(wdt)
+        if (!led2) slots(wdt)
         for (b in list) { engine(b, wdt); trail(b, camX, camY); horns(b, dt) }
-        separate(wdt)
+        if (!led2) separate(wdt); tellAll()
         smoke(dt, camX, camY)
         publishClock -= wdt
         if (publishClock <= 0f) { publishClock = 0.05f; publish() }      // collisions, minimap, audio: 20 Hz is plenty
@@ -379,13 +408,15 @@ class LiveBoats(private val world: WorldMap) {
         val dx = b.x - camX; val dy = b.y - camY; val d = hypot(dx, dy); if (d > 640f) return false; if (d < 110f) return true
         var land = 0f; val n = (d / 6f).toInt(); for (i in 1 until n) { val k = i.toFloat() / n; if (world.solid(camX + dx * k, camY + dy * k) > 0.6f) { land += 6f; if (land > 40f) return false } }; return true
     }
+    /** where the timetable has it, for a boat somebody else sails: known, not shown */
+    private fun farOnly(b: Boat) { val p = plan ?: return; val tr = b.trip ?: return; if (b.tEff.isNaN()) return; b.visible = false; b.drv.trip = null; if (p.pose(tr, b.tEff, pose) >= 0) { b.x = pose[0]; b.y = pose[1]; b.h = pose[2]; b.speed = pose[3] } }
     private fun drive(b: Boat, dt: Float) {
         val p = plan; val tr = b.trip
         if (p == null || tr == null || b.tEff.isNaN()) { b.visible = false; return }
         val d = b.drv
         // far from the camera nobody can see how it steers: it simply sits on its planned route at its timetable
         // time (no driver, no traffic checks), and the driver takes over from there when it comes within sight
-        val far = hypot(b.x - camX, b.y - camY) > (if (b.far) 760f else 680f)
+        val far = looked(b.x, b.y) > (if (b.far) 760f else 680f)
         b.far = far
         if (far) {
             val st = p.pose(tr, b.tEff, pose)
@@ -477,6 +508,7 @@ class LiveBoats(private val world: WorldMap) {
             if (v != Float.MAX_VALUE && kind == 2) lim = max(lim, 1.2f)
         }
         if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 3f, 2)
+        for (q in players) obstacle(q[0], q[1], 3f, 3f, 2)
         b.drv.latWant = want
         b.drv.clearKind = kind
         return lim

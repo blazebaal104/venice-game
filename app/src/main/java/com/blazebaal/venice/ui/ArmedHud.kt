@@ -22,6 +22,8 @@ class ArmedHud(private val ink: Ink) {
         if (!g.wanted) { Hud.at("fuoco") { out(c, it, s) }; return }
         Hud.at("fuoco") { fire(c, it, s, g.rounds, g.mag, if (g.reload >= 0f) g.reload / g.load else -1f, g.sinceShot < 0.09f, g.ready && g.rounds > 0, ArmedRun.sound) }
         Hud.at("ricarica") { small(it, s, "RICARICA", g.rounds < g.mag) }; Hud.at("riponi") { small(it, s, "RIPONI", false) }
+        // the other weapon: the pistol, or the one you carry
+        val l = com.blazebaal.venice.jobs.Armory.rack; if (ArmedRun.a == null && l != null) Hud.at("arma") { small(it, s, if (g.arm.long) "PISTOLA" else "CAMBIA", com.blazebaal.venice.jobs.Armory.changing) }
     }
     /** the gun is not out yet: one key */
     fun out(c: Canvas, r: RectF, s: Float) { val x = r.centerX(); val y = r.centerY(); val q = 40f * s; p.style = Paint.Style.FILL; p.color = Color.argb(226, 178, 40, 34); c.drawCircle(x, y, q, p); p.style = Paint.Style.STROKE; p.strokeWidth = 2f * s; p.color = Color.argb(200, 255, 190, 180); c.drawCircle(x, y, q, p); ink.label("ESTRAI", x, y + 4f * s, 12f, Color.WHITE, Paint.Align.CENTER, Theme.black, spacing = 0.06f) }
@@ -41,6 +43,7 @@ class ArmedHud(private val ink: Ink) {
         if (!takes) return false; val g = ArmedRun.gun ?: return false; val b = Hud.places["fuoco"]; val on = b != null && b.shown && hypot(x - b.cx, y - b.cy) < b.w / 2
         if (!g.wanted) { if (on) ArmedRun.tapDraw = true; return on }
         if (Hud.near("ricarica", x, y, 3 * s)) { ArmedRun.tapReload = true; return true }; if (Hud.near("riponi", x, y, 3 * s)) { ArmedRun.tapDraw = true; return true }
+        if (ArmedRun.a == null && com.blazebaal.venice.jobs.Armory.rack != null && Hud.near("arma", x, y, 3 * s)) { com.blazebaal.venice.jobs.Armory.tapSwap = true; return true }
         if (on) { ArmedRun.tapFire++; com.blazebaal.venice.jobs.RaidRun.held = true }
         return false
     }
