@@ -56,6 +56,7 @@ object SelfTest {
     fun fault(m: String) { if (on) problem(m) else Log.e(TAG, m) }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
+    /** the holes in your launch, as the renderer counts them */ @Volatile var holes = ""
     @Volatile var cargoSeen: () -> String = { "" }
     private val slowLoads = HashSet<String>()
     /** a file read by the drawing thread while playing: on a slow phone that is a frame that sticks (a line each in the log) */
@@ -685,7 +686,10 @@ object SelfTest {
         // rounds into your own launch: the holes on its sides and its panes, from outside and from the wheel
         step("fori", 90f, { helm(0f, 0f); Controls.cameraMode = 0; look(1.35f) }) { val AO = com.blazebaal.venice.jobs.ArmedRun.out; if (stage < 5 && t > 1f + stage * 1.5f) { stage++; val c = cos(boat.heading); val s = sin(boat.heading); fun w(x: Float, y: Float, z: Float) = floatArrayOf(boat.x + c * x - s * y, boat.y + s * x + c * y, z)
                 for (k in 0..3) { val y = if (k % 2 == 0) 16f else -16f; val f = w(-6f + 5f * k, y, 1.5f); val g = if (k == 3) w(0.2f + 0.25f * stage, 0f, 1.45f) else w(-2.4f + 1.1f * stage, 0f, 0.35f + 0.28f * k); AO.add(com.blazebaal.venice.core.Armed.Ev.Hit(com.blazebaal.venice.core.Armed.On.MINE, g[0], g[1], g[2], 0f, 0f, 1f, false, f)) }; at0 = t }
-            if (stage >= 5 && t - at0 > 2f) { pic("fori", 1.6f, 6); if (n == 2 && stage == 5) { stage = 6; look(-2.7f) }; if (n == 4 && stage == 6) { stage = 7; Controls.cameraMode = 2; look(0.9f) } }; n >= 6 && t - at0 > 1f }
+            if (stage >= 5) { val c = cos(boat.heading); val q = sin(boat.heading); fun w(x: Float, y: Float, z: Float) = floatArrayOf(boat.x + c * x - q * y, boat.y + q * x + c * y, z)
+                fun eye(a: FloatArray, b: FloatArray) { com.blazebaal.venice.jobs.RaidRun.watch = a + b }
+                when (n) { 0 -> eye(w(0.5f, 3.6f, 1.5f), w(0.3f, 0f, 0.9f)); 1 -> eye(w(0.5f, -3.6f, 1.5f), w(0.3f, 0f, 0.9f)); 2 -> eye(w(1.3f, 2.1f, 1.7f), w(0.6f, 0.9f, 1.3f)); 3 -> eye(w(-1.0f, -2.0f, 1.0f), w(-0.8f, -1.2f, 0.6f)); 4 -> eye(w(2.6f, 1.9f, 1.0f), w(1.8f, 1.2f, 0.6f)); else -> eye(w(-0.2f, 0.1f, 1.55f), w(0.6f, 0.95f, 1.4f)) }
+                if (t - at0 > 2f) pic("fori", 2.2f, 6) }; if (n >= 6) com.blazebaal.venice.jobs.RaidRun.watch = null; if (n >= 6 && t - at0 > 1f) { Log.i(TAG, "HOLES $holes"); if (holes.startsWith("0") || "laid" !in holes) problem("no holes in the launch: $holes") }; n >= 6 && t - at0 > 1f }
         step("fine", 40f, { bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 7f }
         // ---- the armoury: every weapon as it comes, then with all that fits on it
         for (q in Arms) { step("armeria-${q.id}", 40f, { Controls.screen = Screen.ARMORY; com.blazebaal.venice.ui.ArmoryView.show(q) }) { if (t > 3f) pic("armeria-${q.id}", 1f, 2); if (n == 2 && stage == 0) { stage = 1; com.blazebaal.venice.ui.ArmoryView.let { it.slot = com.blazebaal.venice.core.Weapons.Slot.OPTIC; it.preview = com.blazebaal.venice.core.Weapons.atts.lastOrNull { a -> a.slot == com.blazebaal.venice.core.Weapons.Slot.OPTIC && q in a.on }; it.yaw = -0.7f; it.pitch = 0.3f }; at0 = t }; if (stage == 1) pic("armeria-${q.id}", 1.5f, 4); n >= 4 && t - at0 > 1f } }

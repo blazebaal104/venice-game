@@ -82,13 +82,14 @@ class ArmedScene(private val ctx: Context) {
     private fun hull() { if (hullAsked) return; hullAsked = true; val g = gen; worker.execute { try { val b = readMeshFloats(ctx, if (com.blazebaal.venice.ui.Settings.simple) "boats/police/launch_1.mesh" else "boats/police/launch_0.mesh")?.let { Decal.lean(it) }; val w = readMeshFloats(ctx, "boats/police/glass.mesh")?.let { Decal.lean(it) }
         val old = ArrayList<Hole>(); for (h in ArrayList(mine.l)) if (h.tri == null) { h.tri = (if (h.kind == 1) w else b)?.let { Decal.on(it, h.p, h.n, h.a, h.size, h.long, 6) }; if (h.tri == null) old.add(h) }
         made.add { if (g == gen) { myHull = b; myGlass = w; if (old.isNotEmpty()) { mine.l.removeAll(old.toSet()); dirty = true }; mine.turn++ } } } catch (e: Throwable) { android.util.Log.e("Venice", "your hull", e) } } }
-    @Volatile private var myGlass: FloatArray? = null
+    @Volatile private var myGlass: FloatArray? = null; /** rounds that came before the hull was read, in the boat's own frame: from, at */ private val late = ArrayList<FloatArray>()
     /** one of theirs that is meant for your boat, from [f] at [t]: where it really goes in; if it would go by, the nearest it can to the middle of the side */
     private fun intoMine(me: FloatArray, f: FloatArray, t: FloatArray) {
-        hull(); val b = myHull ?: return; val l = ArrayList<Piece>(2); l.add(Piece(mine, b, 6, me, 0)); myGlass?.let { l.add(Piece(mine, it, 6, me, 1)) }; val x = ((t[0] - me[12]) * me[0] + (t[1] - me[13]) * me[1] + (t[2] - me[14]) * me[2]).coerceIn(-3.6f, 3.4f)
+        hull(); val b = myHull ?: run { val i = FloatArray(6) { q -> val v = if (q < 3) f else t; val c = q % 3; (v[0] - me[12]) * me[c * 4] + (v[1] - me[13]) * me[c * 4 + 1] + (v[2] - me[14]) * me[c * 4 + 2] }; if (late.size < 12) late.add(i); return }; val l = ArrayList<Piece>(2); l.add(Piece(mine, b, 6, me, 0)); myGlass?.let { l.add(Piece(mine, it, 6, me, 1)) }; val x = ((t[0] - me[12]) * me[0] + (t[1] - me[13]) * me[1] + (t[2] - me[14]) * me[2]).coerceIn(-3.6f, 3.4f)
         fun go(c: FloatArray, last: Boolean) { val d = FloatArray(3) { c[it] - f[it] }; val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n; shot(l, f, d, n + 9f) { w, wn, k -> if (w != null) chips(w, wn, k) else if (!last) go(l[0].world(floatArrayOf(x * 0.8f, 0f, 0.45f), true), true) } }
         go(t, false)
     }
+    /** how many there are, for the test */ val count get() = "${mine.l.size} (${mine.l.count { it.tri != null }} laid), late ${late.size}, hull ${myHull != null}"
     private fun chips(w: FloatArray, n: FloatArray, kind: Int) { if (kind == 1) spray(w[0], w[1], w[2], n[0], n[1], n[2], 18, 1.5f, 5f, 0.6f, 0.009f, GLASS, 9.8f, 0.8f) else { spray(w[0], w[1], w[2], n[0], n[1], n[2], 14, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(w[0], w[1], w[2], n[0], n[1], n[2], 6, 4f, 10f, 0.16f, 0.007f, SPARK, 4f, 0.5f); if (kind == 0) spray(w[0], w[1], w[2], n[0], n[1], n[2], 5, 0.5f, 1.6f, 0.7f, 0.022f, DUST, 1.5f, 0.5f) } }
 
     // ---------------------------------------------------------------- what flies
@@ -120,6 +121,9 @@ class ArmedScene(private val ctx: Context) {
         if (a != null) { load(); if (theirOf !== a.p) { theirOf = a.p; theirs.clear() }
             a.surface = { o, d, m -> if (m) null else if (his != null && hisData != null) { val h = RayMesh.hit(hisData, his, o, d, 260f); val g = hisGlass?.let { RayMesh.hit(it, his, o, d, 260f) }; if (g != null && (h == null || g[0] < h[0])) { g[4] = 1f; g } else h?.also { it[4] = 0f } } else null }
         }
+        if (late.isNotEmpty() && myHull != null) { val l = ArrayList(late); late.clear()
+            fun w(q: FloatArray, o: Int) = FloatArray(3) { me[it] * q[o] + me[4 + it] * q[o + 1] + me[8 + it] * q[o + 2] + me[12 + it] }
+            for (q in l) intoMine(me, w(q, 0), w(q, 3)) }
         for (e in ArmedRun.out) when (e) {
             is Armed.Ev.Hit -> { val big = !e.by
                 when (e.on) {
