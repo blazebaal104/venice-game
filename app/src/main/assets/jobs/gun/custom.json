@@ -10,84 +10,84 @@
     },
     {
       "id": "avorio",
-      "name": "Avorio",
+      "name": "Ranger",
       "price": 180,
       "rank": 0,
       "file": "skin_avorio.png"
     },
     {
       "id": "notte",
-      "name": "Blu notte",
+      "name": "Graphite",
       "price": 240,
       "rank": 0,
       "file": "skin_notte.png"
     },
     {
       "id": "argilla",
-      "name": "Terracotta",
+      "name": "Coyote",
       "price": 300,
       "rank": 1,
       "file": "skin_argilla.png"
     },
     {
       "id": "bricola",
-      "name": "Bricola",
+      "name": "Woodland",
       "price": 620,
       "rank": 1,
       "file": "skin_bricola.png"
     },
     {
       "id": "marea",
-      "name": "Alta marea",
+      "name": "Naval Digital",
       "price": 880,
       "rank": 2,
       "file": "skin_marea.png"
     },
     {
       "id": "nebbia",
-      "name": "Nebbia digitale",
+      "name": "Dust Storm",
       "price": 1050,
       "rank": 2,
       "file": "skin_nebbia.png"
     },
     {
       "id": "regata",
-      "name": "Regata",
+      "name": "Arctic Break",
       "price": 1450,
       "rank": 3,
       "file": "skin_regata.png"
     },
     {
       "id": "ponte",
-      "name": "Ponti di rame",
+      "name": "Jungle Tiger",
       "price": 1950,
       "rank": 4,
       "file": "skin_ponte.png"
     },
     {
       "id": "vetro",
-      "name": "Vetro di Murano",
+      "name": "Night Ops",
       "price": 2650,
       "rank": 4,
       "file": "skin_vetro.png"
     },
     {
       "id": "burano",
-      "name": "Isole di Burano",
+      "name": "Blue Tiger",
       "price": 3450,
       "rank": 5,
       "file": "skin_burano.png"
     },
     {
       "id": "doge",
-      "name": "Oro del Doge",
+      "name": "Carbon Strike",
       "price": 4800,
       "rank": 6,
       "file": "skin_doge.png"
     },
     {
       "id": "fenice",
-      "name": "La Fenice",
+      "name": "Redline",
       "price": 7200,
       "rank": 8,
       "file": "skin_fenice.png"
