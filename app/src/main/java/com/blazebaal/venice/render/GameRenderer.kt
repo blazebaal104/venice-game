@@ -3962,7 +3962,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // a chase with guns: everybody gets out of its way too, wherever in the city this phone is
             val hot = if (sirenOn) null else com.blazebaal.venice.jobs.RaidRun.hot()
             nb.sirenX = if (sirenOn) boat.x else hot?.x ?: Float.NaN; nb.sirenY = if (sirenOn) boat.y else hot?.y ?: Float.NaN
-            nb.eyes = if (cams != null) CityCams.eyes else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
+            nb.eyes = if (cams != null) CityCams.eyes else emptyList(); nb.see = if (Settings.simple) (if (net?.online == true) 420f else 330f) else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
             nb.want = if (Settings.simple) 9 else if (Settings.quality <= Settings.PERFORMANCE) 12 else 15; nb.look = boat.heading + camYawOff; nb.hour = GameState.hourOverride.let { h -> if (h >= 0f) h else -1f }
             val on = net?.online == true; nb.myId = if (on) net!!.myId else -1
             nb.input(boat.x, boat.y, boat.heading, boat.surge, if (on) remotes.filter { it.second[9] <= 0.5f }.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
