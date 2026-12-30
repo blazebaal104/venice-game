@@ -2265,7 +2265,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val w = com.blazebaal.venice.jobs.Armory.wallOf(StationVisit.crew?.plan?.id ?: return) ?: return; if (hypot(w[0] - e[0], w[1] - e[1]) > 9f) return; val A = com.blazebaal.venice.jobs.Armory; gunfight.poll()
         val sd = sunDir.copyOf(); val su = sunCol.copyOf(); val sk = skyAmb.copyOf(); val ga = groundAmb.copyOf(); val f0 = fogStart; val f1 = fogEnd; val f2 = fogDens; val x0 = camX; val y0 = camY; val z0 = camZ; val wl = winLit; val ll = lampLit
         sunDir[0] = 0.45f * cos(w[2]); sunDir[1] = 0.45f * sin(w[2]); sunDir[2] = 0.89f; sunCol[0] = 1.1f; sunCol[1] = 1.05f; sunCol[2] = 0.96f; skyAmb[0] = 0.30f; skyAmb[1] = 0.31f; skyAmb[2] = 0.33f; groundAmb[0] = 0.14f; groundAmb[1] = 0.13f; groundAmb[2] = 0.12f; fogStart = 1e5f; fogEnd = 0f; fogDens = 0f; winLit = 0f; lampLit = 0f; camX = e[0]; camY = e[1]; camZ = e[2]
-        try { val c = cos(w[2]); val s = sin(w[2]); val f = floatArrayOf(c, s, 0f, 0f, -s, c, 0f, 0f, 0f, 0f, 1f, 0f, w[0], w[1], 0f, 1f); generic.use(); common(generic, m, ident, -1000f, false); generic.vec3("uCam", e[0], e[1], e[2]); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f); glUniform1f(generic.loc("uDither"), 0f)
+        try { val c = cos(w[2]); val s = sin(w[2]); val f = floatArrayOf(c, s, 0f, 0f, -s, c, 0f, 0f, 0f, 0f, 1f, 0f, w[0], w[1], 0.62f, 1f); generic.use(); common(generic, m, ident, -1000f, false); generic.vec3("uCam", e[0], e[1], e[2]); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f); glUniform1f(generic.loc("uDither"), 0f)
             gunfight.wall(generic, f, Arm.values().filter { A.has(it.id) && (!it.long || A.long != it) }.map { it to A.fitted(it) }) }
         finally { sd.copyInto(sunDir); su.copyInto(sunCol); sk.copyInto(skyAmb); ga.copyInto(groundAmb); fogStart = f0; fogEnd = f1; fogDens = f2; camX = x0; camY = y0; camZ = z0; winLit = wl; lampLit = ll }
     }
@@ -4426,7 +4426,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         val sc = scene!!
         if (mode != 2) focusK = 0f
-        val sg = if (mode == 2 && !cutShot) com.blazebaal.venice.jobs.RaidRun.sight else 0f; val sz = (com.blazebaal.venice.jobs.RaidRun.gun ?: com.blazebaal.venice.jobs.ArmedRun.gun)?.st?.zoom ?: 1f; val sf = if (Weapons.scoped(sz)) 52f / sz else 44f / sz
+        val sg = if (mode == 2 && !cutShot) com.blazebaal.venice.jobs.RaidRun.sight else 0f; val sz = (com.blazebaal.venice.jobs.RaidRun.gun ?: com.blazebaal.venice.jobs.ArmedRun.gun)?.st?.zoom ?: 1f; val sf = if (Weapons.scoped(sz)) 52f / sz else 38f / sz
         // a race's film: over the game's own camera by as much as it says
         val film = com.blazebaal.venice.jobs.RaceRun.shot; val fk = film?.get(7) ?: 0f
         val proj = Mat4.perspective(Math.toRadians((if (SelfTest.zoom > 0f) SelfTest.zoom else (camFov + (sf - camFov) * sg + (46f - camFov) * focusK + (52f - camFov) * eyesK).let { if (film != null) it + (film[6] - it) * fk else it }).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)

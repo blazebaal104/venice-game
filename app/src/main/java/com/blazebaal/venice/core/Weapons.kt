@@ -61,11 +61,6 @@ anchor sniper optic 0.03 0 0.118
 anchor sniper under 0.27 0 0.058
 anchor sniper stock -0.17 0 0.082
 anchor sniper side 0.29 0.022 0.083
-anchor optic_reddot sight 0 0 0.030
-anchor optic_holo sight 0 0 0.033
-anchor optic_scope4 sight -0.075 0 0.042
-anchor optic_scope8 sight -0.095 0 0.046
-anchor mag_ext seat 0 0 0
 anchor rack pistol 0.06 0.13 0.36
 anchor rack rifle 0.06 0 0.30
 anchor rack sniper 0.06 -0.12 0.30
@@ -102,8 +97,8 @@ anchor wall sniper 0.09 -0.30 1.05
         for (a in fitted) { if (arm !in a.on) continue; m += a.mag; k *= a.kick; s *= a.sway; l *= a.load; z = maxOf(z, a.zoom); q = q || a.quiet }; return Stats(m.coerceAtLeast(1), b.every, l, b.auto, k, b.power, s, z, q) }
     fun point(arm: Arm, p: String): FloatArray = points["${arm.id} $p"] ?: points["rifle $p"] ?: FloatArray(3)
     /** the line of sight over the grip: through what is fitted, or over the iron */
-    fun sight(arm: Arm, fitted: Collection<Att>): FloatArray { val o = fitted.firstOrNull { it.slot == Slot.OPTIC && arm in it.on } ?: return point(arm, "sight"); val m = point(arm, "optic"); val s = points["${o.id} sight"] ?: floatArrayOf(0f, 0f, 0.035f); return FloatArray(3) { m[it] + s[it] } }
+    fun sight(arm: Arm, fitted: Collection<Att>): FloatArray { val o = fitted.firstOrNull { it.slot == Slot.OPTIC && arm in it.on } ?: return point(arm, "sight"); val m = point(arm, "optic"); val s = points["${o.id} sight"] ?: floatArrayOf(0f, 0f, if (arm.long) 0.0415f else 0.020f); return FloatArray(3) { m[it] + s[it] } }
     /** the end of the barrel, with what is screwed on to it */
-    fun muzzle(arm: Arm, fitted: Collection<Att>): FloatArray { val m = point(arm, "muzzle").copyOf(); fitted.firstOrNull { it.slot == Slot.MUZZLE }?.let { m[0] += points["${it.id} muzzle"]?.get(0) ?: if (it.quiet) 0.16f else 0.05f }; return m }
+    fun muzzle(arm: Arm, fitted: Collection<Att>): FloatArray { val m = point(arm, "muzzle").copyOf(); fitted.firstOrNull { it.slot == Slot.MUZZLE }?.let { m[0] += points["${it.id} muzzle"]?.get(0) ?: if (it.quiet) 0.142f else 0.046f }; return m }
     /** glass that fills the picture with black round it (four times and more) */ fun scoped(z: Float) = z >= 3f
 }

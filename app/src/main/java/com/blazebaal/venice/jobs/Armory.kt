@@ -21,7 +21,7 @@ object Armory {
     fun gifts() { val g = listOf(RaidRun.Part.SCOPE to "optic_scope4", RaidRun.Part.LIGHT to "side_light", RaidRun.Part.MAGAZINE to "mag_ext", RaidRun.Part.GRIP to "under_grip"); var n = false; for ((p, id) in g) if (RaidRun.fitted(p) && Weapons.att(id) != null && owned.add(id)) { n = true; val a = Weapons.att(id)!!; if (Arm.RIFLE in a.on && fit["rifle/${a.slot.id}"] == null) fit["rifle/${a.slot.id}"] = id }; if (n) save() }
     fun has(id: String) = id in owned
     /** the armoury's wall in a station's armoury: x, y (its plan's), which way it faces (rad); null: not in these rooms */
-    fun wallOf(plan: String): FloatArray? = when (plan) { "hq-armeria" -> floatArrayOf(27.22f, -6.27f, 0f); "sl-armeria" -> floatArrayOf(15.65f, -4.47f, Math.PI.toFloat() / 2f); else -> null }
+    fun wallOf(plan: String): FloatArray? = when (plan) { "hq-armeria" -> floatArrayOf(27.30f, -6.27f, 0f); "sl-armeria" -> floatArrayOf(15.65f, -4.40f, Math.PI.toFloat() / 2f); else -> null }
     /** why it can't be had yet, "" it can */
     fun locked(rk: Int, price: Int): String = if (rank < rk) "Serve il grado ${Weapons.RANKS[rk].first}" else if (Jobs.cents < price * 100L) "Ti mancano € ${JobStats.euro((price * 100L - Jobs.cents) / 100f)}" else ""
     fun buy(id: String): Boolean { if (has(id)) return true; val w = Weapons.defs.values.firstOrNull { it.arm.id == id }; val a = Weapons.att(id); val p = w?.price ?: a?.price ?: return false; val rk = w?.rank ?: a!!.rank; if (rank < rk || !Jobs.spend(p * 100L)) return false; owned.add(id); if (w != null && w.arm.long) long = w.arm; save(); Audio.event(Audio.EV_GUN, 0.8f, Float.NaN, Float.NaN, 2f); return true }

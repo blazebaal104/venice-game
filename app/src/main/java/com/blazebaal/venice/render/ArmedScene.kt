@@ -21,24 +21,24 @@ class ArmedScene(private val ctx: Context) {
     private val pm = FloatArray(16); private val at = FloatArray(16)
     /** a weapon with everything on it, its frame [m]; [mag] the magazine's (null: out of it); [slide] 0..1 back, [bolt] 0..1 worked; [far] from some way off; [noOptic] its lens is at your eye */
     fun weapon(p: Program, arm: Arm, fit: List<Weapons.Att>, m: FloatArray, mag: FloatArray?, slide: Float = 0f, bolt: Float = 0f, far: Boolean = false) {
-        val id = arm.id; p.mat4("uModel", m); ((if (far) part(id + "_lod") else null) ?: part(id))?.draw(); val big = fit.firstOrNull { it.slot == Weapons.Slot.MAG }
-        if (mag != null) { if (big != null) { mounted(mag, arm, "mag", pm); p.mat4("uModel", pm); part(big.part)?.draw() } else { p.mat4("uModel", mag); part(id + "_mag")?.draw() } }; if (far) { fit.firstOrNull { it.slot == Weapons.Slot.OPTIC }?.let { mounted(m, arm, "optic", pm); p.mat4("uModel", pm); part(it.part)?.draw() }; return }
+        val id = arm.id; p.mat4("uModel", m); val whole = if (far) part(id + "_lod") else null; (whole ?: part(id))?.draw(); val big = fit.firstOrNull { it.slot == Weapons.Slot.MAG }
+        if (mag != null && whole == null) { if (big != null) { mounted(mag, arm, "mag", pm); p.mat4("uModel", pm); part(big.part)?.draw() } else { p.mat4("uModel", mag); part(id + "_mag")?.draw() } }; if (far) { fit.firstOrNull { it.slot == Weapons.Slot.OPTIC }?.let { mounted(m, arm, "optic", pm); p.mat4("uModel", pm); part(it.part)?.draw() }; return }
         if (arm == Arm.PISTOL) { back(m, 0.036f * slide); p.mat4("uModel", pm); part("pistol_slide")?.draw() } else if (arm == Arm.RIFLE) { back(m, 0.060f * slide); p.mat4("uModel", pm); part("rifle_bolt")?.draw() }
         else { // up by a third of a turn, back, and down again
-            val up = (bolt / 0.35f).coerceIn(0f, 1f) * 1.047f; val bk = ((bolt - 0.35f) / 0.65f).coerceIn(0f, 1f) * 0.07f; val z = 0.098f; val c = cos(up); val q = sin(up); for (i in 0..2) { val y = m[4 + i]; val u = m[8 + i]; pm[i] = m[i]; pm[4 + i] = y * c - u * q; pm[8 + i] = y * q + u * c; pm[12 + i] = m[12 + i] - m[i] * bk + u * z - pm[8 + i] * z }; pm[3] = 0f; pm[7] = 0f; pm[11] = 0f; pm[15] = 1f; p.mat4("uModel", pm); part("sniper_bolt")?.draw() }
+            val up = (bolt / 0.35f).coerceIn(0f, 1f) * -1.047f; val bk = ((bolt - 0.35f) / 0.65f).coerceIn(0f, 1f) * 0.07f; val z = 0.084f; val c = cos(up); val q = sin(up); for (i in 0..2) { val y = m[4 + i]; val u = m[8 + i]; pm[i] = m[i]; pm[4 + i] = y * c - u * q; pm[8 + i] = y * q + u * c; pm[12 + i] = m[12 + i] - m[i] * bk + u * z - pm[8 + i] * z }; pm[3] = 0f; pm[7] = 0f; pm[11] = 0f; pm[15] = 1f; p.mat4("uModel", pm); part("sniper_bolt")?.draw() }
         for (a in fit) if (a.slot != Weapons.Slot.MAG && arm in a.on) { mounted(m, arm, a.slot.id, pm); p.mat4("uModel", pm); part(a.part)?.draw() }
     }
     private fun back(m: FloatArray, k: Float) { m.copyInto(pm); for (i in 0..2) pm[12 + i] = m[12 + i] - m[i] * k }
     private fun mounted(m: FloatArray, arm: Arm, point: String, o: FloatArray) { val a = Weapons.point(arm, point); m.copyInto(o); for (i in 0..2) o[12 + i] = m[12 + i] + m[i] * a[0] + m[4 + i] * a[1] + m[8 + i] * a[2] }
     /** the rack behind the pilot with what stands in it: [long] the crew's guns, those somebody has in his hands not there; [m] the launch's frame */
     fun rack(p: Program, m: FloatArray, long: List<Pair<Arm, List<Weapons.Att>>>, near: Boolean) {
-        // it faces astern: its x is the boat's -x
-        val r = at; for (i in 0..2) { r[i] = -m[i]; r[4 + i] = -m[4 + i]; r[8 + i] = m[8 + i]; r[12 + i] = m[12 + i] + m[i] * RACK[0] + m[4 + i] * RACK[1] + m[8 + i] * RACK[2] }; r[3] = 0f; r[7] = 0f; r[11] = 0f; r[15] = 1f; p.mat4("uModel", r); part("rack")?.draw()
-        for ((n, q) in long.withIndex()) { if (n > 1) break; val a = Weapons.at("rack", if (n == 0) "rifle" else "sniper") ?: continue; val g = FloatArray(16); for (i in 0..2) { g[i] = r[8 + i]; g[4 + i] = r[4 + i]; g[8 + i] = -r[i]; g[12 + i] = r[12 + i] + r[i] * a[0] + r[4 + i] * a[1] + r[8 + i] * a[2] }; g[15] = 1f; weapon(p, q.first, q.second, g, g, far = !near) }
+        // it faces ahead, towards the pilot's back; the guns stand muzzle up, rolled on their side: along the gun is up, its left is out, its top to the left
+        val r = at; m.copyInto(r); for (i in 0..2) r[12 + i] = m[12 + i] + m[i] * RACK[0] + m[4 + i] * RACK[1] + m[8 + i] * RACK[2]; p.mat4("uModel", r); part("rack")?.draw(); val used = HashSet<String>()
+        for (q in long) { val at = (listOf(q.first.id) + listOf("rifle", "sniper")).firstOrNull { it !in used && (it != "pistol" || q.first == Arm.PISTOL) } ?: continue; if (!q.first.long && at != "pistol") continue; used.add(at); val a = Weapons.at("rack", at) ?: continue; val g = FloatArray(16); for (i in 0..2) { g[i] = r[8 + i]; g[4 + i] = r[i]; g[8 + i] = r[4 + i]; g[12 + i] = r[12 + i] + r[i] * a[0] + r[4 + i] * a[1] + r[8 + i] * a[2] }; g[15] = 1f; weapon(p, q.first, emptyList(), g, g, far = !near) }
     }
     /** a weapon on the armoury's wall or its shelf, muzzle to the right; [w] the wall's frame */
     fun wall(p: Program, w: FloatArray, arms: List<Pair<Arm, List<Weapons.Att>>>) { p.mat4("uModel", w); part("armory_wall")?.draw()
-        for ((arm, fit) in arms) { val a = Weapons.at("wall", arm.id) ?: continue; val g = FloatArray(16); for (i in 0..2) { g[i] = w[4 + i]; g[4 + i] = -w[i]; g[8 + i] = w[8 + i]; g[12 + i] = w[12 + i] + w[i] * a[0] + w[4 + i] * a[1] + w[8 + i] * a[2] }; g[15] = 1f; weapon(p, arm, fit, g, g) } }
+        for ((arm, fit) in arms) { val a = Weapons.at("wall", arm.id) ?: continue; val g = FloatArray(16); for (i in 0..2) { g[i] = w[4 + i]; g[4 + i] = -w[i]; g[8 + i] = w[8 + i]; g[12 + i] = w[12 + i] + w[i] * a[0] + w[4 + i] * a[1] + w[8 + i] * a[2] }; g[15] = 1f; weapon(p, arm, emptyList(), g, g) } }
     fun lost() { gen++; made.clear(); parts.clear(); sought.clear(); asked = false; fxP = null; fxM = null; holeP = null; holeM = null }
     fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); sought.clear(); asked = false; bits.clear(); cases.clear(); guns.clear(); theirs.clear() }
 
@@ -154,7 +154,7 @@ class ArmedScene(private val ctx: Context) {
         if (parts.isEmpty()) { others.clear(); return }; drv?.let { d -> val h = d.gun; if (h != null && h.w >= 0.35f && d.ready) { put(d.frameNow, h.hold); magShown = h.hold.magIn } else gunShown = false }; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (gunShown) ArmedRun.gun?.let { g -> val A = com.blazebaal.venice.jobs.Armory; if (!(inside && A.scoped && com.blazebaal.venice.jobs.RaidRun.sight > 0.72f)) weapon(p, g.arm, A.fitted(g.arm), gunAt, if (magShown) magAt else null, g.slide, g.bolt)
             if (A.laser) { val s = Weapons.point(g.arm, "side"); val o = FloatArray(3) { gunAt[12 + it] + gunAt[it] * (s[0] + 0.03f) + gunAt[4 + it] * s[1] + gunAt[8 + it] * s[2] }; bits.add(Bit(o, FloatArray(3) { gunAt[it] * 120f }, 0.012f, 0.0016f, floatArrayOf(1.7f, 0.05f, 0.04f), 0f, 0)) } }
-        for (o in others) weapon(p, o.arm, o.fit, o.gun, if (o.magIn) o.mag else null, far = o.arm.long && hypot(o.gun[12] - eyeW[0], o.gun[13] - eyeW[1]) > 14f); others.clear()
+        for (o in others) weapon(p, o.arm, o.fit, o.gun, if (o.magIn) o.mag else null, far = o.arm.long && hypot(o.gun[12] - eyeW[0], o.gun[13] - eyeW[1]) > 9f); others.clear()
         for (l in listOf(cases, guns)) for (c in l) { val s = sin(c.a); val q = cos(c.a); val m = floatArrayOf(q, s * 0.8f, s * 0.6f, 0f, -s * 0.8f, q, 0f, 0f, -s * 0.6f, 0f, q, 0f, c.p[0], c.p[1], c.p[2], 1f); if (c.what == "pistol") gun(p, m, 0f, m) else { p.mat4("uModel", m); part(c.what)?.draw() } }
     }
     private fun gun(p: Program, m: FloatArray, slide: Float, mag: FloatArray?) = weapon(p, Arm.PISTOL, emptyList(), m, mag, slide)
@@ -185,7 +185,7 @@ class ArmedScene(private val ctx: Context) {
     }
     /** how fast your boat goes, for what leaves the gun */ object GameSpeed { val v = FloatArray(3); /** this frame's time */ var dt = 0.016f }
     companion object {
-        /** the rack's place aboard: behind the pilot, by the cabin's side */ private val RACK = floatArrayOf(-0.56f, -0.44f, 0.81f)
+        /** the rack's place aboard: behind the pilot, by the cabin's side */ private val RACK = floatArrayOf(-0.55f, -0.44f, 0.84f)
         private val SPARK = floatArrayOf(2.6f, 1.5f, 0.5f); private val CHIP = floatArrayOf(0.55f, 0.53f, 0.48f); private val GLASS = floatArrayOf(0.55f, 0.66f, 0.70f); private val WET = floatArrayOf(0.42f, 0.48f, 0.50f); private val DUST = floatArrayOf(0.30f, 0.24f, 0.18f); private val SOOT = floatArrayOf(0.9f, 0.32f, 0.08f)
         private const val FVS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aC; layout(location=2) in vec2 aUv; layout(location=3) in float aK; uniform mat4 uVP; out mediump vec3 vC; out highp vec2 vUv; flat out mediump float vK;
