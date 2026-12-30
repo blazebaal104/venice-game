@@ -1,0 +1,88 @@
+{
+  "model": "polizia_moto",
+  "dimensions_m": [
+    3.35,
+    1.2
+  ],
+  "suggestion": {
+    "knots": 57,
+    "laden_kg": 390,
+    "hull_100": 18,
+    "crew": 2
+  },
+  "instances": [
+    {
+      "mesh": "handlebar",
+      "xyz": [
+        0.123,
+        0.0,
+        1.046
+      ],
+      "axis": "steer Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "jetdrive",
+      "xyz": [
+        -1.675,
+        0.0,
+        0.016
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      17264,
+      234784
+    ],
+    "mid": [
+      3780,
+      61568
+    ],
+    "far": [
+      148,
+      2178
+    ]
+  },
+  "walk_rects_x0_y0_x1_y1_z": [],
+  "eyes": [
+    [
+      -0.35,
+      0,
+      1.586
+    ],
+    [
+      -0.998,
+      0,
+      1.6635
+    ]
+  ],
+  "layout": "polizia_moto max=2 helm=sit,-0.35,0.0,0.8,0,0.31 wheel=0.123,0,1.046,0.18,0,own seat=-0.998,0.0,0.8775,0.31,0,chair board=-1.08875,-0.57465,0.373 board=-1.08875,0.57465,0.373 prop=-1.675,0.0,0.016 # hand",
+  "seats": [
+    [
+      -0.35,
+      0,
+      0.8
+    ],
+    [
+      -0.998,
+      0,
+      0.8775
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    17996,
+    243851
+  ],
+  "source_reference": "https://www.gettyimages.com/",
+  "design": "Tandem saddle, handlebar and waterjet. The rider behind the driver straddles the pillion. No cabin or weapons storage.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "handlebar",
+    "jetdrive"
+  ],
+  "steering_note": "Use handlebar yaw and a coupled finger throttle. No independent wheel or lever."
+}
