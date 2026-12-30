@@ -265,13 +265,13 @@ object SelfTest {
      *  At each: what Android counts, the vertex buffers, the textures (MEM lines in the log). What the second round has more than the first is a leak. */
     /** The heavy places, standing still, by day, by night and in the rain, both graphics: what a frame there sends to the GPU and
      *  how much memory the place takes. None of it depends on the emulator's speed, so builds compare one to one (tools/bench/limits.py) */
-    private fun places(): List<Step> {
+    private fun places(simple: Boolean): List<Step> {
         val l = ArrayList<Step>()
         l += Step("luoghi-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
         // where the boat lies, what it looks at (latitude, longitude)
         val spots = listOf(Triple("santalucia", 45.44045 to 12.32190, 45.44120 to 12.32080), Triple("liberta", 45.44560 to 12.30450, 45.45000 to 12.29900), Triple("rialto", 45.43690 to 12.33480, 45.43800 to 12.33590),
             Triple("sanmarco", 45.43180 to 12.34080, 45.43370 to 12.33980), Triple("canalgrande", 45.43210 to 12.32960, 45.43130 to 12.33180))
-        for (simple in listOf(true, false)) for ((when_, hour, wx) in listOf(Triple("giorno", 13f, 1), Triple("notte", 22.5f, 1), Triple("pioggia", 17f, 3))) for ((n, p, to) in spots) {
+        for ((when_, hour, wx) in listOf(Triple("giorno", 13f, 1), Triple("notte", 22.5f, 1), Triple("pioggia", 17f, 3))) for ((n, p, to) in spots) {
             val g = if (simple) "semplice" else "realistica"; var d0 = 0; var v0 = 0L; var c0 = 0L; var f0 = -1; val cats = LongArray(Bench.catVerts.size)
             l += Step("luogo-$n-$when_-$g", 200f, { f0 = -1; if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx
                 val a = at(p.first, p.second); val w = water(a[0], a[1]); val b = at(to.first, to.second); go(w[0], w[1], atan2(b[1] - w[1], b[0] - w[0])); helm(0f, 0f) }) {
@@ -658,7 +658,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
-        if (only == "luoghi") return places()
+        if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only == "vita") return lifecycle()
         if (only == "citta" || only == "cittar") return town(only == "citta"); if (only == "imbarco") return town(false).filter { it.name in setOf("citta-pronti", "citta-ponte-giorno", "citta-imbarco", "citta-costo-vin", "citta-costo-molo", "citta-fine") }
         if (only == "pagine") return lifecycle(true)
