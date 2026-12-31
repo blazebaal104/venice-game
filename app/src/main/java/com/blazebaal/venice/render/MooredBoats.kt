@@ -204,7 +204,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (fenderTried) return fenderKit
         fenderTried = true
         val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
-        val fs = base.parts.filter { it.name.startsWith("fender_") }
+        // three a side: the moored boat has them towards its quay only
+        val fs = base.parts.filter { it.name.startsWith("fender_") }.flatMap { listOf(it, BoatCatalog.Part(it.name, it.x, -it.y, it.z, PI.toFloat() - it.yaw, it.pitch)) }
         if (fs.isEmpty()) return null
         val d = BoatCatalog.mergeParts(BoatCatalog.Variant(9002, base.base, base.len, base.beam, base.material, base.propulsion, base.hp, base.paint, fs, base.model), { data(it) })
         if (d.isEmpty()) return null
@@ -255,7 +256,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         movingKit(v)?.draw()
         BoatLayout.of(v.model)?.wheel?.let { w -> if (v.parts.none { it.name == "console" }) movers.wheel(p, model, v.model, w, if (mine) playerWheel else otherWheel) }
-        if (playerFenders && !job) fenders()?.draw()
+        // (the wheel has just been drawn in a frame of its own, turned by the helm: in that one the fenders flew round the boat with every turn of it)
+        if (playerFenders && !job) { p.mat4("uModel", model); fenders()?.draw() }
         p.f("uPaintOn", 0f); grain(p, false)
     }
     var decals = 0; private set
