@@ -83,6 +83,7 @@ object StationVisit {
     }
     /** out at once: somebody takes you aboard (jobs/CrewRun), under his black picture */
     fun abandon() { if (on) quit() }
+    /** "Annulla" on the loading screen: not in after all */ fun giveUp() { if (phase == Phase.COMING) quit() }
     private fun quit() { mates.clear(); heads = emptyList(); Duty.leave(); goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
     /** is there water for the boat out there (the renderer knows who is about); somebody lies in your berth: you wait inside, and are told */
     var wayFree: () -> Boolean = { true }

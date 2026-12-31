@@ -290,6 +290,61 @@ object SelfTest {
         l += Step("luoghi-fine", 5f, {}) { true }
         return l
     }
+    /** how long a job takes to start, by the clock on the wall ("avvii"): each job from the other side of the lagoon with nothing ready (the first shift since the
+     *  game was opened), again from far, and from its own pontoon; then the start button tapped over and over. "TOP START job case seconds, the longest frame" */
+    private fun starts(): List<Step> {
+        val l = ArrayList<Step>(); val JB = com.blazebaal.venice.jobs.JobBook; val JP = com.blazebaal.venice.jobs.JobPoints; var at0 = 0L; var last = 0L; var worst = 0L; var ptsAt = 0L; var began = 0; var wasOn = false
+        val SL = com.blazebaal.venice.core.StartLoad.it; var pictured = false; var darkAt = 0L; var darkest = 0L
+        /** the picture black and no loading screen over it: how long, on the clock */
+        fun dark(now: Long) { if (max(GameState.black, max(GameState.jobBlack, com.blazebaal.venice.jobs.StationVisit.black())) > 0.98f && !com.blazebaal.venice.ui.LoadingView.up) { if (darkAt == 0L) darkAt = now; darkest = max(darkest, now - darkAt) } else darkAt = 0L }
+        fun ended() = !GameState.wrecked && GameState.jobBlack <= 0f && GameState.black < 0.1f
+        fun off(n: String) = Step("avvio-fine-$n", 400f, { GameState.jobRequest = "-" }) { frames > 6 && JB.active == null && !GameState.taxiOn && ended() && GameState.jobRequest == null }
+        fun away() = Step("avvio-lontano", 400f, { GameState.jobRequest = null; go(5200f, -3300f, 1f) }) { frames > 12 && ended() && (GameState.tilesLoaded >= GameState.tilesWanted || frames > 60) }
+        fun start(id: String, how: String, cold: Boolean, taps: Int = 1) = Step("avvio-$id-$how", 900f, { helm(0f, 0f); if (cold) JP.points = null; at0 = System.nanoTime(); last = at0; worst = 0L; ptsAt = 0L; began = 0; wasOn = false; pictured = false; darkAt = 0L; darkest = 0L; GameState.jobRequest = id }) {
+            val now = System.nanoTime(); worst = max(worst, now - last); last = now; if (ptsAt == 0L && JP.points != null) ptsAt = now
+            if (taps > 1 && frames % 4 == 0 && frames / 4 < taps) GameState.jobRequest = id
+            dark(now); if (!pictured && com.blazebaal.venice.ui.LoadingView.up && SL.busy) { pictured = true; shot("carico-$id-$how") }
+            val on = JB.active == id && ended(); if (on && !wasOn) began++; wasOn = on
+            if (on && began == 1 && !told) { told = true; Log.i(TAG, "TOP START $id $how %.2f s, longest frame %d ms, $frames frames, the berths known after %.2f s, tiles ${GameState.tilesLoaded}/${GameState.tilesWanted}, plain black ${darkest / 1000000} ms; ${SL.story()}".format((now - at0) / 1e9, worst / 1000000, (ptsAt - at0) / 1e9)); shot("avvio-$id-$how"); endAt = now }
+            if (!told) return@Step false
+            val rest = if (taps > 1) 25_000_000_000L else 2_000_000_000L
+            if (now - endAt <= rest) return@Step false
+            if (taps > 1) { Log.i(TAG, "TOP TAPS $id $taps taps, it began $began times"); if (began != 1) problem("$taps taps began $id $began times") }
+            true
+        }
+        // what the game's thread is at when a frame takes long
+        val gl = Thread.currentThread(); beat = System.nanoTime(); Thread({ val n = HashMap<String, Int>(); var all = 0; var phase = ""; while (!done) { try { Thread.sleep(40) } catch (e: InterruptedException) { }
+            // behind the loading screen: where the time goes, by the line of the game it is at
+            val part = if (SL.hidden) SL.parts.firstOrNull { it.done < 1f }?.id ?: "" else if (SL.busy) "si parte" else ""
+            if (part != phase) { if (all > 8) Log.i(TAG, "TOP WHERE ${SL.key} $phase ${all * 40} ms: " + n.entries.sortedByDescending { it.value }.take(9).joinToString(" | ") { "${it.value * 100 / all}% ${it.key}" } + "; ${SL.note}"); n.clear(); all = 0; phase = part }
+            if (part.isNotEmpty()) { val k = gl.stackTrace.filter { it.className.startsWith("com.blazebaal") }.take(3).joinToString("<") { "${it.fileName?.removeSuffix(".kt")}:${it.lineNumber}" }; n[k] = (n[k] ?: 0) + 1; all++ } } }, "samples").apply { isDaemon = true }.start()
+        Thread({ while (!done) { try { Thread.sleep(200) } catch (e: InterruptedException) { }; val age = (System.nanoTime() - beat) / 1000000
+            if (age > 600) Log.i(TAG, "TOP STALL ${steps.getOrNull(idx)?.name} $age ms ${gl.stackTrace.filter { it.className.startsWith("com.blazebaal") || it === gl.stackTrace.firstOrNull() }.take(5).joinToString(" < ") { "${it.fileName}:${it.lineNumber} ${it.methodName}" }}") } }, "stalls").apply { isDaemon = true }.start()
+        l += Step("avvio-pronti", 400f, { Controls.menuContext = false; Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
+        for (id in listOf("polizia", "taxi", "merci", "ambulanza", "traghetto", "pesca")) {
+            l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "primo-lontano", true); l += off(id)
+            l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "vicino", false); l += off(id)
+        }
+        l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start("merci", "tocchi", true, 6); l += off("merci")
+        // as one does it: the page open on the job for three seconds, then the button
+        l += away(); l += Step("avvio-scheda", 400f, { at0 = System.nanoTime(); GameState.jobPeek = "taxi" }) { GameState.jobPeek = "taxi"; (System.nanoTime() - at0) > 3_000_000_000L }
+        l += Step("azzera", 5f, { told = false; GameState.jobPeek = "" }) { true }; l += start("taxi", "dalla-scheda", false); l += off("taxi")
+        // given up half way: you are where you were, no job, and the next one begins as ever
+        var bx = 0f; var by = 0f; var n = 0
+        l += away(); l += Step("avvio-annulla", 400f, { n = 0; JP.points = null; bx = boat.x; by = boat.y; at0 = System.nanoTime(); GameState.jobRequest = "ambulanza" }) {
+            if (n == 0 && SL.busy && com.blazebaal.venice.ui.LoadingView.up) { n = 1; SL.askCancel() }
+            if (n == 1 && !SL.busy && ended()) { n = 2; endAt = System.nanoTime(); if (hypot(boat.x - bx, boat.y - by) > 25f) problem("given up, yet moved by ${hypot(boat.x - bx, boat.y - by)} m"); if (JB.active != null) problem("given up, yet in service: ${JB.active}"); shot("avvio-annullato") }
+            if (n == 0 && JB.active == "ambulanza" && ended()) { n = 2; endAt = System.nanoTime(); Log.i(TAG, "TOP CANCEL it was over before one could give it up"); GameState.jobRequest = "-" }
+            n == 2 && System.nanoTime() - endAt > 6_000_000_000L }
+        l += Step("azzera", 5f, { told = false }) { true }; l += start("ambulanza", "dopo-annulla", false); l += off("ambulanza")
+        l += Step("avvio-teletrasporto", 400f, { n = 0; darkAt = 0L; darkest = 0L; at0 = System.nanoTime(); Controls.teleportName = "Murano"; go(1650f, 2150f, 1f) }) { dark(System.nanoTime()); if (n == 0 && com.blazebaal.venice.ui.LoadingView.up) { n = 1; shot("carico-teletrasporto") }; frames > 4 && ended() && !SL.busy }
+        l += Step("avvio-teletrasportato", 60f, { Log.i(TAG, "TOP START teletrasporto %.2f s, plain black ${darkest / 1000000} ms".format((System.nanoTime() - at0) / 1e9)); shot("avvio-teletrasporto") }) { frames > 12 }
+        val SV = com.blazebaal.venice.jobs.StationVisit
+        l += Step("avvio-stazione", 400f, { n = 0; darkAt = 0L; darkest = 0L; at0 = System.nanoTime(); SV.wantTest = com.blazebaal.venice.core.Station.sites[1] }) { dark(System.nanoTime()); if (n == 0 && com.blazebaal.venice.ui.LoadingView.up) { n = 1; shot("carico-stazione") }; SV.inside && SV.black() < 0.1f }
+        l += Step("avvio-stazionato", 60f, { Log.i(TAG, "TOP START stazione %.2f s, plain black ${darkest / 1000000} ms".format((System.nanoTime() - at0) / 1e9)); shot("avvio-stazione"); darkest = 0L; SV.tapExit = true }) { dark(System.nanoTime()); if (!SV.on && SV.black() < 0.1f) { Log.i(TAG, "TOP START uscita, plain black ${darkest / 1000000} ms"); true } else false }
+        return l
+    }
+    private var told = false; private var endAt = 0L; @Volatile private var beat = 0L
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
@@ -825,6 +880,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only == "avvii") return starts()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
@@ -1076,7 +1132,7 @@ object SelfTest {
     /** once per game frame on the GL thread, in place of the bench autopilot */
     fun frame(dt: Float, boat: Boat, world: WorldMap) {
         if (done) { helm(0f, 0f); return }
-        this.dt = dt; this.boat = boat; this.world = world
+        this.dt = dt; this.boat = boat; this.world = world; beat = System.nanoTime()
         if (steps.isEmpty()) { t0 = System.nanoTime(); steps = if (shots.startsWith("jobs")) jobs(shots.substringAfter("jobs-", "")) else when (shots) { "cockpit" -> cockpit(); "water" -> script().dropWhile { it.name != "canal-grande" }; else -> script() }; next() }
         // ---- what must hold on every frame
         gl("while playing", "")

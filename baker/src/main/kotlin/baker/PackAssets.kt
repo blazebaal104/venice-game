@@ -1,6 +1,8 @@
 package baker
 
+import com.blazebaal.venice.core.BerthBake
 import com.blazebaal.venice.core.BridgeBake
+import com.blazebaal.venice.core.StopLayout
 import com.blazebaal.venice.core.ChrPack
 import com.blazebaal.venice.core.FleetBake
 import com.blazebaal.venice.core.MapData
@@ -45,6 +47,11 @@ fun main(args: Array<String>) {
     val world = WorldMap(MapData(File(from, "venice.map").inputStream().buffered(1 shl 16))).also { if (edits.objects.isNotEmpty()) it.edits = edits }
     val baked = BridgeBake.all(File(from, "bridges/bridges.txt").readLines(), edits, { n -> File(from, "bridges/$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) } }, world)
     BridgeBake.write(baked, File(to, "bridges/blocks.bin").outputStream()); println("bridges: ${baked.headroom.size} with their headroom, ${baked.blocks.size} boxes in the water, ${System.currentTimeMillis() - t0} ms")
+    // every berth of the city (core/BerthBake)
+    val t1 = System.currentTimeMillis(); fun lines(n: String) = File(from, n).readLines()
+    val stops = StopLayout.build(edits.stopLines(lines("landmarks/actv.txt")), world).stops
+    val berths = BerthBake.all(lines("taxi_points.txt"), stops, world, BerthBake.heights(lines("landmarks/landmarks.txt"), edits) { n -> File(from, "landmarks/$n.mesh").takeIf { it.isFile }?.inputStream()?.use { FleetBake.readMesh(it) } })
+    BerthBake.write(berths, File(to, "jobs/berths.bin").also { it.parentFile.mkdirs() }.outputStream()); println("berths: ${berths.size}, ${System.currentTimeMillis() - t1} ms")
     println("assets: ${files.size} files, ${sizes.sumOf { it[0] } / 1_000_000} MB -> ${sizes.sumOf { it[1] } / 1_000_000} MB")
 }
 
