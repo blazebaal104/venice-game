@@ -1775,6 +1775,16 @@ class ChrData(val id: String) {
                         w[v * nj + iSp] = mass * wSp
                         w[v * nj + iPel] = mass * (1f - wSp)
                     }
+                    // the hem goes with the thighs as much as the trousers under it do (the same grade as above), the two
+                    // sides into each other across the middle: sitting down, the thighs came up through a hem that stayed on the
+                    // pelvis, and what was left of it over the jeans was a jagged line
+                    val iThL = c.joint("thigh_l"); val iThR = c.joint("thigh_r")
+                    if (iPel >= 0 && iThL >= 0 && iThR >= 0) for (v in 0 until p.nVerts) {
+                        val wTh = ((pelvisZ + 0.02f - pz(v)) / 0.18f).coerceIn(0f, 1f)
+                        if (wTh <= 0f || regionOf(jname(v)) == REG_ARM_L || regionOf(jname(v)) == REG_ARM_R) continue
+                        val mass = w[v * nj + iPel]; val left = (0.5f + px(v) / 0.12f).coerceIn(0f, 1f)
+                        w[v * nj + iPel] = mass * (1f - wTh); w[v * nj + iThL] += mass * wTh * left; w[v * nj + iThR] += mass * wTh * (1f - left)
+                    }
                 }
                 weldWeightRows(p, w, nj)
                 // r12: 0.06/3 passes (was 0.04/2) — panel shells gapped in pose
@@ -1808,7 +1818,7 @@ class ChrData(val id: String) {
                 // a vert clearly on one side carries no opposite limb mass
                 for (base in listOf("thigh", "calf", "foot", "upperarm", "lowerarm", "hand", "clavicle")) {
                     val iL = c.joint(base + "_l"); val iR = c.joint(base + "_r")
-                    if (iL < 0 || iR < 0) continue
+                    if (iL < 0 || iR < 0 || base == "thigh" && p.kind != BOTTOM) continue
                     for (v in 0 until p.nVerts) {
                         if (px(v) > 0.005f && w[v * nj + iR] > 0f) {
                             w[v * nj + iL] += w[v * nj + iR]; w[v * nj + iR] = 0f
