@@ -8,172 +8,567 @@
     "knots": 49,
     "laden_kg": 2250,
     "hull_100": 44,
-    "crew": 4
+    "crew": 6
   },
+  "source_reference": "https://www.larena.it/territorio-veronese/garda-baldo/polizia-locale-nasce-la-pattuglia-nautica-1.8823967",
+  "source": "app/src/main/assets/boats/parts/hull_polizia_rib.mesh",
+  "sha256": "9f7d8b5a09ec09204a76a406b7cc3cdac2b75883d78609a8adc2bb14059fc508",
+  "source_triangles": 7121,
+  "retained_unedited_body_triangles": 6965,
+  "palette": [
+    [
+      -1.75,
+      0.9,
+      0.91,
+      0.91
+    ],
+    [
+      -1.75,
+      0.01,
+      0.016,
+      0.042
+    ],
+    [
+      -1.2,
+      0.8,
+      0.8,
+      0.8
+    ],
+    [
+      -1.3,
+      0.05,
+      0.06,
+      0.09
+    ],
+    [
+      -1.1,
+      0.05,
+      0.05,
+      0.05
+    ],
+    [
+      -1.15,
+      0.05,
+      0.08,
+      0.2
+    ]
+  ],
   "instances": [
     {
-      "mesh": "rack",
+      "mesh": ".wheel",
       "xyz": [
-        -2.68,
-        0.0,
-        0.92
+        0,
+        0,
+        0
       ],
-      "axis": "fixed",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "steer",
+      "pivot_xyz": [
+        -0.24,
+        0.2,
+        1.04
+      ]
     },
     {
-      "mesh": "radarbar",
+      "mesh": "@ob_200_black",
       "xyz": [
-        -2.68,
-        0.0,
-        2.601
+        -3.98,
+        0.36,
+        0.72
       ],
-      "axis": "spin Z",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "ob",
+      "pivot_xyz": [
+        -3.98,
+        0.36,
+        0.72
+      ]
     },
     {
-      "mesh": "lamp",
+      "mesh": "@prop_ob_200",
       "xyz": [
-        -2.26,
-        0.49,
-        2.366
+        -3.98,
+        0.36,
+        0.72
       ],
-      "axis": "yaw Z",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "prop",
+      "pivot_xyz": [
+        -3.98,
+        0.36,
+        0.72
+      ]
     },
     {
-      "mesh": "outboard",
+      "mesh": "@ob_200_black",
       "xyz": [
-        -4.02,
-        -0.389,
-        0.524
+        -3.98,
+        -0.36,
+        0.72
       ],
-      "axis": "steer Z",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "ob",
+      "pivot_xyz": [
+        -3.98,
+        -0.36,
+        0.72
+      ]
     },
     {
-      "mesh": "outboard",
+      "mesh": "@prop_ob_200",
       "xyz": [
-        -4.02,
-        0.389,
-        0.524
+        -3.98,
+        -0.36,
+        0.72
       ],
-      "axis": "steer Z",
-      "yaw": 0
-    },
-    {
-      "mesh": "wheel",
-      "xyz": [
-        -0.123,
-        -0.4,
-        1.07
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
       ],
-      "axis": "local X, rest Ry=-2.614",
-      "yaw": 0
+      "motion": "prop",
+      "pivot_xyz": [
+        -3.98,
+        -0.36,
+        0.72
+      ]
     },
     {
       "mesh": "lever",
       "xyz": [
-        -0.18,
-        -0.674,
-        0.993
+        -0.191,
+        -0.062,
+        1.006
       ],
-      "axis": "local Y",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "throttle Y",
+      "pivot_xyz": [
+        -0.191,
+        -0.062,
+        1.006
+      ]
+    },
+    {
+      "mesh": "locker",
+      "xyz": [
+        -2.99,
+        0.0,
+        0.26
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "mesh": "lid",
+      "xyz": [
+        -3.215,
+        0.0,
+        0.69
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "lift local Y",
+      "pivot_xyz": [
+        -3.215,
+        0.0,
+        0.69
+      ]
+    },
+    {
+      "mesh": "charger",
+      "xyz": [
+        -0.02,
+        -0.481,
+        0.938
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
     },
     {
       "mesh": "laser",
       "xyz": [
-        0.224,
-        -0.4,
-        1.38
+        -0.064,
+        -0.481,
+        1.009
       ],
-      "axis": "yaw Z",
-      "yaw": 0
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "lift",
+      "pivot_xyz": [
+        -0.064,
+        -0.481,
+        1.009
+      ]
+    },
+    {
+      "mesh": "radio",
+      "xyz": [
+        -0.185,
+        0.06,
+        0.826
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "mesh": "cutoff",
+      "xyz": [
+        -0.175,
+        -0.331,
+        0.86
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "mesh": "comms",
+      "xyz": [
+        -0.88,
+        0.0,
+        0.219
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
     }
   ],
-  "sizes_triangles_bytes": {
-    "body": [
-      23296,
-      322790
-    ],
-    "glass": [
-      2,
-      84
-    ],
-    "interior": [
-      15500,
-      192368
-    ],
-    "mid": [
-      6470,
-      96610
-    ],
-    "far": [
-      300,
-      3972
-    ]
-  },
+  "door_xyz_width_height": null,
   "walk_rects_x0_y0_x1_y1_z": [
     [
+      -2.6,
+      0.64,
+      -0.21,
+      0.94,
+      0.26
+    ]
+  ],
+  "standing": [
+    [
+      0.1,
+      0.77,
+      0.26
+    ]
+  ],
+  "seats": [
+    [
+      -0.73,
+      0.36,
+      0.93
+    ],
+    [
+      -0.73,
+      -0.36,
+      0.93
+    ],
+    [
       -1.53,
-      -0.75,
-      -1,
-      0.75,
-      0.28
+      0.36,
+      0.93
+    ],
+    [
+      -1.53,
+      -0.36,
+      0.93
+    ],
+    [
+      -2.33,
+      0.36,
+      0.93
+    ],
+    [
+      -2.33,
+      -0.36,
+      0.93
     ]
   ],
   "eyes": [
     [
-      -0.63,
-      -0.4,
-      1.573
+      -0.73,
+      0.36,
+      1.7160000000000002
     ],
     [
-      -0.63,
-      0.4,
-      1.573
+      -0.73,
+      -0.36,
+      1.7160000000000002
     ]
   ],
-  "layout": "polizia_rib max=4 helm=sit,-0.63,-0.4,0.787,0,0.28 wheel=-0.123,-0.4,1.07,0.19,0.527 lever=-0.18,-0.674,0.993 seat=-0.63,0.4,0.787,0.28,0,chair seat=-1.87,-0.44,0.7925,0.28,0,chair seat=-1.87,0.44,0.7925,0.28,0,chair board=-2.5155,-1.17516,0.524 board=-2.5155,1.17516,0.524 motor=-4.02,-0.389,0.524 motor=-4.02,0.389,0.524 stand=-1.24,0,0.28,0 walk=-1.53,-0.75,-1.0,0.75 # hand",
-  "seats": [
-    [
-      -0.63,
-      -0.4,
-      0.787
+  "layout": "polizia_rib max=6 helm=sit,-0.73,0.36,0.93,0.0,0.26 wheel=-0.24,0.2,1.04,0.18,0.4,own lever=-0.191,-0.062,1.006 seat=-0.73,-0.36,0.93,0.26,0.0,chair seat=-1.53,0.36,0.93,0.26,0.0,bench seat=-1.53,-0.36,0.93,0.26,0.0,bench seat=-2.33,0.36,0.93,0.26,0.0,bench seat=-2.33,-0.36,0.93,0.26,0.0,bench stand=0.1,0.77,0.26,0.0 board=0.43,1.48,0.70 board=0.43,-1.43,0.89 motor=-3.98,0.36,0.72 motor=-3.98,-0.36,0.72",
+  "sizes_triangles_bytes": {
+    "wheel": [
+      140,
+      1925
     ],
-    [
-      -0.63,
-      0.4,
-      0.787
+    "mid": [
+      7121,
+      96981
     ],
-    [
-      -1.87,
-      -0.44,
-      0.7925
+    "body": [
+      6965,
+      95018
     ],
-    [
-      -1.87,
-      0.44,
-      0.7925
+    "glass": [
+      16,
+      390
+    ],
+    "interior": [
+      112,
+      1493
+    ],
+    "far": [
+      505,
+      6577
     ]
-  ],
+  },
   "near_tris_bytes_with_instances": [
-    54814,
-    728171
+    26900,
+    414163
   ],
-  "source_reference": "https://www.larena.it/territorio-veronese/garda-baldo/polizia-locale-nasce-la-pattuglia-nautica-1.8823967",
-  "design": "Twin outboards, open console, second row, bow locker and aft electronics arch. Stand between rows.",
-  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
-  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
-  "moving_parts": [
-    "radarbar",
-    "lamp",
-    "outboard",
-    "outboard",
-    "wheel",
-    "lever",
-    "laser"
+  "eye_check_vertical_and_nearest_vertex_m": [
+    [
+      0.389,
+      0.472
+    ],
+    [
+      0.389,
+      0.472
+    ]
   ],
-  "drive_note": "Steering rotates the complete outboard. Propeller blades are fixed within the lower unit."
+  "anchors": {
+    "laser": [
+      [
+        -0.064,
+        -0.481,
+        1.009
+      ]
+    ],
+    "comms": [
+      [
+        -0.88,
+        0,
+        0.219
+      ]
+    ],
+    "radio": [
+      [
+        -0.185,
+        0.06,
+        0.826
+      ]
+    ],
+    "@ob_200_black": [
+      [
+        -3.98,
+        0.36,
+        0.72
+      ],
+      [
+        -3.98,
+        -0.36,
+        0.72
+      ]
+    ]
+  },
+  "ceiling_at_helm": 2.105,
+  "drive_points": [
+    "motor=-3.98,0.36,0.72",
+    "motor=-3.98,-0.36,0.72"
+  ],
+  "fit": "Original jockey seats and console. Paired instruments, clipped scanner, VHF, overhead controls and storage aft. Catalogue outboards stay external."
 }
