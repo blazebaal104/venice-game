@@ -51,12 +51,16 @@ void main() {
     float smooth_ = clamp(-vA.x - 1.0, 0.0, 1.0); vec3 base = vA.yzw; float metal = smoothstep(0.45, 0.62, smooth_); float near = clamp(1.6 - dist * 1.1, 0.0, 1.0);
     bool paint = uSkin.x > 0.5 && vF.x < 0.5 && vA.y >= 0.031 && vA.y <= 0.15 && vA.x > -1.85; float rough = mix(0.86, 0.24, smooth_);
     // the grain: a stipple in the polymer, the marks of the tool along the steel, wear where hands go
+    vec3 fl = fwidth(vL); near *= smoothstep(0.0011, 0.00045, max(fl.x, max(fl.y, fl.z)));       // (finer than a point of the screen it would only glitter)
+    vec3 nx = dFdx(N); vec3 ny = dFdy(N); float turn = min(0.35, 0.6 * (dot(nx, nx) + dot(ny, ny)));
     float g = 0.0; if (near > 0.0) { g = n3(metal > 0.5 ? vL * vec3(260.0, 1500.0, 1500.0) : vL * 1150.0) - 0.5;
         vec3 dx = dFdx(vW); vec3 dy = dFdy(vW); vec3 r1 = cross(dy, N); vec3 r2 = cross(N, dx); float det = dot(dx, r1); vec3 q = sign(det) * (dFdx(g) * r1 + dFdy(g) * r2); N = normalize(abs(det) * N - q * near * (metal > 0.5 ? 0.000055 : 0.00015) * (paint ? 0.4 : 1.0)); }
     float big = n3(vL * 60.0);
     vec3 diff; vec3 f0;
     if (paint) { vec2 uv = vec2((vL.x + 0.35 * vL.y) * uSkin.y, (-vL.z + 0.35 * vL.y + uSkin.z) * uSkin.y); vec3 t = texture(uTex, uv).rgb; t = t * t * (0.72 + 0.28 * t); diff = t * (0.92 + 0.16 * big); f0 = vec3(0.045); rough = mix(0.58, 0.44, smooth_) + 0.10 * (big - 0.5); metal = 0.0; }
     else { diff = base * (1.0 - 0.75 * metal) * (0.86 + 0.28 * big) * (1.0 + 0.35 * g * near); f0 = mix(vec3(0.034), base * 2.2 + 0.055, metal); rough = clamp(rough + 0.16 * (big - 0.5) * (0.4 + metal), 0.10, 0.95); }
+    // small edges turn faster than the screen can show: their shine is spread instead of flickering
+    rough = clamp(sqrt(rough * rough + turn), 0.0, 1.0);
     float nv = clamp(dot(N, V), 0.02, 1.0); vec3 R = reflect(-V, N); float ao = 0.72 + 0.28 * smoothstep(-0.9, 0.35, N.z);
     vec3 F = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
     vec3 amb = mix(uGround, uSky, 0.5 + 0.5 * N.z) * ao; if (uStudio > 0.5) amb = amb * 0.55 + vec3(0.9, 0.93, 1.0) * 0.38 * clamp(0.35 - N.y * 0.65, 0.0, 1.0);

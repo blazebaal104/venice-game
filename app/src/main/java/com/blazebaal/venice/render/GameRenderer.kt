@@ -381,7 +381,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); inFire.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); inFire.lost(); armScene = null; crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         Etc.halveBig = Settings.texQuality == 0
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
@@ -2311,9 +2311,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
     }
     // ---------------------------------------------------------------- the armoury (ui/ArmoryPage): the weapon in front of a dark wall, turned by the finger
-    private var armT = 0f; private val armM = FloatArray(16); private val armOut = FloatArray(3); private var armAt = Arm.PISTOL; private var armDraw = 0f; private var armCam = 0f
+    private var armScene: Target? = null; private var armT = 0f; private val armM = FloatArray(16); private val armOut = FloatArray(3); private var armAt = Arm.PISTOL; private var armDraw = 0f; private var armCam = 0f
     private fun drawArmory(dt: Float) {
-        if (!com.blazebaal.venice.ui.ArmoryView.aboard) { adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets() }; resetState(); val sc = scene!!; armT += dt; val V = com.blazebaal.venice.ui.ArmoryView; val exposure = if (sc.isHdr) 0.9f else 0.85f / lowK()
+        if (!com.blazebaal.venice.ui.ArmoryView.aboard) { adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets() }; resetState()
+        // a picture of its own, finer than the screen: a weapon is all small edges, and there is nothing else to draw
+        val aw = min(2560, width * 2) and -2; val ah = max(2, aw * height / max(1, width)) and -2; val sc = armScene?.takeIf { it.w == aw && it.h == ah } ?: run { armScene?.release(); Target(aw, ah, !Settings.simple, true).also { armScene = it } }; armT += dt; val V = com.blazebaal.venice.ui.ArmoryView; val exposure = if (sc.isHdr) 0.9f else 0.85f / lowK()
         sc.bind(); glViewport(0, 0, sc.w, sc.h); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); stageP.use(); stageP.vec3("uTop", 0.022f, 0.036f, 0.070f); stageP.vec3("uBottom", 0.006f, 0.009f, 0.016f); stageP.vec3("uGlow", 0.085f, 0.125f, 0.205f); glUniform4f(stageP.loc("uWin"), 0f, 0f, 1f, 1f); stageP.f("uExp", exposure); stageP.f("uT", 0f); skyTri?.draw(); glEnable(GL_DEPTH_TEST)
         // a slow turn of its own once it has been let go
         if (!V.held) { V.yaw += V.spin * dt; V.spin *= exp(-dt * 2.2f) }; if (armAt != V.arm) { armAt = V.arm; armDraw = 0f }; armDraw = min(1f, armDraw + dt * 3f); val fit = V.worn()
@@ -3943,7 +3945,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             drawWorkshop(dt)
             return
         }
-        stationTick(dt); stationLook(dt); camTick(dt, rawDt)
+        stationTick(dt); stationLook(dt); camTick(dt, rawDt); if (Controls.screen != Screen.ARMORY) armScene?.let { it.release(); armScene = null }
         // inside: the rooms alone, but for the frames that draw the city outside their windows first
         if (Controls.screen == Screen.ARMORY && !com.blazebaal.venice.ui.ArmoryView.aboard) { Audio.menu = !StationVisit.inside; drawArmory(dt); if (SelfTest.on) { SelfTest.gl("armory", ""); SelfTest.frame(dt, boat, world) }; return }
         val through = StationVisit.inside && (outLook != null || camShot >= 0); if (StationVisit.inside && rooms?.ready == true && !through) { if (camPage()) camScreen(dt) else drawStation(dt); if (SelfTest.on) SelfTest.frame(dt, boat, world); return }
@@ -4842,7 +4844,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             wsScene?.backdrop = cap.tex
         }
         glEnable(GL_DEPTH_TEST)
-        if (GameState.fire > 0.01f) { GameState.fireSeen = inFire.draw(GameState.fire, fireT.coerceAtLeast(0f) + 3f, width / max(1f, height.toFloat())); resetState() }
+        if (GameState.fire > 0.01f) { GameState.fireSeen = inFire.draw(if (exploded) 1f else GameState.fire, fireT.coerceAtLeast(0f) + 3f, width / max(1f, height.toFloat()), if (exploded) GameState.fire else 1f); resetState() }
         // the armoury over the rack aboard: the boat goes on underneath, for you and for whoever is with you
         if (Controls.screen == Screen.ARMORY) { drawArmory(dt); return }
         if (fishing.on && Controls.screen == Screen.NONE) fishSafe("card") { resetState(); fishing.card(width, height); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }

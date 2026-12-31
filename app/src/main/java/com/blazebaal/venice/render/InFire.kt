@@ -8,14 +8,14 @@ class InFire {
     private var p: Program? = null; private var bad = false
     fun lost() { p = null; bad = false }
     /** ready beforehand: it is wanted at once when it is wanted */ fun ready() { if (p == null && !bad) try { p = Program(VS, FS, "in the fire") } catch (e: Throwable) { android.util.Log.e("Venice", "in the fire", e); bad = true } }
-    fun draw(k: Float, t: Float, aspect: Float): Boolean { ready(); val q = p ?: return false
-        glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); q.use(); q.f("uK", k); q.f("uT", t); q.f("uA", aspect); glBindVertexArray(0); glDrawArrays(GL_TRIANGLES, 0, 3); glDepthMask(true); glEnable(GL_DEPTH_TEST); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); return true }
+    fun draw(k: Float, t: Float, aspect: Float, /** it thins out: 1 all there .. 0 */ left: Float = 1f): Boolean { ready(); val q = p ?: return false
+        glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); q.use(); q.f("uK", k); q.f("uT", t); q.f("uA", aspect); q.f("uL", left); glBindVertexArray(0); glDrawArrays(GL_TRIANGLES, 0, 3); glDepthMask(true); glEnable(GL_DEPTH_TEST); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); return true }
     companion object {
         const val VS = """#version 300 es
 out highp vec2 vP; void main() { vec2 q = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vP = q; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }
 """
         const val FS = """#version 300 es
-precision highp float; in highp vec2 vP; out vec4 o; uniform float uK; uniform float uT; uniform float uA;
+precision highp float; in highp vec2 vP; out vec4 o; uniform float uK; uniform float uT; uniform float uA; uniform float uL;
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 // round lumps, not mist: the folds of a cloud of fire
@@ -32,7 +32,7 @@ void main() {
     // the glow on everything it hasn't reached yet
     vec3 glow = vec3(1.0, 0.42, 0.10) * (0.55 * uK) * exp(-max(0.0, -edge) * 3.2) * (1.0 - body);
     float sp = 0.0; for (int i = 0; i < 9; i++) { float k = float(i); float a = h2(vec2(k, 3.0)) * 6.283; float s = fract(uT * (0.9 + 0.7 * h2(vec2(k, 5.0))) + h2(vec2(k, 9.0))); vec2 at = vec2(cos(a), sin(a) * 0.8) * s * 1.35; vec2 e = c - at; float al = dot(e, normalize(at + 0.001)); float ac = length(e - normalize(at + 0.001) * al); sp += smoothstep(0.004 + 0.004 * s, 0.0, ac) * smoothstep(0.05 + 0.07 * s, 0.0, abs(al)); }
-    col += vec3(1.0, 0.62, 0.22) * sp * uK; float al = clamp(body * 0.97 + sp * uK, 0.0, 1.0); o = vec4(col * al + glow * (1.0 - al), al); }
+    col += vec3(1.0, 0.62, 0.22) * sp * uK; float al = clamp(body * 0.97 + sp * uK, 0.0, 1.0); o = vec4(col * al + glow * (1.0 - al), al) * smoothstep(0.0, 1.0, uL * 1.6 - 0.6 * (1.0 - f)); }
 """
     }
 }
