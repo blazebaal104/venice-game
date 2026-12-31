@@ -5,7 +5,7 @@ import struct
 
 
 def export(assets, road, rail, join, approach, grade, rail_z, road_z, platform):
-    from west_hero import offset, subline, plen
+    from west_hero import offset, subline, plen, at_s
     out=Path(assets)/'rail'
     out.mkdir(exist_ok=True)
     with (out/'paths.bin').open('wb') as f:
@@ -26,4 +26,7 @@ def export(assets, road, rail, join, approach, grade, rail_z, road_z, platform):
             path([(platform(off)[::-1],lambda u:2.25),
                   (a[::-1],lambda u:grade(plen(approach)*(1-u/plen(a)))+.21),
                   (offset(route,-d),lambda u:rail_z(join+u)+.21)])
-        path([(road,road_z)])
+        # Sample the arched road ramp, including every corner of the guide.
+        stations=set(range(0,math.ceil(plen(road)),4))
+        stations.update(plen(road[:i]) for i in range(2,len(road)+1))
+        path([([at_s(road,u)[0] for u in sorted(stations)],road_z)])

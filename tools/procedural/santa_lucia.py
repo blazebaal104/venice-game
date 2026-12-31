@@ -3,7 +3,7 @@ from pathlib import Path
 import struct
 from math import sin, cos, pi
 from PIL import Image, ImageFont, ImageDraw
-from west_hero import W, ASSETS, car, coach, tram
+from west_hero import W, ASSETS
 from meshlib import ISTRIAN_WORN, PLANKS
 
 OUT = Path(ASSETS)/'rail'
@@ -174,118 +174,9 @@ def hall(fine):
     save(w)
 
 
-def rolling(kind,low):
-    w=W(kind+('_far' if low else ''),(0,0),low)
-    body = (.35,.013,.012) if kind=="fast" else (.62,.63,.61)
-    band = (.35,.013,.012) if kind=='fast' else (.03,.19,.34)
-    # Half length 11.9 m. Leave true openings at both vestibules.
-    w.steel_dark()
-    w.box(0,0,.62,11.86,1.39,.12)
-    w.col(*body)
-    w.box(0,0,3.72,11.8,1.41,.14)
-    for side in (-1,1):
-        for x,dx in [(-10.31,1.5),(0,7.2),(10.31,1.5)]:
-            w.col(*band)
-            w.box(x,side*1.39,1.23,dx,.05,.51)
-            w.col(*body)
-            w.box(x,side*1.39,3.26,dx,.05,.33)
-            if kind=='fast':
-                w.col(.52,.54,.56,.47)
-                w.box(x,side*1.445,1.32,dx,.012,.073)
-            if low or x:
-                w.col(.018,.031,.051,1.1)
-                w.box(x,side*1.39,2.335,dx,.05,.595)
-            else:
-                w.col(.59,.51,.35,1.56)
-                w.box(0,side*.95,3.54,7,.082,.043)
-                for k in range(-4,5):
-                    w.col(*ink)
-                    w.box(1.78*k,side*1.39,2.335,.094,.05,.595)
-                for k in range(-5,6):
-                    w.col(*band)
-                    w.box(k*1.24,side*.88,.99,.33,.41,.22)
-                    w.box(k*1.24+.32,side*.88,1.37,.07,.41,.41)
-        if low:
-            w.col(*band)
-            w.box(8*side,0,2.17,.81,1.41,1.43)
-        w.col(*band)
-        w.box(side*11.83,0,2.15,.08,1.38,1.48)
-        w.glass()
-        w.box(side*11.93,0,2.56,.025,1.19,.55)
-        w.col(*ink)
-        w.box(side*8.15,0,.425,1.98,1.1,.225)
-        if not low:
-            for u in (-1.24,1.24):
-                w.steel()
-                xx=side*8.15+u
-                w.m.tube([(xx,-1.16,.42),(xx,1.16,.42)],.42,12)
-            for u in (-.93,.93):
-                w.col(.9,.85,.6,.6)
-                w.box(side*11.94,u,1.45,.03,.19,.1)
-            w.steel_dark()
-            w.box(side*6,0,4,.96,.8,.14)
-    save(w)
-
-
-def nose(kind):
-    # One end module, rotated at the opposite end of the formation.
-    w=W(kind+'_cab',(0,0))
-    express=kind=='fast'
-    band=(.35,.013,.012) if express else (.03,.19,.34)
-    length=5.1 if express else 1.15
-    # z, extension beyond the gangway, half width
-    layers=[(.49,.74,.96),(.86,1,1.17),(1.4,.94,1.26),(1.65,.91,1.28),
-            (1.84,.85,1.28),(2.15,.74,1.25),(3.25,.25,1.12),(3.54,.12,1.02),(3.85,0,.91)]
-    if express:
-        # Rounded point, dipping belt and swept visor on the fast set.
-        layers=[(.49,.81,.82),(.78,.97,1.05),(1.05,1,1.12),(1.21,.98,1.17),
-                (1.36,.93,1.22),(1.82,.64,1.28),(3.18,.19,1.16),(3.44,.105,1.09),(3.85,0,.91)]
-    def ring(layer):
-        z,f,r=layer
-        return [(11.77,-1.408,z)]+[(11.99+length*f*cos(a*pi/12),r*sin(a*pi/12),z) for a in range(-6,7)]+[(11.77,1.408,z)]
-    for k,(bottom,top) in enumerate(zip(layers,layers[1:])):
-        p,q=ring(bottom),ring(top)
-        for j in range(len(p)-1):
-            if k==5 and 1<=j<=12:
-                w.glass()
-            elif k==2 and j in (3,4,9,10):
-                w.col(.9,.85,.6,.6)
-            elif k==0:
-                w.steel_dark()
-            elif k==3 or (k==6 and not express):
-                w.col(.59,.61,.6)
-            else:
-                w.col(*band)
-            w.quad(p[j],p[j+1],q[j+1],q[j])
-    w.steel_dark()
-    if not express: w.box(12.04+length,0,.82,.16,.34,.15)
-    save(w)
-
-
 def vehicles():
-    for k in ('fast','regional'):
-        nose(k)
-        for low in (False,True): rolling(k,low)
-    for fn in (tram,coach,car):
-        w=W(fn.__name__,(0,0))
-        fn(w,0,0,0,0)
-        save(w)
-    w=W('collector',(0,0))
-    w.steel_dark()
-    for side in (-.39,.39):
-        w.beam((-1,side,3.86),(.51,side,4.58),.08,.08)
-        w.beam((.51,side,4.58),(-.54,side,5.37),.064,.064)
-    w.beam((-.54,-1,5.4),(-.54,1,5.4),.065,.055)
-    save(w)
-    for signum in (-1,1):
-        w=W('door'+str(signum),(0,0))
-        for x in (-8,8):
-            for y in (1.45,):
-                w.col(.69,.32,.045)
-                w.box(x+signum*.4,y,2.16,.4,.035,1.42)
-                w.glass()
-                w.box(x+signum*.4,y*1.03,2.47,.31,.02,.52)
-        save(w)
+    from lagoon_fleet import build
+    build(OUT)
 
 
 def platforms():

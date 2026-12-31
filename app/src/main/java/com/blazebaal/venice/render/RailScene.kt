@@ -1,6 +1,7 @@
 package com.blazebaal.venice.render
 
 import android.content.Context
+import android.opengl.GLES30.*
 import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.SantaLucia as Rail
 import com.blazebaal.venice.core.TownLife
@@ -17,8 +18,19 @@ class RailScene(ctx: Context) {
     private val paths = DataInputStream(ctx.assets.open("rail/paths.bin").buffered()).use { input ->
         Array(7) { Rail.Path(input) }
     }
-    private val parts = listOf("regional_far","fast_far","car","coach","tram","hall",
-        "regional","fast","collector","door-1","door1","hall_detail","platforms","winter","regional_cab","fast_cab").map { LmModel("rail/$it.mesh") }
+    private val parts = listOf("hall","traffic_far","platforms","traffic","trains","hall_detail","winter")
+        .map { LmModel("rail/$it.mesh") }
+    // Eight ranges per vehicle, (first corner, count) before indexing. See lagoon_fleet.build.
+    private val ranges = DataInputStream(ctx.assets.open("rail/traffic.bin").buffered()).use { input ->
+        IntArray(15*16) { input.readInt() }.also { require(input.read() == -1) }
+    }
+    private val axles = floatArrayOf(3.04f,1.92f,1.92f,1.19f,1.38f,1.39f,1.87f,1.3f,1.19f)
+    private val radii = floatArrayOf(.49f,.36f,.36f,.297f,.35f,.32f,.366f,.32f,.297f)
+    private val trainKinds = intArrayOf(0,2,1,2,0,1) // Rock, Pop, ETR1000
+    private val pitches = floatArrayOf(21.8f,21.18f,25.15f)
+    private val consist = intArrayOf(5,4,8)
+    private fun pitch(slot: Int) = pitches[trainKinds[slot]]
+
     private val a = Rail.Point()
     private val b = Rail.Point()
     private val model = FloatArray(16).apply { this[15]=1f }
@@ -26,7 +38,6 @@ class RailScene(ctx: Context) {
     private var seconds = 0.0
     private var near = false
     private var hall = false
-    private var detailed = false
     private val c = cos(Math.toRadians(51.3)).toFloat()
     private val s = sin(Math.toRadians(51.3)).toFloat()
     private val calendar = java.util.Calendar.getInstance(zone)
@@ -35,7 +46,6 @@ class RailScene(ctx: Context) {
     private var tick = -1
     private var loaded = false
 
-    private val priority=intArrayOf(5,0,1,14,15,12,2,3,4,6,7,9,10,8,11,13)
     fun stream(x: Float, y: Float, z: Float, override: Float,
                upload: (LmModel, Boolean, Boolean, Boolean) -> Boolean): Boolean {
         val d = hypot(x+1430f,y-817f)
@@ -56,18 +66,16 @@ class RailScene(ctx: Context) {
             board=null
             tick=-1
         }
-        detailed = !Settings.simple || d<145f
         var can = true
-        for (i in priority) {
+        for (i in parts.indices) {
             val need = when(i) {
-                12 -> d<235f
-                13 -> hall && winter
-                5 -> hall
-                11 -> hall && !Settings.simple
-                in 6..10 -> near && detailed
+                0 -> hall
+                2 -> d<235f
+                5 -> hall && !Settings.simple
+                6 -> hall && winter
                 else -> near
             }
-            val keep = when(i) { 5,11,13 -> d<165f && z<18f; 12 -> d<265f; else -> near }
+            val keep = when(i) { 0,5,6 -> d<165f && z<18f; 2 -> d<265f; else -> near }
             if (upload(parts[i], need, keep, can)) can=false
         }
         if (near) sounds(x,y)
@@ -95,9 +103,9 @@ class RailScene(ctx: Context) {
             var best=110f
             var px=0f
             var py=0f
-            val count=if (slot==1 || slot==3) 6 else 4
+            val count=consist[trainKinds[slot]]
             for (car in 0 until count) {
-                path.sample(travel+firstCar(slot)+car*Rail.PITCH,a)
+                path.sample(travel+firstCar(slot)+car*pitch(slot),a)
                 val d=hypot(cx-a.x,cy-a.y)
                 if (d<best) {
                     best=d
@@ -206,6 +214,97 @@ class RailScene(ctx: Context) {
         p.mat4("uModel",model)
     }
 
+    private fun section(mesh: Mesh, id: Int, part: Int) {
+        val i=id*16+part*2
+        mesh.drawRange(ranges[i],ranges[i+1])
+    }
+
+    private fun wheels(p: Program, m: Mesh, id: Int, at: Float, r: Float, travel: Float) {
+        val angle=(travel/r)%6.2831855f
+        val cs=cos(angle)
+        val sn=sin(angle)
+        // Rotate about the local axle, then pitch the whole frame onto the deck.
+        model[0]=dx*(cs+slope*sn)
+        model[1]=dy*(cs+slope*sn)
+        model[2]=slope*cs-sn
+        model[8]=dx*(sn-slope*cs)
+        model[9]=dy*(sn-slope*cs)
+        model[10]=cs+slope*sn
+        model[12]=x+(at-r*slope)*dx
+        model[13]=y+(at-r*slope)*dy
+        model[14]=z+at*slope+r
+        p.mat4("uModel",model)
+        section(m,id,5)
+    }
+
+    private fun vehicle(p: Program, id: Int, d: Float, travel: Float, gap: Float=0f,
+                        platform: Int=1, pickup: Boolean=false, wire: Rail.Point?=null) {
+        val train=id<6
+        val reach=if (train) (if (Settings.simple) 50f else 122f) else (if (Settings.simple) 37f else 85f)
+        val m=parts[if (train) 4 else 3].mesh
+        val far=parts[1].mesh
+        val fade=if (m==null) 0f else if (far==null) 1f else ((reach-d)/(.22f*reach)).coerceIn(0f,1f)
+        place(p,0f)
+        if (fade<1f && far!=null) {
+            if (fade>0f) p.f("uDither",-fade)
+            section(far,id,0)
+        }
+        if (fade==0f || m==null) return
+        if (fade<1f) p.f("uDither",fade)
+        val ox=x
+        val oy=y
+        if (train && travel!=0f) {
+            val sway=.021f*sin(travel*.21f)
+            x-=dy*sway
+            y+=dx*sway
+            place(p,0f)
+        }
+        section(m,id,1)
+        if (train) {
+            for (side in 1 downTo -1 step 2) {
+                val slide=if (platform==side) gap else 0f
+                place(p,-slide)
+                section(m,id,3)
+                place(p,slide)
+                section(m,id,4)
+                reverse()
+            }
+        }
+        place(p,0f)
+        glEnable(GL_BLEND)
+        glBlendColor(0f,0f,0f,.34f)
+        glBlendFunc(GL_CONSTANT_ALPHA,GL_ONE_MINUS_CONSTANT_ALPHA)
+        glDepthMask(false)
+        section(m,id,2)
+        glDepthMask(true)
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        glDisable(GL_BLEND)
+        x=ox
+        y=oy
+        for (sign in -1..1 step 2) {
+            if (train) {
+                wheels(p,m,id,8f*sign-1.08f,.43f,travel)
+                wheels(p,m,id,8f*sign+1.08f,.43f,travel)
+            } else wheels(p,m,id,axles[id-6]*sign,radii[id-6],travel)
+        }
+        if (pickup) {
+            // Centre of the shoe follows the contact path, independent of body sway.
+            val oz=z
+            if (wire!=null) {
+                z=wire.z
+                x=wire.x
+                y=wire.y
+            }
+            place(p,0f)
+            section(m,id,6)
+            if (train && travel!=0f && abs(travel)%119f<1.6f) section(m,id,7)
+            x=ox
+            y=oy
+            z=oz
+        }
+        if (fade<1f) p.f("uDither",0f)
+    }
+
     fun draw(p: Program, cx: Float, cy: Float, cz: Float, range: Float,
              visible: (Float,Float,Float,Float)->Boolean) {
         if (!near) return
@@ -216,10 +315,10 @@ class RailScene(ctx: Context) {
             dx=c
             dy=s
             slope=0f
-            drawPart(p,5)
-            if (!Settings.simple) drawPart(p,11)
-            if (winter) drawPart(p,13)
-            if (parts[5].mesh!=null) {
+            drawPart(p,0)
+            if (!Settings.simple) drawPart(p,5)
+            if (winter) drawPart(p,6)
+            if (parts[0].mesh!=null) {
                 val key=(seconds/300).toInt()
                 if (key!=tick) {
                     board?.release()
@@ -237,9 +336,9 @@ class RailScene(ctx: Context) {
             dy=0f
             slope=0f
             // only the stretches one sees: in view, and not behind the station
-            val m=parts[12].mesh
+            val m=parts[2].mesh
             val runs=m?.runs
-            if (runs==null) drawPart(p,12) else {
+            if (runs==null) drawPart(p,2) else {
                 place(p,0f)
                 runs.each(model,{ bx,by,bz,r -> visible(bx,by,bz,r) && !Rail.hides(cx,cy,cz,bx,by,bz,r) }) { f,n -> m.drawRange(f,n) }
             }
@@ -252,38 +351,21 @@ class RailScene(ctx: Context) {
             val path=paths[Rail.tracks[slot]]
             val distance=Rail.distance(age)
             if (distance>path.length) continue
-            val kind=if (slot==1 || slot==3) 1 else 0
-            val count=if (kind==1) 6 else 4
+            val kind=trainKinds[slot]
+            val count=consist[kind]
             for (car in 0 until count) {
-                val at=distance+firstCar(slot)+car*Rail.PITCH
+                val at=distance+firstCar(slot)+car*pitch(slot)
                 if (at>path.length) continue
-                pose(path,at,8.15f)
+                pose(path,at,8f)
                 val d=hypot(x-cx,y-cy)
-                if (d>reach+14 || !visible(x,y,z+2,15f) || Rail.hides(cx,cy,cz,x,y,z+2f,9.5f)) continue
-                if (car==0 || car==count-1) {
-                    if (car==0) reverse()
-                    drawPart(p,14+kind)
-                    if (car==0) reverse()
-                }
-                val fine=detailed && d<120f && parts[6+kind].mesh!=null &&
-                    parts[9].mesh!=null && parts[10].mesh!=null
-                if (fine) {
-                    val blend=((120f-d)/28f).coerceIn(.01f,1f)
-                    if (blend<1f) p.f("uDither",blend)
-                    drawPart(p,6+kind)
-                    val gap=Rail.doors(age)*.79f
-                    for (side in 0..1) {
-                        val open=if (side==(if (slot==0) 1 else 0)) gap else 0f
-                        drawPart(p,9,-open)
-                        drawPart(p,10,open)
-                        reverse()
-                    }
-                    if (car==1) drawPart(p,8)
-                    if (blend==1f) continue
-                    p.f("uDither",-blend)
-                }
-                drawPart(p,kind)
-                if (fine) p.f("uDither",0f)
+                if (d>reach+14 || !visible(x,y,z+2,15f) || Rail.hides(cx,cy,cz,x,y,z+2f,13f)) continue
+                val cab=car==0 || car==count-1
+                val dir=if (car==0) -1 else 1
+                if (dir<0) reverse()
+                val pickup=car==1 || kind==2 && car==6
+                if (pickup) path.sample(at,a)
+                vehicle(p,2*kind+(if (cab) 1 else 0),d,distance*dir,Rail.doors(age)*.76f,
+                    if (slot==0) -dir else dir,pickup,a)
             }
         }
         val road=paths[6]
@@ -293,10 +375,24 @@ class RailScene(ctx: Context) {
                 val spacing=if (outer) 20 else 32
                 val phase=(if (outer) i else i-20).toDouble()/spacing
                 val t=(seconds*(if (outer) 13.0 else 17.0)/road.length+phase+side*.17+1)%1
-                val at=(road.length*(if (side==1) t else 1-t)).toFloat()
-                val part=if (i==0) 4 else if (outer && i%5==0) 3 else 2
-                pose(road,at,if (part==4) 9f else 2f, -side*(if (outer) 6.8f else 2.6f),side.toFloat())
-                if (hypot(x-cx,y-cy)<reach && visible(x,y,z+2,if(part==4) 14f else 8f)) drawPart(p,part)
+                val centre=(road.length*(if (side==1) t else 1-t)).toFloat()
+                val lane=-side*(if (outer) 6.8f else 2.6f)
+                val tram=i==0
+                val bus=outer && i%5==0
+                for (unit in 0 until (if (tram) 4 else 1)) {
+                    val id=when {
+                        tram -> if (unit==0 || unit==3) 7 else 8
+                        bus -> 6
+                        else -> 9+(i*5+side+2)%6
+                    }
+                    val at=centre+(if (tram) (1.5f-unit)*6.54f*side else 0f)
+                    if (at<0f || at>road.length) continue
+                    val dir=if (unit==3) -side else side
+                    pose(road,at,axles[id-6],lane,dir.toFloat())
+                    val d=hypot(x-cx,y-cy)
+                    if (d<reach && visible(x,y,z+2,if(id<9) 8f else 4f))
+                        vehicle(p,id,d,at*dir,pickup=tram && unit==1)
+                }
             }
         }
         p.f("uFadeDist",0f)
@@ -337,7 +433,14 @@ class RailScene(ctx: Context) {
                 val t=(walk-phase*2f).coerceIn(0f,4f)
                 if (t==0f) continue
                 val dir=if(slot==0) -1f else 1f
-                pose(paths[Rail.tracks[slot]],firstCar(slot)+(if (phase==4) -8f else 8f+phase*Rail.PITCH),1f,dir*(.9f+.87f*t))
+                val car=if (phase==4) 0 else phase
+                val door=when (trainKinds[slot]) {
+                    0 -> 6.34f
+                    1 -> 6.3f
+                    else -> if (car==0) 5.04f else 8.92f
+                }
+                val at=firstCar(slot)+car*pitch(slot)+(if (phase==4) -door else door)
+                pose(paths[Rail.tracks[slot]],at,1f,dir*(.9f+.87f*t))
                 v.x=x
                 v.y=y
                 v.z=2.92f

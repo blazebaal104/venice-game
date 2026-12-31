@@ -4,14 +4,14 @@ from pathlib import Path
 import struct
 import zlib
 import numpy as np
-from west_hero import (W, LM, CHUNKS, ROAD, RAIL, ROAD_L,
+from west_hero import (W, LM, RAIL_JOIN, CHUNKS, ROAD, RAIL, ROAD_L,
                        rail_z, bridge_z, subline, frames)
 
 
 def bridge(name, origin, lo, hi):
     w=W(name+'_lod3',origin,True)
     # A single section for both track pairs, another for roadway and cycleway.
-    for path,start,lateral,half,height in [(RAIL,max(105,lo),-5.75,11.5,rail_z),
+    for path,start,lateral,half,height in [(RAIL,max(RAIL_JOIN,lo),-5.75,11.5,rail_z),
                                           (ROAD,lo,2.4,12.4,bridge_z)]:
         line=subline(path,start,min(ROAD_L,hi))
         prev=None
