@@ -1913,6 +1913,7 @@ class ChrData(val id: String) {
                 }
                 return false
             }
+            val hasTop = garments.any { it.kind == TOP || it.kind == OUTFIT }
             val tMin = if (skin.kind == SKIN_FACE) -0.05f else -0.02f
             // Region-full hiding (round 5, clip_audit zero-defect): ray coverage + erosion
             // still left specks/lines (calf through jeans inner shin, elbow patches).
@@ -2008,7 +2009,10 @@ class ChrData(val id: String) {
                 val slot = teeTop && abs(pos[v * 3]) > 0.075f &&
                     pos[v * 3 + 2] < neckZ + 0.005f && pos[v * 3 + 2] > neckZ - 0.12f  // any y; z bound or it eats leg skin
                 slotV[v] = slot
-                protect[v] = !slot && teeTop && abs(pos[v * 3]) < 0.10f &&
+                // an open collar (jacket, hood, shirt): the throat's own skin stays, well inside it, down to the collarbones. Without
+                // it the head floated over the collar of a long neck, seen from the front
+                protect[v] = !teeTop && hasTop && e < 0.80f && abs(pos[v * 3]) < 0.08f && pos[v * 3 + 2] > neckZ - 0.03f ||
+                    !slot && teeTop && abs(pos[v * 3]) < 0.10f &&
                     if (front) pos[v * 3 + 2] > neckZ - 0.01f && e < 0.78f
                     else pos[v * 3 + 2] > neckZ - 0.02f && e < 0.82f
                 ringOk[v] = !slot && abs(pos[v * 3]) < 0.12f &&
@@ -2081,6 +2085,12 @@ class ChrData(val id: String) {
                 }
             }
             for (v in 0 until skin.nVerts) if (protect[v]) hidden[v] = false
+            // under a hood's or a shirt's collar the throat goes in a little (up to 1 cm), or its lower edge comes through the cloth
+            if (!teeTop && hasTop) for (v in 0 until skin.nVerts) {
+                val f = 1f - com.blazebaal.venice.core.Cloth.ease(pos[v * 3 + 2], neckZ - 0.02f, neckZ + 0.03f)
+                if (f <= 0f || abs(pos[v * 3]) > 0.12f || pos[v * 3 + 2] < neckZ - 0.10f) continue
+                skin.verts.putFloat(v * 32, pos[v * 3] * (1f - 0.16f * f)); skin.verts.putFloat(v * 32 + 4, neckY + (pos[v * 3 + 1] - neckY) * (1f - 0.16f * f))
+            }
             for (v in 0 until skin.nVerts) if (slotV[v]) hidden[v] = true
             val idx = skin.indexList()
             // No erosion (round 5): eroding left the specks clip_audit counts. The
