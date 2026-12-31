@@ -964,7 +964,7 @@ object SelfTest {
         if (only == "coppiab") return pair(true)
         if (only == "coppiac") return pair(false, true)
         if (only == "coppiae") return pair(fifth = true)
-        if (only == "coppiaf") return pair(fifth = true).filter { q -> listOf("e-cabina", "e-mira", "e-vetro", "e-scoppio", "e-mani").none { q.name == "coppia-$it" } }
+        if (only == "coppiaf") return pair(fifth = true).filter { q -> listOf("e-cabina", "e-mira", "e-vetro", "e-scoppio", "e-panca", "e-ferito", "e-falco", "e-ambulanza").none { q.name == "coppia-$it" } }
         if (only == "armerie") return armoury()
         if (only == "coppiad") return pair(false, true, true)
         if (only == "motore") return motor()
