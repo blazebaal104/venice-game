@@ -1200,6 +1200,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     boatTests(assets) { n, f -> test(n, f) }
     sameTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     weaponTests(assets, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
+    fixTests(assets.path, world) { n, f -> test(n, f) }
     holeTests(assets.path) { n, f -> test(n, f) }; coopTests(assets.path, world) { n, f -> test(n, f) }; gunTests(assets.path, world) { n, f -> test(n, f) }; screenGlassTests(assets.path) { n, f -> test(n, f) }
     postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }

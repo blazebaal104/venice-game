@@ -117,7 +117,7 @@ class ArmedScene(private val ctx: Context) {
     private val inv = FloatArray(16); private var myFrame = FloatArray(16); private val gunAt = FloatArray(16); private var gunShown = false; private val magAt = FloatArray(16); private var magShown = false
     /** [me], [his]: the frames of the two boats' meshes; [hisData], [hisGlass]: theirs as numbers; [splash]: water thrown up at (x, y) */
     fun update(dt: Float, me: FloatArray, his: FloatArray?, hisData: FloatArray?, hisGlass: FloatArray?, motors: () -> List<Pair<FloatArray, FloatArray>>, splash: (Float, Float, Float) -> Unit) {
-        panes(me)
+        panes(me); gore.update(dt)
         time += dt; made.poll()?.invoke(); val a = ArmedRun.a; me.copyInto(myFrame); flash[3] = max(0f, flash[3] - dt / 0.06f)
         if (ArmedRun.gun != null) load(); if (ArmedRun.gun != null || a != null || com.blazebaal.venice.jobs.RaidRun.raid != null) hull()
         fun intoTheirs(e: Armed.Ev.Hit) { val f = e.from ?: return; val m = his ?: return; val b = hisData ?: return; if (a == null) return; val d = floatArrayOf(e.x - f[0], e.y - f[1], e.z - f[2]); val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n
@@ -135,7 +135,7 @@ class ArmedScene(private val ctx: Context) {
                     Armed.On.WALL -> { spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 8, 2f, 7f, 0.3f, 0.008f, SPARK, 6f, 0.7f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 7, 1f, 3f, 0.6f, 0.02f, DUST, 6f, 0.5f) }
                     Armed.On.HULL -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 12, 1.5f, 6f, 0.7f, 0.012f, CHIP, 9.8f, 0.6f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 4, 4f, 9f, 0.15f, 0.007f, SPARK, 4f, 0.5f) }
                     Armed.On.WOOD -> { spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 1.5f, 6f, 0.7f, 0.013f, SPLINTER, 9.8f, 0.6f); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 5, 0.5f, 1.8f, 0.6f, 0.022f, DUST, 2f, 0.5f) }
-                    Armed.On.BODY -> spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 6, 0.6f, 2f, 0.4f, 0.014f, CLOTH, 5f, 0.5f)
+                    Armed.On.BODY -> { spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 4, 0.6f, 2f, 0.4f, 0.012f, CLOTH, 5f, 0.5f); gore.hit(e.x, e.y, e.z, floatArrayOf(-e.nx, -e.ny, -e.nz), GameSpeed.v, 1.5f) }
                     Armed.On.GLASS -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 16, 1.5f, 5f, 0.6f, 0.009f, GLASS, 9.8f, 0.8f) }
                     Armed.On.MOTOR -> { intoTheirs(e); spray(e.x, e.y, e.z, e.nx, e.ny, e.nz, 22, 3f, 12f, 0.32f, 0.010f, SPARK, 9.8f, 0.8f); bits.add(Bit(floatArrayOf(e.x, e.y, e.z), FloatArray(3), 0.07f, 0.4f, floatArrayOf(1.6f, 1.0f, 0.4f), 0f, 2)) }
                     Armed.On.MINE -> e.from?.let { intoMine(me, it, floatArrayOf(e.x, e.y, e.z)) }
@@ -160,7 +160,7 @@ class ArmedScene(private val ctx: Context) {
     }
     /** the rounds that have left your boat: was the windscreen in the way; and the splinters of it */
     private fun panes(me: FloatArray) {
-        val W = WindscreenLife; if (me[15] != 0f) for (s in ArmedRun.gone) { if (s[7] <= 0f) continue; val o = FloatArray(3) { c -> (0..2).sumOf { r -> (me[c * 4 + r] * (s[r] - me[12 + r])).toDouble() }.toFloat() }; val d = FloatArray(3) { c -> me[c * 4] * s[3] + me[c * 4 + 1] * s[4] + me[c * 4 + 2] * s[5] }; val h = W.ray(o, d) ?: continue; if (h[3] < s[6]) W.hit(h, s[7] * (if (ArmedRun.gun?.arm == Arm.RIFLE) 2.4f else 1.25f), r.nextInt()) }; ArmedRun.gone.clear()
+        val W = WindscreenLife; if (me[15] != 0f) for (s in ArmedRun.gone) { if (s[7] <= 0f) continue; val o = FloatArray(3) { c -> (0..2).sumOf { r -> (me[c * 4 + r] * (s[r] - me[12 + r])).toDouble() }.toFloat() }; val d = FloatArray(3) { c -> me[c * 4] * s[3] + me[c * 4 + 1] * s[4] + me[c * 4 + 2] * s[5] }; val h = W.outward(o, d) ?: continue; if (h[3] < max(s[6], 2.6f)) W.hit(h, s[7] * (if (ArmedRun.gun?.arm == Arm.RIFLE) 2.4f else 1.25f), r.nextInt()) }; ArmedRun.gone.clear()
         for (c in W.chips) { val p = place(me, c, 0); val d = FloatArray(3) { me[it] * c[3] + me[4 + it] * c[4] + me[8 + it] * c[5] }; spray(p[0], p[1], p[2], d[0], d[1], d[2], c[6].toInt().coerceIn(1, 24), 1f, 4f, 0.6f, 0.006f, GLASS, 9.8f, 0.7f) }; W.chips.clear() }
     /** a point of the boat in the world */ fun place(m: FloatArray, p: FloatArray, i: Int = 0) = FloatArray(3) { m[it] * p[i] + m[4 + it] * p[i + 1] + m[8 + it] * p[i + 2] + m[12 + it] }
     /** your boat's holes have changed: to be kept */ var dirty = false
@@ -243,6 +243,7 @@ class ArmedScene(private val ctx: Context) {
         if (mine.isNotEmpty() && me[15] != 0f) mine.draw(p) { if (it == 0) me else null }; if (his != null && theirs.isNotEmpty()) { val e = motors(); theirs.draw(p) { if (it == 0) his else e.getOrNull(it - 1)?.second } }; for ((l, f) in more) l.draw(p, f)
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
+    /** blood (render/GoreArt) */ val gore = GoreArt()
     fun fx(vp: FloatArray, camX: Float, camY: Float, camZ: Float, night: Float) {
         if (bad || bits.isEmpty()) return; if (fxP == null) try { fxP = Program(FVS, FFS, "gunfx"); fxM = DynMesh(9, intArrayOf(3, 3, 2, 1), fd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "gunfx", e); bad = true; return }
         var o = 0; val a = FloatArray(3); val b = FloatArray(3)

@@ -5,7 +5,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class Boat(var x: Float, var y: Float, var heading: Float) {
-    companion object {
+    companion object { /** as far as other boats push this one in one step (m) */ const val SHOVE = 0.30f;
         private val EMPTY_BOXES = emptyList<FloatArray>()
         // the true size next to the 10 m Blender water taxi: ~1.2 m above the water at the windscreen (a bit more than
         // half the taxi's cabin), and a real 115 hp runabout's length and beam: the hull (not the outboard) is
@@ -303,6 +303,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         bump *= exp(-dt * 4f); splash *= exp(-dt * 6f); wallHit *= exp(-dt * 6f)
     }
 
+    /** how much of the hull is inside something of stone */
+    private fun inStone(world: WorldMap): Float { var v = 0f; for (hi in HULL.indices) v += max(0f, world.solid(x + hullOff[hi * 2], y + hullOff[hi * 2 + 1]) - 0.5f); return v }
     private fun collide(world: WorldMap, dt: Float) {
         val c = cos(heading); val s = sin(heading)
         var hit = 0f; var kind = 0; var touching = 0
@@ -325,6 +327,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             }
             pierBox4[pi * 4] = mnx; pierBox4[pi * 4 + 1] = mny; pierBox4[pi * 4 + 2] = mxx; pierBox4[pi * 4 + 3] = mxy
         }
+        // another boat may shove you, never into a wall, never far in one step, never into the air
+        val x0 = x; val y0 = y; var shoved = 0f; val stone = if (others.isEmpty() && Obstacles.npc.isEmpty() && Obstacles.boats.isEmpty()) 0f else inStone(world); val fresh = impactCooldown <= 0f
         for (iter in 0 until 6) {
             var iterKind = 0
             var pushX = 0f; var pushY = 0f; var deepest = 0f
@@ -402,7 +406,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             touching = 1; if (kind == 0) kind = iterKind
             val pl = hypot(pushX, pushY).coerceAtLeast(1e-4f)
             val nx = pushX / pl; val ny = pushY / pl
-            x += nx * min(deepest, 0.5f); y += ny * min(deepest, 0.5f)
+            val afloat = iterKind == 3 || iterKind >= 10; val far = if (afloat) min(min(deepest, 0.15f), max(0f, SHOVE - shoved)) else min(deepest, 0.5f); if (afloat) shoved += far
+            x += nx * far; y += ny * far
             val vx = surge * c - sway * s; val vy = surge * s + sway * c
             val vn = vx * nx + vy * ny
             // closing speed against the other boat, not just ours into a wall: a friend ramming a stationary
@@ -416,8 +421,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     // it climbs; bow down: it digs in and the stern kicks up)
                     val headOn = (-(nx * c + ny * s)).coerceIn(0f, 1f)
                     lastHeadOn = headOn
-                    if (-vnRel > 4f && headOn > 0.45f && iter == 0) {
-                        val kick = (-vnRel - 4f) * headOn
+                    if (-vnRel > 4f && headOn > 0.45f && iter == 0 && (fresh || !afloat)) {
+                        val kick = (-vnRel - 4f).coerceAtMost(if (afloat) 7f else 99f) * headOn
                         if (pitch >= -0.03f) { pitchRate += 0.11f * kick; vz += 0.16f * kick } else { pitchRate -= 0.09f * kick; vz += 0.06f * kick }
                     }
                     // a blow on the side rolls it away from the wall
@@ -430,13 +435,14 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     surge = (rvx * c + rvy * s) * 0.75f; sway = (-rvx * s + rvy * c) * 0.75f
                 } else {
                     // he hit us: knocked away along the blow, so his screen and ours tell the same story
-                    val knock = -vnRel * 0.55f
+                    val knock = min(-vnRel * 0.55f, 5f)
                     val kvx = vx + nx * knock; val kvy = vy + ny * knock
                     surge = kvx * c + kvy * s; sway = -kvx * s + kvy * c
                 }
                 yawRate += (nx * s - ny * c) * vnRel * 0.08f
             }
         }
+        if (shoved > 0f && inStone(world) > stone + 0.25f) { x = x0; y = y0 }
         contact = if (touching > 0) kind else 0
         // only a real, new impact throws spray and counts as a hit: resting against a pontoon or brushing a moving
         // vaporetto used to re-trigger the impact spray every frame (thousands of sprites behind the motor)

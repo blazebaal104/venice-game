@@ -100,7 +100,7 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
         // high enough over what it will be over in the next seconds
         var top = sky.around(x, y, 22f); for (t in intArrayOf(1, 2, 4, 6, 9)) top = max(top, sky.around(x + vx * t, y + vy * t, 16f)); if (phase == Phase.ON) top = max(top, sky.around(bx, by, 26f) - 4f)
         if (hd != null) high = (high + hd.up.coerceIn(-1f, 1f) * 7f * dt).coerceIn(top + 12f, 190f) else high = z
-        val goal = if (hd != null) high else max(if (phase == Phase.ON) 40f else 75f, top + 20f) + (if (phase == Phase.LEAVING) 30f else 0f) + (if (done) -4f else 0f); val vzWant = ((goal - z) * 0.45f).coerceIn(-5.5f, 8f)
+        val goal = if (hd != null) high else max(if (phase == Phase.ON) 32f else 60f, top + (if (phase == Phase.ON) 17f else 20f)) + (if (phase == Phase.LEAVING) 30f else 0f) + (if (done) -4f else 0f); val vzWant = ((goal - z) * 0.45f).coerceIn(-5.5f, 8f)
         askLoad = ((1f + (vzWant - vz) * 0.85f / G) / max(0.6f, cos(pitch) * cos(roll))).coerceIn(0.45f, 1.55f)
     }
 

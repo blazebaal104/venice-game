@@ -235,7 +235,11 @@ object GameState {
     @Volatile var hits = 0
     @Volatile var healthFlash = 0f
     @Volatile var wasted = 0f
-    @Volatile var black = 0f
+    /** Whoever darkens the picture says so again every frame ([blackAt]); nobody for a moment, and it comes back by itself (GameRenderer.lightAgain). It used to stay for ever when
+     *  whoever had asked for it was gone: a prisoner handed in from another berth, SALTA on the way back aboard - the loading screen that never ended */
+    var black: Float get() = dark; set(v) { dark = v; blackAt = System.nanoTime() }
+    @Volatile private var dark = 0f; @Volatile private var blackAt = 0L
+    /** nobody has asked for it lately: light again, a little every frame */ fun lighten(dt: Float) { if (dark > 0f && System.nanoTime() - blackAt > 400_000_000L) dark = (dark - dt * 2.2f).coerceAtLeast(0f) }
     /** the fade out before a shift starts or ends */
     @Volatile var jobBlack = 0f
     @Volatile var wrecked = false

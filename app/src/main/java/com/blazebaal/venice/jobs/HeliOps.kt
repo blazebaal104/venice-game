@@ -60,8 +60,8 @@ object HeliOps {
                 if (r.nextFloat() < often) { if (Heli.canFly(hypot(w[0], w[1]), DayFog.of(), 0f)) { due = 9f + 6f * r.nextFloat(); radio(PatrolRadio.ROOM, "Centrale a pattuglia uno: vi mando l'elicottero.") } else radio(PatrolRadio.ROOM, "Centrale a pattuglia uno: con questo tempo l'elicottero resta a terra.") }
             }
             if (due > 0f) { due -= dt; if (due <= 0f) {
-                // from the airport, across the lagoon: far enough to be heard before it is seen
-                val a = 0.75f + 0.5f * (r.nextFloat() - 0.5f); val d = 1250f; due = -1f; calm = 0f; heli = Heli(sky!!, r.nextLong(), tb!!.x + cos(a) * d, tb.y + sin(a) * d, tb.x, tb.y)
+                // over the roofs from the airport's side: heard before it is seen, over them within half a minute. (From 1250 m it came when everything was over)
+                val a = 0.75f + 0.5f * (r.nextFloat() - 0.5f); val d = 620f; due = -1f; calm = 0f; heli = Heli(sky!!, r.nextLong(), tb!!.x + cos(a) * d, tb.y + sin(a) * d, tb.x, tb.y)
             } }
             return
         }
@@ -79,7 +79,8 @@ object HeliOps {
     /** the one another phone flies */
     fun remote(s: FloatArray): Heli? { val k = sky ?: return null; return heli ?: Heli(k, 5L, s[0], s[1], s[0] + 1f, s[1]).also { heli = it } }
     /** the roofs it flies over; the control room calls it too */ fun ready(world: WorldMap) { if (skyOf !== world) { skyOf = world; sky = Skyline(world) } }
-    /** the control room's own frame, when nobody here is on patrol */ fun fly(dt: Float, world: WorldMap) = update(dt, null, 0f, 0f, world) { _, _ -> }
+    /** the control room's own frame, when nobody here is on patrol */ fun fly(dt: Float, world: WorldMap) = update(dt, null, 0f, 0f, world) { who, text -> if (!HeliLink.mine) PoliceRun.onAir(who, text) }
+    /** one flown on this phone is in the air, or about to be */ val mine: Boolean get() = !HeliLink.remote && (heli != null || due > 0f || force)
     fun stop() { heli = null; bait = null; view = 0; asked = null; due = -1f; force = false }
 }
 

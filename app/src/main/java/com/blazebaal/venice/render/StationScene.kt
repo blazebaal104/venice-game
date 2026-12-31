@@ -14,11 +14,11 @@ class StationScene(private val ctx: Context) {
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "station-people").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val made = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>(); @Volatile private var gen = 0
     private var people: Array<Actor>? = null; private var him: Actor? = null; private var of: StationLife? = null; private val site = FloatArray(16); private val m = FloatArray(16); private val at = FloatArray(16)
-    private val wear = Array(3) { Wear() }; private var cuffs: Mesh? = null; private var frame: Mesh? = null; private var leaf: Mesh? = null; private var near = false
+    private val wear = Array(3) { Wear() }; private val irons = CuffArt(); private var frame: Mesh? = null; private var leaf: Mesh? = null; private var near = false
     val on get() = of != null
-    fun release() { if (of == null) return; of = null; gen++; made.clear(); people?.forEach { it.release() }; people = null; him?.release(); him = null; wear.forEach { it.drop(true) }; cuffs?.release(); cuffs = null; dropDoor(true); StationRun.swapped = false }
+    fun release() { if (of == null) return; of = null; gen++; made.clear(); people?.forEach { it.release() }; people = null; him?.release(); him = null; wear.forEach { it.drop(true) }; irons.release(); dropDoor(true); StationRun.swapped = false }
     /** the GL context is gone, and everything in it */
-    fun lost() { of = null; gen++; made.clear(); people?.forEach { it.dropContext() }; people = null; him?.dropContext(); him = null; wear.forEach { it.drop(false) }; cuffs = null; dropDoor(false); StationRun.swapped = false }
+    fun lost() { of = null; gen++; made.clear(); people?.forEach { it.dropContext() }; people = null; him?.dropContext(); him = null; wear.forEach { it.drop(false) }; irons.lost(); dropDoor(false); StationRun.swapped = false }
     private fun dropDoor(gl: Boolean) { if (gl) { frame?.release(); leaf?.release() }; frame = null; leaf = null }
 
     fun update(dt: Float, camX: Float, camY: Float) {
@@ -53,8 +53,7 @@ class StationScene(private val ctx: Context) {
         if (!near) return; val k = people ?: return
         for (i in k.indices) { val o = l.officers[i]; k[i].kit = wear[i].fit(k[i].chr, k[i].wears?.build ?: 0f); if (o.shown && k[i].ready && !(i == 2 && Settings.simple) && visibleAt(l, o.walk.x, o.walk.y, visible)) wear[i].draw(p, k[i]) }
         val h = him; if (h != null && h.ready && l.hisShown && StationRun.hisLook.isNotEmpty() && l.tied) {
-            val q = cuffs ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffs = it }; val a = h.handL; val b = h.handR; val dx = a[0] - b[0]; val dy = a[1] - b[1]; val n = hypot(dx, dy)
-            if (n > 0.02f && n < 0.4f) { val u = dx / n; val w = dy / n; m.fill(0f); m[0] = w; m[1] = -u; m[4] = u; m[5] = w; m[10] = 1f; m[12] = (a[0] + b[0]) / 2; m[13] = (a[1] + b[1]) / 2; m[14] = (a[2] + b[2]) / 2 + 0.075f; m[15] = 1f; p.mat4("uModel", m); q.draw() }
+            irons.draw(p, h)
         }
     }
     /** the staff door: the headquarters' own (a steel door by the gangway), San Marco's portal; behind it a dark hall, a little light on the floor */

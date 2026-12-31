@@ -138,6 +138,7 @@ object PoliceRun {
         run = s.run; gone = s.gone; mission = s.mission; going = s.going; gut = s.gut; freeSiren = s.siren; radioOn = s.radio; search = s.search; standing = s.standing; canBoard = s.canBoard; hint = s.hint; hisHull = s.hull; boarder = s.boarder; PoliceVoice.desk = s.desk.coerceIn(0, 3); direct = s.direct; CrewLink.lampOn = s.lampOn
         if (s.wpX.isNaN()) { if (GameState.wpJob) GameState.clearWaypoint() } else GameState.jobWaypoint(s.wpX, s.wpY, s.wpName)
     }
+    /** somebody went down by your hand: they think less of you */ fun blame(k: Float) { standing = max(1f, standing - k); ctx?.let { save(it) } }
     /** your part of what the crew has earned */
     fun share(e: Float, stars: Int, what: String) { val c = ctx ?: return; count++; earned += e; Jobs.credit(e); JobStats.task("polizia", e, stars.toFloat()); standing = min(5f, standing + 0.12f); save(c); result = Result(e, stars, what) }
     /** the boat of the traffic with that number is the one meant, with the speed somebody aboard has measured */
@@ -175,7 +176,7 @@ object PoliceRun {
         for (p in listOfNotNull(r, gone)) sail(p, dt, boat, steps, world)
         ArmedRun.tick(dt, boat, world, { w, done -> matePlan(w, world, done) }, ctx); mateWay?.let { (f, done) -> if (f.isDone) { mateWay = null; done(try { f.get() } catch (e: Exception) { null }) } }
         placed?.let { l -> val f = l.first(); if (f.first.isDone) { placed = l.drop(1).ifEmpty { null }; f.second(try { f.first.get() } catch (e: Exception) { null }) } }
-        boat.others = (r?.boxes() ?: emptyList()) + RaidRun.solids() + (ArmedRun.a?.mates?.map { m -> floatArrayOf(m.boat.x, m.boat.y, m.boat.heading, 4.1f, 1.25f, 5f, cos(m.boat.heading) * m.boat.surge, sin(m.boat.heading) * m.boat.surge) } ?: emptyList())
+        boat.others = (r?.boxes() ?: emptyList()) + RaidRun.solids() + (ArmedRun.a?.mates?.filter { m -> !GiveWay.step(m.boat, 4.0f, 1.2f, listOf(floatArrayOf(boat.x, boat.y, boat.heading, 4.0f, 1.25f)), world) }?.map { m -> floatArrayOf(m.boat.x, m.boat.y, m.boat.heading, 4.1f, 1.25f, 5f, 0f, 0f) } ?: emptyList())
         for (e in ev) tell(e, r, boat, ctx)
         if (r != null) {
             canBoard = r.canBoard(boat.surge); hint = r.hint(boat.surge)

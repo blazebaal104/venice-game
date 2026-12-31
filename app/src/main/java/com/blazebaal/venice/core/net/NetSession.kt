@@ -14,6 +14,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
         /** a link that has heard nothing for this long is dead (the phone slept, the network changed): drop it and dial
          *  again at once, instead of waiting minutes for the system to notice */
         const val SILENT_MS = 4000L
+        /** a cut link is made again almost at once: the others should not notice */ const val SOON_MS = 120L
         /** bumped by the app when it comes back to the foreground: every session reconnects straight away */
         @Volatile var wakeups = 0
     }
@@ -72,7 +73,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     fun tellTraffic(l: List<TrafficNote>) { val w = ws; if (online && w != null) for (k in l.chunked(140)) w.send(Protocol.traffic(k)) }
 
     private fun loop() {
-        var backoff = 1000L
+        var backoff = SOON_MS
         while (running) {
             // the game in the background: no ghost of a boat left lying in the water, and nothing left in the hands of a phone that sleeps
             if (post?.asleep == true) { status = "offline: in pausa"; try { Thread.sleep(100) } catch (_: InterruptedException) { break }; continue }
@@ -83,7 +84,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
                 ws = c
                 post?.linked { b -> c.send(b) }
                 c.send(Protocol.hello(name, traffic, post, onRace != null))
-                backoff = 1000L
+                backoff = SOON_MS
                 var nextState = 0L; var nextPing = 0L; var sentName = name; var said: Protocol.Indoors? = null
                 val wake0 = wakeups
                 while (running && c.open) {
@@ -112,7 +113,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
             // that took minutes to notice: coming back to the game took ~5 minutes)
             val w0 = wakeups; val until = System.nanoTime() + backoff * 1_000_000L
             try { while (System.nanoTime() < until && wakeups == w0 && running) Thread.sleep(50) } catch (_: InterruptedException) { break }
-            backoff = if (wakeups != w0) 250L else min(backoff * 2, 5_000L)
+            backoff = if (wakeups != w0) SOON_MS else min(max(backoff * 2, 600L), 5_000L)
         }
     }
 

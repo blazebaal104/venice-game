@@ -23,7 +23,7 @@ class Fighter(seed: Int) {
             Raid.Does.WAIT, Raid.Does.COVER -> { armed = true; clip("f_cover", t); a.clipHead = 0.4f; a.lookPitch = -0.05f }
             Raid.Does.AIM -> { armed = true; clip("f_pkneel", t) }
             Raid.Does.RELOAD -> { armed = true; clip("f_rkload", min(6.8f, since * 1.55f)) }
-            Raid.Does.HURT -> { armed = false; clip(if (alt == 0) "f_hit2" else "f_hit", since) }
+            Raid.Does.HURT -> { armed = false; clip(if (wound == 1) "f_hit2" else if (wound == 0) "f_hit" else if (alt == 0) "f_hit2" else "f_hit", since); flinch(since, z) }
             Raid.Does.THROW -> { armed = false; clip("f_throw", since) }
             Raid.Does.HANDS -> { up.give(a, dt, since, yaw, other); armed = up.dropped <= 0f; if (up.dropped > 0f && !let) { let = true; drops = true } }
             Raid.Does.CUFFED -> { armed = false; val k = Mocap.clip("f_kneel"); clip("f_kneel", if (k == null) 0f else k.seconds); behind(l, 1f, z + 0.42f); behind(r, -1f, z + 0.42f); a.left = l; a.right = r; a.lookPitch = 0.3f; a.clipHead = 0.6f }
@@ -31,6 +31,16 @@ class Fighter(seed: Int) {
             Raid.Does.GONE, /* these two follow core/Arrest and core/Hop */ Raid.Does.TAKEN, Raid.Does.HOP -> { armed = false }
         }
     }
+    /** where he was hit (Raid.Man.wound) and from which side: what he does about it */ var wound = 0; var from = 1f; private val hurtL = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.05f, Grip.Kind.FLAT, slips = false)
+    /** on top of the recording: the head thrown round, the shoulder driven back, the leg that gives way; and then a hand to the place */
+    fun flinch(since: Float, floor: Float) {
+        val a = act; val k = (since / 0.09f).coerceIn(0f, 1f) * exp(-max(0f, since - 0.09f) * 3.6f); val stay = ((since - 0.30f) / 0.35f).coerceIn(0f, 1f) * (1f - ((since - 1.35f) / 0.35f).coerceIn(0f, 1f)); val c = cos(a.yaw); val s = sin(a.yaw)
+        when (wound) { 1 -> { a.clipHead = 1f - 0.6f * k; a.lookYaw = -from * 0.9f * k; a.lookPitch = -0.5f * k; a.clipSide = -from * 0.16f * k; a.clipLean = -0.14f * k }
+            2, 3 -> { val e = if (wound == 2) 1f else -1f; a.twist = e * 0.55f * k; a.clipSide = -from * 0.10f * k; grasp(a, c, s, -e, 0.06f, e * 0.23f, floor + 1.18f, stay) }
+            4 -> { a.clipLow = 0.20f * k + 0.09f * stay; a.clipLean = 0.22f * k + 0.12f * stay; a.clipSide = from * 0.12f * k; grasp(a, c, s, 1f, 0.17f, from * 0.11f, floor + 0.66f, stay) }
+            else -> { a.clipLean = 0.20f * k + 0.10f * stay; a.twist = from * 0.22f * k; grasp(a, c, s, 1f, 0.13f, 0.02f, floor + 1.10f, stay) } }
+    }
+    private fun grasp(a: Act, c: Float, s: Float, hand: Float, ahead: Float, side: Float, z: Float, k: Float) { if (k < 0.05f) return; val g = hurtL; g.p[0] = a.x + c * ahead - s * side; g.p[1] = a.y + s * ahead + c * side; g.p[2] = z; g.axis[0] = -s * -hand * 0.8f; g.axis[1] = c * -hand * 0.8f; g.axis[2] = 0.6f; g.back[0] = c; g.back[1] = s; g.back[2] = 0f; a.reach = 0.22f; if (hand > 0f) a.left = g else a.right = g }
     /** sitting at the stern of the launch, the hands behind the back, on the way to the station */
     fun taken(dt: Float, x: Float, y: Float, seat: Float, floor: Float) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; yaw = 0f; was = Raid.Does.CUFFED; clip("f_sit", t, 0f, 0.7f); a.clipHead = 0.5f; a.bend = 0.18f; a.lookPitch = 0.32f; behind(l, 1f, seat + 0.13f); behind(r, -1f, seat + 0.13f); a.left = l; a.right = r; armed = false }
     /** an officer of a patrol: at its wheel, or astern on one knee with the gun up while they shoot, else on his feet */
@@ -51,14 +61,17 @@ class Fighter(seed: Int) {
         a.clipSide = out * cos(yaw); a.clipLean = out * sin(yaw)
     }
     /** on his feet about the deck, going where he likes: the feet step by themselves, the arms hang or hold a gun ([holds]). [yaw]: how he stands, [look]: where he looks */
-    fun roam(dt: Float, x: Float, y: Float, floor: Float, yaw: Float, look: Float, pitch: Float, holds: Boolean) {
-        t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; a.yaw = yaw; this.yaw = yaw; was = Raid.Does.COVER; low = false; lowT = 9f; loose = true; a.stance = 0.30f; a.stand = Mocap.clip("idle"); a.standT = t
+    fun roam(dt: Float, x: Float, y: Float, floor: Float, yaw0: Float, look: Float, pitch: Float, holds: Boolean) {
+        t += dt; rest(); val yaw = faces(yaw0, look, ready); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; a.yaw = yaw; this.yaw = yaw; was = Raid.Does.COVER; low = false; lowT = 9f; loose = true; a.stance = 0.30f; a.stand = Mocap.clip("idle"); a.standT = t
         ready = (ready + (if (holds) dt else -dt) / 0.35f).coerceIn(0f, 1f); val k = ready * ready * (3f - 2f * ready); if (k > 0f) { clip("f_pstand", t, 0f, k); a.clipHead = k } else { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.clipHead = 0f }
         a.lookYaw = Pilot.wrap(look - yaw).coerceIn(-1.3f, 1.3f) * (1f - k); a.lookPitch = pitch.coerceIn(-0.6f, 0.7f) * (1f - 0.6f * k); a.twist = a.lookYaw * 0.25f; a.roof = Aboard::roof; a.bend = Aboard.stoop(x, y); if (a.bend > 0f && k < 1f) a.lookPitch -= 0.5f * a.bend * (1f - k); armed = holds
     }
+    /** which way his chest is when he stands [yaw] and looks [look]: with a gun up ([k] 0..1) never more than a little off where he aims. The arms used to be sent after the gun while the body
+     *  still stood the way he had walked, and ended up round the back of his head */
+    fun faces(yaw: Float, look: Float, k: Float): Float { val o = Pilot.wrap(look - yaw); return Pilot.wrap(yaw + (o - o.coerceIn(-SQUARE, SQUARE)) * k.coerceIn(0f, 1f)) }
     /** how a rifle is held on foot: the left shoulder forward (or the hand doesn't get to the front of it), the eyes ahead */
     fun blade() { act.yaw -= BLADE; act.lookYaw += BLADE }
     /** seated beside the wheel */
     fun sits(dt: Float, x: Float, y: Float, seat: Float, floor: Float, to: Float, pitch: Float = 0f) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; clip("f_sit", t, 0f, 0.8f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.4f, 1.4f); a.twist = a.lookYaw * 0.3f; a.lookPitch = pitch.coerceIn(-0.6f, 0.7f); armed = false; yaw = 0f; ready = 0f; loose = true }
-    companion object { const val BLADE = 0.30f; /** the hip hold: how far the rifle is before the eye */ const val HIP_X = 0.20f; /** the other hand under it: which way the knuckles run and the back faces (ahead, left, up) */ val FORE_AXIS = floatArrayOf(0.267f, 0.964f, 0f); val FORE_BACK = floatArrayOf(-0.25f, 0.07f, -0.94f); /** as far as he leans out */ const val LEAN = 0.40f; private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
+    companion object { const val BLADE = 0.30f; const val SQUARE = 0.22f; /** so far round the shoulders go on a seat; past it he turns on the seat */ const val SEATED = 1.25f; /** the hip hold: how far the rifle is before the eye */ const val HIP_X = 0.20f; /** the other hand under it: which way the knuckles run and the back faces (ahead, left, up) */ val FORE_AXIS = floatArrayOf(0.267f, 0.964f, 0f); val FORE_BACK = floatArrayOf(-0.25f, 0.07f, -0.94f); /** as far as he leans out */ const val LEAN = 0.40f; private val WHEEL = floatArrayOf(1.07f, -0.42f, 1.16f, 0.19f) }
 }

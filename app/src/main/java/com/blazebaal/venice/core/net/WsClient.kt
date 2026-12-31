@@ -1,6 +1,8 @@
 // A small WebSocket client (RFC 6455) on plain sockets: the app uses no libraries and Android has no WebSocket in its
 // public API. Binary messages only (plus the ping / pong / close control frames). One thread reads; send() may be
-// called from any thread. ws:// and wss:// (TLS from the platform).
+// called from any thread, also the screen's: Android lets nobody use the network from there, so what is to go waits in line for a thread of its own. (Until 31 Dec 2026
+// send() wrote by itself: every key a passenger touched was a message from the screen's thread, the write threw, and the link was cut and made again - "è uscito", "è
+// entrato" on everybody's phone.) ws:// and wss:// (TLS from the platform).
 package com.blazebaal.venice.core.net
 
 import java.io.BufferedInputStream
@@ -48,7 +50,7 @@ class WsClient(private val url: String, private val onMessage: (ByteArray) -> Un
         val want = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
         if (accept != want) { s.close(); throw IOException("bad handshake") }
         socket = s; out = o; open = true; lastRx = System.nanoTime()
-        Thread({ readLoop(inp) }, "ws-read").apply { isDaemon = true; start() }
+        Thread({ readLoop(inp) }, "ws-read").apply { isDaemon = true; start() }; Thread({ writeLoop() }, "ws-write").apply { isDaemon = true; start() }
     }
 
     private fun readLine(i: DataInputStream): String {
@@ -87,7 +89,13 @@ class WsClient(private val url: String, private val onMessage: (ByteArray) -> Un
         close(); onClose(reason)
     }
 
-    fun send(data: ByteArray): Boolean = try { frame(0x2, data); true } catch (e: Exception) { close(); false }
+    private val line = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+    /** in line, in the order it was asked for; false: there is no link any more */
+    fun send(data: ByteArray): Boolean { if (!open) return false; if (line.size > MOST) { shut(); return false }; line.add(data); return true }
+    private fun writeLoop() { try { while (open) { val d = line.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue; frame(0x2, d) } } catch (e: Exception) { shut() } }
+    /** the socket shut, from any thread: the reader wakes up and says why */
+    private fun shut() { open = false; Thread({ try { socket?.close() } catch (_: Exception) { } }, "ws-shut").apply { isDaemon = true; start() } }
+    private companion object { /** so many messages in line and nothing goes: the network has gone away */ const val MOST = 1500 }
 
     /** one masked frame (clients must mask) */
     private fun frame(op: Int, data: ByteArray) {

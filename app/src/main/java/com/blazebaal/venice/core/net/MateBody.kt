@@ -15,7 +15,7 @@ class MateBody(/** null: he has the wheel */ val spot: Spot?, val x: Float, val 
     fun like(o: MateBody?) = o != null && spot == o.spot && flags == o.flags && abs(x - o.x) < 0.01f && abs(y - o.y) < 0.01f && abs(z - o.z) < 0.01f && abs(yaw - o.yaw) < 0.01f && abs(look - o.look) < 0.01f && abs(pitch - o.pitch) < 0.01f
     companion object {
         const val SIZE = 15; /** down on a knee, lying hit, speaking, the laser in his hand, its beam on, the torch, a helmet, the heavy vest */
-        const val KNEEL = 1; const val DOWN = 2; const val TALK = 4; const val LASER = 8; const val BEAM = 16; const val TORCH = 32; const val HELMET = 64; const val ARMOUR = 128
+        const val KNEEL = 1; const val DOWN = 2; const val TALK = 4; const val LASER = 8; const val BEAM = 16; const val TORCH = 32; const val HELMET = 64; const val ARMOUR = 128; /** he has just been hit */ const val HURT = 256
         private fun cm(v: Float) = (v * 100f).coerceIn(-3200f, 3200f).toInt().toShort()
         private fun an(v: Float): Short { val p = PI.toFloat(); var a = if (v.isFinite()) v else 0f; while (a > p) a -= 2 * p; while (a < -p) a += 2 * p; return (a * 10000f).toInt().toShort() }
         fun read(b: ByteArray): MateBody? { if (b.size < SIZE) return null; val q = ByteBuffer.wrap(b); val s = q.get().toInt() and 255; if (s != 255 && s >= Spot.values().size) return null
