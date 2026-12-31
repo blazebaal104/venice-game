@@ -197,15 +197,20 @@ A16 is still build 581 (25 fps, Semplice). What a phone gains has to come from t
 Android asks the page to answer within 5 s, so leaving the game while it loaded froze it. Now every step gives the screen back (`stage { yield }`), models are read ahead on the other cores (`render/Ahead`), the boxes of the
 bridges come ready in the APK (`core/BridgeBake`), and a freeze report carries the drawing thread's stack and the loading times (`render/BootLog`). Longest piece now about 1 s on the emulator (a machine many times slower than a phone at shaders).
 
-**Thousands of triangles in view, Semplice, by day** (`[jobs:luoghi]`):
+**Thousands of triangles in view, Semplice, by day** (`[jobs:luoghi]`, standing still; people and boats move, so two runs of one build differ by 5 - 10 %):
 
-| place | before 29 Dec | build 767/769 | now |
+| place | before 29 Dec | build 767 | now |
 |---|---|---|---|
-| Santa Lucia | 336 - 360 | 475 | 292 |
-| San Marco | - | 437 | 298 |
-| Rialto | - | 412 | 388 |
-| Grand Canal | 346 - 448 | 448 | 429 |
-| Ponte della Liberta | - | 164 | 175 - 189 |
+| Santa Lucia | 324 | 475 | 303 - 310 |
+| San Marco | 301 | 437 | 294 - 299 |
+| Rialto | 415 | 412 | 394 - 414 |
+| Grand Canal | 422 | 448 | 374 - 415 |
+| Ponte della Liberta | 153 | 164 | 162 - 170 |
+
+(Build 767 was measured before the tour waited for a place to be loaded; the other two after.) So Semplice is back to what it drew before the station, with the station in it.
+Realistica, build 769 -> now: Santa Lucia 369 -> 303, Rialto 891 -> 827, San Marco 844 -> 845; textures 107 - 137 -> 79 - 117 MB.
+**Textures, MB, Semplice**: city 100 - 107 -> 73 - 95, control rooms 192 - 202 -> 172 - 173. On a phone the materials take some 18 MB less than that: the emulator refuses compressed arrays and unpacks them.
+("tex A in B" in older logs is A megabytes in B textures, whatever the "MB" after B said.) Meshes did not shrink on the GPU (Santa Lucia 189 -> 212 MB with the new station).
 
 What was wrong: the big monuments of the west side were drawn whole when a corner was in view (70 - 85 % of their triangles were outside it): `core/MeshRuns` cuts them in runs of 512 and draws the ones in view.
 Trains behind the station were drawn through it (`SantaLucia.hides`).

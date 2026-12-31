@@ -4,8 +4,8 @@ usage: limits.py log [other log to compare with]"""
 import os, re, sys
 def read(f):
     d = {}
-    for m in re.finditer(r'TOP PLACE (\w+) (\w+) (\w+) draws (\d+) ktris (\d+) cpu ([\d.]+) tex (\d+).*?java (\d+)/.*?native (\d+).*?vbo (\d+).*?tex \d+ in (\d+) MB', open(f, errors='ignore').read()):
-        d[m[3], m[1], m[2]] = dict(draws=int(m[4]), ktris=int(m[5]), vbo=int(m[10]), tex=int(m[11]), java=int(m[8]))
+    for m in re.finditer(r'TOP PLACE (\w+) (\w+) (\w+) draws (\d+) ktris (\d+) cpu ([\d.]+) tex (\d+).*?java (\d+)/.*?native (\d+).*?vbo (\d+)', open(f, errors='ignore').read()):
+        d[m[3], m[1], m[2]] = dict(draws=int(m[4]), ktris=int(m[5]), vbo=int(m[10]), tex=int(m[7]), java=int(m[8]))
     return d
 lim = {l.split()[0]: float(l.split()[1]) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../limits/limits.txt')) if l.strip() and not l.startswith('#')}
 a = read(sys.argv[1]); b = read(sys.argv[2]) if len(sys.argv) > 2 else {}; bad = 0

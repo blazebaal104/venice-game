@@ -27,8 +27,8 @@ real.mb            42
 run.simple.ktris  470
 run.simple.draws  170
 run.simple.vbo    235
-run.simple.tex    110
-run.real.ktris   1100
-run.real.draws    420
-run.real.vbo      330
-run.real.tex      330
+run.simple.tex    105
+run.real.ktris   980
+run.real.draws    230
+run.real.vbo      270
+run.real.tex      140
