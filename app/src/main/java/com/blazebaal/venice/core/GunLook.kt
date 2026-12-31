@@ -16,9 +16,11 @@ object GunLook {
         fun l(k: String) = (o[k] as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
         fun s(m: Map<*, *>, k: String) = m[k] as? String ?: ""
         fun n(m: Map<*, *>, k: String) = (m[k] as? Double)?.toFloat() ?: 0f
-        l("skins").map { Skin(s(it, "id"), s(it, "name"), n(it, "price").toInt(), n(it, "rank").toInt().coerceIn(0, 9), s(it, "file")) }.filter { it.id.isNotEmpty() }.let { if (it.isNotEmpty()) skins = it }
-        sights = l("sights").map { m -> Sight(s(m, "id"), s(m, "file"), n(m, "zoom").coerceIn(1f, 12f), ((m["steps"] as? List<*>)?.mapNotNull { (it as? Double)?.toFloat() } ?: emptyList()).filter { it >= 1f }.toFloatArray().ifEmpty1(), n(m, "adsMs").toInt().coerceIn(60, 900)) }.associateBy { it.id }.ifEmpty { sights }
-        keys = l("buttons").map { m -> Key(s(m, "id"), s(m, "name"), s(m, "file"), (m["for"] as? List<*>)?.mapNotNull { it as? String }?.toSet() ?: emptySet(), s(m, "action")) }.ifEmpty { keys }
+        // (its pictures come as PNG and are kept as WebP: a fifth of the room, tools/limits)
+        fun pic(m: Map<*, *>) = s(m, "file").replace(".png", ".webp")
+        l("skins").map { Skin(s(it, "id"), s(it, "name"), n(it, "price").toInt(), n(it, "rank").toInt().coerceIn(0, 9), pic(it)) }.filter { it.id.isNotEmpty() }.let { if (it.isNotEmpty()) skins = it }
+        sights = l("sights").map { m -> Sight(s(m, "id"), pic(m), n(m, "zoom").coerceIn(1f, 12f), ((m["steps"] as? List<*>)?.mapNotNull { (it as? Double)?.toFloat() } ?: emptyList()).filter { it >= 1f }.toFloatArray().ifEmpty1(), n(m, "adsMs").toInt().coerceIn(60, 900)) }.associateBy { it.id }.ifEmpty { sights }
+        keys = l("buttons").map { m -> Key(s(m, "id"), s(m, "name"), pic(m), (m["for"] as? List<*>)?.mapNotNull { it as? String }?.toSet() ?: emptySet(), s(m, "action")) }.ifEmpty { keys }
     }
     private fun FloatArray.ifEmpty1() = if (isEmpty()) floatArrayOf(1f) else this
     /** the picture's place at a point of the weapon (bind coordinates, m): u, v from its top; one picture is 24 cm */
