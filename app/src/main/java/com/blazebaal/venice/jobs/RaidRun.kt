@@ -53,10 +53,14 @@ object RaidRun {
         val s = remotes.firstOrNull { it.first == seat }?.second ?: return null; c.x = s[0]; c.y = s[1]; c.h = s[3]; c.v = s[6]; c.health = k.health; return c
     }
     private fun officers() = Wire.officers()
+    /** [who] and those on the same launch */ fun aboardWith(who: Int): Set<Int> { val q = CrewRun.crews ?: return setOf(who); val id = if (who == Wire.me) (if (CrewRun.riding) q.id else q.own) else Wire.of(who)?.crew?.ifEmpty { null } ?: Wire.post.under("crew/").firstOrNull { x -> x.topic.count { it == '/' } == 1 && Crew.read(x.data)?.driver == who }?.topic?.removePrefix("crew/") ?: ""; if (id.isEmpty()) return setOf(who); val c = q.crew(id) ?: return setOf(who); return q.seats(id).values.toSet() + c.driver + who }
+    /** how many are in handcuffs on my launch, whoever put them there */ private fun loaded(c: Raids.Case, rd: Raid): Int { val w = aboardWith(Wire.me); val l = StationRun.seen; return l.size + rd.men.count { m -> (m.does == Raid.Does.CUFFED || m.does == Raid.Does.TAKEN) && m.by in w && l.none { it.raid == c.id && it.man == m.n } } }
+    /** where on that launch's stern bench he sits: the places of those who were there before stay theirs */
+    fun benchOf(raid: Int, m: Raid.Man): Int { if (m.by !in aboardWith(Wire.me)) return m.bench and 3; val l = StationRun.seen; l.firstOrNull { it.raid == raid && it.man == m.n }?.let { return it.seat }; return (0..3).filter { n -> l.none { it.seat == n && it.raid != raid } }.getOrElse(m.bench) { 3 } }
 
     // ---------------------------------------------------------------- a frame
     fun tick(dt: Float, boat: Boat, world: WorldMap, ctx: Context, others: List<Pair<Int, FloatArray>>) {
-        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0); Armory.load(ctx) }; this.ctx = ctx.applicationContext; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it }
+        me = boat; remotes = others; if (dt <= 0f) return; if (!read) { read = true; arrests = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getInt("police_arrests", 0); Armory.load(ctx) }; this.ctx = ctx.applicationContext; val on = PoliceRun.on; val q = raids ?: Raids(world, Wire.post) { Wire.now() }.also { raids = it; it.mates = ::aboardWith }
         if (stop == null) stop = Wire.post.on("heal/") { m -> if (m.isEvent && m.topic == "heal/" + Post.hex(Wire.me) && down) up("Un collega ti ha rimesso in piedi") }
         while (true) (back.poll() ?: break)()
         if (wasOn && !on) { q.mine?.let { q.leave(it) }; reset() }; wasOn = on; hurtT += dt
@@ -252,7 +256,8 @@ object RaidRun {
         val b = board; val m = if (down || scene >= 0f || b != null || taking || askT > 0f) null else rd.arrestable(boat.x, boat.y, boat.surge); canCuff = m != null; canMate = m != null && !CrewRun.riding && CrewRun.aboard.isEmpty()
         if (askT > 0f) { askT -= dt; if (taking) askT = 0f else if (askT <= 0f) say("Qui non riesco ad accostare, avviciniamoci ancora.") }
         val go = tapCuff; val send = tapMate; tapCuff = false; tapMate = false
-        if (m != null && (go || send && canMate)) {
+        if (m != null && (go || send && canMate) && loaded(c, rd) >= StationRun.ROOM) { q.pass(c, m.n); Events.post("LA PILOTINA È PIENA", Events.INFO, "avete già tre fermati: questo lo porta via la pattuglia", cooldownMs = 0) }
+        else if (m != null && (go || send && canMate)) {
             if (CrewRun.riding) { askT = 9f; asked = m.n; gun?.takeIf { it.wanted }?.holster(ArrayList()); Wire.post.event("board/" + Post.hex(CrewRun.driverWho), Post.build { writeInt(c.id); writeByte(m.n) }) }
             else if (!alongside(c, rd, m, Wire.me, send, boat)) { dip = 1.2f; asked = m.n }      // no water for a boat beside them: done in the dark
         }
@@ -295,7 +300,7 @@ object RaidRun {
     }
     /** SALTA */ @Volatile var tapSkip = false
     /** whom I arrested sits on my stern bench until I bring him in */
-    private fun mine(j: Tows.Job) { val l = j.raid.men.filter { it.does == Raid.Does.CUFFED && it.by == Wire.me }; if (l.isNotEmpty() && !CrewRun.riding) StationRun.bring(j.id, l.sortedBy { it.bench }.map { it.n to it.seed }, l.sortedBy { it.bench }.map { it.look }, me?.x ?: 0f, me?.y ?: 0f) }
+    private fun mine(j: Tows.Job) { val l = aboardWith(Wire.me).let { w -> j.raid.men.filter { it.does == Raid.Does.CUFFED && it.by in w } }; if (l.isNotEmpty() && !CrewRun.riding) StationRun.bring(j.id, l.sortedBy { it.bench }.map { it.n to it.seed }, l.sortedBy { it.bench }.map { it.look }, me?.x ?: 0f, me?.y ?: 0f) }
     private fun close(c: Raids.Case) { if (c.pay == 2) say(GOOD.random()); PoliceRun.card(); raids?.leave(c); reset() }
     /** your launch is right in front of the last picture's camera */ @Volatile var hides = false; private set
     val filming get() = scene > 0.7f && scene < SCENE_S - 0.65f

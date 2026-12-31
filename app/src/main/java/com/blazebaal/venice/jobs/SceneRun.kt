@@ -193,7 +193,7 @@ object SceneRun {
         for (c in cuffs.values) { if (c.c.step == Custody.Step.HELD) cuffYaw[c.p.seed] = c.c.him.yaw + g.heading; for (v in c.c.events) if (v == Custody.Ev.CLICK) Audio.event(Audio.EV_CUFFS, 0.8f, boat.x, boat.y); c.c.events.clear() }
         tellFoot(dt, g, landOf); val l = lead ?: return; val q = landOf ?: return
         if (l.c.step == Custody.Step.HELD) { if (!l.come) { lead = null } else if (g.still && hypot(g.walk.x - l.c.behind()[0], g.walk.y - l.c.behind()[1]) < 0.35f || g.still && l.wait++ > 90) { l.c.go(g.edgeFrom(g.world(l.c.him.x, l.c.him.y)[0], g.world(l.c.him.x, l.c.him.y)[1], bodies(q).filter { hypot(it[0] - l.p.x, it[1] - l.p.y) > 0.2f })) } }
-        else if (l.c.step == Custody.Step.DONE) { lead = null; g.stand(); did(q, "aboard:${l.p.n}"); StationRun.take(l.p.name, true, -1, boat.x, boat.y); StationRun.hisLook = l.look; mineLook = l.look }
+        else if (l.c.step == Custody.Step.DONE) { lead = null; g.stand(); did(q, "aboard:${l.p.n}"); mineLook = l.look; StationRun.take(l.p.name, true, -1, boat.x, boat.y, l.look) }
     }
     // ---- the colleagues see you walk about, and whom you lead
     class Foot(/** x y z yaw, theirs too: the map's */ val v: FloatArray, /** of whom you hold, -1 nobody */ val lead: Int, val event: Int) { val at = System.nanoTime(); val fresh get() = System.nanoTime() - at < 1_500_000_000L
@@ -209,7 +209,7 @@ object SceneRun {
     val cuffs = java.util.concurrent.ConcurrentHashMap<Int, Cuffed>(); /** whom you have by the arm, or are cuffing */ @Volatile var lead: Cuffed? = null; private set
     private fun cuff(q: Entry, p: SceneEvent.Person) { val g = land ?: return; val o = g.local(p.x, p.y); val c = Cuffed(p, Custody(g.walk, g.side, o[0], o[1], p.z, p.yaw - g.heading, true)); cuffs[p.n] = c; lead = c }
     private fun bring(q: Entry, p: SceneEvent.Person) {
-        val g = land ?: return; val c = cuffs[p.n]; if (c == null) { did(q, "pickup:${p.n}"); return }; if (StationRun.aboard != null) { Events.post("IL POSTO È OCCUPATO", Events.WARN, "Hai già un fermato a bordo: chiama il trasporto", cooldownMs = 0); return }
+        val g = land ?: return; val c = cuffs[p.n]; if (c == null) { did(q, "pickup:${p.n}"); return }; if (StationRun.full) { Events.post("LA PILOTINA È PIENA", Events.WARN, "Hai già tre fermati a bordo: chiama il trasporto", cooldownMs = 0); return }
         val b = c.c.behind(); val m = g.world(b[0], b[1]); if (!g.along(m[0], m[1], bodies(q).filter { hypot(it[0] - p.x, it[1] - p.y) > 0.2f })) g.along(m[0], m[1], emptyList()); g.face[0] = c.c.him.x; g.face[1] = c.c.him.y; g.face[2] = p.z + 1.4f; c.come = true; lead = c
     }
     /** another patrol fetches them: asked for until one is on its way (the quay may be full, all of them busy) */

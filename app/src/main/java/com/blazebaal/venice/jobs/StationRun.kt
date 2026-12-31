@@ -15,9 +15,19 @@ import kotlin.math.*
 
 object StationRun {
     @Volatile var life: StationLife? = null; private set
-    /** who sits on your stern bench */
-    class Held(val name: String, val cuffed: Boolean)
-    @Volatile var aboard: Held? = null; private set
+    /** who sits on your stern bench: up to [ROOM] of them, each in the place he was given until he is handed in, whatever call or robbery comes between.
+     *  [seat] 0..2; [raid], [man]: the robbery he was taken in, 0 none; [look]: his clothes, "" until the scene knows them */
+    class Held(val name: String, val cuffed: Boolean, val seat: Int, val raid: Int = 0, val man: Int = 0, @Volatile var look: String = "", val uid: Int = ++count) { /** his body is there, in his place (render/PoliceScene) */ @Volatile var shown = false; /** the officers of the station have him by now */ @Volatile var off = false }
+    private var count = 0; const val ROOM = 3; /** across the stern bench */ val SEAT_Y = floatArrayOf(0.56f, -0.56f, 0f)
+    /** the one whose turn it is to be fetched */ @Volatile var aboard: Held? = null; private set
+    /** all of them, on your own launch */ val hold: List<Held> get() { val a = aboard; val w = waiting; return if (a == null) w else listOf(a) + w }
+    /** and on the launch you are on, yours or the one of whoever carries you */ val seen: List<Held> get() = if (CrewRun.riding) theirs() else hold
+    val full get() = seen.size >= ROOM
+    /** the first place nobody has; -1 none */ fun free(l: List<Held> = seen): Int = (0 until ROOM).firstOrNull { n -> l.none { it.seat == n } } ?: -1
+    // ---- told to whoever is aboard, and to those who look at her from outside
+    private var told: ByteArray? = null; private var heard: Pair<ByteArray, List<Held>>? = null
+    private fun tell() { val b = if (hold.isEmpty()) null else com.blazebaal.venice.core.net.Post.build { writeByte(hold.size); for (h in hold) { writeInt(h.uid); writeUTF(h.name.take(40)); writeByte((if (h.cuffed) 1 else 0) or (if (h === aboard && swapped) 2 else 0)); writeByte(h.seat); writeInt(h.raid); writeByte(h.man); writeUTF(h.look.take(900)) } }; if (b == null && told == null || b != null && told?.contentEquals(b) == true) return; told = b; Others.keep("hold", b) }
+    private fun theirs(): List<Held> { val b = Others.all("hold")[CrewRun.driverWho] ?: return emptyList(); heard?.let { if (it.first === b) return it.second }; val l = try { java.io.DataInputStream(java.io.ByteArrayInputStream(b)).run { List(readUnsignedByte().coerceAtMost(ROOM)) { val u = readInt(); val n = readUTF(); val f = readUnsignedByte(); val s = readUnsignedByte().coerceAtMost(ROOM - 1); Held(n, f and 1 != 0, s, readInt(), readUnsignedByte(), readUTF(), u).also { it.off = f and 2 != 0 } } } } catch (e: Exception) { emptyList() }; heard = b to l; return l }
     /** their looks, from render/PoliceScene, and whether render/StationScene has taken over drawing them */
     @Volatile var hisLook = ""; @Volatile var swapped = false
     enum class Dock { OFF, IN, TIED, OUT }
@@ -61,19 +71,19 @@ object StationRun {
     /** a shift that begins aboard a colleague's launch */
     fun afloat(ctx: Context) { SceneRun.newDay(); Duty.newDay(); Briefing.newDay(); reset(); atStart = null; Station.keep = load(ctx) }
     fun stop() { reset(); life?.drop(); if (atStart == null) berths.drop() }
-    private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false; waiting.clear(); toldOf = null }
+    private fun reset() { aboard = null; Others.keep("hold", null); told = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false; waiting = emptyList(); toldOf = null }
     private fun tie(s: Station.Site, back: Boolean) { val q = at; turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }
 
     /** somebody taken off their boat; [variant] of the boat catalogue, -1 none: what was seized with them */
-    fun take(name: String, cuffed: Boolean, variant: Int, x: Float, y: Float) {
-        if (life?.busy == true) life?.drop(); aboard = Held(name, cuffed); swapped = false; given = false; val s = Station.nearest(x, y)
+    fun take(name: String, cuffed: Boolean, variant: Int, x: Float, y: Float, look: String = "", raid: Int = 0, man: Int = 0) {
+        val n = free(hold); if (n < 0) return; val h = Held(name, cuffed, n, raid, man, look); if (aboard == null && waiting.isEmpty()) { if (life?.busy == true) life?.drop(); aboard = h; swapped = false; given = false } else waiting = waiting + h; val s = Station.nearest(x, y)
         Events.post("PORTALO IN STAZIONE", Events.INFO, "${s.name}: ti aspettano al pontile", cooldownMs = 0, life = 4200L)
         if (variant >= 0) { late = s to variant; lateT = 75f }
     }
     // ---- those taken in a robbery (jobs/RaidRun): they sit on my bench, render/RaidScene shows them there until each is fetched
-    private var toldOf: Pair<Int, Int>? = null; private var raidId = 0; private val waiting = ArrayList<Pair<Int, Int>>(); /** the one they fetch first: his number, his seed */ val next: Pair<Int, Int>? get() = waiting.firstOrNull()
-    private val faces = HashMap<Int, String>(); val nextLook: String get() = next?.let { faces[it.first] } ?: ""
-    fun bring(id: Int, men: List<Pair<Int, Int>>, looks: List<String>, x: Float, y: Float) { if (men.isEmpty()) return; raidId = id; faces.clear(); for (i in men.indices) faces[men[i].first] = looks.getOrElse(i) { "" }; waiting.clear(); waiting.addAll(men); take(called(men[0].second), true, -1, x, y) }
+    private var toldOf: Held? = null; @Volatile private var waiting: List<Held> = emptyList()
+    /** he is one of those on the bench, and the launch's own scene shows him (render/PoliceScene) */ fun keeps(raid: Int, man: Int) = seen.any { it.raid == raid && it.man == man && it.shown }
+    fun bring(id: Int, men: List<Pair<Int, Int>>, looks: List<String>, x: Float, y: Float) { for (i in men.indices) if (hold.none { it.raid == id && it.man == men[i].first }) take(called(men[i].second), true, -1, x, y, looks.getOrElse(i) { "" }, id, men[i].first) }
     private fun called(seed: Int): String { val r = java.util.Random(seed * 31L); repeat(3) { r.nextInt() }; return NAMES[r.nextInt(NAMES.size)] + " " + FAMILY[r.nextInt(FAMILY.size)] }
     private val NAMES = listOf("Marco", "Denis", "Luca", "Alvise", "Kevin", "Ivan", "Sandro", "Matteo", "Nicola", "Fabio"); private val FAMILY = listOf("Vianello", "Scarpa", "Zennaro", "Busetto", "Ballarin", "Rossi", "Bortoluzzi", "Memo", "Penzo", "Gregolin")
     /** a boat that was towed here lies there from now on */
@@ -82,7 +92,7 @@ object StationRun {
     /** once a frame; [free]: nothing else holds you (no chase, no stop, no big call) */
     fun tick(dt: Float, boat: Boat, duty: Boolean, free: Boolean, ctx: Context) {
         if (dt <= 0f) return
-        val s = Station.nearest(boat.x, boat.y); site = s; val si = Station.sites.indexOf(s); berths.tick()
+        tell(); aboard?.let { if (it.look.isNotEmpty()) hisLook = it.look }; val s = Station.nearest(boat.x, boat.y); site = s; val si = Station.sites.indexOf(s); berths.tick()
         // which berth we speak of: the one we lie in; with a prisoner the main one (they come to it); else the nearest nobody has
         if (dock == Dock.OFF && duty && !asking) { val main = pose(s, 0); if (hypot(main[0] - boat.x, main[1] - boat.y) < 90f) { val n = if (aboard != null && !berths.held(si, 0)) 0 else order(s, boat.x, boat.y, true).firstOrNull { !berths.held(si, it) && !taken(s, it, boat.x, boat.y) } ?: 0; if (n != nth || at[0] == 0f) nth = n; at = pose(s, nth) } else { nth = 0; at = main }
             berths.mine?.let { m -> val b = pose(Station.sites[m.site], m.n); if (hypot(b[0] - boat.x, b[1] - boat.y) > 13f) berths.drop() } }
@@ -97,8 +107,8 @@ object StationRun {
         if (!duty) { look = false; offDuty(boat, s, q, d); return }
         t += dt; val a = auto
         // the first of them is on his feet: from here on he is the station's to show; the next one when they have come back for him
-        if (swapped && waiting.isNotEmpty() && aboard != null && toldOf != waiting[0]) { toldOf = waiting[0]; RaidRun.tows?.leaves(raidId, waiting[0].first) }
-        if (aboard == null && waiting.isNotEmpty() && dock == Dock.TIED && l != null && !l.busy && l.officers.take(2).all { it.shown && it.home }) { aboard = Held(called(waiting[0].second), true); swapped = false; given = false }
+        aboard?.let { if (swapped && it.raid != 0 && toldOf !== it) { toldOf = it; RaidRun.tows?.leaves(it.raid, it.man) } }
+        if (aboard == null && waiting.isNotEmpty() && dock == Dock.TIED && l != null && !l.busy && l.officers.take(2).all { it.shown && it.home }) { aboard = waiting[0]; waiting = waiting.drop(1); swapped = false; given = false }
         // somebody else has moved the boat (an accident, a new start)
         if (dock != Dock.OFF && a != null && dock != Dock.IN && t > 0.2f && hypot(a.x - boat.x, a.y - boat.y) > 6f) { dock = Dock.OFF; auto = null; l?.let { if (it.busy && !given) it.drop() }; berths.drop() }
         val nx = -n; val ny = c; hint = ""; button = ""; mayEnd = false
@@ -115,7 +125,7 @@ object StationRun {
                 if (k >= 1f) { tie(s, turned); Audio.event(Audio.EV_ROPE, 1f, boat.x, boat.y); if (GameState.wpName == s.name) GameState.clearWaypoint(); Controls.lever = 0f } }
             Dock.TIED -> {
                 val w = Mooring.sway(t); a!!.x = q[0] + nx * w[0]; a.y = q[1] + ny * w[0]; a.h = q[2] + (if (turned) PI.toFloat() else 0f) + w[1]
-                if (aboard != null && l != null && !l.busy && !given) { if (nth == 0) { if (l.bring(turned, aboard!!.cuffed)) given = false } else if (t > 1.2f) { GameState.black = 1f; tell(StationLife.Ev.Ashore, l, ctx); given = false } }       // from another berth: a short black, they have them
+                if (aboard != null && l != null && !l.busy && !given) { if (nth == 0) { if (l.bring(turned, aboard!!.cuffed, SEAT_Y[aboard!!.seat])) given = false } else if (t > 1.2f) { GameState.black = 1f; tell(StationLife.Ev.Ashore, l, ctx); given = false } }       // from another berth: a short black, they have them
                 val held = aboard != null || waiting.isNotEmpty()
                 if (!held) { button = "RIPARTI"; mayEnd = true } else hint = if (aboard == null) "Tornano a prendere l'altro" else "Il fermato scende"
                 if (!held && t > 0.8f && (tap || abs(Controls.lever) > 0.22f)) { dock = Dock.OUT; t = 0f; from = floatArrayOf(q[0], q[1], a.h, 0f); Audio.event(Audio.EV_DEPART, 1f, boat.x, boat.y) }
@@ -137,7 +147,7 @@ object StationRun {
     private fun tell(e: StationLife.Ev, l: StationLife, ctx: Context) {
         when (e) {
             is StationLife.Ev.Say -> { Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 2600L + e.text.length * 45L, speech = true); val x = l.site.wx(e.x, e.y); val y = l.site.wy(e.x, e.y); PoliceVoice.say(e.text, PoliceVoice.AGENT, PoliceVoice.CALL) { floatArrayOf(x, y, 2.2f) } }
-            StationLife.Ev.Ashore -> { val h = aboard; aboard = null; given = true; if (waiting.isNotEmpty()) { waiting.removeAt(0) }; PoliceRun.handed(h?.name ?: "", h?.cuffed == true, ctx) }
+            StationLife.Ev.Ashore -> { val h = aboard; aboard = null; given = true; PoliceRun.handed(h?.name ?: "", h?.cuffed == true, ctx) }
             StationLife.Ev.Handed -> { given = false }
             is StationLife.Ev.Door -> { val f = l.leaf; Audio.event(Audio.EV_DOCK, if (e.open) 0.25f else 0.45f, l.site.wx(f[0], f[1]), l.site.wy(f[0], f[1])) }
         }

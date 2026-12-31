@@ -145,6 +145,7 @@ object PoliceRun {
     private fun wage(dt: Float, ctx: Context) { wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) } }
     private fun alone(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (tapBoard) { boarder = boardBy; boardBy = 0 }; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
+        if ((tapVerdict == PatrolCheck.Verdict.ARREST || decided == Papers.Verdict.ARREST) && StationRun.full) { tapVerdict = null; decided = null; Events.post("LA PILOTINA È PIENA", Events.WARN, "porta prima in stazione i tre fermati, o fai una multa", cooldownMs = 0) }
         if (tapVerdict == PatrolCheck.Verdict.ARREST && !mineToBoard && CrewLink.sharing) { tapVerdict = null; CrewLink.arrest(com.blazebaal.venice.core.net.Wire.me, PatrolCheck.Verdict.ARREST) }
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
@@ -316,7 +317,7 @@ object PoliceRun {
                 if (tap == 1) { missionOffer = null; mission = o.mission; lastBig = o.mission.kind; stepWas = null; line = null; search = true; speak(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.", null); line = null; freeSiren = o.mission.kind != PoliceMission.Kind.STAKEOUT; val (x, y) = boat.x to boat.y; bigLen = exec.submit<FloatArray?> { plan(x, y, o.mission.tx, o.mission.ty, world) } }
                 else if (tap == 2 || age > MISSION_S || run != null) { missionOffer = null; missionT = 300f + 240f * bigR.nextFloat(); if (tap == 2) { speak(PatrolRadio.YOU, "Centrale, non riusciamo. Mandate un'altra pattuglia.", null); line = null } }
                 return }
-            if (run != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null || Scope.active || !radioOn || gone != null && crate != null) return
+            if (run != null || going != null || next != null || SceneRun.mine != null || StationRun.full || Scope.active || !radioOn || gone != null && crate != null) return
             missionT -= dt; val f = making; if (StationRun.dock != StationRun.Dock.OFF) { missionT = max(missionT, 14f); return }      // not while you lie at the station
             if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
                 making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
@@ -502,7 +503,7 @@ object PoliceRun {
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
         if (run == null && tapSiren) freeSiren = !freeSiren
         if (run != null) freeSiren = false; if (mission != null && run == null && tapLamp) search = !search
-        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
+        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null || going != null || next != null || SceneRun.mine != null || StationRun.full; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
         air.clear(); rd.update(dt, x, y, air); if (mission != null || missionOffer != null) air.removeAll { it is PatrolRadio.Ev.Say }      // one thing at a time on the air
         // the other patrols' ways, after yours and the suspect's
         rd.want?.let { q -> if (radioWay == null && way == null && next == null) { radioWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } } }      // one at a time: it is asked for until it is answered
