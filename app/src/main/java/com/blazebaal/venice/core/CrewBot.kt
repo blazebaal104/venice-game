@@ -9,10 +9,12 @@ class CrewBot(val name: String, url: String, private val world: WorldMap, privat
     val post = Post(); val net = NetSession(url, if (look.isEmpty()) name else name + Protocol.LOOK_SEP + look, Traffic.VERSION, post).also { it.start() }; fun now() = net.serverNow(); val crews = Crews(post) { now() }
     var x = 0f; var y = 0f; var h = 0f; var v = 0f; var turn = 0f; private var said: Card? = null; private var seq = 0; private var stT = 0f; private var atT = 0f; private var armT = 0f; val me get() = post.me
     fun mates() = post.under("p/").mapNotNull { Card.read(it.data) }.filter { it.who != me }
+    /** his boat has just blown up */ var dead = false; /** what he keeps on the room's shelf for others (core/Others): topic, bytes */ val kept = HashMap<String, ByteArray>(); private var keptT = 0f; /** prisoners brought to his launch */ val took = ArrayList<String>()
+    fun tell(topic: String, t: String) = post.event("b!$topic", t.toByteArray())
     // ---- at the wheel
     val radio = PatrolRadio(points, 5L); var run: Pursuit? = null; var gone: Pursuit? = null; var line: PatrolRadio.Ev.Say? = null; private var lineT = 0f; var gut: Instinct? = null; var hull = ""; var boarder = 0; var siren = false; var lamp: FloatArray? = null; private val ev = ArrayList<Pursuit.Ev>(); private val air = ArrayList<PatrolRadio.Ev>()
     /** what those aboard have asked for, in order */ val done = ArrayList<String>(); /** he waits with the boat while the handcuffs go on (there is no picture of his own to say when) */ var patient = 0f; /** words for those aboard */ private val words = java.io.ByteArrayOutputStream()
-    init { post.on("mate/") { m -> try { if (m.topic == CrewWire.topic(crew, "do") && crews.own.isNotEmpty() && m.who in crews.seats(crews.own).values) java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { does(m.who, CrewDo.values()[readUnsignedByte()], readInt(), readFloat(), readFloat()) }
+    init { post.on("b!took") { m -> took.add(String(m.data)) }; post.on("mate/") { m -> try { if (m.topic == CrewWire.topic(crew, "do") && crews.own.isNotEmpty() && m.who in crews.seats(crews.own).values) java.io.DataInputStream(java.io.ByteArrayInputStream(m.data)).run { does(m.who, CrewDo.values()[readUnsignedByte()], readInt(), readFloat(), readFloat()) }
         else if (m.topic == CrewWire.topic(crew, "st")) { inbox.piece(m.data, build, listOf(world))?.let { state = it; states++ } } else if (m.topic == CrewWire.topic(crew, "ev")) events++ } catch (e: Exception) { faults.add(e.toString()) } } }
     val faults = ArrayList<String>(); private val crew get() = crews.own.ifEmpty { crews.id }
     private fun does(who: Int, d: CrewDo, a: Int, f: Float, g: Float) { if (d != CrewDo.AIM) done.add("$d $a"); val r = run
@@ -29,7 +31,7 @@ class CrewBot(val name: String, url: String, private val world: WorldMap, privat
 
     /** once a frame */
     fun update(dt: Float) {
-        post.pump(); net.state(x, y, 0f, h, 0f, 0f, v, 0.2f, if (v > 0.5f) 0.5f else 0f, 0)
+        keptT -= dt; if (keptT <= 0f) { keptT = 0.8f; for ((k, b) in kept) post.set("b/$k/" + Post.hex(me), b, ttl = 3) }; post.pump(); net.state(x, y, 0f, h, 0f, 0f, v, 0.2f, if (v > 0.5f) 0.5f else 0f, if (dead) 1 else 0)
         h = Pilot.wrap(h + turn * dt); x += cos(h) * v * dt; y += sin(h) * v * dt; for (e in crews.tick(dt) { w -> post.get(Card.topic(w)) != null }) if (e is Crews.Ev.Asked) crews.asks.firstOrNull { it.who == e.who }?.let { crews.reply(it, true, "Pattuglia prova", "polizia") }
         val c = Card(me, net.myId, name, Role.OFFICER, crews.id, "", "", 1f, 0f, 0f, build); if (post.ready && (said == null || said!!.seat != c.seat || said!!.crew != c.crew)) { said = c; post.set(c.topic, c.write(), ttl = 3) }
         if (crews.own.isNotEmpty() && crews.seats(crews.own).isNotEmpty()) {

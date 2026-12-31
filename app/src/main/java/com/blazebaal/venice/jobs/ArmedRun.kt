@@ -91,9 +91,9 @@ object ArmedRun {
         if (q.step == Armed.Step.OVER) { overT += dt; if (overT > 20f) { a = null; canDraw = false; overT = 0f } } else overT = 0f
         // ---- failing: a short black, and again from where the flight began. Nothing is lost
         if (failT >= 0f) {
-            val was = failT; failT += dt; black = if (failT < 2.4f) 0f else if (failT < 3.4f) failT - 2.4f else if (failT < 4.2f) 1f else max(0f, 1f - (failT - 4.2f) / 1.2f)
-            if (was < 3.8f && failT >= 3.8f) { val s = start!!; val n = Pursuit(world, p.call, JobPoints.points ?: emptyList()); n.begin(s[3], s[4], s[5], hypot(s[0] - s[3], s[1] - s[4])); PoliceRun.moved = floatArrayOf(s[0], s[1], s[2], 6f); PoliceRun.replace(n); val f = failT; open(n, s[0], s[1], s[2]); failT = f; again++; canDraw = false; pev.clear(); n.start(pev) }
-            if (failT > 5.4f) { failT = -1f; black = 0f }
+            val was = failT; failT += dt; black = if (failT < 2.4f) 0f else if (failT < 3.4f) failT - 2.4f else if (failT < 3.88f) 1f else max(0f, 1f - (failT - 3.88f) / 1.2f)
+            if (was < 3.45f && failT >= 3.45f) { val s = start!!; val n = Pursuit(world, p.call, JobPoints.points ?: emptyList()); n.begin(s[3], s[4], s[5], hypot(s[0] - s[3], s[1] - s[4])); PoliceRun.moved = floatArrayOf(s[0], s[1], s[2], 6f); PoliceRun.replace(n); val f = failT; open(n, s[0], s[1], s[2]); failT = f; again++; canDraw = false; pev.clear(); n.start(pev) }
+            if (failT > 5.1f) { failT = -1f; black = 0f }
         }
     }
     /** who the two are, from the renderer (render/PoliceScene) */ @Volatile var facesOf: () -> List<String> = { listOf("", "") }

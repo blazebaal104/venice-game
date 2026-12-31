@@ -62,9 +62,9 @@ class PoliceScene(private val ctx: Context) {
     private fun seated() { helmWalk.reset(); PoliceRun.away = false }
     /** the officer has left the helm: the driver isn't drawn */
     var feet = false; private set
-    /** the wheel is empty: whoever went over is the one who drives (not the friend who rides) */ val helmEmpty get() = feet && !(PoliceRun.on && PoliceRun.mateBoards)
-    /** the player who is on his feet over there: his own figure isn't drawn anywhere else. 0: the driver, -1: nobody */ val walker get() = if (!feet || !PoliceRun.on) -1 else PoliceRun.boarder
-    /** the clothes of whoever goes over, when it isn't the one at the wheel (set by the renderer) */ var boarderLook: (() -> String)? = null
+    /** the wheel is empty: whoever went over is the one who drives (not the friend who rides) */ val helmEmpty get() = feet && !(PoliceRun.on && PoliceRun.mateBoards) && com.blazebaal.venice.jobs.SceneRun.land?.rider != true || PoliceRun.on && com.blazebaal.venice.jobs.CrewRun.riding && com.blazebaal.venice.jobs.SceneRun.afoot(com.blazebaal.venice.jobs.CrewRun.driverWho)
+    /** the player who is on his feet over there: his own figure isn't drawn anywhere else. 0: the driver, -1: nobody */ val walker get() = if (!feet || !PoliceRun.on) -1 else if (PoliceRun.shown == null && com.blazebaal.venice.jobs.SceneRun.land?.rider == true) com.blazebaal.venice.core.net.Wire.me else PoliceRun.boarder
+    /** the clothes of whoever goes over, when it isn't the one at the wheel (set by the renderer) */ var boarderLook: (() -> String)? = null; /** your own clothes, when it is somebody else who steers */ var selfLook: () -> String = { "" }
     val on get() = PoliceRun.on
     /** whoever sits on the bench is there to be seen */ val benchReady get() = prisoner?.ready == true && prisonerLook.isNotEmpty() || sat.values.any { it.body.ready }
     val hullReady get() = hull?.mesh != null
@@ -86,7 +86,7 @@ class PoliceScene(private val ctx: Context) {
         if (p?.armed == null && second != null) { second?.release(); second = null; onFeet = false }
         if (p == null || p.phase > Pursuit.Phase.LEAVE) { relief = null; PoliceRun.relief = false }          // (the boats have parted: nobody is left walking where a deck was)
         if (p == null || p.phase > Pursuit.Phase.LEAVE) { custody = null; p?.custody = false }
-        if (p == null && have && !broken) com.blazebaal.venice.jobs.SceneRun.land?.let { g -> dropCast(); outer = 0f; seated0 = true; onLand(g, dt, look); return }
+        if (p == null && have && !broken) com.blazebaal.venice.jobs.SceneRun.land?.let { g -> dropCast(); outer = 0f; seated0 = true; onLand(g, dt, if (g.rider) selfLook() else look); return }
         if (seated0) { seated0 = false; talk = 0f; talkEye[0] = Float.NaN }
         if (p == null) { outer = 0f; dropCast(); feet = false; seated(); officer?.release(); officer = null; return }
         val b = p.boat
@@ -110,12 +110,14 @@ class PoliceScene(private val ctx: Context) {
         if (ownDecks == null && !askedDeck) { askedDeck = true; worker.execute { try { ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val o = officer ?: Actor(ctx).also { officer = it }; o.want(look); o.bodyNow?.let { g.helm.tall = it.headUp }; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f
         val R = com.blazebaal.venice.jobs.SceneRun; val l = R.lead?.c
-        if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) } }
+        if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) }
+            // walking him off one looks past his shoulder, where they are going: not into his back
+            if (l.step == Custody.Step.WALK) { val y = l.him.yaw; g.face[0] = l.him.x + cos(y) * 2.6f - sin(y) * 1.05f; g.face[1] = l.him.y + sin(y) * 2.6f + cos(y) * 1.05f; g.face[2] = l.him.z + 1.15f } }
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
         if (l != null) { l.hands(act, held); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
         if (g.helm.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 0.9f, me[12], me[13]) else if (g.helm.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOOR, 1f, me[12], me[13], 1f); g.helm.sound = 0; g.you().let { q -> if (g.held) tread(q[0], q[1], if (g.helm.away && !g.ashore) 0 else 1) }
-        helmWalk.mirror(g.helm); g.frame(stillM); mix(me, stillM, g.ground, landM); o.update(landM, act, dt); holding = false
+        if (!g.rider) helmWalk.mirror(g.helm); g.frame(stillM); mix(me, stillM, g.ground, landM); o.update(landM, act, dt); holding = false
         feet = o.ready && g.helm.away; PoliceRun.away = feet
         if (feet && !o.eye[0].isNaN()) { talk = min(1f, talk + dt / 0.9f); g.gaze(act, act.z + 1.62f, lookV); val l0 = lookV; val dl = max(0.2f, hypot(l0[0], l0[1])); val q = 1f - exp(-dt * 5f)
             for (i in 0..2) { eyeTo[i] = o.eye[i] + (if (i < 2) (landM[i] * l0[0] + landM[4 + i] * l0[1]) / dl * 0.07f else 0f); val v = landM[i] * l0[0] + landM[4 + i] * l0[1] + landM[8 + i] * l0[2]; talkDir[i] += (v - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) eyeTo[i] else talkEye[i] + (eyeTo[i] - talkEye[i]) * (1f - exp(-dt * 12f)) } }

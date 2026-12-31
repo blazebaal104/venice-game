@@ -57,6 +57,7 @@ object SelfTest {
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
     /** the holes in your launch, as the renderer counts them */ @Volatile var holes = ""
+    /** your boat is to blow up now */ @Volatile var boom = false
     @Volatile var cargoSeen: () -> String = { "" }
     private val slowLoads = HashSet<String>()
     /** a file read by the drawing thread while playing: on a slow phone that is a frame that sticks (a line each in the log) */
@@ -734,7 +735,7 @@ object SelfTest {
         return l
     }
     /** two in one launch, in a real room (tools/play/test/server.mjs on the machine that runs the emulator): first you ride with core/CrewBot at the wheel, then he rides with you */
-    private fun pair(second: Boolean = false, third: Boolean = false): List<Step> {
+    private fun pair(second: Boolean = false, third: Boolean = false, /** ashore, and the launch blown up */ fourth: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val CR = com.blazebaal.venice.jobs.CrewRun; val CL = com.blazebaal.venice.jobs.CrewLink; val RR = com.blazebaal.venice.jobs.RaidRun; val AR = com.blazebaal.venice.jobs.ArmedRun; val A = com.blazebaal.venice.jobs.Armory; val W = com.blazebaal.venice.core.net.Wire; val D = com.blazebaal.venice.core.net.CrewDo.values().associateBy { it.name }; val Arms = com.blazebaal.venice.core.Arm.values(); val L = com.blazebaal.venice.online.Lobby; val V = com.blazebaal.venice.core.PatrolCheck.Verdict.ARREST
         var bot: com.blazebaal.venice.core.CrewBot? = null; var n = 0; var at0 = 0f; var stage = 0; var h0 = 0f; var b0 = 0f; val base = at(45.43150, 12.33800)
         fun look(a: Float) { Controls.camYawDelta = a / Settings.cameraSensitivity }; fun pic(q: String, every: Float, most: Int): Boolean { if (t - at0 < every || n >= most) return false; at0 = t; n++; shot("coppia-$q-$n"); return true }
@@ -758,10 +759,23 @@ object SelfTest {
             step("arma-cabina", 60f, { look(1.6f); AR.tapDraw = true }) { if (stage == 0 && (RR.gun?.up ?: 0f) > 0.95f) { stage = 1; at0 = t - 1f }; if (stage == 1) pic("arma-cabina", 1.2f, 3); if (n == 3 && stage == 1) { stage = 2; AR.tapDraw = true }; stage == 2 && (RR.gun?.up ?: 0f) <= 0.01f }
             step("fuori", 60f, { look(-0.65f); CR.tapFeet = true }) { if (stage == 0 && CR.deck != null) { stage = 1; CR.tapCabin = true }; if (stage == 1) pic("fuori", 0.6f, 6); n >= 6 && !CR.indoors && CR.deck?.going == false }
             // his own words, his own laser on a boat of the traffic
-            step("parla", 30f, { RR.tapWord = 0 }) { pic("parla", 0.7f, 3); n >= 3 }
+            step("parla", 30f, { RR.tapWord = 0; n = 0 }) { if (stage == 0 && t > 0.3f) { stage = 1; shot("coppia-parla-0"); if (com.blazebaal.venice.ui.Events.snapshot(System.currentTimeMillis(), true).first?.text != com.blazebaal.venice.jobs.RaidRun.Word.GO.text) problem("his words aren't on the screen") }; pic("parla", 0.7f, 3); n >= 3 }
             step("laser", 90f, { his(1.3f, 0f) }) { val b = bot!!; if (stage == 0 && t > 1f) near(b.x, b.y)?.let { (_, p) -> b.x = p[0] - cos(p[2]) * 6f - sin(p[2]) * 14f; b.y = p[1] - sin(p[2]) * 6f + cos(p[2]) * 14f; b.h = p[2]; stage = 1; at0 = t }; if (stage == 1 && t - at0 > 3f) { stage = 2; PR.tapScan = true; at0 = t }
                 val L = com.blazebaal.venice.core.HandLaser; if (stage >= 2) { val k = near(boat.x, boat.y); if (k != null) { val a = com.blazebaal.venice.render.LiveBoats.wrap(atan2(k.second[1] - boat.y, k.second[0] - boat.x) - boat.heading - CR.lookNow); look(a.coerceIn(-0.12f, 0.12f)) }; pic("laser", 1f, 8) }; if (stage == 2 && n >= 8) { stage = 3; if (L.kmh <= 0f) problem("nothing measured: ${L.id} ${L.hold}"); if (b.done.none { it.startsWith("SAVED") }) problem("the driver doesn't know: ${b.done}"); PR.tapScan = true }; stage == 3 && L.up <= 0f }
-            step("basta", 20f, { bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 5f }; return l }
+            // the two of them at an event on the quay: his launch lies alongside, you get off by yourself, each has his own person
+            val SR = com.blazebaal.venice.jobs.SceneRun; val GA = com.blazebaal.venice.core.GoAshore; var q: com.blazebaal.venice.jobs.SceneRun.Entry? = null; var his = 0; var fists = ArrayDeque<String>()
+            step("a-terra", 260f, { q = SR.test(com.blazebaal.venice.core.SceneKind.FIGHT, boat); val b = bot!!; q?.e?.let { e -> b.tell("ev", "${e.id}\u001ftake:${b.me}"); b.x = e.at.cx; b.y = e.at.cy; b.h = atan2(e.at.nx, -e.at.ny) }; b.v = 0f; b.turn = 0f }) { val b = bot!!; val e = q?.e ?: run { problem("no event"); return@step true }
+                if (stage == 0 && t > 12f) SR.paving(e.at)?.let { pv -> GA.berth(world, pv, e.at, b.h, SR.bodies(q!!), emptyList())?.let { k -> b.x = k.x; b.y = k.y; b.h = k.h; val o = java.nio.ByteBuffer.allocate(40 + e.id.length); for (v in floatArrayOf(k.x, k.y, k.h, k.side, k.footX, k.footY, k.z, k.edge, k.nx, k.ny)) o.putFloat(v); o.put(e.id.toByteArray()); b.kept["moor"] = o.array(); stage = 1; at0 = t } }
+                if (stage == 1 && SR.offer && t - at0 > 4f) { shot("coppia-a-terra-prima"); SR.tap = "open"; stage = 2; at0 = t }
+                if (stage == 2) { pic("a-terra", 1f, 8); if (SR.open) { stage = 3; at0 = t; his = e.people.first { it.n != SR.pick }.n; b.kept["with"] = "${e.id}\u001f$his".toByteArray(); fists = ArrayDeque(listOf("pick:$his", "talk:${SR.pick}", "scan:${SR.pick}", "search:${SR.pick}", "arrest:${SR.pick}", "aboard:${SR.pick}")) } }
+                if (stage == 3 && t - at0 > 3f && SR.close && SR.busy == null && SR.lead == null) { at0 = t; if (fists.isEmpty()) stage = 4 else { val a = fists.removeFirst(); val was = SR.pick; if (a.startsWith("pick")) { if (SR.with(q!!, his) != b.me) problem("nobody knows he is with $his"); SR.tap = a } else { if (a.startsWith("talk") && was == his) problem("two at the same person"); SR.tap = a }; shot("coppia-a-terra-${a.substringBefore(':')}") } }
+                if (stage in 3..4 && SR.lead != null) pic("a-terra-porta", 1.6f, 22); if (stage == 4 && SR.lead == null && t - at0 > 3f) { if (b.took.isEmpty()) problem("the prisoner never got to his launch: ${e.log}"); shot("coppia-a-terra-fine"); stage = 5; b.kept.remove("with"); SR.tap = "shut" }
+                stage == 5 && SR.land == null && CR.deck != null }
+            // his launch blows up with you in it, through your own eyes; then the same as you steer, from outside
+            step("scoppio", 40f, { Controls.cameraMode = 2; bot!!.kept.clear(); bot!!.v = 6f }) { val b = bot!!; if (stage == 0 && t > 4f) { stage = 1; b.dead = true; b.v = 0f; at0 = t }; if (stage == 1) { pic("scoppio", 0.22f, 14); if (t - at0 > 0.8f && n >= 14) { stage = 2; b.dead = false; b.x = base[0]; b.y = base[1] } }; stage == 2 && !GameState.wrecked && t > 14f }
+            step("scende", 30f, { CR.tapOff = true }) { !CR.riding && t > 6f }
+            for (m in listOf(2, 0)) step("scoppio-mio-$m", 40f, { Controls.cameraMode = m; bot!!.crews.leave(); helm(0.5f, 0f) }) { if (stage == 0 && t > 4f) { stage = 1; boom = true; at0 = t }; if (stage == 1) pic("scoppio-mio-$m", 0.25f, 14); n >= 14 && !GameState.wrecked && t > 16f }
+            step("basta", 20f, { bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 5f }; val late = { q: Step -> listOf("a-terra", "scoppio", "scende", "scoppio-mio").any { q.name.startsWith("coppia-$it") } }; l.removeAll { q -> !q.name.startsWith("coppia-turno") && !q.name.startsWith("coppia-sale") && !q.name.startsWith("coppia-basta") && late(q) != fourth }; return l }
         step("poppa", 70f, { h0 = boat.heading }) { if (stage == 0 && t > 3f) { stage = 1; look(0.9f) }; pic("poppa", 2.5f, 5); if (n == 2 && stage == 1) { stage = 2; Controls.camPitchDelta = 0.7f }; if (n == 3 && stage == 2) { stage = 3; Controls.camPitchDelta = -0.7f }; n >= 5 }
         // the gun out: where it points stays put in the world while the boat goes round
         step("mira", 90f, { AR.tapDraw = true }) { val g = RR.gun; if (stage == 0 && g != null && g.up > 0.97f) { stage = 1; b0 = atan2(AR.barrel[1], AR.barrel[0]); h0 = boat.heading; at0 = t }; if (stage == 1) pic("mira", 1.6f, 4); if (stage == 1 && n >= 4) { stage = 2; val w = { a: Float -> com.blazebaal.venice.render.LiveBoats.wrap(a) }; val db = w(atan2(AR.barrel[1], AR.barrel[0]) - b0); val dh = w(boat.heading - h0); Log.i(TAG, "PAIR the boat turned $dh rad, the aim $db"); if (abs(dh) < 0.15f) problem("the boat hardly turned: $dh"); if (abs(db) > 0.05f) problem("the aim went with the boat: $db rad of $dh") }; stage == 2 }
@@ -898,6 +912,7 @@ object SelfTest {
         if (only == "coppia") return pair()
         if (only == "coppiab") return pair(true)
         if (only == "coppiac") return pair(false, true)
+        if (only == "coppiad") return pair(false, true, true)
         if (only == "motore") return motor()
         if (only == "rilascio") return letGo()
         if (only == "gare") return races()

@@ -49,8 +49,8 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
             Step.FIGHT -> fight(dt, mx, my, mh, mv, d, ev)
             Step.BURST -> { p.maim(0f); if (stepT > 1.4f) say(ChaseLines.Step.ENGINE, "mate", ev, true); if (stepT > 4.2f) say(ChaseLines.Step.ENGINE, if (r.nextBoolean()) "falco" else "them", ev, true); if (abs(b.surge) < 1.0f && stepT > 4f || stepT > 16f) { p.freeze(); go(Step.STOPPED); say(ChaseLines.Step.STOPPED, "air", ev) } }
             Step.STOPPED -> { if (stepT > 3f) say(ChaseLines.Step.STOPPED, "loud", ev, true); if (stepT > 7f) say(ChaseLines.Step.STOPPED, "sky", ev, true); val ring = mates.isNotEmpty() && mates.all { it.set }; if (ring) say(ChaseLines.Step.STOPPED, "patrol", ev, true)
-                if (stepT > 5f && ring && d < 55f || stepT > 18f && d < 70f) { go(Step.SURRENDER); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } }
-            Step.SURRENDER -> { if (stepT > 4.5f) say(ChaseLines.Step.SURRENDER, "mate", ev, true); if (stepT > 9.5f) { go(Step.OVER); say(ChaseLines.Step.OVER, "air", ev); ev.add(Ev.Fade) } }
+                if (stepT > 3f && ring && d < 55f || stepT > 8f && d < 70f) { go(Step.SURRENDER); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } }
+            Step.SURRENDER -> { if (stepT > 2.4f) say(ChaseLines.Step.SURRENDER, "mate", ev, true); if (stepT > 4.6f) { go(Step.OVER); say(ChaseLines.Step.OVER, "air", ev); ev.add(Ev.Fade) } }
             Step.OVER -> { if (stepT > 4f) say(ChaseLines.Step.OVER, "patrol", ev, true); if (stepT > 8f) say(ChaseLines.Step.OVER, "room", ev, true); if (stepT > 14f) say(ChaseLines.Step.OVER, "mate", ev, true) }
             Step.FAILED -> { }
         }

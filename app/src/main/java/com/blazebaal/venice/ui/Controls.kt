@@ -239,6 +239,7 @@ object GameState {
     /** the fade out before a shift starts or ends */
     @Volatile var jobBlack = 0f
     @Volatile var wrecked = false
+    /** the fire inside the boat, seen from in it, 0..1 */ @Volatile var fire = 0f
     @Volatile var aimX = Float.NaN; @Volatile var aimY = Float.NaN
     @Volatile var routeLeft = 0f
     fun waypointDistance() = if (!hasWaypoint()) 0f else if (route != null) routeLeft else hypot(wpX - x, wpY - y)
