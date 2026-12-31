@@ -319,12 +319,15 @@ object SelfTest {
             if (part.isNotEmpty()) { val k = gl.stackTrace.filter { it.className.startsWith("com.blazebaal") }.take(3).joinToString("<") { "${it.fileName?.removeSuffix(".kt")}:${it.lineNumber}" }; n[k] = (n[k] ?: 0) + 1; all++ } } }, "samples").apply { isDaemon = true }.start()
         Thread({ while (!done) { try { Thread.sleep(200) } catch (e: InterruptedException) { }; val age = (System.nanoTime() - beat) / 1000000
             if (age > 600) Log.i(TAG, "TOP STALL ${steps.getOrNull(idx)?.name} $age ms ${gl.stackTrace.filter { it.className.startsWith("com.blazebaal") || it === gl.stackTrace.firstOrNull() }.take(5).joinToString(" < ") { "${it.fileName}:${it.lineNumber} ${it.methodName}" }}") } }, "stalls").apply { isDaemon = true }.start()
-        l += Step("avvio-pronti", 400f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
+        l += Step("avvio-pronti", 400f, { Controls.menuContext = false; Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
         for (id in listOf("polizia", "taxi", "merci", "ambulanza", "traghetto", "pesca")) {
             l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "primo-lontano", true); l += off(id)
             l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "vicino", false); l += off(id)
         }
         l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start("merci", "tocchi", true, 6); l += off("merci")
+        // as one does it: the page open on the job for three seconds, then the button
+        l += away(); l += Step("avvio-scheda", 400f, { at0 = System.nanoTime(); GameState.jobPeek = "taxi" }) { GameState.jobPeek = "taxi"; (System.nanoTime() - at0) > 3_000_000_000L }
+        l += Step("azzera", 5f, { told = false; GameState.jobPeek = "" }) { true }; l += start("taxi", "dalla-scheda", false); l += off("taxi")
         // given up half way: you are where you were, no job, and the next one begins as ever
         var bx = 0f; var by = 0f; var n = 0
         l += away(); l += Step("avvio-annulla", 400f, { n = 0; JP.points = null; bx = boat.x; by = boat.y; at0 = System.nanoTime(); GameState.jobRequest = "ambulanza" }) {
