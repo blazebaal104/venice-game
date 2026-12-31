@@ -18,7 +18,6 @@ object SantaLucia {
 
     const val PERIOD = 1800
     const val DWELL = 900
-    const val PITCH = 24.5f
     // Path index in rail/paths.bin. Alternate approaches so the simultaneous
     // inbound and outbound occupy different tracks on the lagoon.
     val tracks = intArrayOf(0, 1, 4, 2, 5, 3)

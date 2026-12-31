@@ -57,10 +57,17 @@ def occupant(w,x,y,floor,i,standing=False):
         box(w,(.025,.053,.092),x-.22,y,z+.23,.105,.48,.74)
         box(w,ink,x,y,z-.11,.47,.47,.13)
     box(w,ink,x+(.0 if standing else .19),y,(floor+z)/2,.18,.29,z-floor)
-    box(w,coat,x-.03,y,z+.25,.285,.405,.57)
-    w.col(*((.58,.315,.18) if i%3 else (.28,.126,.069)))
-    w.cyl(x,y,z+.53,z+.76,.119,7)
-    box(w,(.035,.023,.019) if i%2 else dust,x-.02,y,z+.765,.21,.206,.083)
+    w.col(*coat)
+    w.m.tube([(x,y,z-.025),(x-.039,y,z+.38),(x-.035,y,z+.54)],.187,7,caps=True)
+    skin=(.58,.315,.18) if i%3 else (.28,.126,.069)
+    for sign in sides:
+        w.beam((x-.03,y+sign*.17,z+.45),(x+.07,y+sign*.19,z+.16),.117,.115)
+        w.beam((x+.07,y+sign*.19,z+.16),(x+.26,y+sign*.113,z+.23),.095,.097)
+    w.col(*skin)
+    w.cyl(x,y,z+.51,z+.76,.109,8)
+    box(w,skin,x+.105,y,z+.646,.039,.049,.043)
+    w.col(*((.035,.023,.019) if i%2 else dust))
+    w.m.tube([(x-.015,y,z+.708),(x-.023,y,z+.782)],.117,8,caps=True)
 
 
 def axle(w,r,b,rail):
@@ -128,7 +135,7 @@ def train(w,g,k,cab,fine):
                     if fine:
                         strip(w,ink,y+side*.005,u,v,lo,lo+.056)
                         if v-u>1 and (i+j+side)%3:
-                            occupant(w,(u+v)/2,side*(b-.43),(.46+1.93*j if rock else floor),i+j+side)
+                            occupant(w,(u+v)/2,side*(b-.43),(.46+1.93*j if rock else 1.08),i+j+side)
             if fine:
                 for i in range(5):
                     u=a+.14+(t-a-.28)*w.rng.random()
@@ -146,10 +153,31 @@ def train(w,g,k,cab,fine):
                 points=[(-3,.5),(-2.2,.77),(-2.6,.48),(-1.85,.61),(-1.47,.78),(-1.6,.48),(-.94,.69),(-1.17,.49),(-.3,.55)]
                 for (u,z),(v,t) in zip(points,points[1:]):
                     w.beam((u,y+side*(.04-th*.16),z),(v,y+side*(.04-th*.16),t),.017,th)
+    for side in sides:
+        y=side*(b+.011)
+        if not fast:
+            # Wrap the cab stripe under the side glass and lift on the shoulders.
+            x=end if cab else end-.1
+            if rock:
+                strip(w,blue,y,-L,end,2.035,2.17)
+                strip(w,yellow,y,-L,end,3.789,3.85)
+            if cab:
+                for c,z,th in ((blue,.07,.155),(yellow,.19,.075)):
+                    w.col(*c)
+                    w.beam((x-1.11,y,.82+z),(x,y,1.48+z),.034,th)
+        else:
+            strip(w,ink,y,-L,end,2.78,2.87)
+        if fine:
+            for at in (-door,door):
+                for sign in sides:
+                    box(w,ink,at+sign*.762,y,floor+.96,.038,.03,1.99)
+            for x in (-5.35,-4.32,-3.29,-2.26,1.77,2.8,3.83):
+                box(w,dust,x,side*(b-.24),.426,.97,.18,.218)
+                box(w,ink,x,side*(b-.24),.422,.88,.198,.107)
     if rock: box(w,steel,0,0,2.29,11.1,2.7,.115)
     if fine:
         for x in (-3.55,2.25):
-            occupant(w,x,.24,2.35 if rock else floor,int(x*4),True)
+            occupant(w,x,.24,2.35 if rock else 1.05,int(x*4),True)
             box(w,steel,x+.28,.08,(h+floor)/2,.04,.04,h-floor-.43)
             box(w,steel,x,0,h+.115,2.1,1.74,.23)
             for i in range(9): box(w,ink,x-.83+i*.2,0,h+.24,.072,1.33,.025)
@@ -172,12 +200,59 @@ def train(w,g,k,cab,fine):
             r=b*width
             rings.append([(x,r*.75,.42),(x,r,.72),(x,r,1.08),(x,r*.99,1.20),
                           (x,r*.93,1.20+(z-1.20)*.4),(x,r*.75,z-.07),(x,r*.54,z)])
-        loft(w,rings,[ink,silver,belt,red if fast else ink,glaze,paint,paint,ink])
-        for side in sides:
-            box(w,head,L-.16,side*b*(.39 if fast else .72),1.37,.35,.32,.115)
-            if fine:
-                box(w,ink,L-.32,side*b*(.45 if fast else .74),1.28,.44,.38,.07)
-        if not fast: box(w,ink,L,0,.84,.18,.78,.45)
+        # Layered nose shell. Windshield spans the sloping crown only.
+        for j,(ra,rb) in enumerate(zip(rings,rings[1:])):
+            window=j in ((1,2) if fast else (2,))
+            for side in sides:
+                def pt(r,i):
+                    x,y,z=r[i]
+                    return x,y*side,z
+                shades=[ink,silver if not rock else blue,belt,red if fast else ink,
+                        ink if window else paint,ink if window else paint]
+                for i,col in enumerate(shades):
+                    w.col(*col)
+                    q=[pt(ra,i),pt(rb,i),pt(rb,i+1),pt(ra,i+1)]
+                    w.quad(*(q if side<0 else q[::-1]))
+                if not fast and j in (0,1):
+                    w.col(*(yellow if rock else blue))
+                    w.beam(pt(ra,5 if j==0 else 4),pt(rb,4 if j==0 else 2),.067,.109)
+                if fine and window:
+                    w.col(*silver)
+                    w.beam(pt(ra,6),pt(rb,6),.033,.036)
+            def crown(r,side):
+                x,y,z=r[-1]
+                return x,y*side,z
+            w.col(*((.009,.028,.052,.96) if window else (red if fast or j==3 else paint)))
+            w.quad(crown(ra,-1),crown(rb,-1),crown(rb,1),crown(ra,1))
+            if window and fine:
+                x,y,z=ra[-1]
+                u,v,h=rb[-1]
+                w.col(*ink)
+                w.beam((x,0,z+.02),(u,0,h+.02),.048,.04)
+                w.beam((u,-.85*v,h+.04),(u*.78+x*.22,.26*v,h*.78+z*.22+.04),.037,.039)
+        face=rings[-1]
+        for j,((x,y,z),(u,v,t)) in enumerate(zip(face,face[1:])):
+            w.col(*[ink,silver,belt,red if fast else ink,red,paint][j])
+            w.quad((x,-y,z),(x,y,z),(u,v,t),(u,-v,t))
+        lamps(w,k,ink if fine else head,True)
+        if not fast:
+            box(w,ink,L,0,.84,.18,.78,.45)
+            box(w,red,L+.12,0,.81,.21,.49,.236)
+        if fine:
+            for side in sides:
+                for j in range(7):
+                    box(w,ink,end-.83+.09*j,side*(b+.021),h-.37,.044,.035,.28)
+
+
+def lamps(w,k,colour,housing=False):
+    fast=k==2
+    for side in sides:
+        for j in (0,1):
+            y=side*(1.4,1.475,1.462)[k]*((.33 if fast else .59)+j*.093)
+            x=(10.45,10.15,12.05)[k]-(.34 if fast else .085)-j*.06
+            z=1.365+.041*j
+            if housing: box(w,ink,x,y,z,.266,.16,.177)
+            if colour!=ink: box(w,colour,x+.148,y,z,.02,.104,.082)
 
 
 def leaf(w,k,sign,cab):
@@ -215,17 +290,18 @@ def motor(w,g,i,fine):
     cab=i!=2
     sill=1.03 if large else (.99 if van else h*.586)
     top=h-(.38 if large else .115)
-    nose=.45 if large else (.74 if van else .93 if i in (4,5,7) else .67)
+    nose=.16 if large else (.74 if van else .93 if i in (4,5,7) else .67)
     taper=.34 if tram else .09 if bus else .48
-    rear=-l+(.11 if large or van else .39 if i in (3,4,8) else .89)
+    rear=-l+(.11 if large or van else .24 if i in (3,4,8) else .69)
     front=l-nose if cab else l-.12
     a=rear+(.05 if van or large else .32)
     e=front-taper if cab else front
     # Lower perimeter, kicked in at both bumpers.
     rings=[]
-    for x,f in ((-l,.87),(-l+.19,1),(l-.28,1),(l,.84)):
+    for x,f in ((-l,.827),(-l+.078,.93),(-l+.21,1),(l-.34,1),(l-.095,.947),(l,.793)):
+        if not fine and abs(f-.94)<.02: continue
         rings.append([(x,b*f*.94,.21),(x,b*f,.31),(x,b*f,sill*.73),
-                      (x,b*f,sill-.067),(x,b*f*.965,sill)])
+                      (x,b*f,sill-.067),(x,b*f*.965,sill-(.10 if x==l and not large else 0))])
     loft(w,rings,[ink,ink,blue if bus else c,c,c,c])
     tint=g if fine else w
     y0=b*.966
@@ -239,6 +315,28 @@ def motor(w,g,i,fine):
                 w.col(*ink)
                 w.beam((x,t*y0,sill),(u,t*y1,top),.093,.096)
     for s in sides:
+        # Seal above the sliding panes, wheel arch lips, wipers, mouldings.
+        if fine:
+            w.col(*(ink if large else c))
+            w.beam((a,s*y1,top),(e,s*y1,top),.085,.087)
+            w.beam((rear,s*y0,sill),(front,s*y0,sill),.046,.048)
+            for pos in (-d,d):
+                for j in range(12):
+                    def arch(k):
+                        t=k*math.pi/12
+                        return pos+(r+.046)*math.cos(t),s*(b+.025),r+(r+.046)*math.sin(t)
+                    w.col(*ink)
+                    w.beam(arch(j),arch(j+1),.072,.066)
+            box(w,ink,0,s*b,.307,2*d-2*r,.075,.105)
+            box(w,steel,0,s*b,.409,2*d-2*r,.021,.022)
+            w.col(*ink)
+            w.beam((front+.019,s*.74*y0,sill+.037),(front+.02-.15*taper,s*y0*.06,sill+(top-sill)*.15),.034,.03)
+            if large:
+                box(w,ink,(a+e)/2,s*y1,top+.033,e-a,.05,.077)
+                box(w,red if tram else blue,0,s*(b+.006),sill-.13,2*l-.69,.028,.187)
+                for j in range(5):box(w,amber,(j-2)*l*.36,s*b,.47,.085,.037,.048)
+            elif i in (4,6,8):
+                box(w,ink,(a+e)/2,.77*s*y1,h+.039,e-a,.057,.066)
         n=6 if bus else 3 if tram else 2
         for j in range(n):
             t=j/n
@@ -265,7 +363,7 @@ def motor(w,g,i,fine):
             for j in range(2 if not large else n+1):
                 x=e-.38-j*(e-a-.6)/(n if large else 1)
                 if van and j or not large and j and i!=5 and s<0: continue
-                occupant(w,x,s*(b-.36),(.81 if large else sill-.84),j+s,large and j==2)
+                occupant(w,x,s*(b-.36),(.78 if large else sill-.73),j+s,large and j==2)
             if cab:
                 box(w,ink,front-.19,s*(b+.065),sill+.21,.16,.185,.275 if large else .105)
                 box(w,steel,front-.278,s*(b+.065),sill+.21,.02,.15,.085)
@@ -274,6 +372,18 @@ def motor(w,g,i,fine):
         if cab:
             box(w,head,l-.026,s*b*.665,sill*.68,.096,b*.31,.097)
             box(w,tail,-l+.009,s*b*.715,sill*.67,.073,.181,.18)
+    if fine:
+        # Reflectors and brake lamps are mounted at the ends, clear of the glass.
+        for sign in sides:
+            box(w,ink,l-.016,.65*sign*b,sill*.68,.103,b*.385,.164)
+            box(w,head,l+.049,.65*sign*b,sill*.71,.043,b*.273,.073)
+            box(w,amber,l+.045,.814*sign*b,sill*.691,.042,.058,.072)
+            box(w,tail,-l-.02,.72*sign*b,sill*.73,.061,.16,.17)
+        if not large:
+            box(w,ink,l+.019,0,.626,.039,.68,.141)
+            for z in (.587,.62,.653):box(w,steel,l+.043,0,z,.016,.65,.012)
+        else:
+            for j in range(10): box(w,ink,-l-.029,0,.44+.042*j,.017,1.28,.018)
     if large:
         box(w,steel,0,0,h+.1,2.56,1.37,.22)
         if cab:
@@ -322,11 +432,13 @@ def build(out):
         else: axle(w,road[i-6][4],road[i-6][1]+.035,False)
         record(w,start)
         start=len(w.m.v)
-        if i<6: pantograph(w,(4.26,3.98,3.82)[i//2],5.54)
+        if i<6 and i%2: lamps(w,i//2,head)
+        elif i<6: pantograph(w,(4.26,3.98,3.82)[i//2],5.54)
         elif i==8: pantograph(w,3.12,5.48)
         record(w,start)
         start=len(w.m.v)
-        if i<6:
+        if i<6 and i%2: lamps(w,i//2,tail)
+        elif i<6:
             for j in range(5):
                 w.col(.47,.78,1,1.95)
                 w.beam((-.12,0,5.54),(-.21-j*.054,.31*math.sin(j*3.94),5.41+.24*math.cos(j)),.025,.035)

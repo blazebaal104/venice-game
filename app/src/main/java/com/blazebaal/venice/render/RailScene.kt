@@ -18,6 +18,9 @@ class RailScene(ctx: Context) {
     private val paths = DataInputStream(ctx.assets.open("rail/paths.bin").buffered()).use { input ->
         Array(7) { Rail.Path(input) }
     }
+    private val lanes = DataInputStream(ctx.assets.open("rail/lanes.bin").buffered()).use { input ->
+        Array(4) { Rail.Path(input) }
+    }
     private val parts = listOf("hall","traffic_far","platforms","traffic","trains","hall_detail","winter")
         .map { LmModel("rail/$it.mesh") }
     // Eight ranges per vehicle, (first corner, count) before indexing. See lagoon_fleet.build.
@@ -85,7 +88,7 @@ class RailScene(ctx: Context) {
 
     private var lastSecond = -1
     // Keep both nose profiles clear of the buffer struts, including at rest.
-    private fun firstCar(slot: Int) = if (slot==1 || slot==3) 21f else 17f
+    private fun firstCar(slot: Int) = if (trainKinds[slot]==2) 14.5f else 13.5f
 
     private fun sounds(cx: Float, cy: Float) {
         val sec=seconds.toInt()
@@ -238,9 +241,9 @@ class RailScene(ctx: Context) {
     }
 
     private fun vehicle(p: Program, id: Int, d: Float, travel: Float, gap: Float=0f,
-                        platform: Int=1, pickup: Boolean=false, wire: Rail.Point?=null) {
+                        platform: Int=1, pickup: Boolean=false, wire: Rail.Point?=null, leading: Boolean=true) {
         val train=id<6
-        val reach=if (train) (if (Settings.simple) 50f else 122f) else (if (Settings.simple) 37f else 85f)
+        val reach=if (train) (if (Settings.simple) 46f else 98f) else (if (Settings.simple) 35f else 75f)
         val m=parts[if (train) 4 else 3].mesh
         val far=parts[1].mesh
         val fade=if (m==null) 0f else if (far==null) 1f else ((reach-d)/(.22f*reach)).coerceIn(0f,1f)
@@ -261,12 +264,18 @@ class RailScene(ctx: Context) {
         }
         section(m,id,1)
         if (train) {
+            if (id%2==1) section(m,id,if (leading) 6 else 7)
             for (side in 1 downTo -1 step 2) {
                 val slide=if (platform==side) gap else 0f
                 place(p,-slide)
-                section(m,id,3)
-                place(p,slide)
-                section(m,id,4)
+                if (slide==0f) {
+                    val left=id*16+6
+                    m.drawRange(ranges[left],ranges[left+1]+ranges[left+3])
+                } else {
+                    section(m,id,3)
+                    place(p,slide)
+                    section(m,id,4)
+                }
                 reverse()
             }
         }
@@ -364,19 +373,19 @@ class RailScene(ctx: Context) {
                 if (dir<0) reverse()
                 val pickup=car==1 || kind==2 && car==6
                 if (pickup) path.sample(at,a)
-                vehicle(p,2*kind+(if (cab) 1 else 0),d,distance*dir,Rail.doors(age)*.76f,
-                    if (slot==0) -dir else dir,pickup,a)
+                vehicle(p,2*kind+(if (cab) 1 else 0),d,distance*dir,
+                    if (kind==2 && car==count-1) 0f else Rail.doors(age)*.76f,
+                    if (slot==0) -dir else dir,pickup,a,(age<450f)==(car==0))
             }
         }
-        val road=paths[6]
         if (cx < -1470f) for (side in -1..1 step 2) {
             for (i in 0 until 52) {
                 val outer=i<20
+                val road=lanes[(side+1)+(if (outer) 0 else 1)]
                 val spacing=if (outer) 20 else 32
                 val phase=(if (outer) i else i-20).toDouble()/spacing
                 val t=(seconds*(if (outer) 13.0 else 17.0)/road.length+phase+side*.17+1)%1
                 val centre=(road.length*(if (side==1) t else 1-t)).toFloat()
-                val lane=-side*(if (outer) 6.8f else 2.6f)
                 val tram=i==0
                 val bus=outer && i%5==0
                 for (unit in 0 until (if (tram) 4 else 1)) {
@@ -388,7 +397,7 @@ class RailScene(ctx: Context) {
                     val at=centre+(if (tram) (1.5f-unit)*6.54f*side else 0f)
                     if (at<0f || at>road.length) continue
                     val dir=if (unit==3) -side else side
-                    pose(road,at,axles[id-6],lane,dir.toFloat())
+                    pose(road,at,axles[id-6],dir=dir.toFloat())
                     val d=hypot(x-cx,y-cy)
                     if (d<reach && visible(x,y,z+2,if(id<9) 8f else 4f))
                         vehicle(p,id,d,at*dir,pickup=tram && unit==1)
