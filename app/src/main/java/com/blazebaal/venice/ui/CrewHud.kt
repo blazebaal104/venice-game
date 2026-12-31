@@ -47,8 +47,8 @@ class CrewHud(private val ink: Ink) {
             if (dw != null && CrewRun.mayWalk) Hud.at("passi") { stick = floatArrayOf(it.centerX(), it.centerY(), it.width() / 2); val rr = it.width() / 2; ink.glassCircle(it.centerX(), it.centerY(), rr, Color.argb(120, 10, 16, 26)); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(it.centerX() - CrewRun.stickX * rr * 0.55f, it.centerY() - CrewRun.stickY * rr * 0.55f, rr * 0.36f, ink.fill) } else stick = null
             if (CrewRun.mayWalk) {
                 val t = if (placed) "ALZATI" else if (go) "" else CrewRun.near?.what ?: ""; if (t.isNotEmpty()) Hud.at("cabina") { walk = RectF(it); key(it, t, blue, 12f) }
-                if (!CrewRun.indoors && !go) Hud.at("lato") { sideKey = RectF(it); key(it, "CAMBIA LATO", k0, 10.5f) }
-                if (!go && (CrewRun.indoors || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "IN CABINA", k0, 10.5f) } }
+                if (!CrewRun.indoors && !go) Hud.at("lato") { sideKey = RectF(it); key(it, "LATO", k0, 10.5f) }
+                if (!go && (CrewRun.indoors || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "ENTRA", k0, 10.5f) } }
             // the launch's own things, for whoever isn't steering: the searchlight in your hand, the loudspeaker
             if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
                 if (lines) for ((i, q) in CL.LOUD.withIndex()) says.add(rf(b.crew(i % 3, i / 3)).also { key(it, q.first.uppercase(), blue, 10.5f) }) } else lines = false
