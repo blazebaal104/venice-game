@@ -312,7 +312,12 @@ object SelfTest {
             true
         }
         // what the game's thread is at when a frame takes long
-        val gl = Thread.currentThread(); beat = System.nanoTime(); Thread({ while (!done) { try { Thread.sleep(200) } catch (e: InterruptedException) { }; val age = (System.nanoTime() - beat) / 1000000
+        val gl = Thread.currentThread(); beat = System.nanoTime(); Thread({ val n = HashMap<String, Int>(); var all = 0; var phase = ""; while (!done) { try { Thread.sleep(40) } catch (e: InterruptedException) { }
+            // behind the loading screen: where the time goes, by the line of the game it is at
+            val part = if (SL.hidden) SL.parts.firstOrNull { it.done < 1f }?.id ?: "" else if (SL.busy) "si parte" else ""
+            if (part != phase) { if (all > 8) Log.i(TAG, "TOP WHERE ${SL.key} $phase ${all * 40} ms: " + n.entries.sortedByDescending { it.value }.take(9).joinToString(" | ") { "${it.value * 100 / all}% ${it.key}" } + "; ${SL.note}"); n.clear(); all = 0; phase = part }
+            if (part.isNotEmpty()) { val k = gl.stackTrace.filter { it.className.startsWith("com.blazebaal") }.take(3).joinToString("<") { "${it.fileName?.removeSuffix(".kt")}:${it.lineNumber}" }; n[k] = (n[k] ?: 0) + 1; all++ } } }, "samples").apply { isDaemon = true }.start()
+        Thread({ while (!done) { try { Thread.sleep(200) } catch (e: InterruptedException) { }; val age = (System.nanoTime() - beat) / 1000000
             if (age > 600) Log.i(TAG, "TOP STALL ${steps.getOrNull(idx)?.name} $age ms ${gl.stackTrace.filter { it.className.startsWith("com.blazebaal") || it === gl.stackTrace.firstOrNull() }.take(5).joinToString(" < ") { "${it.fileName}:${it.lineNumber} ${it.methodName}" }}") } }, "stalls").apply { isDaemon = true }.start()
         l += Step("avvio-pronti", 400f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
         for (id in listOf("polizia", "taxi", "merci", "ambulanza", "traghetto", "pesca")) {

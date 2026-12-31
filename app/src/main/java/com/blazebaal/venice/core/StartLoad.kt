@@ -17,6 +17,7 @@ class StartLoad(private val now: () -> Long = System::nanoTime) {
     /** the screen's buttons, taken by the game */ @Volatile private var wantCancel = false; @Volatile private var wantRetry = false
     private var t0 = 0L; private var moved = 0L; private var best = 0f; private var openAt = 0L; @Volatile private var last = 0L; private var shownR = 0f; private var shownAt = 0L; private var frames = 0; private val took = LinkedHashMap<String, Float>()
 
+    /** what is still missing, for whoever looks into it */ @Volatile var note = ""
     val busy get() = phase == Phase.LOADING || phase == Phase.SETTLING || phase == Phase.FAILED
     /** nothing of the city can be seen: no need to draw it */ val hidden get() = phase == Phase.LOADING || phase == Phase.FAILED
     @Synchronized fun age(): Float = if (phase == Phase.IDLE) 0f else (now() - t0) / 1e9f

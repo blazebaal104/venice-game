@@ -1403,6 +1403,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (v < 1f) viewAt = 0L else if (viewAt == 0L) viewAt = now
         // the palaces and bridges near by are waited for a little, the pontoon one walks on a little longer; the city itself always
         val since = if (viewAt == 0L) 0f else (now - viewAt) / 1e9f; val all = v >= 1f && (m >= 1f || since > 1.5f) && (gangReady() || since > 6f)
+        if (SelfTest.on) { if (v < 1f) load.note = "city %.2f".format(v) else if (m < 1f) load.note = "city there after %.1f s, monuments %.2f".format(load.age(), m) }
         load.set("vista", if (all) 1f else min(0.97f, v * 0.75f + m * 0.25f))
         if (all && load.settled() || load.phase == StartLoad.Phase.FAILED && !load.cancellable) {
             if (!gangReady()) com.blazebaal.venice.jobs.CrewRun.skipWalk()
