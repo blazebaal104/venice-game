@@ -5376,6 +5376,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // lids over the open moored and passing boats, depth only: the water can't show inside their hulls
         moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
         if (rowing && !noBoat) { generic.use(); if (moored == null) common(generic, vp, ident, -1000f); ferry.drawLid(generic) }
+        if (!noBoat) cargoArt?.let { a -> generic.use(); if (moored == null) common(generic, vp, ident, -1000f); cargoSafe("lid") { a.drawLid(generic) } }
         // Keep the entire height field in the fine grid, including when the camera turns.
         val cx = floor((if (camShot >= 0 || filmFar) camX else boat.x) / 4f)*4f; val cy = floor((if (camShot >= 0 || filmFar) camY else boat.y) / 4f)*4f
         if (Settings.simple) {

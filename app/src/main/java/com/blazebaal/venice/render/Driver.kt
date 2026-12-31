@@ -215,6 +215,7 @@ class Driver(private val ctx: Context) {
     private val twX get() = helm?.toward?.get(0) ?: NX
     private val twZ get() = helm?.toward?.get(1) ?: NZ
 
+    private val seatWas = FloatArray(3) { Float.NaN }
     private var wheelFor: com.blazebaal.venice.core.Helms.Helm? = null; private var wheelTaxi = false; private var wheelIs: com.blazebaal.venice.core.HelmHands.Wheel? = HelmPose.STARTER
     /** the eyes in the model's space */ private val eyeM = FloatArray(3)
     /** [pose] out of the body's own space (its root on the floor, turned its way) into the model's: the seat, facing the bow */
@@ -253,7 +254,10 @@ class Driver(private val ctx: Context) {
             if (flickT > b + 0.26f) flickT = -1f
         }
         val hm = helm; val floor = bz(hm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f) - 0.09f
-        if (hm !== wheelFor || taxi != wheelTaxi) { wheelFor = hm; wheelTaxi = taxi; wheelIs = if (hm != null) HelmPose.wheelOf(hm) else if (taxi) HelmPose.TAXI else HelmPose.STARTER }
+        if (hm !== wheelFor || taxi != wheelTaxi) {
+            // another boat: they are at its helm at once, not on the way there from the last one's seat with their arms stretched up to a wheel over their head
+            val far = kotlin.math.sqrt((seatB[0] - seatWas[0]).pow(2) + (seatB[1] - seatWas[1]).pow(2) + (seatB[2] - seatWas[2]).pow(2)); if (!(far < 0.05f)) ps.body.reset()
+            seatB.copyInto(seatWas, 0, 0, 3); wheelFor = hm; wheelTaxi = taxi; wheelIs = if (hm != null) HelmPose.wheelOf(hm) else if (taxi) HelmPose.TAXI else HelmPose.STARTER }
         ps.duck = duck; ps.handsUp = handsUp; ps.lookYaw = yawS; ps.lookPitch = pitchS
         // (a heeling boat: they keep their balance against it)
         ps.update(dt, h, seatB, floor, wheelIs, hm?.tiller, hm?.tillerRoot, wheel, frame[2], frame[6])
