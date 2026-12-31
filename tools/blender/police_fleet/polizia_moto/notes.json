@@ -10,79 +10,150 @@
     "hull_100": 18,
     "crew": 2
   },
-  "instances": [
-    {
-      "mesh": "handlebar",
-      "xyz": [
-        0.123,
-        0.0,
-        1.046
-      ],
-      "axis": "steer Z",
-      "yaw": 0
-    },
-    {
-      "mesh": "jetdrive",
-      "xyz": [
-        -1.675,
-        0.0,
-        0.016
-      ],
-      "axis": "yaw Z",
-      "yaw": 0
-    }
-  ],
-  "sizes_triangles_bytes": {
-    "body": [
-      17264,
-      234784
-    ],
-    "mid": [
-      3780,
-      61568
-    ],
-    "far": [
-      148,
-      2178
-    ]
-  },
-  "walk_rects_x0_y0_x1_y1_z": [],
-  "eyes": [
+  "source_reference": "https://www.quotidiano.net/cronaca/calendario-polizia-di-stato-2023-13198914",
+  "source": "app/src/main/assets/boats/parts/hull_polizia_moto.mesh",
+  "sha256": "9d968313f706ef78b3fe445b4eb74fbfd24d4f49cb79cbaa5e0e506a66b2c182",
+  "source_triangles": 2781,
+  "retained_unedited_body_triangles": 2713,
+  "palette": [
     [
-      -0.35,
-      0,
-      1.586
+      -1.75,
+      0.9,
+      0.91,
+      0.91
     ],
     [
-      -0.998,
-      0,
-      1.6635
-    ]
-  ],
-  "layout": "polizia_moto max=2 helm=sit,-0.35,0.0,0.8,0,0.31 wheel=0.123,0,1.046,0.18,0,own seat=-0.998,0.0,0.8775,0.31,0,chair board=-1.08875,-0.57465,0.373 board=-1.08875,0.57465,0.373 prop=-1.675,0.0,0.016 # hand",
-  "seats": [
+      -1.75,
+      0.01,
+      0.016,
+      0.042
+    ],
     [
-      -0.35,
-      0,
+      -1.2,
+      0.8,
+      0.8,
       0.8
     ],
     [
-      -0.998,
-      0,
-      0.8775
+      -1.3,
+      0.05,
+      0.06,
+      0.09
+    ],
+    [
+      -1.1,
+      0.05,
+      0.05,
+      0.05
+    ],
+    [
+      -1.15,
+      0.05,
+      0.08,
+      0.2
     ]
   ],
+  "instances": [
+    {
+      "mesh": ".bar",
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "motion": "steer",
+      "pivot_xyz": [
+        0.22,
+        0.0,
+        1.06
+      ]
+    }
+  ],
+  "door_xyz_width_height": null,
+  "walk_rects_x0_y0_x1_y1_z": [],
+  "standing": [],
+  "seats": [
+    [
+      -0.38,
+      0,
+      0.86
+    ],
+    [
+      -0.9,
+      0,
+      0.86
+    ]
+  ],
+  "eyes": [
+    [
+      -0.38,
+      0.0,
+      1.646
+    ],
+    [
+      -0.9,
+      0.0,
+      1.646
+    ]
+  ],
+  "layout": "polizia_moto max=2 helm=sit,-0.38,0.0,0.86,0.0,0.39 wheel=0.22,0.0,1.06,0.19,0.527,own lever=0.173,-0.228,1.064 seat=-0.9,0.0,0.86,0.39,0.0,chair board=0.25,0.55,0.38 board=0.25,-0.60,0.37 prop=-1.34,0.00,-0.42",
+  "sizes_triangles_bytes": {
+    "mid": [
+      2781,
+      47510
+    ],
+    "body": [
+      2713,
+      46615
+    ],
+    "bar": [
+      68,
+      1000
+    ],
+    "interior": [
+      914,
+      15831
+    ],
+    "far": [
+      273,
+      4278
+    ]
+  },
   "near_tris_bytes_with_instances": [
-    17996,
-    243851
+    3695,
+    63446
   ],
-  "source_reference": "https://www.gettyimages.com/",
-  "design": "Tandem saddle, handlebar and waterjet. The rider behind the driver straddles the pillion. No cabin or weapons storage.",
-  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
-  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
-  "moving_parts": [
-    "handlebar",
-    "jetdrive"
+  "eye_check_vertical_and_nearest_vertex_m": [
+    [
+      null,
+      0.723
+    ],
+    [
+      null,
+      0.585
+    ]
   ],
-  "steering_note": "Use handlebar yaw and a coupled finger throttle. No independent wheel or lever."
+  "anchors": {},
+  "ceiling_at_helm": null,
+  "drive_points": [
+    "prop=-1.34,0.00,-0.42"
+  ],
+  "fit": "Original saddle and bars. Switch pods, coiled kill cord and compact display. No cabin."
 }
