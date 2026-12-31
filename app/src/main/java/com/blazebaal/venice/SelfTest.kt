@@ -297,7 +297,8 @@ object SelfTest {
         l += Step("parabordi-turno", 400f, { com.blazebaal.venice.jobs.Jobs.tryHull(1); GameState.jobRequest = "taxi" }) { GameState.taxiOn && frames > 40 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
         l += Step("parabordi-largo", 200f, { go(2300f, -1500f, 0.6f) }) { frames > 40 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
         for ((n, a) in listOf("dietro" to 0f, "sinistra" to 1.3f, "davanti" to 1.2f, "destra" to 2.2f)) l += Step("parabordi-$n", 60f, { Controls.camHeld = true; helm(0f, 0f); turnCam(a) }) { if (frames == 30) shot("parabordi-$n"); frames > 34 }
-        l += Step("parabordi-corsa", 60f, { helm(1f, 0.25f) }) { if (frames == 40 || frames == 70 || frames == 100) shot("parabordi-corsa-${frames}"); frames > 104 }
+        // (turning: the fenders once went round with the wheel)
+        for ((n, st) in listOf("corsa" to 0.35f, "virata" to -0.8f)) l += Step("parabordi-$n", 90f, { helm(0.8f, st) }) { if (frames == 60 || frames == 85) turnCam(1.5f); if (frames in listOf(30, 55, 80, 105)) shot("parabordi-$n-$frames"); frames > 108 }
         l += Step("parabordi-fine", 60f, { helm(0f, 0f); Controls.camHeld = false; GameState.jobRequest = "-" }) { frames > 10 }
         return l
     }
