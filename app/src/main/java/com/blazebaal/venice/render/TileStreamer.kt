@@ -300,7 +300,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
         // the scan over every chunk in range (hundreds at a long render distance) only when the camera has moved,
         // a few times a second otherwise; finished chunks are still uploaded every frame
         val now = System.nanoTime()
-        val rescan = scanX.isNaN() || rush && now - scanNs > 30_000_000L && pending.size - ready.size < pool.corePoolSize + 1 || hypot(cx - scanX, cy - scanY) > 12f || now - scanNs > 300_000_000L || radius != scanR || nearRadius != scanNear || pending.isEmpty() && ready.isEmpty() && now - scanNs > 120_000_000L
+        val rescan = scanX.isNaN() || (rush && now - scanNs > 30_000_000L || hold != null && now - scanNs > 90_000_000L) && pending.size - ready.size < pool.corePoolSize + 1 || hypot(cx - scanX, cy - scanY) > 12f || now - scanNs > 300_000_000L || radius != scanR || nearRadius != scanNear || pending.isEmpty() && ready.isEmpty() && now - scanNs > 120_000_000L
         if (!rescan) { uploads(maxUploads); return }
         scanX = cx; scanY = cy; scanNs = now; scanR = radius; scanNear = nearRadius
         val (ctx, cty) = world.tileCoords(cx, cy)

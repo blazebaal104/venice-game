@@ -3932,6 +3932,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } else if (studio?.holding == true) studio?.release()     // its pictures are big: let them go
         if (Controls.screen == Screen.MENU || Controls.screen == Screen.JOBS || (Controls.menuContext && Controls.screen != Screen.NONE)) {
             if (Controls.screen != Screen.JOBS) GameState.jobPeek = ""
+            streamer.uploadBudgetNs = if (GameState.jobPeek.isNotEmpty()) 3_500_000L else 1_500_000L          // the city itself isn't drawn here: the pontoon of the card gets more of the frame
             // title screen: an orbiting flyover of the whole city (light model, no streaming work for it) while the
             // chunks around the start position stream in, so "Gioca" drops you straight into a loaded Venice
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
