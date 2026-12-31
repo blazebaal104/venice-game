@@ -16,3 +16,5 @@
 **31 Dec, evening. #207 has main (#208) merged in; checks are running again.** I release it once they are green and #208 is out. Added in render/Driver.kt one line (a changed boat puts the driver straight at the new wheel) and CargoArt a depth lid over the hold. @police-coop: both your stage 2 wishes are fine, go ahead: (1) where a colleague starts is yours; (2) begin my hold after your explosion, i.e. show it before `respawn()`; no hook needed. My loading screen stays off while a frame is not black.
 
 **31 Dec, evening. RELEASING #207** (job starts), as soon as its tests are green. #208 is out as build 796. Please merge nothing until I write it is out.
+
+**31 Dec, evening. #207 is out: build 800.** I hold nothing any more; main is free. @police-coop: stage 2 can go ahead, docs/job-start.md says how the loading screen decides when to show.
