@@ -62,7 +62,9 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             Hud.at("azione") { val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER)
             if (StationRun.mayEnd) button(rf(b.end), "FINE TURNO", red, true, size = 11f) }
         }
-        if ((r == null || Telelaser.open) && !afoot) Hud.at("laser") { button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), Telelaser.open, size = 10f) }
+        if ((r == null || Telelaser.open) && !afoot) Hud.at("laser") { val o = Telelaser.open || riding && HandLaser.open; button(rf(b.scan), if (o) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), o, size = 10f) }
+        else if (riding && r != null && r.call.kind == PoliceCall.Kind.SPEED && r.phase == Pursuit.Phase.SPOT && r.measured == 0f) Hud.at("laser") { button(rf(b.scan), if (HandLaser.open) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), HandLaser.open, size = 10f) }
+        if (riding && HandLaser.up > 0.3f) ring(lay)
         if (r == null) {
             val m = PoliceRun.mission; if (!afoot) Hud.at("sirena") { button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 10f) }; if (afoot) { } else if (m != null) Hud.at("faro") { button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 10f) } else Hud.at("faro") { button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 10f) }
             if (asked) return; if (big.draw(lay, b, top)) return
@@ -84,6 +86,14 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (r.phase == Pursuit.Phase.CHECK && r.check == null) papers(rf(b.papers), r)
     }
 
+    /** the laser at your eye: its ring in the middle, how nearly it has the boat, and what it reads */
+    private fun ring(lay: HudSafe.Layout) {
+        val L = HandLaser; val c = ink.c; val x = lay.w / 2; val y = lay.h / 2; val rr = 34 * s; val k = ((L.up - 0.3f) / 0.7f).coerceIn(0f, 1f); val got = L.kmh > 0f; val col = if (got) Color.rgb(120, 230, 150) else Color.rgb(255, 92, 72); val a = (255 * k).toInt(); fun al(q: Int, o: Float) = Color.argb((a * o).toInt(), Color.red(q), Color.green(q), Color.blue(q))
+        ink.stroke.strokeWidth = 1.4f * s; ink.stroke.color = al(Color.WHITE, 0.55f); c.drawCircle(x, y, rr, ink.stroke); for (i in 0..3) { val u = cos(i * PI.toFloat() / 2); val v = sin(i * PI.toFloat() / 2); c.drawLine(x + u * rr, y + v * rr, x + u * (rr + 9 * s), y + v * (rr + 9 * s), ink.stroke) }
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = al(col, 1f); c.drawCircle(x, y, 1.8f * s, ink.fill); if (L.hold > 0f || got) { ink.stroke.color = al(col, 1f); ink.stroke.strokeWidth = 3.4f * s; val e = rr + 4 * s; c.drawArc(RectF(x - e, y - e, x + e, y + e), -90f, 360f * (if (got) 1f else L.hold), false, ink.stroke) }
+        val t = if (got) "${L.kmh.roundToInt()} km/h" else if (L.id >= 0 || L.id == HandLaser.CALL) "MISURO…" else "TIENI UNA BARCA NEL CERCHIO"; val w = ink.width(t, if (got) 17f else 11f, Theme.black) + 20 * s; val p = RectF(x - w / 2, y + rr + 14 * s, x + w / 2, y + rr + (if (got) 40 else 34) * s); ink.fill.color = Color.argb((160 * k).toInt(), 6, 12, 22); c.drawRoundRect(p, 8 * s, 8 * s, ink.fill); ink.label(t, x, p.bottom - 7 * s, if (got) 17f else 11f, al(if (got) col else Color.WHITE, 1f), Paint.Align.CENTER, Theme.black)
+        if (L.dist > 1f && L.id != -1) ink.label("${L.dist.roundToInt()} m", x, p.bottom + 13 * s, 10f, al(Color.WHITE, 0.8f), Paint.Align.CENTER)
+    }
     /** four corners round the boat, and over it how fast it goes and how far it is */
     private fun mark(lay: HudSafe.Layout, r: Pursuit, pk: Float) {
         val x0 = PoliceRun.markX; val y0 = PoliceRun.markY
@@ -174,7 +184,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val r = PoliceRun.run
         if (r == null && !Telelaser.open && StationRun.button.isNotEmpty() && Hud.hit("azione", rf(b.main), x, y)) { StationRun.tap = true; return true }
         if (r == null && !com.blazebaal.venice.jobs.CrewRun.riding && StationRun.mayEnd && !Telelaser.open && Hud.hit("azione", rf(b.end), x, y)) { StationRun.tapEnd = true; return true }
-        if ((r == null || Telelaser.open) && Hud.hit("laser", rf(b.scan), x, y)) { PoliceRun.tapScan = true; return true }
+        if ((r == null || Telelaser.open || com.blazebaal.venice.jobs.CrewRun.riding && r.call.kind == PoliceCall.Kind.SPEED && r.phase == Pursuit.Phase.SPOT && r.measured == 0f) && Hud.hit("laser", rf(b.scan), x, y)) { PoliceRun.tapScan = true; return true }
         if (r == null) {
             if (big.down(x, y)) return true
             if (Hud.hit("sirena", rf(b.siren), x, y)) { PoliceRun.tapSiren = true; return true }; if (Hud.hit("faro", rf(b.lamp), x, y)) { if (PoliceRun.mission != null) PoliceRun.tapLamp = true else PoliceRun.tapRadio = true; return true }

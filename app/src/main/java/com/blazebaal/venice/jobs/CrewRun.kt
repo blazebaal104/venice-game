@@ -33,17 +33,24 @@ object CrewRun {
     /** you came off duty: the shift ends as you get off; not to be stopped by the changing of jobs that is part of it */ @Volatile var guest = false; private set; private var turning = false
     /** the end of the shift, or another job, asked for while you are carried: first off the boat */ @Volatile var then: String? = null
     private var hold = 0f; private var going: Crews.Ev.Seat? = null; private var goT = 0f; private var camWas = 0; private var heldSaid = false; private var atSaid = 0f
-    // ---- on your feet aboard (core/DeckWalk)
-    /** the walk about her deck, null: in your place. Moved by render/CrewScene */ @Volatile var deck: DeckWalk? = null; @Volatile var tapFeet = false; @Volatile var stickX = 0f; @Volatile var stickY = 0f
-    /** sitting in the cabin beside the driver (ENTRA, ESCI), else on your feet astern */ @Volatile var seated = false; @Volatile var tapCabin = false; /** on the way in (1) or out (2) */ @Volatile var through = 0
-    /** near enough to the cabin's door to go in */ val nearDoor: Boolean get() { val d = deck ?: return !seated; return !d.going && hypot(d.x + 0.95f, d.y) < 1.35f }
-    fun inside(who: Int): Boolean = Others.all("cabin")[who]?.firstOrNull() == 1.toByte()
-    fun sit(on: Boolean) { seated = on; Others.keep("cabin", byteArrayOf(if (on) 1 else 0)); if (on) RaidRun.aimed = false }
-    /** nothing on that wants you in your place */ val mayWalk get() = riding && !(PoliceRun.mineToBoard && PoliceRun.run?.phase?.let { it == Pursuit.Phase.BOARD || it == Pursuit.Phase.CHECK } == true) && walk == null && !RaidRun.busy && !ArmedRun.gunOut
-    /** the others on their feet: x y z yaw in their boat's frame, and when it was said */ val decks = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>(); private val deckAt = java.util.concurrent.ConcurrentHashMap<Int, Long>(); private var deckT = 0f; private var deckWired = false
-    fun onDeck(who: Int): FloatArray? = decks[who]?.takeIf { System.nanoTime() - (deckAt[who] ?: 0L) < 1_500_000_000L }
-    fun tellDeck(dt: Float) { if (!deckWired) { deckWired = true; Others.on("deck") { from, b -> if (b.size == 16) { val q = java.nio.ByteBuffer.wrap(b); val v = FloatArray(4) { q.getFloat() }; if (v.all { it.isFinite() && kotlin.math.abs(it) < 30f }) { decks[from] = v; deckAt[from] = System.nanoTime() } } }; Others.left { decks.remove(it) } }
-        val d = deck ?: return; deckT -= dt; if (deckT > 0f || !Others.together) return; deckT = 0.12f; Others.cast("deck", java.nio.ByteBuffer.allocate(16).putFloat(d.x).putFloat(d.y).putFloat(d.z).putFloat(d.yaw).array()) }
+    // ---- on your feet aboard (core/DeckWalk), or in the place you chose (core/Spot). Moved by render/CrewScene
+    /** the walk about her deck; null: you are in a place, or wanted somewhere */ @Volatile var deck: DeckWalk? = null; @Volatile var stickX = 0f; @Volatile var stickY = 0f
+    /** where you are */ @Volatile var spot = Spot.FEET; /** the place you can take from where you stand, null: none near */ @Volatile var near: Spot? = null
+    /** sit or lean there, get up again; over to the other side; into the cabin or out of it */ @Volatile var tapFeet = false; @Volatile var tapSide = false; @Volatile var tapCabin = false
+    val seated get() = spot == Spot.CABIN; val sitting get() = spot.sits; /** under the cabin's roof */ val indoors: Boolean get() = spot == Spot.CABIN || deck?.let { Aboard.inCabin(it.x, it.y) } == true
+    /** near enough to the cabin's door to go in */ val nearDoor: Boolean get() { val d = deck ?: return spot.leans; return !d.going && !indoors && hypot(d.x - Aboard.DOOR_X, d.y - Aboard.DOOR_Y) < 1.7f }
+    /** nothing on that wants you by the rail */ val mayWalk get() = riding && !(PoliceRun.mineToBoard && PoliceRun.run?.phase?.let { it == Pursuit.Phase.BOARD || it == Pursuit.Phase.CHECK } == true) && walk == null && !RaidRun.taking && !RaidRun.boarding && !RaidRun.down
+    // ---- how everybody holds himself (core/net/MateBody), the driver too
+    private val bodies = java.util.concurrent.ConcurrentHashMap<Int, Pair<MateBody, Long>>(); private var bodyT = 0f; private var bodyWired = false; private var toldBody: MateBody? = null; private var toldAt = 0L
+    /** as he told a moment ago; null: he said nothing lately */ fun body(who: Int): MateBody? = bodies[who]?.takeIf { System.nanoTime() - it.second < 2_600_000_000L }?.first
+    fun inside(who: Int): Boolean = body(who)?.spot == Spot.CABIN
+    /** what is on you and in your hand besides the gun (core/net/MateBody's numbers) */ @Volatile var wears = 0
+    /** where you look, against the bow */ @Volatile var lookNow = 0f
+    /** you are saying something over the radio: a hand goes to it (s left) */ @Volatile var talkT = 0f
+    /** once a frame while on duty: [make] how you hold yourself now */
+    fun tellBody(dt: Float, make: () -> MateBody) { if (!bodyWired) { bodyWired = true; Others.on("body") { from, b -> MateBody.read(b)?.let { bodies[from] = it to System.nanoTime() } }; Others.left { bodies.remove(it) } }
+        talkT = max(0f, talkT - dt); wears = if (talkT > 0f) wears or MateBody.TALK else wears and MateBody.TALK.inv(); bodyT -= dt; if (bodyT > 0f || !Others.together) return; bodyT = if (riding || aboard.isNotEmpty()) 0.09f else 0.2f; val m = make(); val n = System.nanoTime(); if (m.like(toldBody) && n - toldAt < 800_000_000L) return; toldBody = m; toldAt = n; Others.cast("body", m.pack()) }
+    private fun afoot() { HandLaser.reset(); wears = 0; spot = Spot.FEET; deck = null; near = null; stickX = 0f; stickY = 0f }
     /** how many wait at the door besides the first */ @Volatile var queue = 0; private set
     /** the seats (the room's numbers) of whoever is carried by somebody: none of them has a boat, to look at, to run into, on the map or by name. From the moment the
      *  room gave them the place until a moment after they left it */
@@ -79,7 +86,7 @@ object CrewRun {
         if (hold > 0f) { hold -= dt; if (hold <= 0f) q.leave() }
         if (tapSeat) { tapSeat = false; Armory.tapSwap = true }
         Wire.crew = if (riding || hold > 0f || going != null) q.id else ""
-        if (!riding) walk = null; walk?.let { w -> if (GameState.black < 0.6f) w.step(dt, StationRun.life?.officers?.filter { it.shown }?.map { floatArrayOf(w.site.wx(it.walk.x, it.walk.y), w.site.wy(it.walk.x, it.walk.y)) } ?: emptyList()); if (w.left(boat.x, boat.y) || w.over && seat == Crew.Seat.RADAR) { walk = null; jump = true } else if (w.done) walk = null }
+        if (!riding) walk = null; walk?.let { w -> if (GameState.black < 0.6f) w.step(dt, StationRun.life?.officers?.filter { it.shown }?.map { floatArrayOf(w.site.wx(it.walk.x, it.walk.y), w.site.wy(it.walk.x, it.walk.y)) } ?: emptyList()); if (w.left(boat.x, boat.y) || w.over && false) { walk = null; jump = true } else if (w.done) walk = null }
         if (riding) follow(all, boat, dt, q.id); CrewLink.tick(dt)
         // the driver is indoors, or can't be seen: where his launch lies stays known to those aboard
         if (q.own.isNotEmpty() && !riding) { atSaid -= dt; if (StationVisit.on && atSaid <= 0f) { atSaid = 3f; Wire.post.set("crew/${q.own}/at", Post.build { writeFloat(boat.x); writeFloat(boat.y); writeFloat(boat.heading) }, ttl = Crews.GONE_S) } }
@@ -96,10 +103,10 @@ object CrewRun {
     private fun board(b: Boat, q: Crews) {
         home = floatArrayOf(b.x, b.y, b.heading); camWas = Controls.cameraMode; guest = !PoliceRun.on && film == null; StationVisit.abandon(); Controls.screen = if (Controls.screen == com.blazebaal.venice.ui.Screen.MENU) Controls.screen else com.blazebaal.venice.ui.Screen.NONE
         turning = true; try { if (!PoliceRun.on) shift?.invoke(true) else { if (PoliceRun.run != null || PoliceRun.mission != null) PoliceRun.clear(); StationRun.stop() } } finally { turning = false }
-        riding = true; lost = 0f; last = null; jump = true; val at = his(seen, q.id); walk = at?.let { Gangway.at(it[0], it[1], it[3], it[6], StationRun.world) }; Controls.lever = 0f; Controls.cameraMode = 2; RaidRun.arm = Arm.PISTOL; seated = seat == Crew.Seat.RADAR; through = 0; Others.keep("cabin", byteArrayOf(if (seated) 1 else 0)); PoliceRun.boarder = 0; Wire.crew = q.id; follow(seen, b, 0f, q.id)
-        Events.post("A BORDO CON ${driver.uppercase()}", Events.GOOD, if (seated) "sei in cabina, accanto a chi guida" else "sei a poppa: entra in cabina quando vuoi", cooldownMs = 0) }
+        riding = true; lost = 0f; last = null; jump = true; val at = his(seen, q.id); walk = at?.let { Gangway.at(it[0], it[1], it[3], it[6], StationRun.world) }; Controls.lever = 0f; Controls.cameraMode = 2; RaidRun.arm = Arm.PISTOL; afoot(); PoliceRun.boarder = 0; Wire.crew = q.id; follow(seen, b, 0f, q.id)
+        Events.post("A BORDO CON ${driver.uppercase()}", Events.GOOD, "cammina dove vuoi: siediti, appoggiati, entra in cabina", cooldownMs = 0) }
     /** back in your own boat, where it was (or beside it, if something lies there now); the place is given up a moment later, when everybody has seen you gone */
-    private fun back(b: Boat, t: String) { CrewLink.left(); PoliceRun.mirrored(null); seated = false; through = 0; Others.keep("cabin", null); val g = guest; guest = false; walk = null; hold = 0.8f; RaidRun.arm = Arm.PISTOL; Controls.lever = 0f; Controls.cameraMode = camWas; if (g) { turning = true; try { shift?.invoke(false) } finally { turning = false } }
+    private fun back(b: Boat, t: String) { CrewLink.left(); PoliceRun.mirrored(null); afoot(); val g = guest; guest = false; walk = null; hold = 0.8f; RaidRun.arm = Arm.PISTOL; Controls.lever = 0f; Controls.cameraMode = camWas; if (g) { turning = true; try { shift?.invoke(false) } finally { turning = false } }
         val h = home; home = null; if (h != null) { val p = clear(h); b.x = p[0]; b.y = p[1]; b.heading = h[2]; b.z = 0f; b.pitch = 0f; b.roll = 0f; b.resetMotion(); b.resetWakeContact(); jump = true }; if (t.isNotEmpty()) Events.post("SULLA TUA BARCA", Events.INFO, t.replaceFirstChar { it.lowercase() }, cooldownMs = 0) }
     /** water nobody lies in, as near as can be */
     private fun clear(h: FloatArray): FloatArray { val w = StationRun.world ?: return h; for (r in 0..8) for (k in 0 until (if (r == 0) 1 else 12)) { val x = h[0] + cos(k * 0.5236f) * r * 4f; val y = h[1] + sin(k * 0.5236f) * r * 4f; if (r > 0 && (-2..2).any { i -> w.solid(x + cos(h[2]) * i * 2f, y + sin(h[2]) * i * 2f) > 0.1f }) continue; if ((Obstacles.npc + Obstacles.moored).none { o -> val dx = o[0] - x; val dy = o[1] - y; hypot(dx, dy) < 3f + o[3] * 0.8f }) return floatArrayOf(x, y) }; return h }

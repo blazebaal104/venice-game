@@ -37,11 +37,11 @@ class PoliceScene(private val ctx: Context) {
         folk.release(); art.release(); snap = 0; grab = false; leaving = 0; opening = false
         gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0; asked = false
         hull?.release(); hull = null; hullFor = ""; outboard?.release(); outboard = null; outboardAsked = false
-        kits.forEach { it.drop(true) }; helmsman?.kit = null; helmsman = null
+        kits.forEach { it.drop(true) }; mateKits.values.forEach { it.drop(true) }; mateKits.clear(); helmsman?.kit = null; helmsman = null
         dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; custody = null; sat.values.forEach { it.body.release() }; sat.clear(); cuffsM?.release(); cuffsM = null; dropHandle(true); suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; seated(); beamP = null; beamM?.release(); beamM = null
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; sat.values.forEach { it.body.dropContext() }; sat.clear(); cuffsM = null; dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; seated(); beamP = null; beamM = null }
+    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; mateKits.values.forEach { it.drop(false) }; mateKits.clear(); helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; sat.values.forEach { it.body.dropContext() }; sat.clear(); cuffsM = null; dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; seated(); beamP = null; beamM = null }
 
     // ---------------------------------------------------------------- the frame
     private val BAR = floatArrayOf(0.92f, 0f, 2.052f); private val LAMP = floatArrayOf(1.36f, 0f, 2.017f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.457f)
@@ -208,6 +208,7 @@ class PoliceScene(private val ctx: Context) {
             // the speed gun on the console, on the boat it measures
             if (run.call.kind == PoliceCall.Kind.SPEED && run.phase == Pursuit.Phase.SPOT && crew?.ready != true) { val a = atan2(ly + 0.3f, lx + 0.95f); p.mat4("uModel", place(me, GUN, cos(a), sin(a), 0f, -sin(a), cos(a), 0f, 0f, 0f, 1f)); parts["laser"]?.draw() }
         }
+        for (q in lasers()) { p.mat4("uModel", q); parts["laser"]?.draw() }
         crew?.let { k -> if (k.ready && gunUp) { val a = crewAct.yaw; p.mat4("uModel", place(me, k.handR, cos(a), sin(a), 0f, -sin(a), cos(a), 0f, 0f, 0f, 1f)); parts["laser"]?.draw() } }
         p.mat4("uModel", me)
     }
@@ -258,7 +259,7 @@ class PoliceScene(private val ctx: Context) {
     /** the scanner's frame, after the picture: its button, the way down and up, the squares round the boats; [driver] the hand that reaches for it */
     fun scanner(dt: Float, vp: FloatArray, world: WorldMap, driver: Driver?, helm: Boolean) {
         val s = Telelaser; near = have && helm || nearCam(vp)
-        if (PoliceRun.tapScan) {
+        if (PoliceRun.tapScan && !com.blazebaal.venice.jobs.CrewRun.riding) {
             PoliceRun.tapScan = false
             if (!Scope.active) {
                 com.blazebaal.venice.ui.Controls.cameraMode = 2; val up = s.open; val go = driver?.flick(s.BUTTON, floatArrayOf(0f, 0f, -1f), floatArrayOf(1f, 0f, 0f), true, if (up) 0.15f else 0.30f, if (up) 0.45f else Telelaser.REACH) { if (up) s.press() } == true
@@ -511,6 +512,7 @@ class PoliceScene(private val ctx: Context) {
     fun theirHull(): Triple<FloatArray, FloatArray, FloatArray?>? = hull?.takeIf { it.mesh != null }?.let { Triple(hisHull, it.data, it.glass) }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
     /** your eyes while you are on your feet (world), where they look, how much the picture is theirs 0..1 */
+    private val noNeck = floatArrayOf(Float.NaN, 0f, 0f); /** the officer's on his feet, whose eyes these are */ val neck get() = officer?.takeIf { it.ready }?.neck() ?: noNeck
     val talkEye = floatArrayOf(Float.NaN, 0f, 0f); val talkDir = FloatArray(3); var talk = 0f; private set
     private val lookV = FloatArray(3); private val eyeTo = FloatArray(3); private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
     /** a point of the other boat in your own boat's frame */
@@ -753,6 +755,7 @@ class PoliceScene(private val ctx: Context) {
         if (prisonerLook.isNotEmpty() && custody == null && PoliceRun.run != null && PoliceRun.run !== prisonerOf) { prisonerLook = ""; prisoner?.release(); prisoner = null }
     }
     private val kitM = FloatArray(16); private val kits = Array(3) { Worn() }; private var helmsman: Driver? = null
+    /** whoever is carried on this launch or another (render/CrewScene), and whether he is to be seen */ var mates: () -> List<Pair<Actor, Boolean>> = { emptyList() }; /** the speed guns in their hands */ var lasers: () -> List<FloatArray> = { emptyList() }; private val mateKits = HashMap<Actor, Worn>()
     /** caps and radios with the generic program [p]: the colleague's, the officer's on their feet, and those of the player at the
      *  helm ([d], null: not drawn; [inside]: the camera is in their head). Before those people are drawn: it dresses them too */
     fun kit(p: Program, d: Driver?, inside: Boolean, visible: (Float, Float, Float) -> Boolean) {
@@ -764,6 +767,9 @@ class PoliceScene(private val ctx: Context) {
         if (!visible(me[12], me[13], 6f) || Scope.outside) return
         glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
+        // and everybody who rides: the same cap, radio and vest on them as on whoever drives
+        val m0 = mates(); mateKits.keys.retainAll { q -> m0.any { it.first === q }.also { on -> if (!on) mateKits[q]?.drop(true) } }
+        for ((q, on) in m0) { val k = mateKits.getOrPut(q) { Worn() }; q.kit = k.fit(q.chr, q.wears.build); if (on && !q.hidden) k.draw(p) { q.jointMatrix(it, kitM) } }
         // the cuffs, between the prisoner's wrists as soon as the first has clicked
         fun cuffsOn(t: Actor, u: Float) {
             val m = cuffsM ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffsM = it }; val a = t.handL; val b = t.handR; var dx = a[0] - b[0]; var dy = a[1] - b[1]; val n = hypot(dx, dy)
@@ -771,8 +777,8 @@ class PoliceScene(private val ctx: Context) {
                 Mat4.mul(me, loc, tmp); p.mat4("uModel", tmp); m.draw() }
         }
         prisoner?.let { t -> if (t.ready && prisonerLook.isNotEmpty() && cuffed && (custody?.closed ?: 2) > 0) cuffsOn(t, prisonerAct.yaw) }; for (q in sat.values) if (q.body.ready && q.cuffed) cuffsOn(q.body, 0f)
-        if (o != null && feet && (talk <= 0.45f || outer > 0.35f)) kits[1].draw(p) { o.jointMatrix(it, kitM) }
-        if (d != null && !feet && !inside && !com.blazebaal.venice.jobs.RaidRun.taking) kits[2].draw(p) { d.jointMatrix(it, kitM) }
+        if (o != null && feet && !o.hidden && (talk <= 0.45f || outer > 0.35f)) kits[1].draw(p) { o.jointMatrix(it, kitM) }
+        if (d != null && !feet && !inside && !d.hidden && !com.blazebaal.venice.jobs.RaidRun.taking) kits[2].draw(p) { d.jointMatrix(it, kitM) }
         p.mat4("uModel", me)
     }
     private var helmFor: HullModel? = null; private var helmIs: Helms.Helm? = null

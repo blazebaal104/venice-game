@@ -162,7 +162,9 @@ object RaidRun {
                 val n = if (m.who == Wire.me) "Tu" else Wire.of(m.who)?.name ?: "Un collega"; pins = pins.filter { it.name != n } + Pin(p.x, p.y, n, p.kind, Wire.now() + 25000) } } }
         if (pins.any { it.until < Wire.now() }) pins = pins.filter { it.until >= Wire.now() }
         val w = Word.values().getOrNull(tapWord); tapWord = -1; if (w == null || wordT > 0f) return; wordT = 1.2f; val c = case; val rd = raid; val t = rd?.craft?.filter { !it.police && !it.empty && !it.spare && it.burst < 0f }?.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }
-        Wire.post.event("radio", byteArrayOf(w.ordinal.toByte())); PoliceRun.onAir(PatrolRadio.YOU, w.text)
+        Wire.post.event("radio", byteArrayOf(w.ordinal.toByte())); CrewRun.talkT = 2.4f
+            // (heard and read here as well: on the phone of whoever rides, the driver's last line used to take its place at once)
+            Audio.event(Audio.EV_RADIO, 0.8f); Events.post(w.text, android.graphics.Color.WHITE, "Tu", cooldownMs = 0, life = 3600L, speech = true); PoliceVoice.say(w.text, PoliceVoice.YOU_AIR, PoliceVoice.CALL, PoliceVoice.YOU)
         if (w == Word.BLOCK) { if (c == null || t == null) { Events.post("NESSUNO DA BLOCCARE", Events.INFO, "", cooldownMs = 0); return }
             // on their way, far enough ahead for a boat to get there first
             val r = t.pilot.route; var x = t.boat.x + cos(t.boat.heading) * 170f; var y = t.boat.y + sin(t.boat.heading) * 170f; if (r != null && r.size >= 6) { var l = 0f; var k = (0 until r.size / 2).minByOrNull { hypot(r[it * 2] - t.boat.x, r[it * 2 + 1] - t.boat.y) } ?: 0; while (k + 1 < r.size / 2 && l < 190f) { l += hypot(r[k * 2 + 2] - r[k * 2], r[k * 2 + 3] - r[k * 2 + 1]); k++ }; x = r[k * 2]; y = r[k * 2 + 1] }
@@ -193,7 +195,7 @@ object RaidRun {
         if (Controls.screen != com.blazebaal.venice.ui.Screen.NONE || StationVisit.on) { held = false; ArmedRun.tapFire = 0; ArmedRun.tapDraw = false }      // no shooting from a menu or indoors
         ArmedRun.pass(dt); val g = inHand(); look(dt, g); g.eyeK = sight; if (held && g.arm.auto && g.wanted && g.reload < 0f && g.rounds > 0) ArmedRun.tapFire = 1; warnT -= dt
         val hot = rd.stage == Raid.Stage.CHASE || rd.stage == Raid.Stage.SHOOTOUT || rd.stage == Raid.Stage.STOPPED && rd.men.any { it.free }
-        may = !CrewRun.seated && scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
+        may = scene < 0f && !down && !taking && (board == null || board!!.who != Wire.me) && CrewRun.walk == null && (hot && rd.craft.any { !it.police && !it.empty && !it.spare && hypot(it.boat.x - boat.x, it.boat.y - boat.y) < 260f } || g.wanted); gv.clear()
         if (ArmedRun.tapDraw) { ArmedRun.tapDraw = false; if (may) { g.toggle(gv); if (g.wanted) Controls.cameraMode = 2 } }; if (ArmedRun.tapReload) { ArmedRun.tapReload = false; g.startReload(gv) }; Armory.swap(g, gv)
         if (down || !hot && g.wanted && rd.stage > Raid.Stage.STOPPED) g.holster(gv)
         g.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)

@@ -7,8 +7,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import com.blazebaal.venice.core.Arm
+import com.blazebaal.venice.core.HudMode
 import com.blazebaal.venice.core.HudSafe
 import com.blazebaal.venice.core.PoliceBoxes
+import com.blazebaal.venice.core.Spot
 import com.blazebaal.venice.core.net.Crew
 import com.blazebaal.venice.jobs.CrewRun
 import com.blazebaal.venice.jobs.PoliceRun
@@ -38,32 +40,34 @@ class CrewHud(private val ink: Ink) {
     fun draw(lay: HudSafe.Layout, b: PoliceBoxes, top: Float) {
         s = lay.s; talk(lay); cabin = null; lamp = null; loud = null; says.clear(); off = null; sight = null; val c = ink.c
         walk = null; val dw = CrewRun.deck; if (dw == null || dw.going) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f }
-        if (CrewRun.riding && dw != null) {      // on your feet: the stick, your place, the way off
-            val y = lay.h - lay.margin; val rr = 54 * s; val cx = lay.margin + rr; val cy = y - rr; if (!dw.going) { stick = floatArrayOf(cx, cy, rr); Hud.at("passi") { ink.glassCircle(cx, cy, rr, Color.argb(120, 10, 16, 26)); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(cx - CrewRun.stickX * rr * 0.55f, cy - CrewRun.stickY * rr * 0.55f, rr * 0.36f, ink.fill) } }
-            if (!dw.going && CrewRun.nearDoor) Hud.at("entra") { cabin = RectF(it); key(it, "ENTRA", blue, 12f) }
-            val x = cx + rr + 12 * s; walk = RectF(x, y - 86 * s, x + 104 * s, y - 47 * s).also { r -> Hud.at("cabina") { key(r, if (dw.going) "ARRIVO" else "AL POSTO", blue, 10.5f) } }; offOf = "scendi"; off = RectF(x, y - 39 * s, x + 104 * s, y).also { r -> Hud.at("scendi") { key(r, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
-        } else if (CrewRun.riding && (PoliceRun.busyBoarding || PoliceRun.checkOpen)) {      // over there, or reading the check: nothing of the launch's
-        } else if (CrewRun.riding) {
-            val k0 = Color.argb(210, 40, 52, 74); if (CrewRun.mayWalk && CrewRun.through == 0) { if ((CrewRun.nearDoor || CrewRun.seated) && Hud.mode() == com.blazebaal.venice.core.HudMode.RIDE) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.seated) "ESCI" else "ENTRA", blue, 12f) } }
+        sideKey = null
+        if (CrewRun.riding && !(PoliceRun.busyBoarding || PoliceRun.checkOpen) && CrewRun.walk == null) {
+            val k0 = Color.argb(210, 40, 52, 74); val go = dw?.going == true; val placed = CrewRun.spot != Spot.FEET; val guns = Hud.mode() == HudMode.GUNS
+            // on your feet: the stick; where there is a place, its key; from a place, up again
+            if (dw != null && CrewRun.mayWalk) Hud.at("passi") { stick = floatArrayOf(it.centerX(), it.centerY(), it.width() / 2); val rr = it.width() / 2; ink.glassCircle(it.centerX(), it.centerY(), rr, Color.argb(120, 10, 16, 26)); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(it.centerX() - CrewRun.stickX * rr * 0.55f, it.centerY() - CrewRun.stickY * rr * 0.55f, rr * 0.36f, ink.fill) } else stick = null
+            if (CrewRun.mayWalk) {
+                val t = if (placed) "ALZATI" else if (go) "" else CrewRun.near?.what ?: ""; if (t.isNotEmpty()) Hud.at("cabina") { walk = RectF(it); key(it, t, blue, 12f) }
+                if (!CrewRun.indoors && !go) Hud.at("lato") { sideKey = RectF(it); key(it, "CAMBIA LATO", k0, 10.5f) }
+                if (!go && (CrewRun.indoors || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "IN CABINA", k0, 10.5f) } }
             // the launch's own things, for whoever isn't steering: the searchlight in your hand, the loudspeaker
-            if (!RaidRun.busy && Hud.mode() == com.blazebaal.venice.core.HudMode.RIDE) { val CL = com.blazebaal.venice.jobs.CrewLink; Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
+            if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
                 if (lines) for ((i, q) in CL.LOUD.withIndex()) says.add(rf(b.crew(i % 3, i / 3)).also { key(it, q.first.uppercase(), blue, 10.5f) }) } else lines = false
-            if (CrewRun.mayWalk && !CrewRun.seated && CrewRun.through == 0) walk = RectF(lay.margin, lay.h - lay.margin - 96 * s, lay.margin + 104 * s, lay.h - lay.margin - 58 * s).also { r -> Hud.at("cabina") { key(r, "CAMMINA", Color.argb(210, 40, 52, 74), 10.5f) } }
-            val y = lay.h - lay.margin; val x = lay.margin; val r = RectF(x, y - 50 * s, x + 214 * s, y); offOf = "bordo"; Hud.at("bordo") { ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (com.blazebaal.venice.jobs.CrewLink.odd) "Versione diversa: aggiornate" else if (CrewRun.seated) "In cabina, accanto a lui" else "A poppa", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
-            off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
+            if (dw != null) { offOf = "scendi"; Hud.at("scendi") { off = RectF(it); key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
+            else { offOf = "bordo"; Hud.at("bordo") { r -> ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (com.blazebaal.venice.jobs.CrewLink.odd) "Versione diversa: aggiornate" else if (CrewRun.seated) "In cabina, accanto a lui" else if (CrewRun.sitting) "Seduto a poppa" else "Appoggiato", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
+                off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
         }
         if (com.blazebaal.venice.jobs.ArmedRun.gun?.wanted == true) { Hud.at("mira") { sight = RectF(it); key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", if (RaidRun.aimed) blue else Color.argb(210, 40, 52, 74), 11f) } }
     }
     // ---- walking about on her deck
     private var cabin: RectF? = null; private var lamp: RectF? = null; private var loud: RectF? = null; private var lines = false; private val says = ArrayList<RectF>(); private fun rf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
-    private var walk: RectF? = null; private var stick: FloatArray? = null; private var stickId = -1
+    private var walk: RectF? = null; private var sideKey: RectF? = null; private var stick: FloatArray? = null; private var stickId = -1
     fun grab(id: Int, fx: Float, fy: Float): Boolean { val x = Hud.x("passi", fx); val y = Hud.y("passi", fy); val q = stick ?: return false; if (CrewRun.deck == null || stickId >= 0 || hypot(x - q[0], y - q[1]) > q[2] * 1.25f) return false; if (!Hud.shown("passi")) return false; stickId = id; move(id, fx, fy); return true }
     fun move(id: Int, fx: Float, fy: Float): Boolean { val x = Hud.x("passi", fx); val y = Hud.y("passi", fy); val q = stick; if (id != stickId || q == null) return false; val u = (q[0] - x) / (q[2] * 0.75f); val v = (q[1] - y) / (q[2] * 0.75f); val m = max(1f, hypot(u, v)); CrewRun.stickX = u / m; CrewRun.stickY = v / m; return true }
     fun up(id: Int) { if (id == stickId || id == -2) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f } }
     fun down(x: Float, y: Float): Boolean {
-        if (cabin != null && Hud.hit("entra", x, y)) { CrewRun.tapCabin = true; return true }; if (lamp != null && Hud.hit("faromano", x, y)) { com.blazebaal.venice.jobs.CrewLink.lampSwitch(); return true }; if (loud != null && Hud.hit("voce", x, y)) { lines = !lines; return true }
+        if (sideKey != null && Hud.hit("lato", x, y)) { CrewRun.tapSide = true; return true }; if (cabin != null && Hud.hit("entra", x, y)) { CrewRun.tapCabin = true; return true }; if (lamp != null && Hud.hit("faromano", x, y)) { com.blazebaal.venice.jobs.CrewLink.lampSwitch(); return true }; if (loud != null && Hud.hit("voce", x, y)) { lines = !lines; return true }
         for (i in says.indices) if (says[i].contains(x, y)) { com.blazebaal.venice.jobs.CrewLink.speaker(i); lines = false; return true }
-        if (walk?.let { Hud.hit("cabina", it, x, y) } == true) { CrewRun.tapFeet = true; return true }
+        if (walk != null && Hud.hit("cabina", x, y)) { CrewRun.tapFeet = true; return true }
         for (i in rows.indices) if (rows[i].contains(x, y)) { RaidRun.tapWord = i; open = false; return true }; if (talk?.contains(x, y) == true) { open = !open; return true }
         if (off?.let { Hud.hit(offOf, it, x, y) } == true) { CrewRun.tapOff = true; return true }
         if (sight != null && Hud.near("mira", x, y, 2 * s)) { RaidRun.aimed = !RaidRun.aimed; return true }; return false

@@ -6,7 +6,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 /** what of a hull can be stood on, from its own shape: cells of [C] m, each with the height of the floor and whether a person fits over it */
-class Decks(mesh: FloatArray, stride: Int) {
+class Decks(mesh: FloatArray, stride: Int, /** the room for a head a place must have, m: less in a cabin one stoops in */ head: (Float, Float) -> Float = { _, _ -> 1.72f }) {
     /** the hull from above: middle x, y, half length, half beam */
     val box get() = floatArrayOf(x0 + nx * C / 2f, y0 + ny * C / 2f, nx * C / 2f, ny * C / 2f)
     private var x0 = 9e9f; private var y0 = 9e9f; val nx: Int; val ny: Int; private val floor: FloatArray; private val free: BooleanArray; /** all there is above each cell, for [sight] */ private val all: Array<FloatArray?>
@@ -21,7 +21,7 @@ class Decks(mesh: FloatArray, stride: Int) {
             for (i in 0..k) for (j in 0..k - i) { val u = i / k.toFloat(); val v = j / k.toFloat(); val w = 1f - u - v; val a = at(mesh[o] * w + mesh[b] * u + mesh[c] * v, mesh[o + 1] * w + mesh[b + 1] * u + mesh[c + 1] * v); if (a >= 0) (hs[a] ?: ArrayList<Float>().also { hs[a] = it }).add(mesh[o + 2] * w + mesh[b + 2] * u + mesh[c + 2] * v) }
         }
         all = Array(hs.size) { hs[it]?.toFloatArray() }
-        for (a in hs.indices) { val l = hs[a] ?: continue; val z = l.filter { it <= STEP_UP }.maxOrNull() ?: continue; floor[a] = z; free[a] = z > 0.05f && l.none { it > z + 0.12f && it < z + 1.72f } }
+        for (a in hs.indices) { val l = hs[a] ?: continue; val z = l.filter { it <= STEP_UP }.maxOrNull() ?: continue; floor[a] = z; val up = head(x0 + (a % nx + 0.5f) * C, y0 + (a / nx + 0.5f) * C); free[a] = z > 0.05f && l.none { it > z + 0.12f && it < z + up } }
     }
     private fun hypot(a: Float, b: Float, c: Float) = sqrt(a * a + b * b + c * c)
     private fun at(x: Float, y: Float): Int { val i = floor((x - x0) / C).toInt(); val j = floor((y - y0) / C).toInt(); return if (i in 0 until nx && j in 0 until ny) j * nx + i else -1 }

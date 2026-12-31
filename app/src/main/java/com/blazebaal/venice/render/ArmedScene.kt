@@ -168,10 +168,10 @@ class ArmedScene(private val ctx: Context) {
     /** where the eye is, in the frame of the boat it is on, as the camera is set */
     fun look(me: FloatArray, x: Float, y: Float, z: Float) { val a = x - me[12]; val b = y - me[13]; val c = z - me[14]; for (i in 0..2) eyeL[i] = me[i * 4] * a + me[i * 4 + 1] * b + me[i * 4 + 2] * c }
     private fun hold(d: Driver?, me: FloatArray, eye: FloatArray, head: Float, crew: CrewScene?) {
-        val g = ArmedRun.gun; val hg = d?.gun; if (g == null || g.up <= 0.01f || crew == null && (hg == null || !d.ready) || eye[0].isNaN()) { drv = null; gunShown = false; magShown = false; hg?.up = 0f; return }
+        val g = ArmedRun.gun; val hg = d?.gun; if (g == null || g.up <= 0.01f || crew == null && (hg == null || !d.ready) || eye[0].isNaN()) { drv = null; gunShown = false; magShown = false; if (crew == null) hg?.up = 0f; return }
         val b = ArmedRun.barrel; bl[0] = b[0] * me[0] + b[1] * me[1] + b[2] * me[2]; bl[1] = b[0] * me[4] + b[1] * me[5] + b[2] * me[6]; bl[2] = b[0] * me[8] + b[1] * me[9] + b[2] * me[10]; val y = atan2(bl[1], bl[0]); val p = asin(bl[2].coerceIn(-1f, 1f))
         if (crew != null) { val h = crew.hold; for (i in 0..2) el[i] = eyeL[i]; el[0] -= cos(y) * 0.09f; el[1] -= sin(y) * 0.09f        // the camera stands a little before the eyes
-            val long = g.arm.long; val st = Weapons.sight(g.arm, com.blazebaal.venice.jobs.Armory.fitted(g.arm)); h.aim(el, y, p, g.up, g.kick, g.reload, g.load / 1.65f, g.arm, true, crew.knee, GameSpeed.dt, if (long) com.blazebaal.venice.jobs.RaidRun.sight else if (g.reload < 0f) sm((g.up - 0.55f) / 0.45f) else 0f, sightZ = st[2]); crew.holds = true; magShown = h.magIn; put(me, h); drv = null; hg?.up = 0f; return }
+            val long = g.arm.long; val st = Weapons.sight(g.arm, com.blazebaal.venice.jobs.Armory.fitted(g.arm)); h.aim(el, y, p, g.up, g.kick, g.reload, g.load / 1.65f, g.arm, true, crew.knee, GameSpeed.dt, if (long) com.blazebaal.venice.jobs.RaidRun.sight else if (g.reload < 0f) sm((g.up - 0.55f) / 0.45f) else 0f, sightZ = st[2]); crew.holds = true; magShown = h.magIn; put(me, h); drv = null; return }
         ask(hg!!, y, p, g.up, g.kick, g.reload, g.load); drv = d; gunShown = true
     }
     private fun ask(h: HelmGun, yaw: Float, pitch: Float, up: Float, kick: Float, reload: Float, load: Float) { h.yaw = yaw; h.pitch = pitch; h.up = up; h.kick = kick; h.reload = reload; h.load = load }

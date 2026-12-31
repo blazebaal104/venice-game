@@ -142,6 +142,12 @@ object PoliceRun {
     /** the boat of the traffic with that number is the one meant, with the speed somebody aboard has measured */
     fun choose(id: Int, kmh: Float): Boolean { val t = tracks.firstOrNull { it.id == id } ?: return false; lock = t; if (kmh > 0f && kmh < 200f) t.saved = kmh; return true }
     fun saved(id: Int, kmh: Float) { tracks.firstOrNull { it.id == id }?.let { if (kmh > 0f && kmh < 200f) it.saved = kmh } }
+    private var seas: WorldMap? = null
+    /** a boat measured with the laser in somebody's hand (core/HandLaser): the same for both, whoever held it. [by]: his name, "" you */
+    fun measured(id: Int, kmh: Float, by: String) { if (kmh <= 0f || kmh > 200f) return; if (id == com.blazebaal.venice.core.HandLaser.CALL) { run?.let { if (!com.blazebaal.venice.jobs.CrewRun.riding) it.measure(kmh, ev) }; return }
+        val t = tracks.firstOrNull { it.id == id } ?: return; lock = t; t.saved = kmh; t.steady = 0f; val c = who(t); val lim = seas?.let { Waterways.at(it, t.x, t.y) }; if (lim != null) { t.limit = lim.limit; t.water = lim.label }; t.plate = if (c.readable) c.plate else "targa sporca"
+        val over = Waterways.over(kmh, t.limit); val bad = c.readable && c.stolen
+        Events.post("${kmh.roundToInt()} KM/H" + (if (t.limit > 0) ", LIMITE ${t.limit}" else ""), if (over > 0f || bad) Events.WARN else Events.GOOD, "${t.name}, ${t.plate}" + (if (bad) ": RISULTA RUBATA" else "") + (if (by.isEmpty()) "" else " · laser di $by"), cooldownMs = 0, life = 5200L); Audio.event(Audio.EV_BEEP, 1f) }
     private fun wage(dt: Float, ctx: Context) { wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) } }
     private fun alone(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (tapBoard) { boarder = boardBy; boardBy = 0 }; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
@@ -275,7 +281,7 @@ object PoliceRun {
     private val NAMES = mapOf("barchino" to "Barchino", "topa" to "Topa", "sandolo" to "Sandolo a motore", "sciopon" to "S'ciopon", "mototopo" to "Mototopo", "barge" to "Chiatta", "taxi" to "Motoscafo", "lancia" to "Lancia", "gondola" to "Gondola")
     /** the traffic as drawn this frame; [vp] the camera's matrix */
     fun watch(ids: List<Int>, poses: List<FloatArray>, vp: FloatArray, bx: Float, by: Float, world: WorldMap, variants: List<BoatCatalog.Variant>, dt: Float) {
-        if (!on || run != null) { if (tracks.isNotEmpty()) tracks = emptyList(); if (run != null) lock = null; return }
+        seas = world; if (!on || run != null) { if (tracks.isNotEmpty()) tracks = emptyList(); if (run != null) lock = null; return }
         val old = tracks; var out: ArrayList<Track>? = null; var n = 0
         for (i in ids.indices) {
             val id = ids[i]; if (id >= 990000 || id == taking) continue
