@@ -46,6 +46,8 @@ class ChrData(val id: String) {
          *  position (UV-seam splits), welded back together after every fitting
          *  stage — see weldCoincident */
         var weldGroups: Array<IntArray>? = null
+        /** the same, per vertex: which one stands for its group */
+        fun welded(): IntArray { val to = IntArray(nVerts) { it }; weldGroups?.forEach { g -> for (v in g) to[v] = g[0] }; return to }
         /** the untouched positions and normals, when a face blend changes this part */
         var basePos: FloatArray? = null; var baseNrm: ByteArray? = null
     }
@@ -328,7 +330,7 @@ class ChrData(val id: String) {
         fun loadLook(ctx: Context, look: Look, halfTextures: Boolean): ChrData {
             val c = load(ctx, look.preset, halfTextures)
             c.key = look.modelKey()
-            if (!look.p.metahuman) return c
+            if (!look.p.metahuman) { stitch(c); return c }
             // ---- hair, beard, moustache: every such part is rigid on the head joint, so a borrowed one
             // only needs mapping from the donor's face bbox onto this face's bbox, per axis. Heads
             // differ mostly in width/depth, barely in height (Asha->Bruce 1.44 x 1.31 x 1.02), and
@@ -555,7 +557,18 @@ class ChrData(val id: String) {
             // ---- generated geometry for the procedural styles that need some
             if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
             if (bottomGarment == null && look.bottomStyle == 4) makeSkirt(c)?.let { c.parts.add(it) }
+            stitch(c)
             return c
+        }
+        /** shoes' thickness (m), put into their shape; the other clothes get theirs from ChrDraw */
+        const val SHOE_SOLID = 0.002f
+        /** the seams of everything worn (core/Cloth), last of all */
+        private fun stitch(c: ChrData) {
+            val at = FloatArray(c.joints.size * 3); val count = IntArray(c.joints.size)
+            for (j in c.joints) if (j.parent >= 0) { count[j.parent]++; for (k in 0..2) at[j.parent * 3 + k] += j.rest[12 + k] }
+            for (i in c.joints.indices) for (k in 0..2) at[i * 3 + k] = if (count[i] == 0) c.joints[i].rest[12 + k] else (c.joints[i].rest[12 + k] + at[i * 3 + k] / count[i]) * 0.5f
+            for (p in c.parts) if (p.kind == TOP || p.kind == BOTTOM || p.kind == OUTFIT || p.kind == RB_BODY || p.kind == SHOES && p.garment)
+                com.blazebaal.venice.core.Cloth.stitch(p.verts, p.nVerts, p.kind == SHOES, SHOE_SOLID) { v, o -> val j = dominantJoint(p, v); for (k in 0..2) o[k] = at[j * 3 + k] }
         }
         private fun widthRatio(base: ChrData, donor: ChrData, joint: String): Float {
             val a = restPos(base, joint); val b = restPos(donor, joint)
@@ -647,6 +660,10 @@ class ChrData(val id: String) {
                 val push = FloatArray(q.nVerts * 2)
                 val need = FloatArray(q.nVerts); val fade = FloatArray(q.nVerts)
                 val sel = BooleanArray(q.nVerts)
+                // a hem has two layers: the one that looks inwards stops 6 mm short of the outer one. Pushed out to the same
+                // place they showed through each other in patches
+                fun out(v: Int): Float { val x = px(q, v); val y = py(q, v) - yc; val n = (q.verts.get(v * 32 + 12) * x + q.verts.get(v * 32 + 13) * y) / 127f
+                    return 0.015f + 0.003f * (n / hypot(x, y).coerceAtLeast(1e-4f) * 2f).coerceIn(-1f, 1f) }
                 for (v in 0 until q.nVerts) {
                     val z = pz(q, v)
                     val torso = regionOf(c.joints[dominantJoint(q, v)].name) == REG_TORSO
@@ -655,7 +672,7 @@ class ChrData(val id: String) {
                     sel[v] = true
                     fade[v] = ((pelvisZ + 0.09f - z) / 0.04f).coerceIn(0f, 1f)
                     val r = hypot(px(q, v), py(q, v) - yc)
-                    need[v] = (surf[zbin(z)][abin(px(q, v), py(q, v))] + 0.016f - r) * fade[v]
+                    need[v] = (surf[zbin(z)][abin(px(q, v), py(q, v))] + out(v) - r) * fade[v]
                     if (need[v] > 0f && r > 1e-6f) {
                         push[v * 2] = px(q, v) / r * need[v]
                         push[v * 2 + 1] = (py(q, v) - yc) / r * need[v]
@@ -683,7 +700,7 @@ class ChrData(val id: String) {
                 // smoothing dilutes the push; restore the guarantee
                 for (v in 0 until q.nVerts) if (sel[v] && need[v] > 0f) {
                     val r = hypot(px(q, v), py(q, v) - yc)
-                    val need2 = (surf[zbin(pz(q, v))][abin(px(q, v), py(q, v))] + 0.016f - r) * fade[v]
+                    val need2 = (surf[zbin(pz(q, v))][abin(px(q, v), py(q, v))] + out(v) - r) * fade[v]
                     if (need2 > 0f && r > 1e-6f) {
                         q.verts.putFloat(v * 32, px(q, v) + px(q, v) / r * need2)
                         q.verts.putFloat(v * 32 + 4, py(q, v) + (py(q, v) - yc) / r * need2)
@@ -692,21 +709,7 @@ class ChrData(val id: String) {
                 weldCoincident(q)
                 if (topId in listOf("fab_crewneck", "fab_tshirt_3q", "fab_tshirt_lngcuf",
                         "fab_hoodie", "fab_shirt_02", "fab_street12")) {
-                    val edgeCount = HashMap<Long, Int>()
-                    var t = 0
-                    while (t + 2 < idx.size) {
-                        for (k in 0 until 3) {
-                            val a = idx[t + k]; val b = idx[t + (k + 1) % 3]
-                            val key = (min(a, b).toLong() shl 32) or max(a, b).toLong()
-                            edgeCount[key] = (edgeCount[key] ?: 0) + 1
-                        }
-                        t += 3
-                    }
-                    val boundary = BooleanArray(q.nVerts)
-                    for ((key, n) in edgeCount) if (n == 1) {
-                        boundary[(key shr 32).toInt()] = true
-                        boundary[(key and 0xffffffffL).toInt()] = true
-                    }
+                    val boundary = BooleanArray(q.nVerts); for (v in boundaryPairs(q)) boundary[v] = true
                     // tees level to the hem line; hoodie/shirt/jacket (r12)
                     // level to their own median hem height — the wide light
                     // hoodie band + pointed flap was boundary verts waving
@@ -727,25 +730,9 @@ class ChrData(val id: String) {
             }
         }
 
-        /** Boundary edges (used by exactly one triangle) as vertex pairs. */
-        private fun boundaryPairs(p: Part): IntArray {
-            val idx = p.indexList()
-            val edgeCount = HashMap<Long, Int>()
-            var t = 0
-            while (t + 2 < idx.size) {
-                for (k in 0 until 3) {
-                    val a = idx[t + k]; val b = idx[t + (k + 1) % 3]
-                    val key = (min(a, b).toLong() shl 32) or max(a, b).toLong()
-                    edgeCount[key] = (edgeCount[key] ?: 0) + 1
-                }
-                t += 3
-            }
-            val out = ArrayList<Int>()
-            for ((key, n) in edgeCount) if (n == 1) {
-                out.add((key shr 32).toInt()); out.add((key and 0xffffffffL).toInt())
-            }
-            return out.toIntArray()
-        }
+        /** Where the cloth ends, as vertex pairs. Not where only its picture is cut: those seams used to count too, and the hem's
+         *  levelling folded the ribbed band's upper seam down onto its lower edge (the saw-toothed hem). */
+        private fun boundaryPairs(p: Part): IntArray = com.blazebaal.venice.core.Cloth.ends(p.indexList(), p.welded())
 
         /** Boots tuck + bottom hem loop levelling (round 12, mirrors
          *  look_preview): jeans/cargo leg surface sat OUTSIDE the boot shaft
@@ -894,26 +881,32 @@ class ChrData(val id: String) {
             val target = pelvisZ - 0.06f
             val ext = if (hem > target) min(0.13f, hem - target) else 0f
             val pelvisIdx = c.joint("pelvis")
+            // how much of a vertex hangs on an arm: a sleeve's end is as low as the hem, and was pulled down with it, up to 13 cm
+            // off the arm (a pointed tongue under the wrist, seen with the hands behind the back)
+            val armish = BooleanArray(c.joints.size) { regionOf(c.joints[it].name).let { r -> r == REG_ARM_L || r == REG_ARM_R } && !c.joints[it].name.startsWith("clavicle") }
             for (v in 0 until p.nVerts) {
                 val o = v * 32
                 var z = p.verts.getFloat(o + 8)
+                var arm = 0f; for (k in 0 until 4) if (armish[p.verts.get(o + 24 + k).toInt() and 255]) arm += (p.verts.get(o + 28 + k).toInt() and 255) / 255f
                 if (ext > 0f) {
                     // r12: ramp over the whole lower top stretched the hem
                     // band away from the body panel edge (wide light hoodie
                     // band, pointed flap). Translate the lower top uniformly;
                     // ramp only across the mid-torso.
                     val f = ((pelvisZ + 0.30f - z) / 0.20f).coerceIn(0f, 1f)
-                    z -= ext * f
+                    z -= ext * f * (1f - arm).coerceAtLeast(0f)
                 }
                 // round 7: soft-compress the hem band toward the hem line.
                 // Round 6 flattened every torso vert below pelvis+0.02 onto one
                 // plane; the collapsed band boundary-smoothed into a V-notch at
                 // front centre and the jeans fly spiked through it in every tile.
-                if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO && z < pelvisZ + 0.03f) {
-                    val hemZ = pelvisZ - 0.045f
+                // only what hangs below the hem line: up to 3 cm over the pelvis it all used to be drawn down too, so of two
+                // neighbours one jumped 5 cm and the other stayed (zigzag checks, the ribbed band folded under the hoodie)
+                val hemZ = pelvisZ - 0.045f
+                if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO && z < hemZ) {
                     z = hemZ + (z - hemZ) * 0.35f  // r12: max(...,0) flattened below-hem verts onto the line = pointed hoodie flap
                 }
-                if (abs(p.verts.getFloat(o)) < 0.26f) {
+                if (abs(p.verts.getFloat(o)) < 0.26f && arm < 0.5f) {
                     if (pelvisIdx >= 0 && z < pelvisZ + 0.06f) {
                         for (k in 0 until 4) {
                             p.verts.put(o + 24 + k, pelvisIdx.toByte())
@@ -1079,20 +1072,7 @@ class ChrData(val id: String) {
         fun smoothBoundary(p: Part, iterations: Int = 3, blend: Float = 0.25f, collarZ: Float = Float.MAX_VALUE,
                            gentle: BooleanArray? = null) {
             val idx = p.indexList()
-            val edgeCount = HashMap<Long, Int>()
-            var t = 0
-            while (t + 2 < idx.size) {
-                for (k in 0 until 3) {
-                    val a = idx[t + k]; val b = idx[t + (k + 1) % 3]
-                    val key = (min(a, b).toLong() shl 32) or max(a, b).toLong()
-                    edgeCount[key] = (edgeCount[key] ?: 0) + 1
-                }
-                t += 3
-            }
-            val be = ArrayList<Int>()
-            for ((key, n) in edgeCount) if (n == 1) {
-                be.add((key shr 32).toInt()); be.add((key and 0xffffffffL).toInt())
-            }
+            val be = com.blazebaal.venice.core.Cloth.ends(idx, p.welded())
             if (be.isEmpty()) return
             repeat(iterations) {
                 val acc = FloatArray(p.nVerts * 3); val cnt = IntArray(p.nVerts)
@@ -1842,13 +1822,13 @@ class ChrData(val id: String) {
                     for (j in 0 until nj) sum += w[v * nj + j]
                     if (sum < 1e-6f) continue
                     val top = (0 until nj).sortedByDescending { w[v * nj + it] }.take(4)
-                    var s4 = 0f; for (j in top) s4 += w[v * nj + j]
                     val o = v * 32
+                    val four = FloatArray(4)
                     for (k in 0 until 4) {
                         val j = top.getOrElse(k) { top[0] }
-                        p.verts.put(o + 24 + k, j.toByte())
-                        p.verts.put(o + 28 + k, (w[v * nj + j] / max(1e-6f, s4) * 255).toInt().toByte())
+                        p.verts.put(o + 24 + k, j.toByte()); four[k] = w[v * nj + j]
                     }
+                    com.blazebaal.venice.core.Cloth.weights(p.verts, v, four)
                 }
                 if (p.kind == BOTTOM) {
                     // waistband shells tear/spike above the hem (round 6 zoom):
@@ -2579,7 +2559,7 @@ uniform float uInflate;   // cloth thickness for this part/pass (a felpa sits pr
 out vec3 vN; out vec3 vP; out vec2 vUv; out vec3 vModel; flat out int vJoint;
 void main() {
     vec3 n = aNrm.xyz;
-    vec4 p = vec4(aPos + n * (aNrm.w * uBuild + uInflate), 1.0);
+    vec4 p = vec4(aPos + n * (aNrm.w * uBuild + (aNrm.w < 0.0 ? -uInflate : uInflate)), 1.0);   // below zero: a lining at a fold (core/Cloth.stitch)
     vModel = aPos;
     vJoint = int(aJ.x); float bw = aW.x;
     if (aW.y > bw) { bw = aW.y; vJoint = int(aJ.y); }
