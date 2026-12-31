@@ -1394,7 +1394,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- getting somewhere (core/StartLoad, ui/LoadingView): you are there already, behind the loading screen, and see it only when what one sees first is up
     private val load get() = StartLoad.it
     /** what the screen says when it wasn't a job: title, a line */ private var arriveAs = arrayOf("Si riparte", "")
-    private var viewAt = 0L
+    private var viewAt = 0L; private var afloat = false
     private fun arriving() {
         GameState.black = 1f; val now = System.nanoTime(); unwatch()
         if (!load.busy) { viewAt = 0L; load.begin("", arriveAs[0], arriveAs[1], false, listOf(StartLoad.Part("vista", "Preparo la città intorno a te", 1f))); load.fromBlack = true }
@@ -4037,7 +4037,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the launch and the ambulance collide with their own length and beam (a bow used to go two metres into what it hit)
             if (police.on) { boat.hitL = 1.45f; boat.hitB = 1.42f } else if (ambArt != null) { boat.hitL = 1.55f; boat.hitB = 1.42f } else if (cargoArt != null) { boat.hitL = 1.95f; boat.hitB = 1.6f } else { boat.hitL = 1f; boat.hitB = 1f }
             Bench.sec(17)
-            if (!wrecked && !rowing && !com.blazebaal.venice.jobs.CrewRun.riding && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
+            if (!wrecked && !rowing && !com.blazebaal.venice.jobs.CrewRun.riding && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world);
+                // put in the water behind the loading screen: three seconds of floating at once, so that nobody sees it find its height (the lagoon stood in the hold of the cargo boat)
+                if (respawnHold <= 0f) afloat = false else if (!afloat && load.phase == StartLoad.Phase.SETTLING) { afloat = true; val x = boat.x; val y = boat.y; val h = boat.heading; repeat(90) { boat.update(1f / 30f, 0f, 0f, world); boat.x = x; boat.y = y; boat.heading = h; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f } } }
             else { boat.time += sdt; boat.resetWakeContact() }
             // the performance test: the physics did its work, the place is the track's
             Bench.rail()?.let { q -> boat.x = q[0]; boat.y = q[1]; boat.heading = q[2]; boat.surge = Bench.railSpeed; boat.sway = 0f; boat.yawRate = 0f }
