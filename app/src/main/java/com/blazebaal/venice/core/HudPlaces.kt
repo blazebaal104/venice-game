@@ -56,7 +56,7 @@ class HudPlaces(val lay: HudSafe.Layout, val mode: HudMode, val steer: Int, val 
         /** the way back to the menus: at least this big and this clear */ const val LOCK_K = 0.8f; const val LOCK_A = 0.6f
         private val controls = setOf("leva", "timone", "motore", "trim", "lift", "luci", "lavoro", "azione", "sirena", "faro", "laser", "parla", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta", "cabina", "scendi", "passi", "nuota", "risali", "lampeggianti", "mulinello", "canna", "remo", "approda")
         /** what stands round the throttle: with the camera's hole on that side of the phone all of it moves in together */
-        private val column = setOf("leva", "motore", "trim", "lift", "luci", "lampeggianti", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta", "azione")
+        private val column = setOf("arma-light", "arma-laser", "arma-reticle", "arma-zoom", "leva", "motore", "trim", "lift", "luci", "lampeggianti", "fuoco", "mira", "ricarica", "riponi", "arma", "arresta", "azione")
         private val thumbs = setOf("fuoco", "mira", "ricarica", "riponi", "arma")
         private val extras = setOf("soldi", "danni", "lavori", "camera", "messaggi", "elica")
         fun touch(id: String) = id in controls || HudItems[id]?.locked == true
@@ -94,6 +94,7 @@ class HudPlaces(val lay: HudSafe.Layout, val mode: HudMode, val steer: Int, val 
             HudLayout.Preset.CLASSIC -> if (!g) b?.let { Triple(it, 1f, 1f) } else when (i.id) {
                 "motore", "trim", "lift", "luci" -> i.home(HudSpot(hand.lay, HudMode.DRIVE, steer))?.let { Triple(it, 1f, 1f) }
                 "fuoco" -> Triple(hand.corner(232f, 52f, 100f, 100f), 1f, 1f); "mira" -> Triple(hand.corner(232f, 190f, 88f, 38f), 1f, 1f); "ricarica" -> Triple(hand.corner(201f, 136f, 58f, 44f), 1f, 1f); "riponi" -> Triple(hand.corner(264f, 136f, 58f, 44f), 1f, 1f); "arma" -> Triple(hand.corner(84f, 124f, 72f, 38f), 1f, 1f); "arresta" -> Triple(hand.corner(350f, 50f, 124f, 92f), 1f, 1f)
+                "arma-light", "arma-reticle" -> Triple(hand.corner(318f, 121f, 38f, 38f), 1f, 1f); "arma-laser", "arma-zoom" -> Triple(hand.corner(318f, 163f, 38f, 38f), 1f, 1f)
                 else -> b?.let { Triple(it, 1f, 1f) } }
             // bigger as far as there is room: tried from the largest down, never over a neighbour (see [resolve])
             HudLayout.Preset.BIG -> b?.let { Triple(it, if (touch(i.id) && !i.locked) 1.3f else if (i.id in setOf("tachimetro", "danni", "carburante", "soldi")) 0.85f else 1f, 1f) }

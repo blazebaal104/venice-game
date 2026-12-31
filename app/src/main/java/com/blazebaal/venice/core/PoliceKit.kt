@@ -24,7 +24,8 @@ object PoliceKit {
 
     /** one character's: [cap] hangs on joint [head], [radio] on [chest]; [shader] = uKit, three vec4: (1 = worn, the
      *  height the hair is cut at under the cap, its slope, the y it is measured from), (the shoulder's x and z, the neck's y, the hem's z), (the shoulder's y) */
-    class Kit(val head: Int, val chest: Int, val cap: FloatArray, val radio: FloatArray, val shader: FloatArray)
+    class Kit(val head: Int, val chest: Int, val cap: FloatArray, val radio: FloatArray, val shader: FloatArray, /** instead of the cap, and over the vest: what hangs in the launch's cabin; [ARMOUR]th number of [shader]: the vest is the stab vest */ val helmet: FloatArray, val plates: FloatArray)
+    const val ARMOUR = 9
 
     /** takes the character's measures: [add] every part of it, [cover] what is on its chest, then [build] */
     class Fit(private val rig: BodyRig) {
@@ -97,10 +98,19 @@ object PoliceKit {
             for (i in 0 until np) if (over(i, 0f)) k = max(k, hypot((pts[i * 3] - cx) / a, (pts[i * 3 + 1] - cy) / b))
             k = min(k, 1.07f)
             val z0 = fz + SLOPE * (cy - hy + 0.08f)
-            val cap = Cap(cx, cy, z0, a * k + 0.0055f, b * k + 0.0055f, max(0.074f, top - z0 + 0.007f)).mesh()
+            val cap = Cap(cx, cy, z0, a * k + 0.0055f, b * k + 0.0055f, max(0.074f, top - z0 + 0.007f)).mesh(); val helmet = Cap(cx, cy, z0, a * k + 0.0055f, b * k + 0.0055f, max(0.074f, top - z0 + 0.007f)).helmet()
             val neck = rig.rest[(if (rig.neck.isNotEmpty()) rig.neck[0] else rig.head) * 3 + 1]
             val sh = floatArrayOf(1f, z0 + 0.002f, SLOPE, cy, sx, sz, neck, rig.hipRest[2] + 0.02f, sy, 0f, 0f, 0f)
-            return Kit(rig.head, rig.chest, cap, radio(max(0f, build) * 0.026f + 0.006f), sh)
+            return Kit(rig.head, rig.chest, cap, radio(max(0f, build) * 0.026f + 0.006f), sh, helmet, plates(max(0f, build) * 0.026f + 0.004f))
+        }
+        /** the plate over the chest with its name strip, three pouches under it, a holster of zip ties beside: all of it lies on the cloth, square to it */
+        private fun plates(off: Float): FloatArray {
+            val m = MeshBuilder(9000)
+            fun part(px: Float, dz: Float, lift: Float, w: Float, h: Float, d: Float, r: Float) { val z = sz - dz; val ya = chestY(abs(px), z + h * 0.7f); val yb = chestY(abs(px), z - h * 0.7f); val s = ((yb - ya) / (h * 1.4f)).coerceIn(-0.35f, 0.35f); val l = sqrt(1f + s * s); val x1 = chestY(min(abs(px) + w, sx - 0.02f), z); val y = min(min(chestY(abs(px), z), (ya + yb) / 2f), (x1 + chestY(max(0f, abs(px) - w), z)) / 2f) - off - lift; pad(m, px, y, z, floatArrayOf(0f, -s / l, 1f / l), floatArrayOf(0f, -1f / l, -s / l), w, h, d, r) }
+            m.color(0.020f, 0.028f, 0.060f, 0.10f); part(0f, 0.215f, 0f, 0.112f, 0.098f, 0.020f, 0.016f)
+            m.color(0.70f, 0.72f, 0.74f, 0.1f); part(0f, 0.150f, 0.019f, 0.078f, 0.0150f, 0.0022f, 0.003f); m.color(0.03f, 0.10f, 0.36f, 0.1f); part(0f, 0.150f, 0.0212f, 0.070f, 0.0065f, 0.0012f, 0.002f)
+            for (i in -1..1) { m.color(0.024f, 0.033f, 0.070f, 0.10f); part(i * 0.071f, 0.262f, 0.018f, 0.031f, 0.041f, 0.024f, 0.008f); m.color(0.015f, 0.020f, 0.045f, 0.12f); part(i * 0.071f, 0.234f, 0.020f, 0.0325f, 0.0125f, 0.025f, 0.004f); m.color(0.30f, 0.31f, 0.33f, 0.7f); part(i * 0.071f, 0.240f, 0.0445f, 0.0045f, 0.0045f, 0.0015f, 0.0044f) }
+            return m.floats()
         }
 
         private fun radio(off: Float): FloatArray {
@@ -254,6 +264,21 @@ object PoliceKit {
             m.color(navy[0], navy[1], navy[2], 0.04f)
             top(e, up)
             peak(); strap(); badge(e, up)
+            return m.floats()
+        }
+        /** a patrol helmet: a white shell down over the ears and the nape, its black edge, a blue band, the visor pushed up */
+        fun helmet(): FloatArray {
+            val rows = 13; val q = FloatArray(rows * (N + 1) * 3); val hi = hTop + 0.024f
+            // the rim: over the brows in front, down behind them
+            fun rim(t: Float): Float { val f = 0.5f - 0.5f * cos(t); return 0.004f - 0.062f * (f * 1.9f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) } }
+            fun shell(t: Float, j: Float, out: Float, o: FloatArray, i: Int) { val lo = rim(t); val u = j.coerceIn(0f, 1f); val p = u * PI.toFloat() / 2f; val w = max(0f, cos(p)).pow(0.72f); val h = lo + (hi + out - lo) * max(0f, sin(p)).pow(1.12f); at(t, 0.017f + out + 0.006f * sin(p * 2f), h, o, i); o[i] = cx + (o[i] - cx) * w; o[i + 1] = cy + (o[i + 1] - cy) * w; o[i + 2] = z0 + SLOPE * (o[i + 1] - cy) + h }
+            for (j in 0 until rows) for (c in 0..N) shell(2f * PI.toFloat() * (c % N) / N, j / (rows - 1f), 0f, q, (j * (N + 1) + c) * 3)
+            m.color(0.80f, 0.81f, 0.82f, 0.55f); sheet(m, q, rows, N + 1, cx, cy, z0 + 0.03f, true)
+            val e = FloatArray((N + 1) * 3); for (c in 0..N) shell(2f * PI.toFloat() * (c % N) / N, 0f, 0.0005f, e, c * 3); m.color(0.02f, 0.02f, 0.023f, 0.3f); tube(m, e, N + 1, 0.0052f, 8)
+            fun strip(a: Float, b: Float, t0: Float, t1: Float, out: Float) { val n = 41; val s = FloatArray(4 * n * 3); for (j in 0..3) for (c in 0 until n) shell(t0 + (t1 - t0) * c / (n - 1), a + (b - a) * j / 3f, out, s, (j * n + c) * 3); sheet(m, s, 4, n, cx, cy, z0 + 0.03f, false) }
+            m.color(0.02f, 0.08f, 0.38f, 0.5f); strip(0.20f, 0.29f, 0.95f, 2f * PI.toFloat() - 0.95f, 0.0012f)
+            m.color(0.03f, 0.04f, 0.05f, 0.93f); strip(0.34f, 0.80f, -1.05f, 1.05f, 0.0095f); m.color(0.02f, 0.02f, 0.023f, 0.3f); strip(0.30f, 0.35f, -1.08f, 1.08f, 0.0105f)
+            val c = FloatArray(3); val d = FloatArray(3); m.color(0.03f, 0.03f, 0.035f, 0.4f); for (s in intArrayOf(-1, 1)) { shell(s * 1.16f, 0.40f, 0.004f, c, 0); shell(s * 1.16f, 0.40f, 0.03f, d, 0); disc(c, d, 0.0145f, 0.0075f, false) }
             return m.floats()
         }
         private fun piping(r: FloatArray) {

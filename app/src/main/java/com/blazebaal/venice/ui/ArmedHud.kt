@@ -22,6 +22,8 @@ class ArmedHud(private val ink: Ink) {
         if (!g.wanted) { Hud.at("fuoco") { out(c, it, s) }; return }
         Hud.at("fuoco") { fire(c, it, s, g.rounds, g.mag, if (g.reload >= 0f) g.reload / g.load else -1f, g.sinceShot < 0.09f, g.ready && g.rounds > 0, ArmedRun.sound) }
         Hud.at("ricarica") { small(it, s, "RICARICA", g.rounds < g.mag) }; Hud.at("riponi") { small(it, s, "RIPONI", false) }
+        // what is fitted to it, each with its own key
+        val A = com.blazebaal.venice.jobs.Armory; val at = com.blazebaal.venice.jobs.RaidRun.aimed; for (k in A.keys(g.arm)) if ((k.action == "reticle" || k.action == "zoom") == at) when (k.action) { "light" -> Hud.at("arma-light") { icon(c, it, s, k, A.lightOn) }; "laser" -> Hud.at("arma-laser") { icon(c, it, s, k, A.laserOn) }; "reticle" -> Hud.at("arma-reticle") { icon(c, it, s, k, A.reticleOn) }; else -> Hud.at("arma-zoom") { icon(c, it, s, k, A.lit(k, g.arm), String.format(java.util.Locale.ITALY, "%.0fx", A.zoomNow(g))) } }
         // the other weapon: the pistol, or the one you carry
         val l = com.blazebaal.venice.jobs.Armory.rack; if (ArmedRun.a == null && l != null) Hud.at("arma") { small(it, s, if (g.arm.long) "PISTOLA" else "CAMBIA", com.blazebaal.venice.jobs.Armory.changing) }
     }
@@ -37,12 +39,16 @@ class ArmedHud(private val ink: Ink) {
         // your own boat, only once it has been hit
         if (sound < 0.99f) { arc.set(fx - 21f * s, fy + 15f * s, fx + 21f * s, fy + 20f * s); p.color = Color.argb(150, 10, 16, 26); c.drawRoundRect(arc, 3f * s, 3f * s, p); p.color = if (sound < 0.35f) Color.rgb(255, 84, 72) else Color.rgb(120, 220, 170); arc.right = arc.left + arc.width() * sound.coerceIn(0f, 1f); c.drawRoundRect(arc, 3f * s, 3f * s, p) }
     }
+    private val dst = RectF()
+    fun icon(c: Canvas, r: RectF, s: Float, k: com.blazebaal.venice.core.GunLook.Key, lit: Boolean, t: String = "") { ink.glass(r, r.width() / 2, if (lit) Color.argb(225, 24, 62, 112) else Color.argb(170, 10, 16, 26)); val q = r.width() * 0.21f; GunPics.of(k.file)?.let { b -> dst.set(r.left + q, r.top + q, r.right - q, r.bottom - q); p.style = Paint.Style.FILL; p.color = Color.WHITE; p.alpha = if (lit) 255 else 130; p.isFilterBitmap = true; c.drawBitmap(b, null, dst, p); p.alpha = 255 } ?: ink.label(k.name.take(5).uppercase(), r.centerX(), r.centerY() + 3f * s, 7.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        if (t.isNotEmpty()) ink.label(t, r.right - 2 * s, r.bottom + 1 * s, 9f, Color.rgb(255, 214, 120), Paint.Align.RIGHT, Theme.black) }
     fun small(r: RectF, s: Float, t: String, lit: Boolean) { ink.glass(r, 14 * s, Color.argb(190, 10, 16, 26)); ink.label(t, r.centerX(), r.centerY() + 3.4f * s, 9.5f, if (lit) Color.rgb(255, 214, 120) else Theme.TEXT, Paint.Align.CENTER, Theme.black, spacing = 0.04f) }
     /** true: the touch is spent. The fire button leaves it free, so that the same finger can go on and aim */
     fun down(x: Float, y: Float): Boolean {
         if (!takes) return false; val g = ArmedRun.gun ?: return false; val b = Hud.places["fuoco"]; val on = b != null && b.shown && hypot(x - b.cx, y - b.cy) < b.w / 2
         if (!g.wanted) { if (on) ArmedRun.tapDraw = true; return on }
         if (Hud.near("ricarica", x, y, 3 * s)) { ArmedRun.tapReload = true; return true }; if (Hud.near("riponi", x, y, 3 * s)) { ArmedRun.tapDraw = true; return true }
+        for (k in com.blazebaal.venice.jobs.Armory.keys(g.arm)) if ((k.action == "reticle" || k.action == "zoom") == com.blazebaal.venice.jobs.RaidRun.aimed && Hud.near(k.hud, x, y, 2 * s)) { com.blazebaal.venice.jobs.Armory.press(k, g.arm); return true }
         if (ArmedRun.a == null && com.blazebaal.venice.jobs.Armory.rack != null && Hud.near("arma", x, y, 3 * s)) { com.blazebaal.venice.jobs.Armory.tapSwap = true; return true }
         if (on) { ArmedRun.tapFire++; com.blazebaal.venice.jobs.RaidRun.held = true }
         return false

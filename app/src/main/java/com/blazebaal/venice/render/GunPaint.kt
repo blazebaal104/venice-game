@@ -15,17 +15,17 @@ class GunPaint(private val ctx: Context) {
     fun light(vp: FloatArray, sun: FloatArray, sunC: FloatArray, sky: FloatArray, ground: FloatArray, x: Float, y: Float, z: Float, studio: Float = 0f, fogCol: FloatArray? = null, dens: Float = 0f) { vp.copyInto(this.vp); sun.copyInto(this.sun, 0, 0, 3); sunC.copyInto(this.sunC, 0, 0, 3); sky.copyInto(this.sky, 0, 0, 3); ground.copyInto(this.ground, 0, 0, 3); cam[0] = x; cam[1] = y; cam[2] = z; this.studio = studio; if (fogCol != null) fogCol.copyInto(fog, 0, 0, 3); fog[3] = dens; set = true }
     fun lost() { p = null; tex.clear(); sought.clear(); made.clear(); set = false }
     fun release() { p?.let { glDeleteProgram(it.id) }; for (t in tex.values) glDeleteTextures(1, intArrayOf(t), 0); lost() }
-    private var on: Program? = null
     /** its program in use, null: it can't be had, draw as before. [shade] how much of the sun gets there */
     fun begin(arm: Arm, skin: String, shade: Float): Program? {
-        if (bad || !set) return null; val q = p ?: try { Program(VS, FS, "guns").also { p = it } } catch (e: Throwable) { android.util.Log.e("Venice", "gun paint", e); bad = true; return null }
-        while (true) { val (n, b) = made.poll() ?: break; val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t[0]); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT); tex[n] = t[0]; b.recycle() }
+        if (bad || !set || plain) return null; val q = p ?: try { Program(VS, FS, "guns").also { p = it } } catch (e: Throwable) { android.util.Log.e("Venice", "gun paint", e); bad = true; return null }
+        while (true) { val (n, b) = made.poll() ?: break; val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT); tex[n] = t[0]; b.recycle(); glActiveTexture(GL_TEXTURE0) }
         val s = GunLook.skin(skin); val t = if (s.file.isEmpty()) 0 else tex[s.file] ?: run { if (sought.add(s.file)) worker.execute { try { ctx.assets.open("jobs/gun/${s.file}").use { android.graphics.BitmapFactory.decodeStream(it) }?.let { b -> made.add(s.file to if (b.config == android.graphics.Bitmap.Config.ARGB_8888) b else b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)) } } catch (e: Throwable) { android.util.Log.e("Venice", "gun finish ${s.id}", e) } }; 0 }
         q.use(); q.mat4("uVP", vp); q.vec3("uSun", sun[0], sun[1], sun[2]); q.vec3("uSunC", sunC[0] * shade, sunC[1] * shade, sunC[2] * shade); val a = 0.45f + 0.55f * shade; q.vec3("uSky", sky[0] * a, sky[1] * a, sky[2] * a); q.vec3("uGround", ground[0], ground[1], ground[2]); q.vec3("uCam", cam[0], cam[1], cam[2]); q.f("uStudio", studio); glUniform4f(q.loc("uFog"), fog[0], fog[1], fog[2], fog[3])
-        glUniform3f(q.loc("uSkin"), if (t != 0) 1f else 0f, 1f / GunLook.SIZE, GunLook.offset(arm)); if (t != 0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t); q.i("uTex", 0) }; on = q; return q
+        glUniform3f(q.loc("uSkin"), if (t != 0) 1f else 0f, 1f / GunLook.SIZE, GunLook.offset(arm)); q.i("uTex", 6); if (t != 0) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t); glActiveTexture(GL_TEXTURE0) }; return q
     }
-    fun end() { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, 0); on = null }
+    fun end() { }
     companion object {
+        /** the self-test's, to compare: the town's own light on them, as it was */ @Volatile var plain = false
         private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gun-paint").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
         const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=3) in vec4 aA; uniform mat4 uVP; uniform mat4 uModel; uniform float uPart;

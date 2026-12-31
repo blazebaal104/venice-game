@@ -24,6 +24,8 @@ object ArmedRun {
     val sound get() = a?.mine ?: RaidRun.hp
     fun mark(motor: Boolean) { hitT = 0f; hitMotor = motor }
     fun pass(dt: Float) { hitT += dt }
+    /** rounds that have just left your boat, from inside or from the deck: from (x, y, z), which way (3), how far they went, how strong (render/ArmedScene looks whether the windscreen was in the way) */ val gone = ArrayList<FloatArray>()
+    fun through(o: FloatArray, d: FloatArray, far: Float, power: Float) { gone.add(floatArrayOf(o[0], o[1], o[2], d[0], d[1], d[2], far, power)); while (gone.size > 12) gone.removeAt(0) }
     /** where you shoot from and which way, from the renderer: the eye, then the barrel */
     val eye = floatArrayOf(Float.NaN, 0f, 0f); val barrel = FloatArray(3)
     /** what happened, for the scene; it empties it */
@@ -63,17 +65,17 @@ object ArmedRun {
         if (tapDraw) { tapDraw = false; if (q.step <= Armed.Step.FIGHT && canDraw || q.gun.wanted) { q.gun.toggle(gv); if (q.gun.wanted) Controls.cameraMode = 2 } }
         if (tapReload) { tapReload = false; q.gun.startReload(gv) }
         RaidRun.look(dt, q.gun); q.gun.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
-        while (tapFire > 0) { tapFire--; if (q.free && !eye[0].isNaN() && q.gun.trigger(gv)) { val o = eye.copyOf(); val d = barrel.copyOf(); q.shoot(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats, ev) } }
+        while (tapFire > 0) { tapFire--; if (q.free && !eye[0].isNaN() && q.gun.trigger(gv)) { val o = eye.copyOf(); val d = barrel.copyOf(); through(o, d, 60f, 1f); q.shoot(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats, ev) } }
         if (q.step >= Armed.Step.STOPPED && q.gun.wanted && q.stepT > 6f) q.gun.holster(gv)
         for (e in gv) when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> snd(12, 0.8f); Sidearm.Ev.SHOT -> { snd(0, 1f); PoliceRun.buzz = 1 }; Sidearm.Ev.CLICK -> snd(13, 0.6f); Sidearm.Ev.MAG_OUT -> snd(2, 0.6f); Sidearm.Ev.MAG_IN -> snd(2, 0.8f); Sidearm.Ev.SLIDE -> snd(2, 1f) }
         gunOut2.addAll(gv)
         // ---- what happened
         for (e in ev) when (e) {
             is Armed.Ev.Say -> line(e.step, e.who)
-            is Armed.Ev.Hit -> { val s = when (e.on) { Armed.On.MOTOR -> 5; Armed.On.GLASS -> 6; Armed.On.HULL, Armed.On.MINE -> 4; Armed.On.WALL -> 7; Armed.On.WATER -> 14; else -> 4 }; Audio.event(Audio.EV_GUN, 1f, e.x, e.y, s.toFloat()); if (e.by && (e.on == Armed.On.HULL || e.on == Armed.On.GLASS || e.on == Armed.On.MOTOR)) { hitT = 0f; hitMotor = e.on == Armed.On.MOTOR }; if (e.on == Armed.On.MINE) PoliceRun.buzz = 2 }
+            is Armed.Ev.Hit -> { val s = when (e.on) { Armed.On.MOTOR -> 5; Armed.On.GLASS -> 6; Armed.On.HULL, Armed.On.MINE -> 4; Armed.On.WALL -> 7; Armed.On.WATER -> 14; Armed.On.WOOD -> 15; Armed.On.BODY -> 16; else -> 4 }; Audio.event(Audio.EV_GUN, 1f, e.x, e.y, s.toFloat()); if (e.by && (e.on == Armed.On.HULL || e.on == Armed.On.GLASS || e.on == Armed.On.MOTOR)) { hitT = 0f; hitMotor = e.on == Armed.On.MOTOR }; if (e.on == Armed.On.MINE) PoliceRun.buzz = 2 }
             is Armed.Ev.Theirs -> { Audio.event(Audio.EV_GUN, 1f, e.x, e.y, 1f); if (e.near < 5f) Audio.event(Audio.EV_GUN, 1f, e.tx, e.ty, 8f) }
             Armed.Ev.Burst -> { cut = 0f; cutSide = if (r.nextBoolean()) 1f else -1f; Audio.event(Audio.EV_GUN, 1f, p.boat.x, p.boat.y, 9f) }
-            Armed.Ev.Weapon -> { canDraw = true; Events.post("SONO ARMATI", Events.WARN, "puoi estrarre la pistola: mira al motore", cooldownMs = 0, life = 4200L) }
+            Armed.Ev.Weapon -> { canDraw = true; Events.post("HANNO SPARATO", Events.WARN, "puoi estrarre l'arma: mira al motore", cooldownMs = 0, life = 4200L) }
             Armed.Ev.Danger -> if (HeliOps.heli == null) HeliOps.force = true
             Armed.Ev.Surrounded -> { }
             // they have given up: from here on it is like any robbery with the others - each of them taken aboard, their boat towed (core/Raid)

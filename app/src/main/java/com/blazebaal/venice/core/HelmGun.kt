@@ -7,7 +7,7 @@ import kotlin.math.*
 
 class HelmGun(val body: BodyPose) {
     /** what is asked for, every frame: where he aims against the bow (rad, left +; up +), 0 on the wheel .. 1 at the eye, the kick (rad), s into the reload (-1 none) and how long it takes, how near the eye the sights are (0..1) */
-    var yaw = 0f; var pitch = 0f; var up = 0f; var kick = 0f; var reload = -1f; var load = Sidearm.RELOAD; var sight = 1f
+    var yaw = 0f; var pitch = 0f; var up = 0f; var kick = 0f; var reload = -1f; var load = Sidearm.RELOAD; var sight = 1f; /** which: a long one takes both hands, the wheel waits */ var arm = Arm.PISTOL; var sightZ = Guns.SIGHT_Z
     val hold = GunHold(); val act = Act()
     /** how much of all this there is */ var w = 0f; private set
     /** the eye, for the camera: on the line of the sights when they are up */ val eye = floatArrayOf(Float.NaN, 0f, 0f)
@@ -28,7 +28,7 @@ class HelmGun(val body: BodyPose) {
         // the palm on the rim from outside and behind, the knuckles over it
         val o0 = c * upV[0]; val o2 = c * upV[1]; g.back[0] = o0 * 0.75f + out[0] * 0.65f; g.back[1] = s * 0.75f; g.back[2] = o2 * 0.75f + out[1] * 0.65f; one(g.back)
         if (!ey) { at[0] = seat[0] + 0.10f; at[1] = seat[1]; at[2] = seat[2] + 0.72f * h }
-        hold.aim(at, ya, pi, up, kick, reload, load / Sidearm.RELOAD, Arm.PISTOL, false, false, dt, sight * sm((up - 0.55f) / 0.45f) * (if (reload < 0f) 1f else 1f - sm(reload / 0.3f) * (1f - sm((reload / (load / Sidearm.RELOAD) - 1.4f) / 0.25f))), 0.10f * sm((-ya - 0.8f) / 0.3f) + 0.12f * sm((-ya - 1.5f) / 0.35f))
+        hold.aim(at, ya, pi, up, kick, reload, load / Sidearm.RELOAD, arm, arm.long, false, dt, sight * sm((up - 0.55f) / 0.45f) * (if (reload < 0f) 1f else 1f - sm(reload / 0.3f) * (1f - sm((reload / (load / Sidearm.RELOAD) - 1.4f) / 0.25f))), 0.10f * sm((-ya - 0.8f) / 0.3f) + 0.12f * sm((-ya - 1.5f) / 0.35f), sightZ)
         a.left = g; hold.into(a); if (a.left == null) a.left = g; a.yaw = 0f; a.lookYaw = ya - a.twist; a.reach = 0.14f
         body.update(a, dt, h)
         // both ways of sitting in one: the skin matrices, joint by joint

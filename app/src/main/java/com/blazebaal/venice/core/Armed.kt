@@ -8,11 +8,11 @@ import kotlin.math.*
 
 class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     enum class Step { FLIGHT, FIGHT, BURST, STOPPED, SURRENDER, OVER, FAILED }
-    enum class On { WATER, WALL, HULL, GLASS, MOTOR, MINE, OTHER }
+    enum class On { WATER, WALL, HULL, GLASS, MOTOR, MINE, OTHER, /** a pole, a wooden boat */ WOOD, /** somebody */ BODY }
     sealed class Ev {
         /** a line of core/ChaseLines */ class Say(val step: ChaseLines.Step, val who: String) : Ev()
         /** a round struck something at (x, y, z), the surface facing (nx, ny, nz); [by] true: yours; [from]: where it was fired, when it may leave a mark on a boat (where exactly is for the eye: render/ArmedScene) */ class Hit(val on: On, val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val by: Boolean, val from: FloatArray? = null) : Ev()
-        /** they fired, from there, towards there */ class Theirs(val x: Float, val y: Float, val z: Float, val tx: Float, val ty: Float, val tz: Float, val near: Float) : Ev()
+        /** they fired, from there, towards there */ class Theirs(val x: Float, val y: Float, val z: Float, val tx: Float, val ty: Float, val tz: Float, val near: Float, /** a colleague's: his number, 0 one of theirs */ val who: Int = 0) : Ev()
         object Burst : Ev(); object Surrounded : Ev(); object Weapon : Ev(); object Danger : Ev(); object Fade : Ev(); class Failed(val why: String) : Ev()
     }
     /** a patrol that comes to help. [slot]: where it lies in the ring, against the stopped boat */

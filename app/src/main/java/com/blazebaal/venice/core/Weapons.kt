@@ -11,7 +11,9 @@ object Weapons {
     /** what a weapon does in the hand; [zoom] of the sight, 1 the bare eye */
     class Stats(val mag: Int, val every: Float, val load: Float, val auto: Boolean, val kick: Float, val power: Float, val sway: Float, val zoom: Float = 1f, val quiet: Boolean = false)
     class Def(val arm: Arm, val name: String, val base: Stats, val price: Int, val rank: Int)
-    class Att(val id: String, val slot: Slot, val name: String, val on: Set<Arm>, val mag: Int, val kick: Float, val sway: Float, val load: Float, val zoom: Float, val price: Int, val rank: Int) { val part get() = "att_$id"; val quiet get() = "suppressor" in id; val laser get() = "laser" in id; val light get() = slot == Slot.SIDE && "light" in id }
+    class Att(val id: String, val slot: Slot, val name: String, val on: Set<Arm>, val mag: Int, val kick: Float, val sway: Float, val load: Float, val zoom: Float, val price: Int, val rank: Int) { val part get() = "att_$id"; val quiet get() = "suppressor" in id; val laser get() = "laser" in id; val light get() = slot == Slot.SIDE && "light" in id
+        /** its lamp: how far it reaches (m), the edge of its cone and the edge of its middle (cosines) */ val beam get() = if ("wide" in id) WIDE else if ("spot" in id) SPOT else LAMP; /** its laser's colour */ val ray get() = if ("green" in id) GREEN else RED }
+    private val LAMP = floatArrayOf(60f, 0.90f, 0.975f); private val WIDE = floatArrayOf(34f, 0.76f, 0.93f); private val SPOT = floatArrayOf(125f, 0.965f, 0.993f); private val RED = floatArrayOf(1.7f, 0.05f, 0.04f); private val GREEN = floatArrayOf(0.08f, 1.5f, 0.12f)
     /** the ranks and the arrests they take */
     val RANKS = listOf("Agente" to 0, "Agente scelto" to 2, "Assistente" to 5, "Assistente capo" to 9, "Vice sovrintendente" to 14, "Sovrintendente" to 22, "Sovrintendente capo" to 32, "Ispettore" to 45, "Ispettore capo" to 60, "Commissario" to 80)
     fun rank(arrests: Int) = RANKS.indexOfLast { arrests >= it.second }.coerceAtLeast(0)
