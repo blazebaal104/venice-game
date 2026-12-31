@@ -306,6 +306,14 @@ object WindscreenLife {
         val p = s.panes[at]; val x = FloatArray(3) { o[it] + d[it] * b }; val uv = FloatArray(2); p.flat(x, uv); val w = p.lift(uv[0], uv[1], FloatArray(6)); val out = w[3] * d[0] + w[4] * d[1] + w[5] * d[2] > 0f; val k = if (out) -1f else 1f
         return floatArrayOf(at.toFloat(), uv[0], uv[1], b, x[0], x[1], x[2], w[3] * k, w[4] * k, w[5] * k, if (out) 1f else 0f)
     }
+    /** a round fired from inside the cabin and forward leaves through the glass, whatever: standing with one's head at the ceiling the sights are level with the top of the frame, and a round that
+     *  went a finger over it, or into a pillar, left the screen whole for ever. The nearest place of a pane to the way it goes; null: a pane that is gone already is in its way, or it goes out at the back */
+    fun outward(o: FloatArray, d: FloatArray): FloatArray? {
+        val s = screen ?: return null; fun first(e: FloatArray): Int { var b = 1e9f; var at = -1; for (p in s.panes) { val t = p.ray(o, e); if (t > 0f && t < b) { b = t; at = p.i } }; return at }
+        val a = first(d); if (a >= 0) return if (s.broken(a)) null else ray(o, d); if (!Aboard.inCabin(o[0], o[1]) || d[0] < 0.55f) return null
+        val y = atan2(d[1], d[0]); val z = asin(d[2].coerceIn(-1f, 1f)); for (n in 1..9) for ((u, v) in listOf(0f to -1f, 1f to 0f, -1f to 0f, 1f to -1f, -1f to -1f, 0f to 1f)) { val q = y + u * n * 0.03f; val w = z + v * n * 0.03f; val e = floatArrayOf(cos(q) * cos(w), sin(q) * cos(w), sin(w)); val k = first(e); if (k >= 0) return if (s.broken(k)) null else ray(o, e) }
+        return null
+    }
     /** which front pane a place of the boat's glass is on, -1 none (broken ones too) */
     fun paneAt(p: FloatArray, reach: Float = 0.03f): Int { val s = screen ?: return -1; val uv = FloatArray(2); val w = FloatArray(6); for (q in s.panes) { q.flat(p, uv); if (!q.inside(uv[0], uv[1]) && q.edge(uv[0], uv[1]) > 0.02f) continue; q.lift(uv[0], uv[1], w); if (hypot(hypot(w[0] - p[0], w[1] - p[1]), w[2] - p[2]) < reach) return q.i }; return -1 }
     fun isScreen(p: FloatArray) = paneAt(p) >= 0

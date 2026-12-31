@@ -15,6 +15,7 @@ object HeliLink {
     val stick = Heli.Hands()
     @Volatile var mine = false; private set
     /** somebody else flies it: jobs/HeliOps leaves it alone */ @Volatile var remote = false; private set
+    /** I fly the one I have and tell it: of two who do, the one with the lower number goes on. (Both used to give way to each other, and neither flew) */ private var flying = false
     private var ears = false; private var heard: FloatArray? = null; private var heardT = 9f; private var fresh = false; private var sendT = 0f; private const val SEAT = "heli/seat"
     fun take(x: Float, y: Float, done: (Boolean) -> Unit) { stick.aimX = x; stick.aimY = y; Wire.post.claim(SEAT, ttl = 3) { ok -> mine = ok; if (ok) { Wire.role = Role.PILOT; HeliOps.scramble(x, y) }; done(ok) } }
     fun leave() { if (!mine) return; mine = false; Wire.post.drop(SEAT); HeliOps.heli?.hands = null; HeliOps.heli?.leave(); if (Wire.role == Role.PILOT) Wire.role = Role.NONE }
@@ -22,10 +23,10 @@ object HeliLink {
     fun view(): FloatArray? { val h = HeliOps.heli ?: return null; val p = h.lampAt; val d = h.lampDir; return floatArrayOf(p[0] + d[0] * 0.3f, p[1] + d[1] * 0.3f, p[2] + d[2] * 0.3f - 0.25f, p[0] + d[0] * 50f, p[1] + d[1] * 50f, p[2] + d[2] * 50f) }
     /** once a frame, everywhere; [boss]: this phone runs the robbery it is over */
     fun tick(dt: Float, boss: Boolean) {
-        if (!ears) { ears = true; Wire.post.on("heli/s") { m -> if (m.isCast && !mine) try { DataInputStream(ByteArrayInputStream(m.data)).run { heard = FloatArray(Heli.STATE) { readFloat() }; heardT = 0f; fresh = true } } catch (e: Exception) { } } }
+        if (!ears) { ears = true; Wire.post.on("heli/s") { m -> if (m.isCast && !mine && (!flying || m.who == Wire.post.get(SEAT)?.owner || Integer.compareUnsigned(m.who, Wire.me) < 0)) try { DataInputStream(ByteArrayInputStream(m.data)).run { heard = FloatArray(Heli.STATE) { readFloat() }; heardT = 0f; fresh = true } } catch (e: Exception) { } } }
         heardT += dt; if (mine && !Wire.post.owns(SEAT) && Wire.post.ready) { mine = false; HeliOps.heli?.hands = null }
-        val s = heard; if (s != null && heardT < 1.6f && !mine) { remote = true; val h = HeliOps.remote(s) ?: return; h.follow(dt, s, fresh); fresh = false; return }
+        val s = heard; if (s != null && heardT < 1.6f && !mine) { remote = true; flying = false; val h = HeliOps.remote(s) ?: return; h.follow(dt, s, fresh); fresh = false; return }
         if (remote) { remote = false; heard = null; HeliOps.stop() }
-        val h = HeliOps.heli; if (h != null && (mine || boss && Wire.post.get(SEAT) == null)) { if (mine) h.hands = stick; sendT -= dt; if (sendT <= 0f) { sendT = 0.1f; val o = h.state(); Wire.post.cast("heli/s", Post.build { for (v in o) writeFloat(v) }) } }
+        flying = false; val h = HeliOps.heli; if (h != null && (mine || boss && Wire.post.get(SEAT) == null)) { flying = true; if (mine) h.hands = stick; sendT -= dt; if (sendT <= 0f) { sendT = 0.1f; val o = h.state(); Wire.post.cast("heli/s", Post.build { for (v in o) writeFloat(v) }) } }
     }
 }

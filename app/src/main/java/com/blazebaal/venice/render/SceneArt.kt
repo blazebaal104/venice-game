@@ -15,8 +15,8 @@ class SceneArt(private val ctx: Context) {
     private var of: SceneRun.Entry? = null; private val who = HashMap<Int, Who>(); private val one = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m = FloatArray(16); private val props = HashMap<String, Mesh>(); private var nextT = 0f; private var clock = 0f; private var offT = 0f
     val on get() = of != null
     private fun drop(gl: Boolean) { of?.clear = true; for (w in who.values) if (gl) w.a.release() else w.a.dropContext(); who.clear(); of = null; SceneRun.heads = emptyList() }
-    fun release() { drop(true); mates.values.forEach { it.a.release() }; mates.clear(); props.values.forEach { it.release() }; props.clear(); cuffsM?.release(); cuffsM = null }
-    fun lost() { drop(false); mates.values.forEach { it.a.dropContext() }; mates.clear(); props.clear(); cuffsM = null }
+    fun release() { drop(true); mates.values.forEach { it.a.release() }; mates.clear(); props.values.forEach { it.release() }; props.clear(); irons.release() }
+    fun lost() { drop(false); mates.values.forEach { it.a.dropContext() }; mates.clear(); props.clear(); irons.lost() }
 
     /** [frame]: the launch's as you stand to it (render/PoliceScene.landM); [bench]: they are seen on her bench already */
     fun update(dt: Float, camX: Float, camY: Float, month: Int, frame: FloatArray, bench: Boolean, dress: (Int) -> String?, held: (BodyPose?) -> Unit) {
@@ -95,9 +95,8 @@ class SceneArt(private val ctx: Context) {
     private var q0: SceneRun.Entry? = null; private var there = 0f
     private val LAMP = floatArrayOf(0.62f, 0.50f, 0.33f)
     /** the handcuffs, between the wrists of whoever wears them */
-    private fun cuffs(p: Program, frame: FloatArray) { val e = of?.e ?: return; for (q in e.people) { if (!e.did("arrest:${q.n}")) continue; val w = who[q.n] ?: continue; if (w.out || !w.a.ready || !w.seen || (SceneRun.cuffs[q.n]?.c?.closed ?: 2) == 0) continue; val f = if (w.tied) frame else one; val a = w.a.handL; val b = w.a.handR; var dx = a[0] - b[0]; var dy = a[1] - b[1]; val n = hypot(dx, dy); if (n < 0.02f || n > 0.45f) continue; dx /= n; dy /= n
-        val g = cuffsM ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffsM = it }; for (i in 0..2) { m[i] = f[i] * dy - f[4 + i] * dx; m[4 + i] = f[i] * dx + f[4 + i] * dy; m[8 + i] = f[8 + i]; m[12 + i] = f[i] * (a[0] + b[0]) / 2f + f[4 + i] * (a[1] + b[1]) / 2f + f[8 + i] * ((a[2] + b[2]) / 2f + 0.075f) + f[12 + i] }; m[3] = 0f; m[7] = 0f; m[11] = 0f; m[15] = 1f; p.mat4("uModel", m); g.draw() } }
-    private var cuffsM: Mesh? = null
+    private fun cuffs(p: Program, frame: FloatArray) { val e = of?.e ?: return; for (q in e.people) { if (!e.did("arrest:${q.n}")) continue; val w = who[q.n] ?: continue; if (w.out || !w.a.ready || !w.seen || (SceneRun.cuffs[q.n]?.c?.closed ?: 2) == 0) continue; irons.draw(p, w.a, SceneRun.cuffs[q.n]?.c?.closed ?: 2) } }
+    private val irons = CuffArt()
     /** what lies on the ground, with the generic program */
     fun things(p: Program, frame: FloatArray, seen: (Float, Float, Float) -> Boolean) {
         cuffs(p, frame)

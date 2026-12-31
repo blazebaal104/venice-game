@@ -50,7 +50,7 @@ class Tows(val world: WorldMap, private val post: Post, private val now: () -> D
 
     /** the journeys of a robbery that is over: every patrol takes one of their boats, or goes back to work. [rd] as it is now, on a copy; off the GL thread. [free]: may a tug lie in this station's berth */
     fun plan(rd: Raid, planner: RoutePlanner, free: (Int) -> Boolean): List<Convoy> {
-        val tugs = rd.craft.filter { it.police && !it.empty }.sortedBy { it.n }; if (tugs.isEmpty()) return emptyList(); val all = rd.craft.filter { !it.police && !it.empty }; val first = (all.firstOrNull { !it.spare } ?: all.firstOrNull())?.boat ?: tugs[0].boat; val theirs = all.filter { !it.spare || hypot(it.boat.x - first.x, it.boat.y - first.y) < 40f }
+        val tugs = rd.craft.filter { it.police && !it.medic && !it.empty }.sortedBy { it.n }; if (tugs.isEmpty()) return emptyList(); val all = rd.craft.filter { !it.police && !it.empty }; val first = (all.firstOrNull { !it.spare } ?: all.firstOrNull())?.boat ?: tugs[0].boat; val theirs = all.filter { !it.spare || hypot(it.boat.x - first.x, it.boat.y - first.y) < 40f }
         val order = Station.sites.indices.filter { k -> free(k) && jobs.none { j -> j.ways.any { it.site == k } } }.sortedBy { hypot(Station.sites[it].x - first.x, Station.sites[it].y - first.y) }; val out = ArrayList<Convoy>(); val t0 = now() + 700.0
         // one each as far as they go
         val each = HashMap<Int, ArrayList<Raid.Craft>>(); val left = ArrayList(theirs); for (g in tugs) { val p = left.minByOrNull { hypot(it.boat.x - g.boat.x, it.boat.y - g.boat.y) } ?: break; left.remove(p); each[g.n] = arrayListOf(p) }; for (p in left) each.values.minByOrNull { it.size }?.add(p)

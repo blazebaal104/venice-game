@@ -19,6 +19,7 @@ class AmbulanceArt(private val ctx: Context) {
     /** the dash draws a wheel whose spokes leave the dials in view (core/Dashes) */
     var ownWheel = true
     /** the scene to draw and the moored boat's place (x, y, heading) it is told in; NaN: nobody ashore */
+    /** instead of a scene of the job's: the one that comes for somebody who was shot (core/Medevac) */ var medevac: Medevac? = null
     var scene: AmbulanceScene? = null; var berth: FloatArray? = null
 
     // ------------------------------------------------------------------ loading
@@ -65,13 +66,14 @@ class AmbulanceArt(private val ctx: Context) {
             for (k in 0..medical) if (!(k == 0 && medical >= 2)) part(p, "med$k", l, frame)
         }
         for (k in 1..suspension) if (!(k == 2 && suspension >= 5) && (l < 2 || k == 5 || k == 2)) part(p, "susp$k", l, frame)
-        val open = s?.doors ?: 0f
+        val open = s?.doors ?: medevac?.doors ?: 0f
         for (q in 0..1) { door(q, open); if (q == 1) glFrontFace(GL_CW); part(p, "door", l, c); if (q == 1) glFrontFace(GL_CCW) }
         if (l < 2 && ownWheel) { wheelMatrix(); part(p, "wheel", l, c) }
         if (s != null && (l < 3 || !reflection)) {
             if (s.bedShown) { between(s.bedAboard); bedMatrix(s, mix, bedM); part(p, "stretcher", l, bedM); part(p, if (s.patientOnBed) "strapson" else "straps", l, bedM) }
             if (s.rescue && s.sitting && s.relatives > 0 && !reflection && berth != null) { val q = s.chair; place(q[0], q[1], q[2], q[3], a); Mat4.mul(quay, a, c); part(p, "chair", l, c) }
         }
+        if (s == null && l < 3) medevac?.let { q -> place(q.bed[0], q.bed[1], q.bed[2], 0f, a); Mat4.mul(frame, a, bedM); part(p, "stretcher", l, bedM); part(p, if (q.onBed) "strapson" else "straps", l, bedM) }
         if (flashing) {
             // two groups of blue lamps, each a double flash in its turn; drawn a hair in front of their dark glass
             val t = (time * 1.35f) % 1f; val group = if (t < 0.5f) "lampa" else "lampb"; val u = (t % 0.5f) / 0.5f
@@ -149,7 +151,7 @@ class AmbulanceArt(private val ctx: Context) {
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         p.use(); p.mat4("uVP", vp); p.vec3("uCam", cam[0], cam[1], cam[2]); p.vec3("uSun", sun[0], sun[1], sun[2]); p.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); p.vec3("uSky", sky[0], sky[1], sky[2]); p.f("uNight", night)
         p.mat4("uModel", frame); g.draw()
-        val open = scene?.doors ?: 0f; mesh("amb_doorglass_0")?.let { d -> for (i in 0..1) { door(i, open); p.mat4("uModel", c); d.draw() } }
+        val open = scene?.doors ?: medevac?.doors ?: 0f; mesh("amb_doorglass_0")?.let { d -> for (i in 0..1) { door(i, open); p.mat4("uModel", c); d.draw() } }
         glDepthMask(true); glDisable(GL_BLEND)
     }
 

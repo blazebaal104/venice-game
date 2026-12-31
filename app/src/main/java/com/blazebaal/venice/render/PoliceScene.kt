@@ -38,10 +38,10 @@ class PoliceScene(private val ctx: Context) {
         gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0; asked = false
         hull?.release(); hull = null; hullFor = ""; outboard?.release(); outboard = null; outboardAsked = false
         kits.forEach { it.drop(true) }; mateKits.values.forEach { it.drop(true) }; mateKits.clear(); helmsman?.kit = null; helmsman = null
-        dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; custody = null; sat.values.forEach { it.body.release() }; sat.clear(); cuffsM?.release(); cuffsM = null; dropHandle(true); suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; seated(); beamP = null; beamM?.release(); beamM = null
+        dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; custody = null; sat.values.forEach { it.body.release() }; sat.clear(); irons.release(); dropHandle(true); suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; seated(); beamP = null; beamM?.release(); beamM = null
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; mateKits.values.forEach { it.drop(false) }; mateKits.clear(); helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; sat.values.forEach { it.body.dropContext() }; sat.clear(); cuffsM = null; dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; seated(); beamP = null; beamM = null }
+    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; mateKits.values.forEach { it.drop(false) }; mateKits.clear(); helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; sat.values.forEach { it.body.dropContext() }; sat.clear(); irons.lost(); dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; seated(); beamP = null; beamM = null }
 
     // ---------------------------------------------------------------- the frame
     private val BAR = floatArrayOf(0.92f, 0f, 2.052f); private val LAMP = floatArrayOf(1.36f, 0f, 2.017f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.457f)
@@ -572,7 +572,7 @@ class PoliceScene(private val ctx: Context) {
         return true
     }
     // ---------------------------------------------------------------- into the canal and out again (core/Swim)
-    private var skipAt = -1f; private var custody: Custody? = null; private var custodyOf: Pursuit? = null; private var custodyWait = 0f; private var cuffed = false; private var cuffsM: Mesh? = null
+    private var skipAt = -1f; private var custody: Custody? = null; private var custodyOf: Pursuit? = null; private var custodyWait = 0f; private var cuffed = false; private val irons = CuffArt()
     private val hisSteps: (Float, Float) -> Float = { x, y -> custody?.him?.ground(x, y, theirs) ?: SOLE }
     private var dunk: Overboard? = null; private var tipAt: FloatArray? = null; private var tipT = 0f; private var outer = 0f; private var look3 = 0f; private var camD = 3f; private val gripL = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); private val gripR = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT)
     /** is it a wall there (world); set by the renderer. Splashes it is to draw: x, y, size */
@@ -775,13 +775,8 @@ class PoliceScene(private val ctx: Context) {
         // and everybody who rides: the same cap, radio and vest on them as on whoever drives
         val m0 = mates(); mateKits.keys.retainAll { q -> m0.any { it.first === q }.also { on -> if (!on) mateKits[q]?.drop(true) } }
         for ((q, on, w) in m0) { val k = mateKits.getOrPut(q) { Worn() }; q.kit = k.fit(q.chr, q.wears.build, w); if (on && !q.hidden) k.draw(p) { q.jointMatrix(it, kitM) } }
-        // the cuffs, between the prisoner's wrists as soon as the first has clicked
-        fun cuffsOn(t: Actor, u: Float) {
-            val m = cuffsM ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffsM = it }; val a = t.handL; val b = t.handR; var dx = a[0] - b[0]; var dy = a[1] - b[1]; val n = hypot(dx, dy)
-            if (n > 0.02f && n < 0.4f) { dx /= n; dy /= n; loc[0] = dy; loc[1] = -dx; loc[2] = 0f; loc[3] = 0f; loc[4] = dx; loc[5] = dy; loc[6] = 0f; loc[7] = 0f; loc[8] = 0f; loc[9] = 0f; loc[10] = 1f; loc[11] = 0f; loc[12] = (a[0] + b[0]) / 2; loc[13] = (a[1] + b[1]) / 2; loc[14] = (a[2] + b[2]) / 2 + 0.075f; loc[15] = 1f
-                Mat4.mul(me, loc, tmp); p.mat4("uModel", tmp); m.draw() }
-        }
-        prisoner?.let { t -> if (t.ready && prisonerLook.isNotEmpty() && cuffed && (custody?.closed ?: 2) > 0) cuffsOn(t, prisonerAct.yaw) }; for (q in sat.values) if (q.body.ready && q.cuffed) cuffsOn(q.body, 0f)
+        // the cuffs, on the prisoner's wrists as soon as the first has clicked (render/CuffArt)
+        prisoner?.let { t -> if (t.ready && prisonerLook.isNotEmpty() && cuffed && (custody?.closed ?: 2) > 0) irons.draw(p, t, custody?.closed ?: 2) }; for (q in sat.values) if (q.body.ready && q.cuffed) irons.draw(p, q.body)
         if (o != null && feet && !o.hidden && (talk <= 0.45f || outer > 0.35f)) kits[1].draw(p) { o.jointMatrix(it, kitM) }
         if (d != null && !feet && !inside && !d.hidden && !com.blazebaal.venice.jobs.RaidRun.taking) kits[2].draw(p) { d.jointMatrix(it, kitM) }
         p.mat4("uModel", me)
@@ -798,7 +793,8 @@ class PoliceScene(private val ctx: Context) {
         PoliceRun.markMission(vp, me[12], me[13])
         if (!broken) try {
             if (!Scope.outside) folk.draw(vp, sunDir, sun, sky, cam, visible)
-            if (!Scope.outside) { crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
+            // (those who sit in handcuffs across the stern: for a day only their cuffs were drawn, hanging over an empty bench)
+            if (!Scope.outside) { for (q in sat.values) if (q.body.ready) q.body.draw(vp, false, sunDir, sun, sky, cam, 1f); crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
         } catch (e: Throwable) { android.util.Log.e("Venice", "police crew", e); broken = true }
         val p = PoliceRun.shown
         if (p == null && seated0 && feet && !broken) try { officer?.draw(vp, talk > 0.45f, sunDir, sun, sky, cam, 1f) } catch (e: Throwable) { android.util.Log.e("Venice", "police ashore", e); broken = true }

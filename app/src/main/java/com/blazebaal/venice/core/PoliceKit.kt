@@ -170,6 +170,31 @@ object PoliceKit {
         return m.floats()
     }
     /** a pair of handcuffs, about the middle between the wrists: x forward, y from wrist to wrist, z along the forearms */
+    /** Where a handcuff closes on a wrist, measured on the person himself, sleeve and all: [hand], [elbow] the two joints in the bind pose, [skins] his meshes (their corners and how many).
+     *  -> middle 3, along the forearm 3, across the wrist's wide side 3, half the wide side, half the narrow one (m); null: no such arm */
+    fun wrist(hand: FloatArray, elbow: FloatArray, skins: List<Pair<ByteBuffer, Int>>): FloatArray? {
+        val d = FloatArray(3) { elbow[it] - hand[it] }; val n = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (n < 0.05f) return null; for (i in 0..2) d[i] /= n
+        val u = if (abs(d[2]) < 0.8f) floatArrayOf(-d[1], d[0], 0f) else floatArrayOf(0f, -d[2], d[1]); val ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); for (i in 0..2) u[i] /= ul; val v = floatArrayOf(d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
+        val a = ArrayList<Float>(); val b = ArrayList<Float>(); var wide = 0.012f
+        while (a.size < 24 && wide < 0.05f) { a.clear(); b.clear(); for ((q, m) in skins) for (i in 0 until m) { val o = i * 32; val x = q.getFloat(o) - hand[0]; val y = q.getFloat(o + 4) - hand[1]; val z = q.getFloat(o + 8) - hand[2]; val t = x * d[0] + y * d[1] + z * d[2]; if (abs(t - WRIST) > wide) continue; val p = x * u[0] + y * u[1] + z * u[2]; val r = x * v[0] + y * v[1] + z * v[2]; if (hypot(p, r) < 0.075f) { a.add(p); b.add(r) } }; wide += 0.008f }
+        if (a.size < 6) return null
+        // the way round in which it is widest; a few corners that stick out (a thumb's root, a cuff's fold) don't count
+        var best = 0f; var o = FloatArray(0); for (k in 0 until 12) { val w = k * PI.toFloat() / 12f; val c = cos(w); val s = sin(w); val p = FloatArray(a.size) { a[it] * c + b[it] * s }.also { it.sort() }; val r = FloatArray(a.size) { -a[it] * s + b[it] * c }.also { it.sort() }; val cut = a.size / 14; val p0 = p[cut]; val p1 = p[p.size - 1 - cut]; val r0 = r[cut]; val r1 = r[r.size - 1 - cut]
+            if (p1 - p0 > best) { best = p1 - p0; val mp = (p0 + p1) / 2f; val mr = (r0 + r1) / 2f; val x = mp * c - mr * s; val y = mp * s + mr * c; o = FloatArray(11); for (i in 0..2) { o[i] = hand[i] + d[i] * WRIST + u[i] * x + v[i] * y; o[3 + i] = d[i]; o[6 + i] = u[i] * c + v[i] * s }; o[9] = ((p1 - p0) / 2f).coerceIn(0.022f, 0.046f); o[10] = ((r1 - r0) / 2f).coerceIn(0.018f, 0.042f) } }
+        return o
+    }
+    /** how far up the forearm from the wrist's joint it sits */ const val WRIST = 0.007f
+    /** a handcuff closed round [w] (from [wrist]), in the bind pose: two thin hoops, the cheek between them, the lock's housing on the narrow side */
+    fun bracelet(w: FloatArray): FloatArray {
+        val m = MeshBuilder(5000); val f = floatArrayOf(w[4] * w[8] - w[5] * w[7], w[5] * w[6] - w[3] * w[8], w[3] * w[7] - w[4] * w[6]); val a = w[9] + GAP; val b = w[10] + GAP; val n = 33; val p = FloatArray(n * 3)
+        for (q in -1..1) { if (q == 0) m.color(0.50f, 0.52f, 0.55f, 0.85f) else m.color(0.64f, 0.66f, 0.69f, 0.9f); val g = if (q == 0) -0.0012f else 0f; for (i in 0 until n) { val t = i * 2f * PI.toFloat() / (n - 1); for (k in 0..2) p[i * 3 + k] = w[k] + w[3 + k] * q * 0.0036f + w[6 + k] * cos(t) * (a + g) + f[k] * sin(t) * (b + g) }; tube(m, p, n, if (q == 0) 0.0030f else 0.0026f, 8) }
+        m.color(0.58f, 0.60f, 0.63f, 0.85f); pad(m, w[0] + f[0] * (b + 0.003f), w[1] + f[1] * (b + 0.003f), w[2] + f[2] * (b + 0.003f), floatArrayOf(w[3], w[4], w[5]), f, 0.014f, 0.0065f, 0.004f, 0.002f); return m.floats()
+    }
+    private const val GAP = 0.0022f
+    /** how far the hoop is from the middle of [w] towards ([x], [y], [z]) */ fun hoop(w: FloatArray): Float = (w[9] + w[10]) / 2f + GAP
+    /** one link of the chain, [LINK] long along x */
+    fun link(): FloatArray { val m = MeshBuilder(900); m.color(0.56f, 0.58f, 0.61f, 0.85f); val n = 15; val p = FloatArray(n * 3); for (i in 0 until n) { val a = i * 2f * PI.toFloat() / (n - 1); p[i * 3] = cos(a) * (LINK / 2f + 0.002f); p[i * 3 + 1] = sin(a) * 0.0052f; p[i * 3 + 2] = 0f }; tube(m, p, n, 0.0017f, 6); return m.floats() }
+    const val LINK = 0.017f
     fun cuffs(): FloatArray {
         val m = MeshBuilder(6000); m.color(0.62f, 0.64f, 0.67f, 0.85f)
         for (e in intArrayOf(-1, 1)) {
