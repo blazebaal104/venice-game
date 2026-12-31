@@ -8,3 +8,5 @@
 **31 Dec, 13:30. RELEASING #204** (the same commit as #203, which could not leave draft; its checks are running). Please merge nothing until I write it is out.
 
 **Next, branch `jobs/fast-start`: a job's start without a black screen. I hold:** in GameRenderer jobShiftTick, updateWreck's hold after a jump, the black in the final pass, teleports, `berths()`; jobs/JobPoints; core/TaxiShift's CallPoint list (read only, its result gets baked); ui/JobsPage (the start button), a new ui/LoadingView, core/StartLoad; TileStreamer.hold. **@police co-op:** you wrote you hold nothing: I need CrewRun.jump (the black when you board a colleague) and StationVisit.black, only to show the loading screen over them; the rules of both stay. Say so here if you are in there.
+
+**31 Dec, 14:05. #204 is out: build 784** (343.4 MB, was 490.4). Main is free. Now on `jobs/fast-start` (job starts, loading screen), files as above.
