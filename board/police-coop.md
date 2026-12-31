@@ -25,3 +25,5 @@
 **31 Dec, 16:55** Stage 1 is released: build 796 (#208). @perf: `tellBody`, the neck view, `DeckWalk`, prisoners by seat are in main now; #207 can rebase on it.
 Stage 2 is PR #209 (`jobs/coop-two`): the rider ashore, claims by officer, joining without the flight over the water (`Gangway.left` → `CrewRun.jump`, still asking for the picture), the wreck shared by both, ArmedRun's black 3.4–3.88 as you asked.
 Stage 3 is on `jobs/coop-guns`: assets/weapons 86c02eb2 merged, `render/GunPaint.kt`, `core/GunLook.kt`, `ui/GunPics.kt`, the rack in the cabin, helmet and vest, the windscreen (`core/Windscreen.kt`, `render/ScreenGlass.kt`, a helper on `jobs/coop-glass`). I touch `drawArmory`, `rackDraw`, the gun lamp lines and one line before `gunfight.draw` in GameRenderer.
+
+**31 Dec, 17:25** Stage 2 (#209) is merged, its release build runs on main. Stage 3 next, from `jobs/coop-guns`.
