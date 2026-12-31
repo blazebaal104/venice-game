@@ -39,7 +39,7 @@ class CrewScene(private val ctx: Context) {
     /** that place is somebody's: a colleague's, or of one in handcuffs */
     private fun taken(s: Spot): Boolean { if (s == Spot.FEET) return false; for (q in all.values) if (q.who != Wire.me && q.seen >= frame - 1 && CrewRun.body(q.who)?.spot == s && mineToo(q)) return true; if (s.seat < 0) return false; if (com.blazebaal.venice.jobs.StationRun.seen.any { it.seat == s.seat }) return true
         val c = RaidRun.case ?: return false; val rd = c.raid ?: return false; val w = RaidRun.aboardWith(Wire.me); return rd.men.any { (it.does == Raid.Does.CUFFED || it.does == Raid.Does.TAKEN) && it.by in w && RaidRun.benchOf(rd.id, it) == s.seat } }
-    private var hull: FloatArray? = null
+    private var hull: FloatArray? = null; private var doorT = 0f
     private fun mineToo(q: One): Boolean { val m = hull ?: return false; return hypot(q.m[12] - m[12], q.m[13] - m[13]) < 0.5f }
     /** your own way about her: the stick, the places, the door */
     private fun walks(o: One, dt: Float, yaw: Float, square: Boolean) {
@@ -51,7 +51,8 @@ class CrewScene(private val ctx: Context) {
             if (c.tapFeet) { c.tapFeet = false; if (c.spot != Spot.FEET) up() else c.near?.let { to(it) } }
             if (c.tapSide) { c.tapSide = false; val s = c.spot; val t = when (s) { Spot.LEAN_L -> Spot.LEAN_R; Spot.LEAN_R -> Spot.LEAN_L; Spot.BENCH_L -> Spot.BENCH_R; Spot.BENCH_R -> Spot.BENCH_L; else -> null }
                 if (t != null && !taken(t)) to(t) else if (!c.indoors) { val w = up(); if (w != null && !w.going) { aim = null; w.over(w.x.coerceIn(-2.4f, -1.3f), if (w.y > 0f) -SY else SY) } } }
-            if (c.tapCabin) { c.tapCabin = false; if (c.indoors) { up()?.over(-1.55f, 0.33f) } else up()?.over(Spot.CABIN.x, Spot.CABIN.y); aim = null } }
+            // in, or out: asked for while he is still on his way somewhere, or gets up, it is done as soon as he can
+            if (c.tapCabin) { doorT += dt; val w = up(); if (w != null && !w.going) { w.over(if (c.indoors) -1.55f else Spot.CABIN.x, if (c.indoors) 0.33f else Spot.CABIN.y); aim = null; if (w.going) c.tapCabin = false }; if (doorT > 4f) c.tapCabin = false } else doorT = 0f }
         val w = c.deck ?: return; val others = ArrayList<FloatArray>(); others.add(floatArrayOf(HelmWalk.SEAT[0], HelmWalk.SEAT[1])); for (q in all.values) if (mineToo(q)) others.add(floatArrayOf(q.way.act.x, q.way.act.y))
         if (abs(c.stickX) + abs(c.stickY) > 0.2f && c.mayWalk && w.going) { w.stay(); aim = null }
         w.step(dt, c.stickY, c.stickX, yaw, others, square); if (!w.on) { c.deck = null; return }

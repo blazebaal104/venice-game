@@ -29,14 +29,14 @@ class GunPaint(private val ctx: Context) {
         private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gun-paint").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
         const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=3) in vec4 aA; uniform mat4 uVP; uniform mat4 uModel; uniform float uPart;
-out highp vec3 vL; out highp vec3 vW; out highp vec3 vN; flat out mediump vec4 vA; flat out mediump vec3 vF; out highp vec3 vB;
-void main() { vec4 w = uModel * vec4(aP, 1.0); vL = aP; vW = w.xyz; vN = mat3(uModel) * aN; vB = aN; vA = aA; vF = vec3(uPart, 0.0, 0.0); gl_Position = uVP * w; }
+out highp vec3 vL; out highp vec3 vW; out highp vec3 vN; flat out mediump vec4 vA; flat out mediump vec3 vF;
+void main() { vec4 w = uModel * vec4(aP, 1.0); vL = aP; vW = w.xyz; vN = mat3(uModel) * aN; vA = aA; vF = vec3(uPart, 0.0, 0.0); gl_Position = uVP * w; }
 """
         // A corner's 4 numbers: -(1 + how smooth), then its colour. Smooth and dark is blued steel, smooth and light bare steel, dull is polymer and rubber.
         const val FS = """#version 300 es
 precision highp float; precision highp int;
-in highp vec3 vL; in highp vec3 vW; in highp vec3 vN; in highp vec3 vB; flat in mediump vec4 vA; flat in mediump vec3 vF; out vec4 o;
-uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uCam; uniform float uStudio; uniform vec3 uSkin; uniform vec4 uFog; uniform mat4 uModel; uniform mediump sampler2D uTex;
+in highp vec3 vL; in highp vec3 vW; in highp vec3 vN; flat in mediump vec4 vA; flat in mediump vec3 vF; out vec4 o;
+uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uCam; uniform float uStudio; uniform vec3 uSkin; uniform vec4 uFog; uniform mediump sampler2D uTex;
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) { vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 // what is round it, as far as metal of that roughness can tell
@@ -51,10 +51,9 @@ void main() {
     float smooth_ = clamp(-vA.x - 1.0, 0.0, 1.0); vec3 base = vA.yzw; float metal = smoothstep(0.45, 0.62, smooth_); float near = clamp(1.6 - dist * 1.1, 0.0, 1.0);
     bool paint = uSkin.x > 0.5 && vF.x < 0.5 && vA.y >= 0.031 && vA.y <= 0.15 && vA.x > -1.85; float rough = mix(0.86, 0.24, smooth_);
     // the grain: a stipple in the polymer, the marks of the tool along the steel, wear where hands go
-    float g = 0.0; vec3 bump = vec3(0.0); if (near > 0.0) { vec3 q = metal > 0.5 ? vL * vec3(260.0, 1500.0, 1500.0) : vL * 1150.0; float e = 0.6; float a = n3(q); g = a - 0.5; bump = vec3(n3(q + vec3(e, 0, 0)) - a, n3(q + vec3(0, e, 0)) - a, n3(q + vec3(0, 0, e)) - a) / e * near; }
-    float big = n3(vL * 42.0) * 0.6 + n3(vL * 130.0) * 0.4;
-    // (the grain is in the weapon's own space: turned with it by what its normal did)
-    N = normalize(N - mat3(uModel) * (bump - vB * dot(bump, vB)) * (metal > 0.5 ? 0.05 : 0.16) * (paint ? 0.4 : 0.8));
+    float g = 0.0; if (near > 0.0) { g = n3(metal > 0.5 ? vL * vec3(260.0, 1500.0, 1500.0) : vL * 1150.0) - 0.5;
+        vec3 dx = dFdx(vW); vec3 dy = dFdy(vW); vec3 r1 = cross(dy, N); vec3 r2 = cross(N, dx); float det = dot(dx, r1); vec3 q = sign(det) * (dFdx(g) * r1 + dFdy(g) * r2); N = normalize(abs(det) * N - q * near * (metal > 0.5 ? 0.000055 : 0.00015) * (paint ? 0.4 : 1.0)); }
+    float big = n3(vL * 60.0);
     vec3 diff; vec3 f0;
     if (paint) { vec2 uv = vec2((vL.x + 0.35 * vL.y) * uSkin.y, (-vL.z + 0.35 * vL.y + uSkin.z) * uSkin.y); vec3 t = texture(uTex, uv).rgb; t = t * t * (0.72 + 0.28 * t); diff = t * (0.92 + 0.16 * big); f0 = vec3(0.045); rough = mix(0.58, 0.44, smooth_) + 0.10 * (big - 0.5); metal = 0.0; }
     else { diff = base * (1.0 - 0.75 * metal) * (0.86 + 0.28 * big) * (1.0 + 0.35 * g * near); f0 = mix(vec3(0.034), base * 2.2 + 0.055, metal); rough = clamp(rough + 0.16 * (big - 0.5) * (0.4 + metal), 0.10, 0.95); }

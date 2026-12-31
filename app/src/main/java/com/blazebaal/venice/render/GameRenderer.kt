@@ -381,7 +381,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); inFire.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         Etc.halveBig = Settings.texQuality == 0
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
@@ -902,7 +902,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val dirtyChunk = HashSet<Int>()
     private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * Blast.OUT)
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
-    /** it happens before your own eyes: the fire comes through the boat first, and only then you see her from outside */ private var wreckIn = false; private var fireT = -1f; private var wreckSeen = false
+    /** it happens before your own eyes: the fire comes through the boat first, and only then you see her from outside */ private var wreckIn = false; private var fireT = -1f; private val inFire = InFire(); private var wreckSeen = false
     private var exploded = false; private var blastFlash = 0f; private var blackIn = 0f
     private val solidFn: (Float, Float) -> Float = { x, y -> world.solid(x, y) }
     private val SPAWN_X get() = if (Settings.spawnCustom) Settings.spawnX else -330f
@@ -1218,7 +1218,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  rearing over. Bow down: it buries its nose and goes down. Off a post (a bricola works as a ramp): it is
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
-        wreckT = 0f; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f
+        wreckT = 0f; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f; if (wreckIn) inFire.ready()
         com.blazebaal.venice.jobs.FishingRun.wreck()
         // the place the boat comes back at: loaded (at full detail) while the crash plays
         streamer.hold = if (com.blazebaal.venice.jobs.RaceRun.locked) null else floatArrayOf(SPAWN_X, SPAWN_Y)
@@ -4809,7 +4809,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
         glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure * eyeK)
         if (outLook != null && !(lookHold && StationVisit.shooting)) { stationShot(sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); if (through) { drawStation(dt, false); return }; compP.use(); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex) }
-        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", blackNow())
+        compP.f("uWasted", if (wreckT < 0f) 0f else if (wreckIn) (if (exploded) ((wreckT - IN_S - 0.5f) / 0.5f).coerceIn(0f, 1f) else 0f) else 1f); compP.f("uBlack", blackNow())
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
@@ -4842,6 +4842,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             wsScene?.backdrop = cap.tex
         }
         glEnable(GL_DEPTH_TEST)
+        if (GameState.fire > 0.01f) { GameState.fireSeen = inFire.draw(GameState.fire, fireT.coerceAtLeast(0f) + 3f, width / max(1f, height.toFloat())); resetState() }
         // the armoury over the rack aboard: the boat goes on underneath, for you and for whoever is with you
         if (Controls.screen == Screen.ARMORY) { drawArmory(dt); return }
         if (fishing.on && Controls.screen == Screen.NONE) fishSafe("card") { resetState(); fishing.card(width, height); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
