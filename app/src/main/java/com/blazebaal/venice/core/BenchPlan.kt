@@ -51,6 +51,16 @@ object BenchPlan {
         Scene("rio", "Rio stretto", 13f, 1, 12f, 12f, RIO),
         Scene("lagoon", "Laguna", 13f, 1, 12f, 60f, Rail(1251f, -1219f, 1714f, -1246f, 1944f, -1371f, 2059f, -1486f)),
         Scene("night", "Canal Grande, notte e pioggia", 22.5f, 3, 12f, 30f, CANAL))
+    private val LUCIA = Rail(-1335f, 740f, -1360f, 710f, -1385f, 680f, -1420f, 620f, -1450f, 580f, -1510f, 560f)
+    /** the two-minute test: the places that weigh most, ten seconds each, no measuring of the parts after it (a friend's phone, a friend's patience) */
+    val SHORT = listOf(
+        Scene("canal", "Canal Grande", 13f, 1, 15f, 30f, CANAL),
+        Scene("lucia", "Santa Lucia", 13f, 1, 10f, 25f, LUCIA),
+        Scene("liberta", "Ponte della Libertà", 13f, 1, 10f, 60f, Rail(-2182f, 1376f, -2542f, 1676f, -2942f, 2006f)),
+        Scene("market", "Mercato di Rialto", 13f, 1, 10f, 25f, SCENES[1].rail),
+        Scene("basin", "Bacino San Marco", 13f, 1, 10f, 40f, SCENES[2].rail),
+        Scene("lucianight", "Santa Lucia, notte e pioggia", 22.5f, 3, 10f, 25f, LUCIA),
+        Scene("night", "Canal Grande, notte e pioggia", 22.5f, 3, 10f, 30f, CANAL))
     /** where the boat lies while the parts are measured: on the Grand Canal, 300 m down the track, clear of the waterbus stops */
     const val HOLD_AT = 300f
 

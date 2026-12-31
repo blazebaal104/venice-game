@@ -30,6 +30,12 @@ jobs:
           meson setup b --prefix=$HOME/mali-gl --libdir=lib -Dgallium-drivers=panfrost -Dbuildtype=release $O > /tmp/setup.log 2>&1 || tail -25 /tmp/setup.log
           ninja -C b install > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
           cd ~ && git clone -q --depth 1 https://gitlab.freedesktop.org/mesa/shader-db.git && cd shader-db && make run > /tmp/sdb.log 2>&1 || tail -20 /tmp/sdb.log; cp run ~/mali-gl/ || exit 1; find ~/mali-gl -name "*.so*" | head -20
+      # the counter itself, to try variants of a shader without a run for each: [mali-tool]
+      - if: ${{ contains(github.event.head_commit.message, '[mali-tool]') }}
+        run: tar czf /tmp/mali-gl.tgz -C /home/runner mali-gl
+      - if: ${{ contains(github.event.head_commit.message, '[mali-tool]') }}
+        uses: actions/upload-artifact@v4
+        with: { name: mali-gl, path: /tmp/mali-gl.tgz, retention-days: 3 }
       - name: Count
         run: |
           python3 tools/bench/mali/extract.py . /tmp/s

@@ -187,6 +187,11 @@ class RailScene(ctx: Context) {
 
     private fun drawPart(p: Program, i: Int, shift: Float=0f) {
         val mesh=parts[i].mesh ?: return
+        place(p,shift)
+        mesh.draw()
+    }
+
+    private fun place(p: Program, shift: Float) {
         model[0]=dx
         model[1]=dy
         model[2]=slope
@@ -199,10 +204,9 @@ class RailScene(ctx: Context) {
         model[13]=y+shift*dy
         model[14]=z+shift*slope
         p.mat4("uModel",model)
-        mesh.draw()
     }
 
-    fun draw(p: Program, cx: Float, cy: Float, range: Float,
+    fun draw(p: Program, cx: Float, cy: Float, cz: Float, range: Float,
              visible: (Float,Float,Float,Float)->Boolean) {
         if (!near) return
         if (hall) {
@@ -232,7 +236,13 @@ class RailScene(ctx: Context) {
             dx=1f
             dy=0f
             slope=0f
-            drawPart(p,12)
+            // only the stretches one sees: in view, and not behind the station
+            val m=parts[12].mesh
+            val runs=m?.runs
+            if (runs==null) drawPart(p,12) else {
+                place(p,0f)
+                runs.each(model,{ bx,by,bz,r -> visible(bx,by,bz,r) && !Rail.hides(cx,cy,cz,bx,by,bz,r) }) { f,n -> m.drawRange(f,n) }
+            }
         }
         val reach = min(range,if (Settings.simple) 325f else 600f)
         p.f("uFadeDist",reach)
@@ -249,7 +259,7 @@ class RailScene(ctx: Context) {
                 if (at>path.length) continue
                 pose(path,at,8.15f)
                 val d=hypot(x-cx,y-cy)
-                if (d>reach+14 || !visible(x,y,z+2,15f)) continue
+                if (d>reach+14 || !visible(x,y,z+2,15f) || Rail.hides(cx,cy,cz,x,y,z+2f,9.5f)) continue
                 if (car==0 || car==count-1) {
                     if (car==0) reverse()
                     drawPart(p,14+kind)

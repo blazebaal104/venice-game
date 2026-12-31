@@ -424,13 +424,13 @@ class HelmParts {
             for (i in intArrayOf(0, 1, 2, 0, 2, 3)) v(o, q[i][0], q[i][1], 0f, 0f, 0f, 1f, q[i][2], q[i][3])
             return o.toFloatArray()
         }
-        private const val VS = """#version 300 es
+        internal const val VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv;
 uniform mat4 uVP; uniform mat4 uModel;
 out vec3 vN; out vec2 vUv;
 void main() { vec4 w = uModel * vec4(aPos, 1.0); gl_Position = uVP * w; vN = normalize(mat3(uModel) * aNrm); vUv = aUv; }
 """
-        private const val FS = """#version 300 es
+        internal const val FS = """#version 300 es
 precision mediump float;
 in vec3 vN; in vec2 vUv;
 uniform vec3 uCol; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform float uTex; uniform float uGlow;

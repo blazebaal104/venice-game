@@ -18,9 +18,17 @@ fun stabilityTests(assets: File, world: com.blazebaal.venice.core.WorldMap, test
         "${names.size} values, each made by a step that can't skip it"
     }
     test("start-up: a program the phone's driver refuses is replaced by the one it stands in for") {
-        val i = gr.indexOf("private fun fastPrograms()"); val body = gr.substring(i, gr.indexOf("private var fastWhy", i))
+        val i = gr.indexOf("private suspend fun SequenceScope<Unit>.fastPrograms()"); val body = gr.substring(i, gr.indexOf("private var fastWhy", i))
         need(!Regex("[(,=]\\s*Program\\(").containsMatchIn(body.substringAfter("val f = "))) { "a fast program is made without a fallback" }; need(Regex("make\\(").findAll(body).count() >= 13) { "programs made another way" }
         need(!gr.contains("lateinit var waterFast")) { "waterFast is back" }; "ok"
+    }
+    test("start-up: the loading hands the screen back between one thing and the next, and nothing heavy waits for the first frame that needs it") {
+        // Android calls the game frozen when the drawing thread doesn't answer for five seconds (build 767: the bridges alone took nine, in one go)
+        fun fn(n: String) = gr.substringAfter("private suspend fun SequenceScope<Unit>.$n() {").substringBefore("\n    }\n")
+        for (n in listOf("loadBridges", "loadLandmarks", "loadStops", "fastPrograms")) need(fn(n).contains("yield(Unit)")) { "$n never hands the screen back" }
+        for (n in listOf("Compilo gli shader della città", "Compilo luce ed effetti", "Ultimi ritocchi")) { val b = gr.substringAfter("stage(\"$n\") {").substringBefore("\n        }"); need(Regex("yield\\(Unit\\)").findAll(b).count() >= (if (n == "Ultimi ritocchi") 1 else 3)) { "$n: too much at once" } }
+        need(gr.contains("iterator { step() }")) { "the stages are run whole again" }
+        for (n in listOf("genericFull", "facadeFull", "groundFull")) need(Regex("$n = Program\\([^\\n]*later = true\\)").containsMatchIn(gr)) { "$n is compiled on phones that never draw with it" }; "ok"
     }
     test("coming back: a new page or a new GL context stops the old city's threads and its place online") {
         val q = gr.substring(gr.indexOf("private fun quitCity()")).lineSequence().first()

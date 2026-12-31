@@ -1,0 +1,34 @@
+# What the game may weigh. A number that is passed fails the build or the tests (who and where: the second column).
+# Growing one is a decision, not a side effect: change it here, in the same PR, and say why in the PR.
+#
+# the APK, in MB as the phone downloads it (tools/limits/apk.py, in the build)
+apk                355
+apk.tiles           80
+apk.mesh            59
+apk.etc             75
+apk.people          31
+apk.pictures        26
+apk.audio           60
+apk.other           28
+# one file, in MB unpacked: a texture this large is 11 MB of graphics memory by itself
+file.etc         11.4
+file.mesh         8.0
+#
+# the picture at Santa Lucia, the Ponte della Liberta, Rialto, San Marco and on the Grand Canal, the worst of eight directions: monuments
+# and bridges, thousands of triangles and draw calls, and the MB of models kept on the GPU round there (the tests, "limits: ...")
+simple.ktris      140
+simple.draws       45
+simple.mb          18
+real.ktris        295
+real.draws        115
+real.mb            42
+#
+# the same places in the emulator, everything drawn (tools/bench/limits.py on a [jobs:luoghi,luoghir] run)
+run.simple.ktris  470
+run.simple.draws  170
+run.simple.vbo    235
+run.simple.tex    105
+run.real.ktris   980
+run.real.draws    230
+run.real.vbo      270
+run.real.tex      140

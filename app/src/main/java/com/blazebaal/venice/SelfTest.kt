@@ -264,6 +264,31 @@ object SelfTest {
      *  way, the top speed on the speedometer (stock and fully upgraded), and your own boat back as it was */
     /** where the memory goes: the whole city twice over, then every place with models of its own and every job, then the start again.
      *  At each: what Android counts, the vertex buffers, the textures (MEM lines in the log). What the second round has more than the first is a leak. */
+    /** The heavy places, standing still, by day, by night and in the rain, both graphics: what a frame there sends to the GPU and
+     *  how much memory the place takes. None of it depends on the emulator's speed, so builds compare one to one (tools/bench/limits.py) */
+    private fun places(simple: Boolean): List<Step> {
+        val l = ArrayList<Step>()
+        l += Step("luoghi-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; helm(0f, 0f) }) { frames > 25 && !GameState.loading }
+        // where the boat lies, what it looks at (latitude, longitude)
+        val spots = listOf(Triple("santalucia", 45.44045 to 12.32190, 45.44120 to 12.32080), Triple("liberta", 45.44560 to 12.30450, 45.45000 to 12.29900), Triple("rialto", 45.43690 to 12.33480, 45.43800 to 12.33590),
+            Triple("sanmarco", 45.43180 to 12.34080, 45.43370 to 12.33980), Triple("canalgrande", 45.43210 to 12.32960, 45.43130 to 12.33180))
+        for ((when_, hour, wx) in listOf(Triple("giorno", 13f, 1), Triple("notte", 22.5f, 1), Triple("pioggia", 17f, 3))) for ((n, p, to) in spots) {
+            val g = if (simple) "semplice" else "realistica"; var d0 = 0; var v0 = 0L; var c0 = 0L; var f0 = -1; var ok = 0; var shotAt = 0; val cats = LongArray(Bench.catVerts.size)
+            l += Step("luogo-$n-$when_-$g", 260f, { f0 = -1; ok = 0; shotAt = 0; if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx
+                val a = at(p.first, p.second); val w = water(a[0], a[1]); val b = at(to.first, to.second); go(w[0], w[1], atan2(b[1] - w[1], b[0] - w[0])); helm(0f, 0f) }) {
+                if (shotAt > 0) return@Step frames > shotAt + 12          // (the picture is taken from outside: stay until it is)
+                if (GameState.loading || GameState.tilesLoaded < GameState.tilesWanted) ok = frames
+                if (f0 < 0 && t > 12f && frames > ok + 40) { f0 = frames; d0 = Bench.draws; v0 = Bench.verts; Bench.catVerts.copyInto(cats); Bench.byName.clear(); c0 = android.os.Debug.threadCpuTimeNanos() }
+                if (f0 < 0 || frames < f0 + 20) return@Step false
+                val f = frames - f0; val s = com.blazebaal.venice.MemTrack.snapshot(); val x = com.blazebaal.venice.render.TexBook.json()
+                Log.i(TAG, "TOP PLACE $n $when_ $g draws %.0f ktris %.0f cpu %.1f tex ${x.optInt("mb")} | $s | ".format((Bench.draws - d0) / f.toFloat(), (Bench.verts - v0) / 3000f / f, (android.os.Debug.threadCpuTimeNanos() - c0) / 1e6f / f) +
+                    Bench.CATS.indices.filter { Bench.catVerts[it] > cats[it] }.joinToString(" ") { "${Bench.CATS[it]}=${(Bench.catVerts[it] - cats[it]) / 3000 / f}" })
+                Log.i(TAG, "TOP MODELS $n $when_ $g " + Bench.byName.entries.sortedByDescending { it.value }.take(14).joinToString(" ") { "${it.key.substringAfterLast('/').removeSuffix(".mesh")}=%.1f".format(it.value / 3000f / f) })
+                shot("luogo-$n-$when_-${g.take(4)}"); shotAt = frames; false }
+        }
+        l += Step("luoghi-fine", 5f, {}) { true }
+        return l
+    }
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
@@ -273,7 +298,7 @@ object SelfTest {
                 if (n.endsWith("inizio")) Log.i(TAG, "HEAP $n")
                 val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
-                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
+                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro") || n.startsWith("stazione") || n.startsWith("sala")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
                 true } }
         l += Step("pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f }) { frames > 25 && !GameState.loading }
         val tour = listOf("rialto" to (45.43800 to 12.33570), "bacino" to (45.43170 to 12.34050), "arsenale" to (45.43300 to 12.35200), "giudecca" to (45.42700 to 12.32900), "tronchetto" to (45.44100 to 12.30300), "cannaregio" to (45.44600 to 12.32700),
@@ -769,6 +794,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
         if (only == "station" || only == "liberta") return stationSurvey(only == "liberta")
