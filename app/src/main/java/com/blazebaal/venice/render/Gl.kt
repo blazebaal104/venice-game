@@ -243,7 +243,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         if (n <= 0) return
         glBindVertexArray(vao)
         if (ibo != 0) glDrawElements(GL_TRIANGLES, n, type, first * isz) else glDrawArrays(GL_TRIANGLES, first, n)
-        com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong(); name?.let { com.blazebaal.venice.Bench.byName.merge(it, n.toLong(), Long::plus) }
+        com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong(); name?.let { com.blazebaal.venice.Bench.byName.merge(it, n.toLong()) { a, b -> a + b } }
     }
     fun release() {
         glDeleteBuffers(if (ibo != 0) 2 else 1, intArrayOf(vbo, ibo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0)

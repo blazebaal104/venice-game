@@ -8,6 +8,7 @@ object Bench {
     @JvmField var verts = 0L
     @JvmField var uploads = 0
     @JvmField var cat = 0
+    @JvmField val byName = HashMap<String, Long>()
     @JvmField val catDraws = IntArray(16)
     @JvmField val catVerts = LongArray(16)
     fun cat(c: Int) { cat = c }
