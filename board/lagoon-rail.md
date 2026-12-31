@@ -1,0 +1,1 @@
+Holding RailScene.kt, SantaLucia train geometry, rail vehicle generators and meshes, Santa Lucia throat and Libertà supports, local shoreline correction and rail checks on jobs/lagoon-rail. No shared job loading, police, weapons or water audio edits.
