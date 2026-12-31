@@ -25,7 +25,7 @@ class ArmedHud(private val ink: Ink) {
         // what is fitted to it, each with its own key
         val A = com.blazebaal.venice.jobs.Armory; val at = com.blazebaal.venice.jobs.RaidRun.aimed; for (k in A.keys(g.arm)) if ((k.action == "reticle" || k.action == "zoom") == at) when (k.action) { "light" -> Hud.at("arma-light") { icon(c, it, s, k, A.lightOn) }; "laser" -> Hud.at("arma-laser") { icon(c, it, s, k, A.laserOn) }; "reticle" -> Hud.at("arma-reticle") { icon(c, it, s, k, A.reticleOn) }; else -> Hud.at("arma-zoom") { icon(c, it, s, k, A.lit(k, g.arm), String.format(java.util.Locale.ITALY, "%.0fx", A.zoomNow(g))) } }
         // the other weapon: the pistol, or the one you carry
-        val l = com.blazebaal.venice.jobs.Armory.rack; if (ArmedRun.a == null && l != null) Hud.at("arma") { small(it, s, if (g.arm.long) "PISTOLA" else "CAMBIA", com.blazebaal.venice.jobs.Armory.changing) }
+        val l = com.blazebaal.venice.jobs.Armory.rack; if (l != null) Hud.at("arma") { small(it, s, if (g.arm.long) "PISTOLA" else "CAMBIA", com.blazebaal.venice.jobs.Armory.changing) }
     }
     /** the gun is not out yet: one key */
     fun out(c: Canvas, r: RectF, s: Float) { val x = r.centerX(); val y = r.centerY(); val q = 40f * s; p.style = Paint.Style.FILL; p.color = Color.argb(226, 178, 40, 34); c.drawCircle(x, y, q, p); p.style = Paint.Style.STROKE; p.strokeWidth = 2f * s; p.color = Color.argb(200, 255, 190, 180); c.drawCircle(x, y, q, p); ink.label("ESTRAI", x, y + 4f * s, 12f, Color.WHITE, Paint.Align.CENTER, Theme.black, spacing = 0.06f) }
@@ -49,7 +49,7 @@ class ArmedHud(private val ink: Ink) {
         if (!g.wanted) { if (on) ArmedRun.tapDraw = true; return on }
         if (Hud.near("ricarica", x, y, 3 * s)) { ArmedRun.tapReload = true; return true }; if (Hud.near("riponi", x, y, 3 * s)) { ArmedRun.tapDraw = true; return true }
         for (k in com.blazebaal.venice.jobs.Armory.keys(g.arm)) if ((k.action == "reticle" || k.action == "zoom") == com.blazebaal.venice.jobs.RaidRun.aimed && Hud.near(k.hud, x, y, 2 * s)) { com.blazebaal.venice.jobs.Armory.press(k, g.arm); return true }
-        if (ArmedRun.a == null && com.blazebaal.venice.jobs.Armory.rack != null && Hud.near("arma", x, y, 3 * s)) { com.blazebaal.venice.jobs.Armory.tapSwap = true; return true }
+        if (com.blazebaal.venice.jobs.Armory.rack != null && Hud.near("arma", x, y, 3 * s)) { com.blazebaal.venice.jobs.Armory.tapSwap = true; return true }
         if (on) { ArmedRun.tapFire++; com.blazebaal.venice.jobs.RaidRun.held = true }
         return false
     }

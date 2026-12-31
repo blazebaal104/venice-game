@@ -26,6 +26,7 @@ class CrewBot(val name: String, url: String, private val world: WorldMap, privat
         p.checkOf = { q -> PatrolCheck(q.citizen!!, 2026, 12, q.overBy, dark, false, null).also { gut = Instinct(it, q.citizen.seed) } }; run = p; gone = null; boarder = 0; p.update(0.001f, x, y, h, v, ev) }
     fun say(who: String, t: String) { val o = java.io.DataOutputStream(words); o.writeByte(1); o.writeUTF(t); o.writeInt(-1); o.writeUTF(who); o.writeInt(3500); o.writeBoolean(true) }
     // ---- riding
+    /** the lamp (1) and the laser (2) on his gun are lit */ @Volatile var lit = 0
     val inbox = CrewWire.Inbox(); var state: CrewState? = null; var states = 0; var events = 0; /** the gun in his hand, null none: which, how far up, where to (against the bow), what is on it */ var gun: Arm? = null; var up = 0f; var yaw = 0f; var fit = 0; /** how he holds himself (core/net/MateBody), null: he says nothing about it */ var body: MateBody? = null; private var bodyT = 0f
     fun act(d: CrewDo, a: Int = 0, f: Float = 0f, g: Float = 0f) = CrewWire.act(post, crew, d, a, f, g)
 
@@ -41,7 +42,7 @@ class CrewBot(val name: String, url: String, private val world: WorldMap, privat
             if (words.size() > 0) { post.event(CrewWire.topic(crews.own, "ev"), words.toByteArray()); words.reset() }
             stT -= dt; if (stT <= 0f) { stT = 0.38f; seq = (seq + 1) and 0x7fff; bytes = max(bytes, CrewWire.state(post, crews.own, seq, build, CrewState(run, gone, null, null, gut).also { s -> line?.let { s.lineWho = it.who; s.lineText = it.text; s.lineOf = it.incident; s.lineAge = (lineT * 1000).toInt() }; s.siren = siren; s.canBoard = run?.canBoard(v) == true; s.hint = run?.hint(v) ?: ""; s.hull = hull; s.boarder = boarder; lamp?.let { s.lampYaw = it[0]; s.lampPitch = it[1] } })) }
         }
-        if (crew.isNotEmpty()) { armT -= dt; if (armT <= 0f) { armT = 0.11f; val g = gun; post.cast("arm", Post.build { writeByte((g ?: Arm.PISTOL).ordinal); writeByte((if (g == null) 0f else up * 255f).toInt()); writeFloat(yaw); writeFloat(0f); writeFloat(-1f); writeFloat(0f); writeInt(fit) }) }
+        if (crew.isNotEmpty()) { armT -= dt; if (armT <= 0f) { armT = 0.11f; val g = gun; post.cast("arm", Post.build { writeByte((g ?: Arm.PISTOL).ordinal); writeByte((if (g == null) 0f else up * 255f).toInt()); writeFloat(yaw); writeFloat(0f); writeFloat(-1f); writeFloat(0f); writeInt(fit); writeByte(lit) }) }
  }
         if (crew.isNotEmpty()) { bodyT -= dt; if (bodyT <= 0f) { bodyT = 0.1f; body?.let { post.cast("b!body", it.pack()) } } }
     }

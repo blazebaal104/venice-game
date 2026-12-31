@@ -40,10 +40,10 @@ object ArmedRun {
         if (!force && !(may && done >= 3 && r.nextFloat() < 0.45f)) return
         force = false; open(p, bx, by, bh); again = 0
     }
-    private fun open(p: Pursuit, bx: Float, by: Float, bh: Float) { val q = Armed(p.world, p, r.nextLong()); p.armed = q; a = q; start = floatArrayOf(bx, by, bh, p.boat.x, p.boat.y, p.boat.heading); failT = -1f; cut = -1f; hitT = 9f; out.clear(); tapFire = 0; tapDraw = false; tapReload = false }
+    private fun open(p: Pursuit, bx: Float, by: Float, bh: Float) { val q = Armed(p.world, p, r.nextLong()); p.armed = q; a = q; rounds.clear(); RaidRun.arm = Arm.PISTOL; q.gun = Sidearm(r.nextLong(), Arm.PISTOL, Armory.stats(Arm.PISTOL)); start = floatArrayOf(bx, by, bh, p.boat.x, p.boat.y, p.boat.heading); failT = -1f; cut = -1f; hitT = 9f; out.clear(); tapFire = 0; tapDraw = false; tapReload = false }
     /** the test menu's: from this step on */
     fun jump(s: Armed.Step) { jumpTo = s }
-    private var jumpTo: Armed.Step? = null
+    private var jumpTo: Armed.Step? = null; private val rounds = HashMap<Arm, Int>()
     fun stop() { jumpTo = null; a?.p?.armed = null; a = null; cut = -1f; black = 0f; failT = -1f; out.clear(); force = false }
 
     private fun line(s: ChaseLines.Step, who: String) {
@@ -64,10 +64,12 @@ object ArmedRun {
         // ---- the gun
         if (tapDraw) { tapDraw = false; if (q.step <= Armed.Step.FIGHT && canDraw || q.gun.wanted) { q.gun.toggle(gv); if (q.gun.wanted) Controls.cameraMode = 2 } }
         if (tapReload) { tapReload = false; q.gun.startReload(gv) }
+        // the other weapon, with as many rounds in it as when it was put away
+        Armory.swap(q.gun, gv); if (q.gun.arm != RaidRun.arm) { rounds[q.gun.arm] = q.gun.rounds; q.gun = Sidearm(r.nextLong(), RaidRun.arm, Armory.stats(RaidRun.arm)).also { n -> rounds[n.arm]?.let { n.keep(it) } } }; if (RaidRun.held && q.gun.arm.auto && q.gun.wanted && q.gun.reload < 0f && q.gun.rounds > 0) tapFire = 1; q.gun.eyeK = RaidRun.sight
         RaidRun.look(dt, q.gun); q.gun.update(dt, (abs(boat.surge) / 22f + abs(boat.impact) * 0.05f).coerceIn(0f, 1f), gv)
-        while (tapFire > 0) { tapFire--; if (q.free && !eye[0].isNaN() && q.gun.trigger(gv)) { val o = eye.copyOf(); val d = barrel.copyOf(); through(o, d, 60f, 1f); q.shoot(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats, ev) } }
+        while (tapFire > 0) { tapFire--; if (q.free && !eye[0].isNaN() && q.gun.trigger(gv)) { val o = eye.copyOf(); val d = barrel.copyOf(); through(o, d, 60f, q.gun.st.power); q.shoot(o, d, Obstacles.npc + Obstacles.moored + Obstacles.boats, ev) } }
         if (q.step >= Armed.Step.STOPPED && q.gun.wanted && q.stepT > 6f) q.gun.holster(gv)
-        for (e in gv) when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> snd(12, 0.8f); Sidearm.Ev.SHOT -> { snd(0, 1f); PoliceRun.buzz = 1 }; Sidearm.Ev.CLICK -> snd(13, 0.6f); Sidearm.Ev.MAG_OUT -> snd(2, 0.6f); Sidearm.Ev.MAG_IN -> snd(2, 0.8f); Sidearm.Ev.SLIDE -> snd(2, 1f) }
+        for (e in gv) when (e) { Sidearm.Ev.DRAWN, Sidearm.Ev.AWAY -> snd(12, 0.8f); Sidearm.Ev.SHOT -> { val g = q.gun; snd(if (g.st.quiet) (if (g.arm == Arm.SNIPER) 23 else 22) else if (g.arm == Arm.RIFLE) 20 else if (g.arm == Arm.SNIPER) 21 else 0, 1f); PoliceRun.buzz = 1 }; Sidearm.Ev.CLICK -> snd(13, 0.6f); Sidearm.Ev.MAG_OUT -> snd(2, 0.6f); Sidearm.Ev.MAG_IN -> snd(2, 0.8f); Sidearm.Ev.SLIDE -> snd(2, 1f) }
         gunOut2.addAll(gv)
         // ---- what happened
         for (e in ev) when (e) {

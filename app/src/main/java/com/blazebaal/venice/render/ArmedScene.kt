@@ -74,7 +74,7 @@ class ArmedScene(private val ctx: Context) {
             for (q in pieces) { val a = q.local(o, true); val b = q.local(d, false); val h = RayMesh.hit(q.data, ID, a, b, (best?.get(0) ?: far) / q.k, q.st) ?: continue; h[0] *= q.k; best = h; of = q; lo = a; ld = b }
             val q = of; val h = best; if (q == null || h == null) { made.add { then(null, d, 0) }; return@execute }
             val p = FloatArray(3) { lo[it] + ld[it] * h[0] / q.k }; val n = floatArrayOf(h[1], h[2], h[3]); val a = FloatArray(3); val long = Decal.along(n, ld, a); val hole = Hole(p, n, a, SIZE[q.kind] * s0 / q.k, long, q.kind, seed * 6.28f, q.part); hole.tri = Decal.on(q.data, p, n, a, hole.size, long, q.st); val w = q.world(p, true); val wn = q.world(n, false)
-            made.add { if (g == gen && hole.tri != null) { q.of.add(hole); if (q.of === mine) dirty = true }; then(w, wn, q.kind) } } catch (e: Throwable) { android.util.Log.e("Venice", "a hole", e) } }
+            val lo1 = lo; val ld1 = ld; made.add { if (g == gen && q.of === mine && q.kind == 1 && WindscreenLife.isScreen(p)) { if (!com.blazebaal.venice.jobs.CrewRun.riding) { val n1 = sqrt(ld1[0] * ld1[0] + ld1[1] * ld1[1] + ld1[2] * ld1[2]).coerceAtLeast(1e-4f); WindscreenLife.ray(lo1, FloatArray(3) { ld1[it] / n1 })?.let { WindscreenLife.hit(it, 1f, (seed * 1e6f).toInt()) } } } else if (g == gen && hole.tri != null) { q.of.add(hole); if (q.of === mine) dirty = true }; then(w, wn, q.kind) } } catch (e: Throwable) { android.util.Log.e("Venice", "a hole", e) } }
     }
     fun save() = mine.l.joinToString(";") { h -> (h.p + h.n + h.a + floatArrayOf(h.size, h.long, h.kind.toFloat(), h.turn)).joinToString(",") { "%.4f".format(java.util.Locale.US, it) } }
     /** kept from last time; each is laid on the boat again as soon as its hull is read, and one that has no surface under it is forgotten */
@@ -117,6 +117,7 @@ class ArmedScene(private val ctx: Context) {
     private val inv = FloatArray(16); private var myFrame = FloatArray(16); private val gunAt = FloatArray(16); private var gunShown = false; private val magAt = FloatArray(16); private var magShown = false
     /** [me], [his]: the frames of the two boats' meshes; [hisData], [hisGlass]: theirs as numbers; [splash]: water thrown up at (x, y) */
     fun update(dt: Float, me: FloatArray, his: FloatArray?, hisData: FloatArray?, hisGlass: FloatArray?, motors: () -> List<Pair<FloatArray, FloatArray>>, splash: (Float, Float, Float) -> Unit) {
+        panes(me)
         time += dt; made.poll()?.invoke(); val a = ArmedRun.a; me.copyInto(myFrame); flash[3] = max(0f, flash[3] - dt / 0.06f)
         if (ArmedRun.gun != null) load(); if (ArmedRun.gun != null || a != null || com.blazebaal.venice.jobs.RaidRun.raid != null) hull()
         fun intoTheirs(e: Armed.Ev.Hit) { val f = e.from ?: return; val m = his ?: return; val b = hisData ?: return; if (a == null) return; val d = floatArrayOf(e.x - f[0], e.y - f[1], e.z - f[2]); val n = max(0.1f, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])); for (i in 0..2) d[i] /= n
@@ -157,6 +158,11 @@ class ArmedScene(private val ctx: Context) {
             if (c.p[2] < -0.05f) { if (l === guns) { splash(c.p[0], c.p[1], 0.35f); com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SPLASH, 1.2f, c.p[0], c.p[1]) }; c.t = 99f }
             if (c.t > 4.9f) l.removeAt(i) else i++ } }
     }
+    /** the rounds that have left your boat: was the windscreen in the way; and the splinters of it */
+    private fun panes(me: FloatArray) {
+        val W = WindscreenLife; if (me[15] != 0f) for (s in ArmedRun.gone) { if (s[7] <= 0f) continue; val o = FloatArray(3) { c -> (0..2).sumOf { r -> (me[c * 4 + r] * (s[r] - me[12 + r])).toDouble() }.toFloat() }; val d = FloatArray(3) { c -> me[c * 4] * s[3] + me[c * 4 + 1] * s[4] + me[c * 4 + 2] * s[5] }; val h = W.ray(o, d) ?: continue; if (h[3] < s[6]) W.hit(h, s[7] * (if (ArmedRun.gun?.arm == Arm.RIFLE) 2.4f else 1.25f), r.nextInt()) }; ArmedRun.gone.clear()
+        for (c in W.chips) { val p = place(me, c, 0); val d = FloatArray(3) { me[it] * c[3] + me[4 + it] * c[4] + me[8 + it] * c[5] }; spray(p[0], p[1], p[2], d[0], d[1], d[2], c[6].toInt().coerceIn(1, 24), 1f, 4f, 0.6f, 0.006f, GLASS, 9.8f, 0.7f) }; W.chips.clear() }
+    /** a point of the boat in the world */ fun place(m: FloatArray, p: FloatArray, i: Int = 0) = FloatArray(3) { m[it] * p[i] + m[4 + it] * p[i + 1] + m[8 + it] * p[i + 2] + m[12 + it] }
     /** your boat's holes have changed: to be kept */ var dirty = false
 
     // ---------------------------------------------------------------- the gun in your hand

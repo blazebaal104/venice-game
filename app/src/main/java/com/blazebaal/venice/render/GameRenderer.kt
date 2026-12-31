@@ -381,7 +381,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         Etc.halveBig = Settings.texQuality == 0
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
@@ -1472,6 +1472,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun respawn() {
+        if (police.on && !com.blazebaal.venice.jobs.CrewRun.riding) com.blazebaal.venice.jobs.PaneLink.mend()
         wreckT = -1f; exploded = false; GameState.fire = 0f; wreckIn = false
         // carried: you come back where whoever drives comes back, with his boat, and it isn't yours to pay for
         if (com.blazebaal.venice.jobs.CrewRun.riding) { remoteBlast.absorb(blast); restoreBoat(); cameraHome(); GameState.wasted = 0f; GameState.black = 1f; com.blazebaal.venice.jobs.CrewRun.jump = true; return }
@@ -1873,12 +1874,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ArmedScene.GameSpeed.dt = dt
         g.update(dt, m, h?.first, h?.second, h?.third, police::motors) { x, y, s -> fx.burst(x, y, s) }
         g.hand(if (exploded || driverBroken) null else driver, m, com.blazebaal.venice.jobs.ArmedRun.eye, boat.heading, if (com.blazebaal.venice.jobs.CrewRun.riding) crew else null)
-        if (g.mine.isNotEmpty() && com.blazebaal.venice.jobs.ArmedRun.a == null && abs(boat.surge) < 1.5f && Workshop.SITES.any { hypot(boat.x - it.wx(0f, 0f), boat.y - it.wy(0f, 0f)) < 45f }) { holesT += dt; if (holesT > 3f) { holesT = 0f; g.mine.clear(); g.dirty = true; Events.post("BARCA RIPARATA", Events.GOOD, "i fori sono stati chiusi", cooldownMs = 0) } } else holesT = 0f
+        if ((g.mine.isNotEmpty() || WindscreenLife.any) && com.blazebaal.venice.jobs.ArmedRun.a == null && abs(boat.surge) < 1.5f && Workshop.SITES.any { hypot(boat.x - it.wx(0f, 0f), boat.y - it.wy(0f, 0f)) < 45f }) { holesT += dt; if (holesT > 3f) { holesT = 0f; com.blazebaal.venice.jobs.PaneLink.mend(); g.mine.clear(); g.dirty = true; Events.post("BARCA RIPARATA", Events.GOOD, "i fori sono stati chiusi", cooldownMs = 0) } } else holesT = 0f
+        paneGlass.update(dt); com.blazebaal.venice.jobs.PaneLink.tick(dt, pf) { g.place(m, it) }
         if (SelfTest.on) SelfTest.holes = g.count
         if (g.dirty) { g.dirty = false; pf.edit().putString("police_holes", g.save()).apply() }
     }
     /** the light of this picture for the weapons (render/GunPaint) */ private fun gunLight() { val k = lowK(); val s = litSun(k); val a = litSky(k); gunfight.paint.light(gunVp, sunDir, s, a, floatArrayOf(groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k), camX, camY, camZ) }
-    private val gunVp = FloatArray(16)
+    private val gunVp = FloatArray(16); private val paneGlass by lazy { ScreenGlass(ctx) }
     /** how far something solid is from [o] along [d], for a laser's dot */ private fun ahead(o: FloatArray, d: FloatArray): Float? { com.blazebaal.venice.jobs.RaidRun.raid?.let { val m = it.ray(o, d, Obstacles.npc + Obstacles.moored, 90f); return if (m.what > 1) m.t else null }; var t = 1.2f; while (t < 60f) { val z = o[2] + d[2] * t; if (z <= 0f) return null; if (z < 9f && world.solid(o[0] + d[0] * t, o[1] + d[1] * t) > 0.5f) return t; t += 0.5f }; return null }
     /** the rack in the launch, yours or the one you ride in, and in the launches near by: a gun that somebody has in his hands isn't in it */
     private fun rackDraw() {
@@ -4187,7 +4189,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.boarderLook = ::boarderLook; police.selfLook = ::mineOnDuty; police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
-        else { police.release(); heli.release(); gunfight.release() }
+        else { police.release(); heli.release(); gunfight.release(); paneGlass.release() }
         stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }
         sceneSafe("update") { scenes.update(if (paused) 0f else sdt, if (camShot >= 0) camPose[0] else camX, if (camShot >= 0) camPose[1] else camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1, police.landM, police.benchReady, ::dressOf) { police.held = it }; scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
@@ -4682,6 +4684,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             police.draw(vp, sunDir, litSun(k), litSky(k), litCam(), seenFn)
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); heli.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
+            if (!Scope.outside) moored?.playerModel?.let { pm -> if (pm[15] != 0f) { paneGlass.draw(vp, pm, sunDir, litSun(k), litSky(k), camX, camY, camZ, height); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) } }
         }
         // the windows and windscreens of the boats near by, over the people inside
         if (moored?.hasGlass == true) tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); moored?.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
