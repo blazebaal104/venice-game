@@ -13,7 +13,9 @@ class Gangway private constructor(val site: Station.Site, private val side: Floa
     /** where you look as it begins: at the launch */
     fun face(x: Float, y: Float) = atan2(y - a[1], x - a[0])
     /** the launch went without you */
-    fun left(x: Float, y: Float) = !over && hypot(x - site.wx(lies[0], lies[1]), y - site.wy(lies[0], lies[1])) > 6f
+    fun left(x: Float, y: Float) = moved(x, y) > 0.9f
+    /** how far she is from where she lay as it began */ fun moved(x: Float, y: Float): Float { if (from.isNaN()) { from = x; fromY = y }; return hypot(x - from, y - fromY) }
+    private var from = Float.NaN; private var fromY = 0f
     /** round whoever stands on the planks: how far to the left of the straight way (m), eased */
     private var off = Float.NaN; private var waited = 0f; private val ux = (b[0] - a[0]) / hypot(b[0] - a[0], b[1] - a[1]); private val uy = (b[1] - a[1]) / hypot(b[0] - a[0], b[1] - a[1])
     private fun k(): Float { val w = t - WAIT; if (w <= 0f) return 0f; val q = (w / long).coerceIn(0f, 1f); return q + (sin(q * 2f * PI.toFloat()) / (2f * PI.toFloat())) * -0.35f }
@@ -43,7 +45,7 @@ class Gangway private constructor(val site: Station.Site, private val side: Floa
         const val PACE = 1.25f; const val WAIT = 1.3f; const val OVER = 1.35f; const val TALL = 1.62f; private const val AWAY = 4f; /** aft of the cabin */ const val STERN = 1.95f
         /** a launch lying still in a station's berth, or null: then you are simply aboard */
         fun at(x: Float, y: Float, heading: Float, speed: Float, world: WorldMap? = null): Gangway? {
-            if (abs(speed) > 0.6f) return null; val s = Station.nearest(x, y); val l = Station.berths(s, world); val n = l.indices.take(5).firstOrNull { val q = s.world(l[it]); hypot(q[0] - x, q[1] - y) < 2.5f } ?: return null
+            if (abs(speed) > 0.2f) return null; val s = Station.nearest(x, y); val l = Station.berths(s, world); val n = l.indices.take(5).firstOrNull { val q = s.world(l[it]); hypot(q[0] - x, q[1] - y) < 2.5f } ?: return null
             val b = l[n]; val aft = -STERN * cos(heading - s.rot - b[2]); val foot = if (n == 0) s.step else floatArrayOf(b[0], -0.4f)
             return listOf(-1f, 1f).map { d -> Gangway(s, d, aft, b, foot, n != 0) }.firstOrNull { it.ashore(it.a) && it.ashore(it.b) } }
     }

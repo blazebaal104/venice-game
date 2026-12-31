@@ -160,6 +160,13 @@ class Blast {
         }
     }
 
+    /** seen from inside: the fire comes from [sx], [sy], [sz] (the engine, the console) through where you are ([x], [y], [z]) and past you, glass and burning bits with it */
+    fun inside(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float) {
+        val dx = x - sx; val dy = y - sy; val dz = z - sz; val l = max(0.5f, sqrt(dx * dx + dy * dy + dz * dz))
+        repeat(cnt(26)) { val k = rr(0f, 1f); val sp = rr(3f, 9f); add(sx + dx * k + rr(-0.7f, 0.7f), sy + dy * k + rr(-0.7f, 0.7f), sz + dz * k + rr(-0.3f, 0.8f), dx / l * sp + rr(-1.5f, 1.5f), dy / l * sp + rr(-1.5f, 1.5f), dz / l * sp + rr(0f, 2f), rr(0f, 0.12f), rr(0.5f, 1.0f), rr(0.35f, 0.8f), rr(1.6f, 3.2f), rr(0.9f, 1f), 0) }
+        repeat(cnt(22)) { val sp = rr(6f, 16f); add(sx, sy, sz + 0.2f, dx / l * sp + rr(-3f, 3f), dy / l * sp + rr(-3f, 3f), rr(0f, 5f), 0f, rr(0.5f, 1.1f), rr(0.02f, 0.07f), 0.03f, 1f, 3) }
+        shards(sx, sy, sz + 0.4f, dx / l * 5f, dy / l * 5f)
+    }
     /** a hurt engine smoking: thin grey at first, thick and black near the end, now and then a flame */
     /** an outboard going up, not a whole boat: a white crack, a ball of burning petrol a few metres across that rolls up and is gone, a fan of water, bits */
     fun motor(x: Float, y: Float, z: Float, bvx: Float, bvy: Float) {

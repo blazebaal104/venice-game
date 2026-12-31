@@ -902,6 +902,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val dirtyChunk = HashSet<Int>()
     private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * Blast.OUT)
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
+    /** it happens before your own eyes: the fire comes through the boat first, and only then you see her from outside */ private var wreckIn = false; private var fireT = -1f; private var wreckSeen = false
     private var exploded = false; private var blastFlash = 0f; private var blackIn = 0f
     private val solidFn: (Float, Float) -> Float = { x, y -> world.solid(x, y) }
     private val SPAWN_X get() = if (Settings.spawnCustom) Settings.spawnX else -330f
@@ -1217,7 +1218,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  rearing over. Bow down: it buries its nose and goes down. Off a post (a bricola works as a ramp): it is
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
-        wreckT = 0f; exploded = false; hulkWet = false
+        wreckT = 0f; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f
         com.blazebaal.venice.jobs.FishingRun.wreck()
         // the place the boat comes back at: loaded (at full detail) while the crash plays
         streamer.hold = if (com.blazebaal.venice.jobs.RaceRun.locked) null else floatArrayOf(SPAWN_X, SPAWN_Y)
@@ -1386,6 +1387,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  the boat is there and the city round it is loaded. */
     private fun timeScale(): Float {
         if (wreckT < 0f) return 1f
+        if (wreckIn) return 0.35f + 0.65f * smooth(((wreckT - 0.45f) / 0.2f).coerceIn(0f, 1f))
         return 0.13f + 0.87f * smooth(((wreckT - 1.15f) / 0.6f).coerceIn(0f, 1f))
     }
     private fun smooth(x: Float) = x * x * (3f - 2f * x)
@@ -1434,17 +1436,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (wreckT < 0f && respawnHold <= 0f && jobGo == null && peeked.isEmpty() && streamer.hold != null && !StationVisit.on && StationVisit.black() <= 0f) streamer.hold = null
         GameState.wrecked = wreckT >= 0f || respawnHold > 0f || blackIn > 0.4f
         blastFlash = max(0f, blastFlash - rdt * 1.8f)
+        if (SelfTest.boom) { SelfTest.boom = false; if (wreckT < 0f) startWreck() }
         if (wreckT < 0f) return
         wreckT += rdt
-        if (!exploded) hulk(sdt)
-        if (!exploded && wreckT >= 1.0f) explodeNow()
-        GameState.wasted = when { wreckT < 1.5f -> 0f; else -> min(1f, (wreckT - 1.5f) / 0.5f) }
-        GameState.black = smooth(((wreckT - 3.4f) / 1.5f).coerceIn(0f, 1f))
-        if (wreckT >= 5.0f) respawn()
+        if (!exploded && !com.blazebaal.venice.jobs.CrewRun.riding) hulk(sdt)
+        // through your own eyes: the engine goes up and the fire fills the boat, and with it over you the picture goes outside (everybody aboard is dead by then)
+        val late = if (wreckIn) IN_S else 0f; val w = wreckT - late
+        if (wreckIn && !exploded && wreckT >= 0.5f) { val c = cos(boat.heading); val s = sin(boat.heading); if (fireT < 0f) { fireT = 0f; blastFlash = 0.7f; Audio.event(Audio.EV_EXPLODE, 1f, boat.x, boat.y) }; val was = fireT; fireT += rdt
+            if ((was / 0.12f).toInt() != (fireT / 0.12f).toInt() || was == 0f) blast.inside(camX, camY, camZ, camX + c * 1.9f, camY + s * 1.9f, camZ - 0.55f); GameState.fire = (fireT / 0.55f).coerceIn(0f, 1f) }
+        if (!exploded && w >= 1.0f) explodeNow()
+        if (exploded) GameState.fire = max(0f, GameState.fire - rdt * 5f)
+        GameState.wasted = when { w < 1.5f -> 0f; else -> min(1f, (w - 1.5f) / 0.5f) }
+        GameState.black = smooth(((w - 3.4f) / 1.5f).coerceIn(0f, 1f))
+        if (w >= 5.0f) respawn()
     }
 
     private fun explodeNow() {
-        exploded = true
+        exploded = true; if (wreckIn) { subjX = boat.x; subjY = boat.y; lookX = subjX; lookY = subjY; lookZ = max(1f, boat.z + 0.8f) }
         val bm = boatModel()
         subjX = boat.x; subjY = boat.y; subjZ = max(1f, boat.z + 0.8f)
         blast.explode(boat.x, boat.y, max(0.3f, boat.z + 0.7f), hvx, hvy)
@@ -1467,7 +1475,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun respawn() {
-        wreckT = -1f; exploded = false
+        wreckT = -1f; exploded = false; GameState.fire = 0f; wreckIn = false
+        // carried: you come back where whoever drives comes back, with his boat, and it isn't yours to pay for
+        if (com.blazebaal.venice.jobs.CrewRun.riding) { remoteBlast.absorb(blast); restoreBoat(); cameraHome(); GameState.wasted = 0f; GameState.black = 1f; com.blazebaal.venice.jobs.CrewRun.jump = true; return }
         // the salvage: your boat brought back and rebuilt, paid by you and your insurance (core/Insurance). The job's boat is the company's
         if (Settings.damage && svc == null) {
             val price = BoatGarage.activeModel().price
@@ -1620,6 +1630,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         return 1f
     }
+    /** how much later the boat bursts when you are in it with your eyes open: the fire takes that long to reach you */ private val IN_S = 0.35f
     private var camSX = Float.NaN; private var camSY = 0f; private var camSZ = 0f
     /** the lens' clearance: the near plane's corners (0.3 m ahead, up to ~0.6 m to the side) plus a little */
     private val CAM_R = 0.75f
@@ -4219,13 +4230,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
-        policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.boarderLook = ::boarderLook; police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
+        policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.boarderLook = ::boarderLook; police.selfLook = ::mineOnDuty; police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
         else { police.release(); heli.release(); gunfight.release() }
         stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }
         sceneSafe("update") { scenes.update(if (paused) 0f else sdt, if (camShot >= 0) camPose[0] else camX, if (camShot >= 0) camPose[1] else camY, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1, police.landM, police.benchReady, ::dressOf) { police.held = it }; scenes.smoke()?.let { f -> blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) } }
         police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
-        raidSafe("riders") { crewFrame(if (paused) 0f else dt) }          // (after the launch has its place for this frame: they stand on it)
+        // his launch blows up with you in it: the same end for both, each through his own eyes
+        com.blazebaal.venice.jobs.CrewRun.let { c -> if (c.riding) { if (c.wreck && !wreckSeen && wreckT < 0f && respawnHold <= 0f) { wreckSeen = true; hvx = cos(boat.heading) * boat.surge; hvy = sin(boat.heading) * boat.surge; startWreck() }; if (!c.wreck && wreckT < 0f) wreckSeen = false } else wreckSeen = false }
+        raidSafe("riders") { if (exploded) crew.release() else crewFrame(if (paused) 0f else dt) }          // (after the launch has its place for this frame: they stand on it)
         if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
         fishSafe("update") { fishing.update(if (paused) 0f else dt, boatFrame(), BoatGarage.active, if (fishing.on) driverHelm()?.seat else null, if (fishing.on) jobLook() else "", boat.time, boat.waveAmp, fx) }
         val drv = if (driverBroken || meNow().isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
@@ -4368,11 +4381,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             chaseLook[0] = boat.x + cos(boat.heading) * ahead; chaseLook[1] = boat.y + sin(boat.heading) * ahead; chaseLook[2] = 1.2f + boat.z * 0.7f
             view = Mat4.lookAt(camX + sin(time * 40) * shake, camY, camZ + cos(time * 37) * shake, boat.x + cos(boat.heading) * ahead, boat.y + sin(boat.heading) * ahead, 1.2f + boat.z * 0.7f, 0f, 0f, 1f,sceneView)
         }
-        if (wreckT >= 0f) {
+        if (wreckT >= 0f && (!wreckIn || exploded)) {
             // the WASTED shots: a cut every 1.5 s, each drifting in a little; the lens follows the action - the
             // wreck, then the middle of the flying pieces
-            val shot = when { wreckT < 1.5f -> 0; wreckT < 3.0f -> 1; else -> 2 }
-            val q = povs[shot]; val k = 1f - 0.04f * (wreckT - shot * 1.5f)
+            val wt = wreckT - (if (wreckIn) IN_S else 0f); val shot = when { wt < 1.5f -> 0; wt < 3.0f -> 1; else -> 2 }
+            val q = povs[shot]; val k = 1f - 0.04f * (wt - shot * 1.5f)
             var tx = boat.x; var ty = boat.y; var tz = boat.z + 0.8f
             if (exploded) {
                 var n = 0; var ax = 0f; var ay = 0f; var az = 0f

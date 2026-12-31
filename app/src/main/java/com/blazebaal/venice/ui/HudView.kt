@@ -635,6 +635,9 @@ class HudView(ctx: Context) : View(ctx) {
      *  settles from large and faint to its size, a little apart letter by letter, with a hard shadow */
     private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private fun drawWasted() {
+        val f = GameState.fire; if (f > 0.01f) { // the fire is over you
+            val t = (System.currentTimeMillis() % 100000L) / 1000f; ink.fill.style = Paint.Style.FILL; val r = width * (0.35f + 0.45f * f)
+            for (i in 0..4) { val x = width * (0.5f + 0.38f * sin(t * (3.1f + i) + i * 1.9f)); val y = height * (0.62f - 0.30f * f + 0.30f * cos(t * (2.3f + i * 0.7f) + i)); ink.fill.shader = RadialGradient(x, y, r * (0.6f + 0.13f * i), intArrayOf(Color.argb((235 * f).toInt(), 255, 236 - 22 * i, 150 - 26 * i), Color.argb((170 * f).toInt(), 255, 132, 24), Color.argb(0, 120, 24, 0)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ink.fill) }; ink.fill.shader = null }
         val fade = 1f - GameState.black
         // the bars come in with the slow motion, before the word
         val bar = height * 0.11f * min(1f, GameState.wasted * 3f + (if (GameState.wasted > 0f) 0.3f else 0.15f)) * fade
