@@ -298,7 +298,7 @@ object SelfTest {
                 if (n.endsWith("inizio")) Log.i(TAG, "HEAP $n")
                 val s = com.blazebaal.venice.MemTrack.snapshot(); top = max(top, com.blazebaal.venice.MemTrack.lastPssMb); val x = com.blazebaal.venice.render.TexBook.json()
                 Log.i(TAG, "TOP MEM $n | $s | tex ${x.optInt("mb")} in ${x.optInt("count")} | %.1f fps".format(frames / ((System.nanoTime() - from) / 1e9f)))
-                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
+                if (n.endsWith("inizio") || n.startsWith("officina") || n.startsWith("lavoro") || n.startsWith("stazione") || n.startsWith("sala")) Log.i(TAG, "TOP TEX $n ${x.optJSONObject("byFormat")} ${(0 until min(30, x.optJSONArray("top")?.length() ?: 0)).joinToString(";") { x.getJSONArray("top").getString(it) }}")
                 true } }
         l += Step("pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f }) { frames > 25 && !GameState.loading }
         val tour = listOf("rialto" to (45.43800 to 12.33570), "bacino" to (45.43170 to 12.34050), "arsenale" to (45.43300 to 12.35200), "giudecca" to (45.42700 to 12.32900), "tronchetto" to (45.44100 to 12.30300), "cannaregio" to (45.44600 to 12.32700),

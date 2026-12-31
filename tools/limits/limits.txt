@@ -2,12 +2,12 @@
 # Growing one is a decision, not a side effect: change it here, in the same PR, and say why in the PR.
 #
 # the APK, in MB as the phone downloads it (tools/limits/apk.py, in the build)
-apk                360
+apk                355
 apk.tiles           80
 apk.mesh            59
-apk.etc             87
+apk.etc             75
 apk.people          31
-apk.pictures        20
+apk.pictures        26
 apk.audio           60
 apk.other           28
 # one file, in MB unpacked: a texture this large is 11 MB of graphics memory by itself
