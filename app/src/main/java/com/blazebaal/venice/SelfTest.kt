@@ -289,6 +289,13 @@ object SelfTest {
         l += Step("luoghi-fine", 5f, {}) { true }
         return l
     }
+    private fun starts(): List<Step> { val l = ArrayList<Step>(); var at0 = 0L; val SV = com.blazebaal.venice.jobs.StationVisit
+        l += Step("avvio-pronti", 400f, { Controls.menuContext = false; Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
+        l += Step("avvio-lontano", 400f, { go(5200f, -3300f, 1f) }) { frames > 60 }
+        l += Step("avvio-teletrasporto", 400f, { go(1650f, 2150f, 1f) }) { frames > 60 }
+        l += Step("avvio-stazione", 400f, { at0 = System.nanoTime(); SV.wantTest = com.blazebaal.venice.core.Station.sites[1] }) { SV.inside && SV.black() < 0.1f }
+        l += Step("avvio-stazionato", 60f, { Log.i(TAG, "TOP START stazione %.2f s".format((System.nanoTime() - at0) / 1e9)); SV.tapExit = true }) { !SV.on && SV.black() < 0.1f }
+        return l }
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
@@ -794,6 +801,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only == "avvii") return starts()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
