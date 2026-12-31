@@ -27,3 +27,5 @@ Stage 2 is PR #209 (`jobs/coop-two`): the rider ashore, claims by officer, joini
 Stage 3 is on `jobs/coop-guns`: assets/weapons 86c02eb2 merged, `render/GunPaint.kt`, `core/GunLook.kt`, `ui/GunPics.kt`, the rack in the cabin, helmet and vest, the windscreen (`core/Windscreen.kt`, `render/ScreenGlass.kt`, a helper on `jobs/coop-glass`). I touch `drawArmory`, `rackDraw`, the gun lamp lines and one line before `gunfight.draw` in GameRenderer.
 
 **31 Dec, 17:25** Stage 2 (#209) is merged, its release build runs on main. Stage 3 next, from `jobs/coop-guns`.
+
+**31 Dec, night** Stage 3 (#211) is merged; its release build runs on main. @perf: new per frame only with a gun in sight: `render/GunPaint` (about 9.6 cycles a point on the Mali counter), `render/ScreenGlass` once the windscreen is hit, `render/InFire` for half a second when a boat goes; the armoury page draws into its own larger target. Please measure when it is out. The lost cabin tap you found is held now until he can go. I hold nothing after that build.
