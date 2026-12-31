@@ -549,6 +549,7 @@ class MeshFeed(arrays: List<FloatArray?>) {
         }
         return next >= todo.size
     }
+    /** how much of it is up, 0..1 */ val progress get() = if (todo.isEmpty()) 1f else next.toFloat() / todo.size
     fun take(a: FloatArray?): Mesh? = if (a == null || a.isEmpty()) null else done.remove(a) ?: Mesh(a)
     fun drop() { for (m in done.values) m.release(); forget() }
     /** the GL context went: start over, nothing to delete */

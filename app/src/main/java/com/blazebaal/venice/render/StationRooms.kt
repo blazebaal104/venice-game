@@ -69,6 +69,8 @@ class StationRoomScene(private val ctx: Context) {
         }.apply { name = "station-load"; priority = Thread.MIN_PRIORITY + 1 }.start()
     }
     private var stage = 0
+    /** 0..1, for the loading screen: read from the APK, then piece by piece onto the GPU */
+    val progress: Float get() { if (ready) return 1f; val l = loaded ?: return if (loading != null) 0.15f else 0f; return 0.4f + 0.3f * l.feed.progress + 0.3f * (stage / (4f + l.lights.size + l.pics.size)).coerceAtMost(1f) }
     /** GL thread, once a frame while it isn't ready: a piece at a time. True when it can be drawn */
     fun upload(): Boolean {
         val l = loaded ?: return ready

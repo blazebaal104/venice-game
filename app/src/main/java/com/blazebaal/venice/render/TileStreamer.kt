@@ -229,7 +229,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
     private val detailWant = ArrayList<Pair<Int, Float>>()
     private val ready = ConcurrentLinkedQueue<Built>()
     private val retry = ConcurrentLinkedQueue<Int>()
-    private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "tile-builder").apply { priority = Thread.MIN_PRIORITY + 1 } }
+    private val builders = java.util.Collections.synchronizedList(ArrayList<Thread>())
+    private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "tile-builder").apply { priority = if (rush) Thread.NORM_PRIORITY else Thread.MIN_PRIORITY + 1; builders.add(this) } } as java.util.concurrent.ThreadPoolExecutor
+    /** the loading screen is up and nothing else is drawn: more hands, and none of them in the last row; the held place before what is round the camera */
+    @Volatile var rush = false
+        set(v) { if (field == v) return; field = v; val n = if (v && maxInFlight >= 6) (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4) else 2
+            if (n > pool.maximumPoolSize) { pool.maximumPoolSize = n; pool.corePoolSize = n } else { pool.corePoolSize = n; pool.maximumPoolSize = n }
+            synchronized(builders) { builders.removeAll { !it.isAlive && it.state != Thread.State.NEW }; for (t in builders) try { t.priority = if (v) Thread.NORM_PRIORITY else Thread.MIN_PRIORITY + 1 } catch (_: Exception) { } }; scanNs = 0L }
     private val meshers = ThreadLocal.withInitial { CityMesher() }
     private val collisionPool=Executors.newSingleThreadExecutor { r -> Thread(r,"collision-prefetch").apply { priority=Thread.NORM_PRIORITY-1; isDaemon=true } }
     private var physicsTx=Int.MIN_VALUE; private var physicsTy=Int.MIN_VALUE
@@ -339,7 +345,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
                 val k = ty * map.tilesX + tx
                 val have = tiles[k]
                 if (pending.contains(k) || (have != null && have.full) || want.any { it.first == k }) continue
-                want.add(Pair(k, 150f + d))
+                want.add(Pair(k, if (rush) d - 3000f else 150f + d))
                 holdFull.add(k)
             }
         }
@@ -434,6 +440,20 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
     private val holdFull = HashSet<Int>()
     private fun holdRadius() = min(nearRadius, 260f)
     private fun inHold(x: Float, y: Float): Boolean { val h = hold ?: return false; return hypot(x - h[0], y - h[1]) < holdRadius() + TILE_SIZE * 1.1f }
+    /** how much of what one sees first at (x, y) is there, 0..1: the city in full within two hundred metres, and, once the camera is there ([round]), something of all
+     *  that stands within three hundred and thirty. What lies farther comes in while you drive */
+    fun firstView(x: Float, y: Float, round: Boolean): Float {
+        val half = TILE_SIZE * 0.71f; val full = min(200f, min(nearRadius, radius)); val any = if (round) min(330f, radius) else full
+        val (hx, hy) = world.tileCoords(x, y); val ht = ceil(any / TILE_SIZE).toInt() + 1; var all = 0f; var got = 0f
+        for (ty in hy - ht..hy + ht) for (tx in hx - ht..hx + ht) {
+            if (!map.hasTile(tx, ty)) continue
+            val (ox, oy) = map.tileOrigin(tx, ty); val d = hypot(ox + TILE_SIZE / 2f - x, oy + TILE_SIZE / 2f - y); if (d > any + half * 0.8f) continue
+            val k = ty * map.tilesX + tx; val near = d < full + half * 0.8f; val w = if (near) 4f else 1f; val t = tiles[k]; all += w
+            if (t != null && (t.full || !near) || (failures[k] ?: 0) >= 2) got += w else if (pending.contains(k)) got += w * 0.2f
+        }
+        return if (all <= 0f) 1f else got / all
+    }
+    /** "Riprova": what failed may be tried again */ fun again() { failures.clear(); scanNs = 0L }
     /** every chunk round the held place is in, at full detail */
     fun holdReady(): Boolean {
         val h = hold ?: return true

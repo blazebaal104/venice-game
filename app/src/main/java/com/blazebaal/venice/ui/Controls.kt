@@ -41,7 +41,7 @@ object Controls {
     @Volatile var kLeft = false; @Volatile var kRight = false; @Volatile var kUp = false; @Volatile var kDown = false
     /** one-shot requests from the UI to the GL thread */
     @Volatile var requestRespawn = false
-    @Volatile var teleportX = Float.NaN; @Volatile var teleportY = Float.NaN
+    @Volatile var teleportX = Float.NaN; @Volatile var teleportY = Float.NaN; /** asked for on a page: the place's name, for the loading screen */ @Volatile var teleportName: String? = null
     /** a start point to snap to the nearest water and save (set from the map; the renderer does it, it knows the water) */
     @Volatile var setSpawnX = Float.NaN; @Volatile var setSpawnY = Float.NaN; @Volatile var setSpawnName = ""
 
@@ -188,6 +188,9 @@ object GameState {
     @Volatile var taxiRequest = 0
     /** another job's shift: a job id to start it, "-" to end the one running (GL thread clears it) */
     @Volatile var jobRequest: String? = null
+    /** the job whose card is on the screen ("" none): the renderer gets its pontoon ready */
+    @Volatile var jobPeek = ""
+    /** the last starts and how long they took (StartLog), for the performance test's report */ @Volatile var starts: () -> List<String> = { emptyList() }
     /** the fisherman's HUD: what the GL thread knows (phase ordinal of core.Fishing.Phase, -1 off) and the buttons' taps */
     @Volatile var fishPhase = -1
     @Volatile var fishZone = ""
