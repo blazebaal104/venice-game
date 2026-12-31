@@ -1,1 +1,1 @@
-Released tools/blender/police_fleet/. PR #202 merged b270af01 [skip ci]. All 10 reserve kits outside app, no live or NPC changes. See README.md and notes.json for 3 LODs, 36 seat positions, transforms and constraints. PR build and tests passed. Animated character clearance, integration and phone performance still need future work.
+Holding tools/blender/police_fleet/ only. Refitting the existing traffic meshes off-line on assets/police-fleet. No app, traffic, performance or live boat edits.
