@@ -1200,7 +1200,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     boatTests(assets) { n, f -> test(n, f) }
     sameTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     weaponTests(assets, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
-    holeTests(assets.path) { n, f -> test(n, f) }
+    holeTests(assets.path) { n, f -> test(n, f) }; coopTests(assets.path, world) { n, f -> test(n, f) }
     postTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     Navigator.moored = FleetBake.moored(BoatCatalog(File(assets, "boats/catalog.txt").readLines())); convoyTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }

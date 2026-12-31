@@ -42,7 +42,7 @@ object PoliceCrew {
         }
     }
     /** under arrest: on the stern bench, the head down */
-    fun prisoner(a: Act, time: Float) {
-        a.body = Act.Body.SIT; a.x = -2.95f; a.y = 0.50f; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.bend = 0.10f; a.lookPitch = 0.38f; a.lookYaw = 0.25f * sin(time * 0.3f)
+    fun prisoner(a: Act, time: Float, y: Float = 0.50f) {
+        a.body = Act.Body.SIT; a.x = -2.95f; a.y = y; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.bend = 0.10f; a.lookPitch = 0.38f; a.lookYaw = 0.25f * sin(time * 0.3f)
     }
 }

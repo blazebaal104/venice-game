@@ -78,7 +78,7 @@ object ChrDraw {
                 pass == 2 -> if (look.bottomStyle == 3) 0.0035f else 0.009f
                 pass == 3 -> 0f
                 p.kind == ChrData.TOP && !p.garment -> when (look.topStyle) { 3 -> 0.014f; 4 -> 0.012f; 5 -> 0.004f; else -> 0f }
-                p.garment -> when (p.kind) { ChrData.SHOES -> 0.002f; ChrData.TOP, ChrData.OUTFIT -> 0.007f; else -> 0.003f }  // layer separation: tops proud of bottoms, plus motion headroom
+                p.garment -> when (p.kind) { ChrData.SHOES -> 0f; ChrData.TOP, ChrData.OUTFIT -> 0.007f; else -> 0.003f }  // layer separation: tops proud of bottoms, plus motion headroom (shoes have theirs in their shape)
                 else -> 0f
             })
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
@@ -291,10 +291,16 @@ class Driver(private val ctx: Context) {
     /** where a mesh built in the bind pose goes to hang on joint [j] (world, column-major); false: nobody yet */
     fun jointMatrix(j: Int, out: FloatArray): Boolean { if (!posed || j * 12 + 12 > pose.size) return false; com.blazebaal.venice.core.PoliceKit.joint(model4, pose, j, out); return true }
 
+    private val neckM = FloatArray(16); private val neckP = floatArrayOf(Float.NaN, 0f, 0f)
+    private val napeP = floatArrayOf(Float.NaN, 0f, 0f); /** where the neck ends, under the skull */ fun nape(): FloatArray { val r = helmBody?.body?.rig; val j = r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { napeP[0] = Float.NaN; return napeP }; for (i in 0..2) napeP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return napeP }
+    /** the foot of the neck, world; [0] NaN: nobody yet */
+    fun neck(): FloatArray { val r = helmBody?.body?.rig; val j = r?.neck?.firstOrNull() ?: r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { neckP[0] = Float.NaN; return neckP }; for (i in 0..2) neckP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return neckP }
+    /** the camera is in this body, and it isn't the one looked out of: nothing of it is drawn (nor what it wears: render/PoliceScene.wear) */ var hidden = false; private set
     /** draws the pose of update() lit by the sun. [noHead]: the helm view, the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
         val m = model ?: return
         if (!posed) return
+        hidden = !noHead && com.blazebaal.venice.core.NeckView.inside(cam, neck(), eye); if (hidden) return
         boneBuf.clear(); boneBuf.put(pose, 0, min(pose.size, CharacterStudio.MAXJ * 12)); boneBuf.flip()
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, boneTex)
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, boneBuf.limit() / 4, 1, GL_RGBA, GL_FLOAT, boneBuf)

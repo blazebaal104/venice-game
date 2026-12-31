@@ -287,9 +287,9 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     fun cuff(m: Man, who: Int, ev: MutableList<Ev>): Boolean { if (m.out) return false; m.go(Does.CUFFED); m.by = who; ev.add(Ev.Out(m.n, Does.CUFFED)); return true }
     fun take(k: Case): Boolean { if (k.got) return false; k.got = true; saved++; return true }
     /** an officer (or [mate], the colleague on his launch) takes this one: false when somebody has him, or the boat is still moving, or another is being taken on it */
-    fun take(m: Man, who: Int, mate: Boolean, side: Float, against: Boolean, ev: MutableList<Ev>): Boolean {
+    fun take(m: Man, who: Int, mate: Boolean, side: Float, against: Boolean, ev: MutableList<Ev>, /** whoever is on the same launch as [who]: they share her bench */ with: Set<Int> = setOf(who)): Boolean {
         if (m.does != Does.HANDS || !craft[m.craft].stopped || men.any { it.does == Does.TAKEN && (it.craft == m.craft || it.by == who) }) return false
-        m.by = who; m.mate = mate; m.side = side; m.against = against; m.apart = 0f; m.bench = men.count { it.does == Does.CUFFED && it.by == who }; m.go(Does.TAKEN); ev.add(Ev.Out(m.n, Does.TAKEN)); return true
+        m.by = who; m.mate = mate; m.side = side; m.against = against; m.apart = 0f; m.bench = (0..3).firstOrNull { b -> men.none { it !== m && (it.does == Does.CUFFED || it.does == Does.TAKEN) && it.by in with && it.bench == b } } ?: 3; m.go(Does.TAKEN); ev.add(Ev.Out(m.n, Does.TAKEN)); return true
     }
     /** while it goes on: to the end, unless whoever does it is gone or the boats have come apart - then he stands there with his hands up again, or, once in handcuffs, a patrol has him */
     private fun taken(m: Man, dt: Float, cops: List<Cop>, ev: MutableList<Ev>) {
