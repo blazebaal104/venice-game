@@ -541,7 +541,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         com.blazebaal.venice.SelfTest.jobsCard?.let { jobView = 0; jobsPage.show(it); com.blazebaal.venice.SelfTest.jobsCard = null }
         com.blazebaal.venice.SelfTest.jobsUp?.let { (id, t) -> upDef = com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == id }; upTrack = t; jobView = 1; upScroll = 0f; com.blazebaal.venice.SelfTest.jobsUp = null }
         com.blazebaal.venice.SelfTest.jobsAsk?.let { jobsPage.askFor(it); com.blazebaal.venice.SelfTest.jobsAsk = null }
-        if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
+        if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; GameState.jobPeek = upDef?.id ?: "taxi"; drawUpgrades(); return }
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         if (jobView == 4) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawProfile(); return }
         // waiting for a race: that is what this button is about now
@@ -871,7 +871,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         for ((i, p) in list.withIndex()) {
             val x = area.left + (i % cols) * (bw + gap); val y = area.top + rightScroll + (i / cols) * (rowH + gap)
             if (y + rowH < area.top || y > area.bottom) continue
-            if (gui.button(RectF(x, y, x + bw, y + rowH), p.name.uppercase(), 0, "pin")) { Controls.teleportX = p.x; Controls.teleportY = p.y; open(Screen.NONE) }
+            if (gui.button(RectF(x, y, x + bw, y + rowH), p.name.uppercase(), 0, "pin")) { Controls.teleportName = p.name; Controls.teleportX = p.x; Controls.teleportY = p.y; open(Screen.NONE) }
         }
         c.restoreToCount(sv)
     }
@@ -1584,7 +1584,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 val b2 = RectF(card.right - btns + 104 * dp, card.top + 10 * dp, card.right - 10 * dp, card.bottom - 10 * dp)
                 if (gui.button(b1, "VAI QUI", 0)) {
                     if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN)
-                    else { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
+                    else { Controls.teleportName = selName.ifEmpty { "Punto sulla mappa" }; Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
                 }
                 if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = selShoal != null; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
             }

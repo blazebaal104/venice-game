@@ -17,6 +17,7 @@ import com.blazebaal.venice.core.net.Crew
 import com.blazebaal.venice.jobs.CrewRun
 import com.blazebaal.venice.jobs.PoliceRun
 import com.blazebaal.venice.jobs.RaidRun
+import com.blazebaal.venice.jobs.SceneRun
 import kotlin.math.*
 
 class CrewHud(private val ink: Ink) {
@@ -47,7 +48,8 @@ class CrewHud(private val ink: Ink) {
         s = lay.s; talk(lay); cabin = null; lamp = null; loud = null; says.clear(); off = null; sight = null; val c = ink.c
         walk = null; val dw = CrewRun.deck; if (dw == null || dw.going) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f }
         sideKey = null
-        if (CrewRun.riding && !(PoliceRun.busyBoarding || PoliceRun.checkOpen) && CrewRun.walk == null) {
+        // (over the quay, or face to face with somebody, the launch's keys have nothing to do with you)
+        if (CrewRun.riding && !(PoliceRun.busyBoarding || PoliceRun.checkOpen) && CrewRun.walk == null && SceneRun.land == null) {
             val k0 = Color.argb(210, 40, 52, 74); val go = dw?.going == true; val placed = CrewRun.spot != Spot.FEET; val guns = Hud.mode() == HudMode.GUNS
             // on your feet: the stick; where there is a place, its key; from a place, up again
             if (dw != null && CrewRun.mayWalk) Hud.at("passi") { stick = floatArrayOf(it.centerX(), it.centerY(), it.width() / 2); val rr = it.width() / 2; ink.glassCircle(it.centerX(), it.centerY(), rr, Color.argb(120, 10, 16, 26)); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(it.centerX() - CrewRun.stickX * rr * 0.55f, it.centerY() - CrewRun.stickY * rr * 0.55f, rr * 0.36f, ink.fill) } else stick = null
