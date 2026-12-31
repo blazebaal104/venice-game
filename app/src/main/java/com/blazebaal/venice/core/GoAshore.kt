@@ -98,7 +98,7 @@ class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: B
 
     companion object {
         /** a berth with the place where one steps off moved along the quay by [d]: two don't come down on each other's feet */
-        fun beside(b: Berth, pave: Paving, d: Float): Berth { for (q in floatArrayOf(d, -d, d * 0.7f, -d * 0.7f)) { val x = b.footX + cos(b.h) * q; val y = b.footY + sin(b.h) * q; val z = pave.height(x, y); if (!z.isNaN() && abs(z - b.z) < 0.12f && pave.free(x, y)) return Berth(b.x, b.y, b.h, b.side, x, y, z, b.edge, b.nx, b.ny) }; return b }
+        fun beside(b: Berth, pave: Paving, d: Float): Berth { for (q in floatArrayOf(d, -d, d * 0.7f, -d * 0.7f, d * 1.35f, -d * 1.35f, d * 0.5f, -d * 0.5f)) { val x = b.footX + cos(b.h) * q; val y = b.footY + sin(b.h) * q; val z = pave.height(x, y); if (!z.isNaN() && abs(z - b.z) < 0.12f && pave.free(x, y)) return Berth(b.x, b.y, b.h, b.side, x, y, z, b.edge, b.nx, b.ny) }; return b }
         /** the tests: why not */ val why = HashMap<String, Int>(); private fun no(w: String) { if (dbg) why[w] = (why[w] ?: 0) + 1 }; var dbg = false
         /** the cleats fore and aft */ const val CLEAT = 3.7f; const val TIE_S = 1.1f; /** half her beam and the fenders */ const val HALF = 1.45f
         /** a berth at [p] for a launch that points along [h]: your foot comes down where nobody of [who] stands, she lies clear of [boats] (x y heading half length) and of every wall; null: none */

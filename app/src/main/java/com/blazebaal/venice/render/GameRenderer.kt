@@ -1433,6 +1433,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null && !StationVisit.on && StationVisit.black() <= 0f) streamer.hold = null
         GameState.wrecked = wreckT >= 0f || respawnHold > 0f || blackIn > 0.4f
         blastFlash = max(0f, blastFlash - rdt * 1.8f)
+        if (SelfTest.boom) { SelfTest.boom = false; if (wreckT < 0f) startWreck() }
         if (wreckT < 0f) return
         wreckT += rdt
         if (!exploded && !com.blazebaal.venice.jobs.CrewRun.riding) hulk(sdt)
