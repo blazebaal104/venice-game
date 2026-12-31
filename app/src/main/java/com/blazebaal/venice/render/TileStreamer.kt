@@ -333,20 +333,20 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
         // a second place kept ready (where the boat will reappear after a wreck): its chunks, at full detail, queued
         // right behind the ones round the camera, so nothing pops in when the picture comes back
         hold?.let { h ->
-            val hr = holdRadius()
+            val hr = holdRadius(); val ring = if (rush) max(hr, min(RING, radius)) else hr       // on the way there: the houses farther off as well, in their light version
             val (hx, hy) = world.tileCoords(h[0], h[1])
-            val ht = ceil(hr / TILE_SIZE).toInt() + 1
+            val ht = ceil(ring / TILE_SIZE).toInt() + 1
             for (dy in -ht..ht) for (dx in -ht..ht) {
                 val tx = hx + dx; val ty = hy + dy
                 if (!map.hasTile(tx, ty)) continue
                 val (ox, oy) = map.tileOrigin(tx, ty)
                 val d = hypot(ox + TILE_SIZE / 2f - h[0], oy + TILE_SIZE / 2f - h[1])
-                if (d > hr + TILE_SIZE * 0.71f) continue
-                val k = ty * map.tilesX + tx
+                if (d > ring + TILE_SIZE * 0.71f) continue
+                val k = ty * map.tilesX + tx; val whole = d <= hr + TILE_SIZE * 0.71f
                 val have = tiles[k]
-                if (pending.contains(k) || (have != null && have.full) || want.any { it.first == k }) continue
+                if (pending.contains(k) || (have != null && (have.full || !whole)) || want.any { it.first == k }) continue
                 want.add(Pair(k, if (rush) d - 3000f else 150f + d))
-                holdFull.add(k)
+                if (whole) holdFull.add(k)
             }
         }
         want.sortBy { it.second }
@@ -438,12 +438,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
     var hold: FloatArray? = null
         set(v) { field = v; holdFull.clear(); scanNs = 0L }
     private val holdFull = HashSet<Int>()
+    /** what one sees at once reaches so far */ private val RING = 330f
     private fun holdRadius() = min(nearRadius, 260f)
-    private fun inHold(x: Float, y: Float): Boolean { val h = hold ?: return false; return hypot(x - h[0], y - h[1]) < holdRadius() + TILE_SIZE * 1.1f }
+    private fun inHold(x: Float, y: Float): Boolean { val h = hold ?: return false; return hypot(x - h[0], y - h[1]) < (if (rush) max(holdRadius(), RING) else holdRadius()) + TILE_SIZE * 1.1f }
     /** how much of what one sees first at (x, y) is there, 0..1: the city in full within two hundred metres, and, once the camera is there ([round]), something of all
      *  that stands within three hundred and thirty. What lies farther comes in while you drive */
     fun firstView(x: Float, y: Float, round: Boolean): Float {
-        val half = TILE_SIZE * 0.71f; val full = min(200f, min(nearRadius, radius)); val any = if (round) min(330f, radius) else full
+        val half = TILE_SIZE * 0.71f; val full = min(200f, min(nearRadius, radius)); val any = if (round) min(RING, radius) else full
         val (hx, hy) = world.tileCoords(x, y); val ht = ceil(any / TILE_SIZE).toInt() + 1; var all = 0f; var got = 0f
         for (ty in hy - ht..hy + ht) for (tx in hx - ht..hx + ht) {
             if (!map.hasTile(tx, ty)) continue

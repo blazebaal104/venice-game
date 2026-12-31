@@ -3434,7 +3434,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         peekT = now; if (com.blazebaal.venice.jobs.JobPoints.points == null) { jobPointsLoad(); return }; destOf(id)?.let { holdFor(it); if (peeked != id) { peeked = id; dashAhead(id) } }
     }
     /** the dashboard of the job's boat, painted on another core while the rest is read */
-    private fun dashAhead(job: String) { val id = JobRules.boats[job]?.model ?: return; val h = if (id == "taxi") Helms.TAXI else Helms.service(id) ?: return
+    private fun dashAhead(job: String) { if (job == "-") { if (ownHull == null) try { Dashes.forHelm("starter", Helms.STARTER, 0f)?.let { dash.ahead(it, !Settings.simple && Settings.quality > Settings.PERFORMANCE) } } catch (e: Throwable) { }; return }
+        val id = JobRules.boats[job]?.model ?: return; val h = if (id == "taxi") Helms.TAXI else Helms.service(id) ?: return
         try { Dashes.forHelm(id, h, ownHull?.centre ?: 0f)?.let { dash.ahead(it, !Settings.simple && Settings.quality > Settings.PERFORMANCE) } } catch (e: Throwable) { android.util.Log.w("Venice", "dash ahead", e) } }
     /** given up when the job had begun behind the screen: off again, back to where you were */
     private fun jobBack() {
@@ -3527,8 +3528,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val pts = com.blazebaal.venice.jobs.JobPoints.points ?: return                       // the first time: the berths are being read
         val here = com.blazebaal.venice.jobs.StationRun.let { q -> q.world = world; go != "polizia" || q.ready(boat.x, boat.y) || gone > 5f }      // a berth of one's own
         load.set("posti", if (here) 1f else 0.3f)
-        val to = destOf(go) ?: floatArrayOf(boat.x, boat.y); holdFor(to); load.set("città", streamer.firstView(to[0], to[1], false))
-        if (!here || (load.part("città")?.done ?: 1f) < 1f || gone < 0.3f) return
+        val to = destOf(go) ?: floatArrayOf(boat.x, boat.y); holdFor(to); load.set("città", streamer.firstView(to[0], to[1], true) * 0.85f + marksUp(to[0], to[1]) * 0.1f + 0.05f)
+        // the monuments near by may still be on their way: they are waited for a moment there (arriving)
+        if (!here || streamer.firstView(to[0], to[1], true) < 1f || gone < 0.3f) return; load.set("città", 1f)
         jobGo = null; GameState.jobBlack = 0f
         val was = com.blazebaal.venice.jobs.JobBook.active ?: if (taxiMode) "taxi" else null
         val job = if (go == "-") was else go
