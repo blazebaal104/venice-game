@@ -289,6 +289,32 @@ object SelfTest {
         l += Step("luoghi-fine", 5f, {}) { true }
         return l
     }
+    /** how long a job takes to start, by the clock on the wall ("avvii"): each job from the other side of the lagoon with nothing ready (the first shift since the
+     *  game was opened), again from far, and from its own pontoon; then the start button tapped over and over. "TOP START job case seconds, the longest frame" */
+    private fun starts(): List<Step> {
+        val l = ArrayList<Step>(); val JB = com.blazebaal.venice.jobs.JobBook; val JP = com.blazebaal.venice.jobs.JobPoints; var at0 = 0L; var last = 0L; var worst = 0L; var ptsAt = 0L; var began = 0; var wasOn = false
+        fun ended() = !GameState.wrecked && GameState.jobBlack <= 0f && GameState.black < 0.1f
+        fun off(n: String) = Step("avvio-fine-$n", 400f, { GameState.jobRequest = "-" }) { frames > 6 && JB.active == null && !GameState.taxiOn && ended() && GameState.jobRequest == null }
+        fun away() = Step("avvio-lontano", 400f, { GameState.jobRequest = null; go(5200f, -3300f, 1f) }) { frames > 12 && ended() && (GameState.tilesLoaded >= GameState.tilesWanted || frames > 60) }
+        fun start(id: String, how: String, cold: Boolean, taps: Int = 1) = Step("avvio-$id-$how", 900f, { helm(0f, 0f); if (cold) JP.points = null; at0 = System.nanoTime(); last = at0; worst = 0L; ptsAt = 0L; began = 0; wasOn = false; GameState.jobRequest = id }) {
+            val now = System.nanoTime(); worst = max(worst, now - last); last = now; if (ptsAt == 0L && JP.points != null) ptsAt = now
+            if (taps > 1 && frames % 4 == 0 && frames / 4 < taps) GameState.jobRequest = id
+            val on = JB.active == id && ended(); if (on && !wasOn) began++; wasOn = on
+            if (on && began == 1 && !told) { told = true; Log.i(TAG, "TOP START $id $how %.2f s, longest frame %d ms, $frames frames, the berths known after %.2f s, tiles ${GameState.tilesLoaded}/${GameState.tilesWanted}".format((now - at0) / 1e9, worst / 1000000, (ptsAt - at0) / 1e9)); shot("avvio-$id-$how"); endAt = now }
+            if (!told) return@Step false
+            if (now - endAt < (if (taps > 1) 25_000_000_000L else 2_000_000_000L)) return@Step false
+            if (taps > 1) { Log.i(TAG, "TOP TAPS $id $taps taps, it began $began times"); if (began != 1) problem("$taps taps began $id $began times") }
+            true
+        }
+        l += Step("avvio-pronti", 400f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
+        for (id in listOf("polizia", "taxi", "merci", "ambulanza", "traghetto", "pesca")) {
+            l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "primo-lontano", true); l += off(id)
+            l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "vicino", false); l += off(id)
+        }
+        l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start("merci", "tocchi", true, 6); l += off("merci")
+        return l
+    }
+    private var told = false; private var endAt = 0L
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
@@ -794,6 +820,7 @@ object SelfTest {
     }
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
+        if (only == "avvii") return starts()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
