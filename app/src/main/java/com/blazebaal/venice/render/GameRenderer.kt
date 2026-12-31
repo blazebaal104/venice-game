@@ -465,7 +465,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun litCam(): FloatArray { camP[0] = camX; camP[1] = camY; camP[2] = camZ; return camP }
 
     // ---------------------------------------------------------------- landmark models streamed by distance
-    private val lmPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmarks").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
+    private val lmPool = java.util.concurrent.Executors.newFixedThreadPool(1) { r -> Thread(r, "landmarks").apply { priority = if (lmMost > 1) Thread.NORM_PRIORITY else Thread.MIN_PRIORITY; isDaemon = true } } as java.util.concurrent.ThreadPoolExecutor
+    /** models being read at once: one while you drive; behind the loading screen (nothing else to do) three, two on a small phone */ @Volatile private var lmMost = 1
+    private fun lmHands(rush: Boolean) { val n = if (!rush) 1 else if (com.blazebaal.venice.MemTrack.small) 2 else 3; if (n == lmMost) return; lmMost = n; if (n > lmPool.maximumPoolSize) { lmPool.maximumPoolSize = n; lmPool.corePoolSize = n } else { lmPool.corePoolSize = n; lmPool.maximumPoolSize = n } }
+    private fun lmTake(): Boolean { while (true) { val n = landmarkInFlight.get(); if (n >= lmMost) return false; if (landmarkInFlight.compareAndSet(n, n + 1)) return true } }
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
     private var railway: RailScene? = null
@@ -486,7 +489,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val lowOf = HashMap<String, List<Mesh?>>()
     /** the lighter levels of a model many places share (stops, bridges): small, always there */
     private fun lowMeshes(asset: String): List<Mesh?> = lowOf.getOrPut(asset) { val s = lodSteps(asset); if (s == null) emptyList() else List(max(0, s.at.size - 1)) { loadMesh(asset + LodSteps.file(it + 2) + ".mesh") } }
-    private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
+    /** [first]: nothing farther than this is asked for yet (what one sees at once comes before the rest) */
+    private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float, first: Float = 1e9f) {
         // Camera inside the concourse gets its floor before distant scenery.
         var uploaded = railway?.stream(fx,fy,camZ,GameState.hourOverride,::stream) == true
         // At most one bounded transfer and at most one newly decoded model held at a time.
@@ -495,22 +499,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (s.stream(e < LmAtlas.NEAR, e < LmAtlas.FAR, !uploaded, lmPool)) uploaded = true }
         for (pass in 0..1) for (i in landmarks.indices) {
             val l=landmarks[i]; if(l.shared) continue
-            val d=hypot(l.x-fx,l.y-fy)
+            val d=hypot(l.x-fx,l.y-fy); val soon=d-l.r<first
             // the simple model of what the city's cameras see too, while they are watched
             if(pass==0) l.lodM?.let { if (cams != null && CityCams.eyes.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
                 // with lighter levels behind it, it is only needed as far as the first of them
                 val end=if(l.lowM.isEmpty()) drawTo else min(drawTo,l.steps!!.at[1]*lodScale()*(1f+LodSteps.BAND))
                 val e=if(l.steps?.box!=null) l.away(fx,fy) else d-l.r
-                for(m in l.lowM) if(stream(m,d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true
-                if(stream(it,e<end+120f,e<end+260f,!uploaded)) uploaded=true }
+                for(m in l.lowM) if(stream(m,soon&&d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true
+                if(stream(it,soon&&e<end+120f,e<end+260f,!uploaded)) uploaded=true }
             else {
                 val b=l.steps?.box
-                if(b==null) l.fullM?.let { if(stream(it,d-l.r*0.5f<farAt+220f,d-l.r*0.5f<farAt+420f,!uploaded)) uploaded=true }
+                if(b==null) l.fullM?.let { if(stream(it,soon&&d-l.r*0.5f<farAt+220f,d-l.r*0.5f<farAt+420f,!uploaded)) uploaded=true }
                 else { val s=l.steps; val e=l.away(fx,fy); val end=if(farAt<0f) -1e9f else s.at[0]*lodScale()
-                    l.fullM?.let { if(stream(it,e<end+90f,e<end+200f,!uploaded)) uploaded=true }
+                    l.fullM?.let { if(stream(it,soon&&e<end+90f,e<end+200f,!uploaded)) uploaded=true }
                     // the close-up pieces: only those one could be standing before in a moment
                     val ox=l.ownX(fx,fy); val oy=l.ownY(fx,fy); val near=if(farAt<0f) -1e9f else s.detail*lodScale()
-                    for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
+                    for((k,m) in l.fine.withIndex()) { val p=LodSteps.toBox(s.pieces[k].box,ox,oy); if(stream(m,soon&&p<near+25f,p<near+60f,!uploaded)) uploaded=true } }
             }
         }
     }
@@ -547,7 +551,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return false
         }
         if(m.mesh!=null) return false
-        if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && landmarkInFlight.compareAndSet(0,1)) {
+        if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && lmTake()) {
             m.state=1; val g=m.gen
             lmPool.execute {
                 val data=try { readMeshFloats(ctx,m.asset)?.takeIf { it.isNotEmpty() && it.size%12==0 }?.let { LmModel.Welded(it) } } catch (_:OutOfMemoryError) { null }
@@ -1393,12 +1397,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var viewAt = 0L
     private fun arriving() {
         GameState.black = 1f; val now = System.nanoTime()
-        if (!load.busy) { viewAt = 0L; load.begin("", arriveAs[0], arriveAs[1], false, listOf(StartLoad.Part("vista", "Preparo la città intorno a te", 1f))) }
+        if (!load.busy) { viewAt = 0L; load.begin("", arriveAs[0], arriveAs[1], false, listOf(StartLoad.Part("vista", "Preparo la città intorno a te", 1f))); load.fromBlack = true }
         if (load.takeCancel()) { jobBack(); return }; if (load.takeRetry()) streamer.again()
         val v = streamer.firstView(boat.x, boat.y, true); val m = marksUp()
         if (v < 1f) viewAt = 0L else if (viewAt == 0L) viewAt = now
         // the palaces and bridges near by are waited for a little, the pontoon one walks on a little longer; the city itself always
-        val since = if (viewAt == 0L) 0f else (now - viewAt) / 1e9f; val all = v >= 1f && (m >= 1f || since > 2.5f) && (gangReady() || since > 6f)
+        val since = if (viewAt == 0L) 0f else (now - viewAt) / 1e9f; val all = v >= 1f && (m >= 1f || since > 1.5f) && (gangReady() || since > 6f)
         load.set("vista", if (all) 1f else min(0.97f, v * 0.75f + m * 0.25f))
         if (all && load.settled() || load.phase == StartLoad.Phase.FAILED && !load.cancellable) {
             if (!gangReady()) com.blazebaal.venice.jobs.CrewRun.skipWalk()
@@ -1406,7 +1410,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
     }
     /** of the monuments, bridges and stops one would see at once from the boat, how many have a model on the GPU */
-    private fun marksUp(): Float { var all = 0; var up = 0; for (l in landmarks) { if (hypot(l.x - boat.x, l.y - boat.y) - l.r > 150f || l.fullM == null && l.lodM == null) continue; all++; if (l.nearMesh != null || l.farMesh != null) up++ }; return if (all == 0) 1f else up.toFloat() / all }
+    private fun marksUp(x: Float = boat.x, y: Float = boat.y): Float { var all = 0; var up = 0; for (l in landmarks) { if (hypot(l.x - x, l.y - y) - l.r > 110f || l.fullM == null && l.lodM == null) continue; all++; if (l.nearMesh != null || l.farMesh != null) up++ }; return if (all == 0) 1f else up.toFloat() / all }
     // ---- any other black that lasts (a station's rooms, a workshop's hall, a colleague's scene): the same screen, never a plain black one
     private var blackSince = 0L; private var waiting = false
     private fun blackNow() = max(max(StationVisit.black(), 0f), max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack))
@@ -1418,7 +1422,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val st = StationVisit.phase; val coming = st == StationVisit.Phase.COMING
         if (!waiting) { if (now - blackSince < 120_000_000L || jobGo != null || respawnHold > 0f) return
             val (t, w) = when { coming -> (StationVisit.site?.name ?: "Stazione") to "Preparo le stanze"; StationVisit.black() > 0.98f -> "Torni fuori" to "Preparo la città intorno a te"; Workshop.scripted() -> "Cantiere" to "Preparo l'officina"; Dealer.scripted() -> "Concessionario" to "Preparo il salone"; else -> "Un momento" to "Preparo la scena" }
-            waiting = load.begin("", t, if (coming) "In centrale trovi missioni, casi e colleghi." else "", coming, listOf(StartLoad.Part("attesa", w, 1f))); if (!waiting) return }
+            waiting = load.begin("", t, if (coming) "In centrale trovi missioni, casi e colleghi." else "", coming, listOf(StartLoad.Part("attesa", w, 1f))); if (!waiting) return; load.fromBlack = true }
         if (coming && load.takeCancel()) { waiting = false; load.stop(); StationVisit.giveUp(); return }; if (load.takeRetry()) { streamer.again(); rooms?.release() }
         val h = streamer.hold; load.set("attesa", 0.98f * when { coming -> (rooms?.progress ?: 0f) * 0.6f + (if (h == null) 0f else streamer.firstView(h[0], h[1], false)) * 0.4f; hallMissing() -> wsScene?.progress ?: 0f; else -> streamer.firstView(boat.x, boat.y, true) })
     }
@@ -3426,8 +3430,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val id = GameState.jobPeek; val now = System.nanoTime()
         if (id.isEmpty()) { if (peeked.isNotEmpty() && jobGo == null && respawnHold <= 0f && now - peekT > 20_000_000_000L) { peeked = ""; if (streamer.hold === holdAt) streamer.hold = null }; return }
         if (load.busy || wrecked() || respawnHold > 0f || StationVisit.on || com.blazebaal.venice.jobs.RaceRun.locked || com.blazebaal.venice.jobs.CrewRun.riding) return
-        peekT = now; if (com.blazebaal.venice.jobs.JobPoints.points == null) { jobPointsLoad(); return }; destOf(id)?.let { holdFor(it); peeked = id }
+        peekT = now; if (com.blazebaal.venice.jobs.JobPoints.points == null) { jobPointsLoad(); return }; destOf(id)?.let { holdFor(it); if (peeked != id) { peeked = id; dashAhead(id) } }
     }
+    /** the dashboard of the job's boat, painted on another core while the rest is read */
+    private fun dashAhead(job: String) { val id = JobRules.boats[job]?.model ?: return; val h = if (id == "taxi") Helms.TAXI else Helms.service(id) ?: return
+        try { Dashes.forHelm(id, h, ownHull?.centre ?: 0f)?.let { dash.ahead(it, !Settings.simple && Settings.quality > Settings.PERFORMANCE) } } catch (e: Throwable) { android.util.Log.w("Venice", "dash ahead", e) } }
     /** given up when the job had begun behind the screen: off again, back to where you were */
     private fun jobBack() {
         val f = jobFrom ?: return; load.stop(); endJob(); if (svc != null) { svc = null; damage = ownDamage; GameState.zones = zones.health.copyOf() }
@@ -3507,7 +3514,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             GameState.jobRequest = null
             if (com.blazebaal.venice.jobs.CrewRun.riding) { com.blazebaal.venice.jobs.CrewRun.then = req; return }      // first off the colleague's boat
             if (wrecked() || respawnHold > 0f) { Events.post("UN MOMENTO", Events.WARN, "aspetta di essere di nuovo in acqua, poi scegli il lavoro", cooldownMs = 0); return }
-            jobGo = req; jobT0 = System.nanoTime(); jobFrom = floatArrayOf(boat.x, boat.y, boat.heading); jobPointsLoad(); val c = JobRules.card(req); viewAt = 0L
+            jobGo = req; jobT0 = System.nanoTime(); jobFrom = floatArrayOf(boat.x, boat.y, boat.heading); jobPointsLoad(); val c = JobRules.card(req); viewAt = 0L; dashAhead(req)
             load.begin(req, c[0], c[1], true, listOf(StartLoad.Part("posti", if (req == "polizia") "Chiedo un posto al pontile" else "Cerco il pontile", 1f), StartLoad.Part("città", if (req == "-") "Torno al pontile" else "Preparo la città intorno al pontile", 6f), StartLoad.Part("vista", "Metto la barca in acqua", 3f)))
         }
         val go = jobGo ?: run { GameState.jobBlack = 0f; return }
@@ -3893,7 +3900,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.detailDist = Settings.detailDistance
         streamer.prefetchPhysics(boat.x,boat.y)
         if (load.tick()) { android.util.Log.w("Venice", "start hangs: ${load.story()}"); com.blazebaal.venice.StartLog.hung(ctx, load.story()) }
-        watchBlack(); peekTick(); streamer.rush = load.hidden && (jobGo != null || respawnHold > 0f)
+        watchBlack(); peekTick(); streamer.rush = load.hidden && (jobGo != null || respawnHold > 0f) || StationVisit.shooting && lookHold && rooms?.plan != null && Controls.screen == Screen.STATION
         dealerTick(dt)
         workshopTick(dt); doorstepTick(if (Audio.paused) 0f else dt)
         if (Workshop.inside()) {
@@ -4537,11 +4544,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
-        val rush = streamer.rush; val goal = if (rush && jobGo != null && streamer.hold === holdAt) holdAt else null; val lx = goal?.get(0) ?: camX; val ly = goal?.get(1) ?: camY
-        if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(lx, ly, fullLandmark(), drawDist)
+        val rush = streamer.rush; val goal = if (rush && jobGo != null && streamer.hold === holdAt) holdAt else if (rush && StationVisit.shooting) streamer.hold else null; val lx = goal?.get(0) ?: camX; val ly = goal?.get(1) ?: camY
+        lmHands(rush); val first = if (rush && marksUp(lx, ly) < 1f) 160f else 1e9f
+        if (camShot >= 0) streamLandmarks(boat.x, boat.y, fullLandmark(), 400f) else streamLandmarks(lx, ly, fullLandmark(), drawDist, first)
         if (camShot >= 0) streamKit(boat.x, boat.y, fullLandmark()) else streamKit(lx, ly, fullLandmark())
         // nothing is drawn behind the loading screen: the whole frame is for what has to come in
-        if (rush) { val until = System.nanoTime() + 10_000_000L; var n = 0; while (n++ < 6 && System.nanoTime() < until) { streamLandmarks(lx, ly, fullLandmark(), drawDist); streamKit(lx, ly, fullLandmark()) } }
+        if (rush) { val until = System.nanoTime() + 10_000_000L; var n = 0; while (n++ < 6 && System.nanoTime() < until) { streamLandmarks(lx, ly, fullLandmark(), drawDist, first); streamKit(lx, ly, fullLandmark()) } }
         streamer.uploadBudgetNs = if (rush) 14_000_000L else minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         if (camShot < 0) { if (fk > 0.5f) streamer.update(camX, camY, cos(cullYaw), sin(cullYaw), 2) else streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (rush) 12 else if (boat.speedKmh() > 60f) 2 else 1)

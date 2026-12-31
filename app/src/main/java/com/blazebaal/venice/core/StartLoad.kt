@@ -12,6 +12,7 @@ class StartLoad(private val now: () -> Long = System::nanoTime) {
     /** the job ("" none), what it is called on the screen, a line about it, may it be given up */
     @Volatile var key = ""; private set; @Volatile var title = ""; private set; @Volatile var tip = ""; private set; @Volatile var cancellable = false; private set
     @Volatile var parts: List<Part> = emptyList(); private set
+    /** the picture is black already: the screen comes at once, without waiting to see whether it is over in a moment */ @Volatile var fromBlack = false
     /** counts the starts: a view or a worker that kept an old number is out of date */ @Volatile var turn = 0; private set
     /** the screen's buttons, taken by the game */ @Volatile private var wantCancel = false; @Volatile private var wantRetry = false
     private var t0 = 0L; private var moved = 0L; private var best = 0f; private var openAt = 0L; @Volatile private var last = 0L; private var shownR = 0f; private var shownAt = 0L; private var frames = 0; private val took = LinkedHashMap<String, Float>()
@@ -24,7 +25,7 @@ class StartLoad(private val now: () -> Long = System::nanoTime) {
     /** false: something is already on its way, and this changes nothing (a second tap) */
     @Synchronized fun begin(key: String, title: String, tip: String, cancellable: Boolean, parts: List<Part>): Boolean {
         if (busy) return false
-        this.key = key; this.title = title; this.tip = tip; this.cancellable = cancellable; this.parts = parts; turn++; t0 = now(); moved = t0; last = t0; best = 0f; shownR = 0f; shownAt = t0; wantCancel = false; wantRetry = false; frames = 0; took.clear(); phase = Phase.LOADING; return true
+        this.key = key; this.title = title; this.tip = tip; this.cancellable = cancellable; this.parts = parts; turn++; t0 = now(); moved = t0; last = t0; best = 0f; shownR = 0f; shownAt = t0; wantCancel = false; wantRetry = false; frames = 0; took.clear(); fromBlack = false; phase = Phase.LOADING; return true
     }
     /** the same journey, now with other things to wait for (you are there: the view) */
     @Synchronized fun next(parts: List<Part>) { if (!busy) return; val was = this.parts.filter { a -> parts.none { it.id == a.id } }; for (p in was) p.done = 1f; this.parts = was + parts; moved = now() }

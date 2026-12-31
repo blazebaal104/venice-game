@@ -143,9 +143,7 @@ class DashRender {
 
     private fun build(d: Dashes.Dash, hi: Boolean) {
         built = d; builtHi = hi
-        cellOf.clear()
-        var ci = 0
-        for (g in d.gauges) { cellOf[g] = Cell(ci % 4, ci / 4); ci = min(ci + 1, 11) }
+        cells(d)
         paintAtlas(d, hi)
         val b = B(); val gl = B()
         val f = d.face; val lk = d.look
@@ -340,7 +338,14 @@ class DashRender {
         Dashes.Face.CARBON -> FaceLook(0xFF1A1A1C.toInt(), 0xFF0A0A0B.toInt(), 0xFFF4F4F4.toInt(), 0xFFBBBBBB.toInt(), 0xFFFF3A28.toInt(), (0xFF000000.toInt() or accent))
     }
 
-    private fun paintAtlas(d: Dashes.Dash, hi: Boolean) {
+    private fun cells(d: Dashes.Dash) { cellOf.clear(); var ci = 0; for (g in d.gauges) { cellOf[g] = Cell(ci % 4, ci / 4); ci = min(ci + 1, 11) } }
+    @Volatile private var made: Triple<Dashes.Dash, Boolean, Bitmap>? = null; @Volatile private var making: Dashes.Dash? = null
+    /** the dials of a boat you are about to get, painted on a thread of their own (any thread; a second painter with its own brushes) */
+    fun ahead(d: Dashes.Dash, hi: Boolean) {
+        if (built === d && builtHi == hi || making === d || made?.let { it.first === d && it.second == hi } == true) return; making = d
+        Thread({ try { val q = DashRender(); q.cells(d); made = Triple(d, hi, q.paint(d, hi)) } catch (e: Throwable) { android.util.Log.w("Venice", "dash ahead", e) } finally { making = null } }, "dash").start()
+    }
+    private fun paint(d: Dashes.Dash, hi: Boolean): Bitmap {
         val S = 1024
         val bm = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888); val c = Canvas(bm)
         c.drawColor(Color.BLACK)
@@ -350,7 +355,10 @@ class DashRender {
         c.save(); c.translate(256f, 768f); badge(c, d.look.brand, d.look.accent); c.restore()
         c.save(); c.translate(512f, 768f); icons(c, if (d.id == "trasporti") "GRU" else "TAXI"); c.restore()
         c.save(); c.translate(768f, 768f); glyphs(c); c.restore()
-        val out = if (hi) bm else Bitmap.createScaledBitmap(bm, 512, 512, true).also { bm.recycle() }
+        return if (hi) bm else Bitmap.createScaledBitmap(bm, 512, 512, true).also { bm.recycle() }
+    }
+    private fun paintAtlas(d: Dashes.Dash, hi: Boolean) {
+        val out = made?.takeIf { it.first === d && it.second == hi }?.third ?: paint(d, hi); made = null
         if (atlas != 0) Tex.release(atlas)
         val ids = IntArray(1); glGenTextures(1, ids, 0); atlas = ids[0]
         glBindTexture(GL_TEXTURE_2D, atlas)

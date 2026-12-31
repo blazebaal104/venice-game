@@ -25,7 +25,7 @@ class LoadingView(ctx: Context) : View(ctx) {
         val t = System.nanoTime(); val dt = if (last == 0L) 0.016f else ((t - last) / 1e9f).coerceIn(0f, 0.1f); last = t; val l = load
         if (l.turn != turn) { turn = l.turn; since = 0L; held = 0 }
         // what is over in a moment needs no screen of its own; once it is up it stays long enough to be read as one
-        val want = l.busy && (l.age() > WAIT || shown > 0f) || l.phase == StartLoad.Phase.OPENING && since != 0L && (t - since) / 1e9f < LEAST
+        val want = l.busy && (l.fromBlack || l.age() > WAIT || shown > 0f) || l.phase == StartLoad.Phase.OPENING && since != 0L && (t - since) / 1e9f < LEAST
         val was = shown; shown = (shown + (if (want) dt / IN else -dt / OUT)).coerceIn(0f, 1f); if (was == 0f && shown > 0f) { since = t; announceForAccessibility("${l.title}. Caricamento") }
         up = shown >= 1f; spin += dt; if (shown > 0f || was > 0f) invalidate(); if (shown == 0f && l.phase == StartLoad.Phase.IDLE && bitmap != null) { bitmap = null; picOf = "" }
     }
