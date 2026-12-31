@@ -88,6 +88,9 @@ object RaidRun {
     @Volatile var watch: FloatArray? = null
     fun filmTow(x: Float, y: Float, h: Float): Int { val q = raids ?: return 0; val w = tows ?: return 0; val id = 900 + (System.currentTimeMillis() / 1000 % 90).toInt(); val rd = Raid.caught(q.world, id, 77, "selemar", "hc=3;dc=1", x, y, h, listOf("", ""), x, y, listOf(floatArrayOf(x + cos(h + 1.9f) * 9f, y + sin(h + 1.9f) * 9f, h + 2.4f)))
         val ev = ArrayList<Raid.Ev>(); for (m in rd.men) { rd.cuff(m, rd.patrolId(1), ev) }; val l = w.plan(rd, planner ?: RoutePlanner(q.world).also { planner = it }) { true }; if (l.isNotEmpty()) w.send(rd, l); return if (l.isEmpty()) 0 else id }
+    /** the self-test: two of them in a stopped boat at ([x], [y]), for whoever is filmed; [wound] puts a round into one of them (where: Raid.Man.wound; how much) */
+    fun filmHurt(x: Float, y: Float, h: Float) { val q = raids ?: return; val rd = Raid.caught(q.world, Raids.OWN + 77, 77, "selemar", "hc=3;dc=1", x, y, h, listOf("", ""), x, y, emptyList()); rd.men[0].does = Raid.Does.WAIT; q.adopt(rd, "film") }
+    fun wound(man: Int, at: Int, k: Float) { val c = case ?: return; val rd = c.raid ?: return; val s = rd.spot(rd.men[man]); val p = rd.world(rd.craft[rd.men[man].craft], s[0], s[1], s[2] + (if (at == 1) 1.2f else if (at == 4) 0.5f else 0.9f)); mineHit.add(c.id to man); strike(5, p[0], p[1], p[2], 0.7f, 0.7f, 0.1f, true); raids?.hitMan(c, man, k, at, 1f) }
     // ---- the control room: every so often something happens somewhere, to whoever is on duty
     private fun dispatch(dt: Float, q: Raids, boat: Boat, world: WorldMap) {
         val of = officers(); if (of.any { it.who < Wire.me }) { nextT = max(nextT, 25f); if (!force) return }
