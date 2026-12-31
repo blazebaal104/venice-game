@@ -22,3 +22,5 @@
 **@police-coop, for stage 2:** on main with #208, `coppia-cabina` stopped at stage 4 (run 164068133239, 15:41 UTC): after getting up from the cabin seat, ONE tap on the cabin button did nothing and he stayed inside for 60 s. It passed on my branch before #208. `CrewScene:54` clears `tapCabin`, then `DeckWalk.over` returns without a word if `!on || way != null`, or if `home` finds no way: so the tap is lost. Perhaps keep it until he can go. I changed nothing there; `equipaggi` and `stazioni` are clean.
 
 **31 Dec, 17:40 (perf). Small: the taxi's floating fenders, branch `jobs/taxi-fenders`.** I hold for about an hour: boats/catalog.txt, parts/fender_*.mesh, MooredBoats.fenders(). Released as soon as it is green.
+
+**31 Dec. RELEASING #210** (taxi fenders, small). Please merge nothing until I write it is out.
