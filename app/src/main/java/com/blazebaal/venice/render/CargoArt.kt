@@ -185,13 +185,26 @@ class CargoArt(private val ctx: Context) {
         if (s != null) for (i in 0..2) { men[i].want(if (i < 2) menCodes[i] else if (s.drop) customerCode else bossCode); men[i].update(ident, s.people[i].act, dt) }
         me.want(if (w != null && (working(j) || j.phase == CargoJob.Phase.MOOR_IN || j.phase == CargoJob.Phase.MOOR_OUT)) meCode else ""); if (w != null && meCode.isNotEmpty()) me.update(ident, w.me.act, dt)
     }
+    /** an invisible lid under the hold's rail (depth only, before the water): its floor is under the waterline, so without it the canal shows inside */
+    private var lid: Mesh? = null
+    fun drawLid(p: Program) {
+        if (job == null || frame[15] == 0f) return
+        val l = lid ?: run {
+            val o = ArrayList<Float>(); val xs = floatArrayOf(-5.2f, -2.4f, 2.5f); val hw = floatArrayOf(1.16f, 1.36f, 1.36f)
+            fun v(i: Int, s: Int) { o.add(xs[i]); o.add(s * hw[i]); o.add(0.58f); o.add(0f); o.add(0f); o.add(1f); for (k in 0 until 6) o.add(if (k == 2) -1.1f else 0f) }
+            for (i in 0 until xs.size - 1) { v(i, -1); v(i + 1, -1); v(i + 1, 1); v(i, -1); v(i + 1, 1); v(i, 1) }
+            Mesh(o.toFloatArray()).also { lid = it }
+        }
+        android.opengl.GLES30.glColorMask(false, false, false, false); p.mat4("uModel", frame); l.draw(); android.opengl.GLES30.glColorMask(true, true, true, true)
+    }
+
     fun people(vp: FloatArray, helmView: Boolean, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, cam: FloatArray) {
         if (shownWork != null) for (q in men) if (q.ready) q.draw(vp, false, sun, sunCol, sky, cam, 1f)
         if (meAway) me.draw(vp, helmView, sun, sunCol, sky, cam, 1f)
     }
 
     fun release() {
-        for (q in men) q.release(); me.release(); for (m in meshes.values) m.release(); meshes.clear(); asked.clear(); data.clear(); job = null; frame[15] = 0f
+        for (q in men) q.release(); me.release(); lid?.release(); lid = null; for (m in meshes.values) m.release(); meshes.clear(); asked.clear(); data.clear(); job = null; frame[15] = 0f
         for (q in pics.values) if (q.tex != 0) glDeleteTextures(1, intArrayOf(q.tex), 0); pics.clear(); props.clear(); worker.shutdownNow()
     }
     fun dropContext() { for (q in men) q.dropContext(); me.dropContext(); worker.shutdownNow() }

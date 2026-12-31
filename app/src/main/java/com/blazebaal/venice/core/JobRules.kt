@@ -6,6 +6,16 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object JobRules {
+    /** a job on the loading screen: its name, a tip */
+    fun card(id: String): Array<String> = when (id) {
+        "taxi" -> arrayOf("Taxi d'acqua", "Guida morbida: ogni urto e ogni onda forte costa stelle e mance.")
+        "pesca" -> arrayOf("Pescatore", "Quando il galleggiante affonda aspetta un attimo, poi ferra.")
+        "traghetto" -> arrayOf("Traghetto da parada", "Il remo spinge e gira insieme: colpi lunghi e regolari tengono dritta la gondola.")
+        "polizia" -> arrayOf("Polizia locale", "La radio propone, decidi tu: puoi accettare una chiamata o continuare la pattuglia.")
+        "ambulanza" -> arrayOf("Idroambulanza", "Con la sirena le altre barche ti fanno strada: accendila appena parti.")
+        "merci" -> arrayOf("Trasporto merci", "Il carico pesa: frena molto prima del pontile e gira largo nei canali.")
+        else -> arrayOf("Fine turno", "Quello che hai guadagnato è già tuo. La tua barca è come l'hai lasciata.")
+    }
     class BoatRule(val job: String, val model: String, val stock: Float, val max: Float, val thrust: Float, val turn: Float,
                    val beam: Float, val length: Float, val air: Float, val cruise: Float) {
         /** the job has a vessel of its own, that is neither yours nor the taxi's */

@@ -18,13 +18,15 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     class Card(val id: String, val title: String, val blurb: String, val tracks: List<Jobs.Track>, val icons: List<String>, val def: JobBook.Def?)
 
     private fun rgb(h: Int) = h or 0xFF000000.toInt()
-    private val styles = mapOf(
+    private val styles get() = Companion.styles
+    companion object { private fun rgb(h: Int) = h or 0xFF000000.toInt()
+    val styles = mapOf(
         "taxi" to Style(rgb(0xFFDE5C), rgb(0xFAB61E), rgb(0xDE7808), rgb(0x2E1A02), rgb(0x5A3404), rgb(0xFFC72C), rgb(0xFFF8D7)),
         "pesca" to Style(rgb(0x4FE0E4), rgb(0x159AB2), rgb(0x07506E), rgb(0xFFFFFF), rgb(0xE2FBFF), rgb(0x7DF0FF), rgb(0xD9FCFF)),
         "traghetto" to Style(rgb(0x5B4A46), rgb(0x241A1C), rgb(0x0C0709), rgb(0xF7E3AE), rgb(0xE9D9BC), rgb(0xF0CE78), rgb(0xD9B25E)),
         "polizia" to Style(rgb(0x6EA8FF), rgb(0x2458C8), rgb(0x0B2468), rgb(0xFFFFFF), rgb(0xDFEAFF), rgb(0xA9CBFF), rgb(0xD6E5FF)),
         "ambulanza" to Style(rgb(0xFFB070), rgb(0xF0572E), rgb(0xA31B12), rgb(0xFFFFFF), rgb(0xFFEBDD), rgb(0xFFC29A), rgb(0xFFE7D6)),
-        "merci" to Style(rgb(0xB7C487), rgb(0x66803C), rgb(0x2C3F1A), rgb(0xFFFFFF), rgb(0xF1F7DE), rgb(0xD6EC9A), rgb(0xECF6CF)))
+        "merci" to Style(rgb(0xB7C487), rgb(0x66803C), rgb(0x2C3F1A), rgb(0xFFFFFF), rgb(0xF1F7DE), rgb(0xD6EC9A), rgb(0xECF6CF))) }
     val cards: List<Card> by lazy {
         fun of(d: JobBook.Def) = Card(d.id, d.title, d.blurb, d.tracks, d.icons, d)
         listOf(Card("taxi", "Taxi d'acqua", "Porta i passeggeri dove devono andare: guida morbida, stelle e mance.", Jobs.TAXI, listOf("engine", "seat", "shield"), null)) +
@@ -44,6 +46,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     private val c get() = ink.c
     private var taps = true
     private fun tap(r: RectF) = taps && gui.tapped(r)
+    private var peekId = ""; private var peekOff = Float.MAX_VALUE
     fun reset() { ask = null; friends = false }
     /** back closes the question first */
     fun back(): Boolean { if (friends) { friends = false; return true }; if (ask == null) return false; ask = null; return true }
@@ -66,6 +69,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
 
     // ---------------------------------------------------------------- the page
     fun draw(W: Float, H: Float, m: Float, k: Float) {
+        GameState.jobPeek = peekId; peekOff = Float.MAX_VALUE
         taps = ask == null && !friends
         val area = RectF(m, m + 46 * dp, W - m, H)
         val gap = 11 * dp
@@ -117,6 +121,8 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
 
     private fun card(r: RectF, k: Card, area: RectF, e: Float) {
         val st = styles.getValue(k.id); val rad = 19 * dp; val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        // the card nearest the middle of the page is the one you are looking at: its pontoon is read already (render/GameRenderer.peekTick)
+        val off = abs(r.centerY() - area.centerY()); if (ask?.let { it === k } ?: (off < peekOff)) { peekOff = if (ask != null) -1f else off; peekId = k.id }
         val active = JobBook.active == k.id || (k.id == "taxi" && GameState.taxiOn)
         val sv = c.save(); c.translate(0f, (1f - e) * 26 * dp)
         // the glow under it, then the colour: bright at the top left, deep at the bottom right
@@ -161,7 +167,8 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 0, 0, 0); c.drawRoundRect(RectF(sb.left, sb.top + 2 * dp, sb.right, sb.bottom + 3 * dp), bh / 2, bh / 2, ink.fill)
         ink.fill.color = if (active) (if (held) rgb(0xD8E2EA) else Color.WHITE) else if (held) rgb(0x05080C) else rgb(0x141A22); c.drawRoundRect(sb, bh / 2, bh / 2, ink.fill)
         val bc = if (active) rgb(0xB3231C) else st.accent
-        val bt = if (active) "FINISCI TURNO" else "INIZIA TURNO"
+        val coming = GameState.jobRequest == k.id || com.blazebaal.venice.core.StartLoad.it.let { it.busy && it.key == k.id }
+        val bt = if (coming) "CARICO…" else if (active) "FINISCI TURNO" else "INIZIA TURNO"
         val bx = sb.centerX() - (ink.width(bt, 12f, Theme.black, 0.03f) + 21 * dp) / 2
         ink.icon(if (active) "close" else "play", bx + 7 * dp, sb.centerY(), bc, 0.66f)
         ink.label(bt, bx + 21 * dp, sb.centerY() + 4.3f * dp, 12f, bc, face = Theme.black, spacing = 0.03f)
@@ -188,6 +195,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     private fun visible(q: RectF, area: RectF) = q.centerY() > area.top
 
     private fun press(k: Card, active: Boolean) {
+        if (com.blazebaal.venice.core.StartLoad.it.busy || GameState.jobRequest != null) return           // one is on its way
         if (active) { GameState.jobRequest = "-"; onClose(); return }
         if (JobBook.active != null || GameState.taxiOn) { ask = k; return }
         GameState.jobRequest = k.id; onClose()
@@ -291,6 +299,6 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         val bh = 46 * dp; val by = r.bottom - 20 * dp - bh; val g = 12 * dp; val bw = (iw - g) / 2
         val stay = gui.button(RectF(x, by, x + bw, by + bh), "CONTINUA IL TURNO")
         val go = gui.button(RectF(x + bw + g, by, x + iw, by + bh), "CAMBIA LAVORO", 1)
-        if (go) { ask = null; GameState.jobRequest = k.id; onClose() } else if (stay || (gui.tappedAnywhere()?.let { !r.contains(it.x, it.y) } == true)) ask = null
+        if (go) { ask = null; if (!com.blazebaal.venice.core.StartLoad.it.busy) GameState.jobRequest = k.id; onClose() } else if (stay || (gui.tappedAnywhere()?.let { !r.contains(it.x, it.y) } == true)) ask = null
     }
 }

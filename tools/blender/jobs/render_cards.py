@@ -65,9 +65,15 @@ def shoot(a, out, az, el=16, lens=70, w=900, h=560):
     from PIL import Image
     Image.open('/tmp/card.png').save(out, quality=90, method=6)
 if __name__ == '__main__':
-    want = sys.argv[1:] or ['polizia', 'ambulanza', 'merci', 'traghetto', 'pesca']
+    want = sys.argv[1:] or ['taxi', 'polizia', 'ambulanza', 'merci', 'traghetto', 'pesca']
     for job, vid, az in (('polizia', 401, -38), ('ambulanza', 398, -40), ('merci', 434, -42), ('traghetto', 0, -36)):
         if job in want: shoot(boat(vid, SLOT), OUT + job + '.webp', az)
+    if 'taxi' in want:          # the player's own: honey topsides, dark cabin (render/GameRenderer.taxiLook)
+        vid = next(int(l.split()[0]) for l in open(A + 'boats/catalog.txt') if len(l.split()) > 1 and l.split()[0].isdigit() and l.split()[1].split('/')[-1] == 'taxi')
+        a = boat(vid, SLOT)
+        for f, t in (((.56, .22, .07), (.72, .42, .16)), ((.60, .24, .08), (.40, .15, .05))):
+            m = (np.abs(a[:, 9:12] - np.array(f)) < .007).all(1); a[m, 9:12] = t
+        shoot(a, OUT + 'taxi.webp', -40)
     if 'pesca' in want:
         a = load(A + 'boat.mesh'); b = load(A + 'dealer/outboard.mesh') if False else None
         shoot(a, OUT + 'pesca.webp', -38)

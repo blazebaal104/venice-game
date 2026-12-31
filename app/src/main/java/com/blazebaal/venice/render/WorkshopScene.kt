@@ -119,6 +119,7 @@ class WorkshopScene(private val ctx: Context) {
             i += 12
         }
     }
+    /** 0..1, for the loading screen */ val progress: Float get() = if (ready) 1f else loaded?.let { 0.5f + 0.5f * it.feed.progress } ?: 0.15f
     /** GL thread: uploads what was decoded */
     fun upload(): Boolean {
         val l = loaded ?: return ready
