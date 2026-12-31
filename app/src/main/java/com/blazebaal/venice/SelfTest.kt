@@ -304,13 +304,16 @@ object SelfTest {
             if (taps > 1 && frames % 4 == 0 && frames / 4 < taps) GameState.jobRequest = id
             dark(now); if (!pictured && com.blazebaal.venice.ui.LoadingView.up && SL.busy) { pictured = true; shot("carico-$id-$how") }
             val on = JB.active == id && ended(); if (on && !wasOn) began++; wasOn = on
-            if (on && began == 1 && !told) { told = true; Log.i(TAG, "TOP START $id $how %.2f s, longest frame %d ms, $frames frames, the berths known after %.2f s, tiles ${GameState.tilesLoaded}/${GameState.tilesWanted}, plain black ${darkest / 1000000} ms".format((now - at0) / 1e9, worst / 1000000, (ptsAt - at0) / 1e9)); shot("avvio-$id-$how"); endAt = now }
+            if (on && began == 1 && !told) { told = true; Log.i(TAG, "TOP START $id $how %.2f s, longest frame %d ms, $frames frames, the berths known after %.2f s, tiles ${GameState.tilesLoaded}/${GameState.tilesWanted}, plain black ${darkest / 1000000} ms; ${SL.story()}".format((now - at0) / 1e9, worst / 1000000, (ptsAt - at0) / 1e9)); shot("avvio-$id-$how"); endAt = now }
             if (!told) return@Step false
             val rest = if (taps > 1) 25_000_000_000L else 2_000_000_000L
             if (now - endAt <= rest) return@Step false
             if (taps > 1) { Log.i(TAG, "TOP TAPS $id $taps taps, it began $began times"); if (began != 1) problem("$taps taps began $id $began times") }
             true
         }
+        // what the game's thread is at when a frame takes long
+        val gl = Thread.currentThread(); beat = System.nanoTime(); Thread({ while (!done) { try { Thread.sleep(200) } catch (e: InterruptedException) { }; val age = (System.nanoTime() - beat) / 1000000
+            if (age > 600) Log.i(TAG, "TOP STALL ${steps.getOrNull(idx)?.name} $age ms ${gl.stackTrace.filter { it.className.startsWith("com.blazebaal") || it === gl.stackTrace.firstOrNull() }.take(5).joinToString(" < ") { "${it.fileName}:${it.lineNumber} ${it.methodName}" }}") } }, "stalls").apply { isDaemon = true }.start()
         l += Step("avvio-pronti", 400f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Settings.showFps = true; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 14f }) { frames > 25 && !GameState.loading }
         for (id in listOf("polizia", "taxi", "merci", "ambulanza", "traghetto", "pesca")) {
             l += away(); l += Step("azzera", 5f, { told = false }) { true }; l += start(id, "primo-lontano", true); l += off(id)
@@ -332,7 +335,7 @@ object SelfTest {
         l += Step("avvio-stazionato", 60f, { Log.i(TAG, "TOP START stazione %.2f s, plain black ${darkest / 1000000} ms".format((System.nanoTime() - at0) / 1e9)); shot("avvio-stazione"); darkest = 0L; SV.tapExit = true }) { dark(System.nanoTime()); if (!SV.on && SV.black() < 0.1f) { Log.i(TAG, "TOP START uscita, plain black ${darkest / 1000000} ms"); true } else false }
         return l
     }
-    private var told = false; private var endAt = 0L
+    private var told = false; private var endAt = 0L; @Volatile private var beat = 0L
     private fun memoryTour(): List<Step> {
         val l = ArrayList<Step>(); var top = 0
         fun mem(n: String, ready: () -> Boolean = { t > 14f && frames > 25 }, limit: Float = 120f, enter: () -> Unit) { var from = 0L; var f0 = 0; var gc = 0; var at = 0
@@ -1088,7 +1091,7 @@ object SelfTest {
     /** once per game frame on the GL thread, in place of the bench autopilot */
     fun frame(dt: Float, boat: Boat, world: WorldMap) {
         if (done) { helm(0f, 0f); return }
-        this.dt = dt; this.boat = boat; this.world = world
+        this.dt = dt; this.boat = boat; this.world = world; beat = System.nanoTime()
         if (steps.isEmpty()) { t0 = System.nanoTime(); steps = if (shots.startsWith("jobs")) jobs(shots.substringAfter("jobs-", "")) else when (shots) { "cockpit" -> cockpit(); "water" -> script().dropWhile { it.name != "canal-grande" }; else -> script() }; next() }
         // ---- what must hold on every frame
         gl("while playing", "")
