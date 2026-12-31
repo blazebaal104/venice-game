@@ -2772,11 +2772,13 @@ void main() {
         float ax = abs(vModel.x), dz = uKit[1].y - vModel.z; bool front = vModel.y < uKit[2].x;
         float e = min(uKit[1].x - 0.012 + max(0.0, dz - 0.09) * 0.6 - ax, vModel.z - uKit[1].w);       // armholes, hem
         e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082 + max(0.0, dz + 0.02) * 1.5);         // the neck, a shallow scoop
-        if (front) e = min(e, (ax - (0.17 - dz) * 0.40) * 0.93);                                         // its V
+        bool arm = uKit[2].y > 0.5;                                                                       // the stab vest: navy, closed up to the neck
+        if (front && !arm) e = min(e, (ax - (0.17 - dz) * 0.40) * 0.93);                                 // its V
         if (e > 0.0) {
             float l = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.6, 1.25);
             bool band = abs(dz - 0.215) < 0.025 || abs(dz - 0.315) < 0.025 || (abs(ax - uKit[1].x * 0.55) < 0.022 && dz < 0.215);
-            alb = e < 0.007 || (front && ax < 0.004) ? vec3(0.045, 0.05, 0.06) : (band ? vec3(0.62, 0.65, 0.68) : vec3(0.60, 0.80, 0.015)) * l;
+            if (arm) alb = (e < 0.008 ? vec3(0.010, 0.013, 0.026) : (abs(ax - uKit[1].x * 0.62) < 0.018 && dz < 0.12) || (dz > 0.30 && abs(fract(dz * 26.0) - 0.5) < 0.16) ? vec3(0.012, 0.017, 0.036) : vec3(0.021, 0.030, 0.064)) * l;
+            else alb = e < 0.007 || (front && ax < 0.004) ? vec3(0.045, 0.05, 0.06) : (band ? vec3(0.62, 0.65, 0.68) : vec3(0.60, 0.80, 0.015)) * l;
             skin = false;
         }
     }

@@ -8,11 +8,11 @@ import kotlin.math.*
 
 class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     enum class Step { FLIGHT, FIGHT, BURST, STOPPED, SURRENDER, OVER, FAILED }
-    enum class On { WATER, WALL, HULL, GLASS, MOTOR, MINE, OTHER }
+    enum class On { WATER, WALL, HULL, GLASS, MOTOR, MINE, OTHER, /** a pole, a wooden boat */ WOOD, /** somebody */ BODY }
     sealed class Ev {
         /** a line of core/ChaseLines */ class Say(val step: ChaseLines.Step, val who: String) : Ev()
         /** a round struck something at (x, y, z), the surface facing (nx, ny, nz); [by] true: yours; [from]: where it was fired, when it may leave a mark on a boat (where exactly is for the eye: render/ArmedScene) */ class Hit(val on: On, val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val by: Boolean, val from: FloatArray? = null) : Ev()
-        /** they fired, from there, towards there */ class Theirs(val x: Float, val y: Float, val z: Float, val tx: Float, val ty: Float, val tz: Float, val near: Float) : Ev()
+        /** they fired, from there, towards there */ class Theirs(val x: Float, val y: Float, val z: Float, val tx: Float, val ty: Float, val tz: Float, val near: Float, /** a colleague's: his number, 0 one of theirs */ val who: Int = 0) : Ev()
         object Burst : Ev(); object Surrounded : Ev(); object Weapon : Ev(); object Danger : Ev(); object Fade : Ev(); class Failed(val why: String) : Ev()
     }
     /** a patrol that comes to help. [slot]: where it lies in the ring, against the stopped boat */
@@ -21,7 +21,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
         fun route(r: FloatArray?) { want = null; if (r != null && r.size >= 4) pilot.follow(r) }
     }
     val r = Random(seed); var step = Step.FLIGHT; private set; var stepT = 0f; private set; var clock = 0f; private set
-    val gun = Sidearm(seed xor 77L); val mates = ArrayList<Mate>()
+    /** what is in your hand: the pistol, or the long gun you carry (jobs/ArmedRun changes it) */ var gun = Sidearm(seed xor 77L); val mates = ArrayList<Mate>()
     /** 1 sound .. 0 gone; yours: what your boat can still take */
     var motor = 1f; private set; var mine = 1f; private set
     /** how long the engine has been gone (s) */ var goneT = 0f; private set
@@ -99,13 +99,13 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
         val nb = FloatArray(3); val tb = box(o, d, b.x, b.y, b.heading, L * 0.49f, B * 0.48f, b.z - 0.3f, b.z + 1.05f, nb)
         // somebody in the way, or behind and close to the line
         for (q in others) { val t = box(o, d, q[0], q[1], q[2], q[3] + 0.6f, q[4] + 0.6f, 0f, 2.6f); if (!t.isNaN() && t < min(far, if (tb.isNaN()) 1e9f else tb)) { civil++; penalty += 1f; if (warnT <= 0f) { warnT = 6f; say(ChaseLines.Step.WARN, "mate", ev); if (civil == 2) say(ChaseLines.Step.WARN, "room", ev) }; ev.add(Ev.Hit(On.OTHER, o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, -d[0], -d[1], 0f, true)); if (civil >= 4) fail("Hai colpito delle barche innocenti", ev); return } }
-        if (!tm.isNaN() && tm < far) { hits++; ev.add(Ev.Hit(On.MOTOR, o[0] + d[0] * tm, o[1] + d[1] * tm, o[2] + d[2] * tm, n[0], n[1], n[2], true, o.copyOf(3))); hurt(1f / NEED, ev); return }
+        if (!tm.isNaN() && tm < far) { hits++; ev.add(Ev.Hit(On.MOTOR, o[0] + d[0] * tm, o[1] + d[1] * tm, o[2] + d[2] * tm, n[0], n[1], n[2], true, o.copyOf(3))); hurt(gun.st.power / NEED, ev); return }
         val s = surface?.invoke(o, d, false); val t = s?.get(0) ?: tb
         if (!t.isNaN() && t < far) {
             val x = o[0] + d[0] * t; val y = o[1] + d[1] * t; val z = o[2] + d[2] * t; if (s != null) { nb[0] = s[1]; nb[1] = s[2]; nb[2] = s[3] }; val f = (x - b.x) * cos(b.heading) + (y - b.y) * sin(b.heading)
             ev.add(Ev.Hit(if (s != null && s.size > 4 && s[4] > 0f) On.GLASS else On.HULL, x, y, z, nb[0], nb[1], nb[2], true, o.copyOf(3)))
             // into the stern: some of it reaches the motor
-            if (f < -L * 0.32f) hurt(0.35f / NEED, ev); if (z > b.z + 0.9f && abs(f) < L * 0.25f && warnT <= 0f) { warnT = 8f; ev.add(Ev.Say(ChaseLines.Step.WARN, "mate")) }
+            if (f < -L * 0.32f) hurt(0.35f * gun.st.power / NEED, ev); if (z > b.z + 0.9f && abs(f) < L * 0.25f && warnT <= 0f) { warnT = 8f; ev.add(Ev.Say(ChaseLines.Step.WARN, "mate")) }
             return
         }
         ev.add(g)

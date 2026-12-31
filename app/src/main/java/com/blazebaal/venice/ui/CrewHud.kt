@@ -5,7 +5,9 @@ package com.blazebaal.venice.ui
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import com.blazebaal.venice.core.Arm
 import com.blazebaal.venice.core.HudMode
 import com.blazebaal.venice.core.HudSafe
@@ -31,12 +33,16 @@ class CrewHud(private val ink: Ink) {
         val y = if (r.bottom + 8 * s + tall < lay.h) r.bottom + 8 * s else r.top - 3 * s - tall; val x1 = r.right.coerceIn(wide + 4 * s, lay.w - 4 * s)
         for (i in w.indices) { val q = RectF(x1 - (i % 2 + 1) * 88 * s + 6 * s, y + (i / 2) * 38 * s, x1 - (i % 2) * 88 * s, y + (i / 2) * 38 * s + 33 * s); rows.add(q); key(q, w[i].short.uppercase(), if (w[i].ping == com.blazebaal.venice.core.net.Ping.Kind.HELP) Color.rgb(178, 52, 46) else blue, 10.5f) }
     }
-    /** the sight of the rifle: everything black but a disc, and a thin cross */
+    /** what one sees through the sight (assets/jobs/gun/ret_...): from three times on the lens fills the picture, black round it; under that the mark alone, small, in the middle */
     fun scope(lay: HudSafe.Layout) {
-        val k = RaidRun.sight; if (k < 0.55f || !com.blazebaal.venice.jobs.Armory.scoped) return; s = lay.s; val c = ink.c; val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val x = lay.w / 2; val y = lay.h / 2; val r = lay.h * 0.44f
-        ink.path.reset(); ink.path.fillType = Path.FillType.EVEN_ODD; ink.path.addRect(0f, 0f, lay.w, lay.h, Path.Direction.CW); ink.path.addCircle(x, y, r, Path.Direction.CW); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((255 * a).toInt(), 3, 3, 4); c.drawPath(ink.path, ink.fill); ink.path.fillType = Path.FillType.WINDING
-        ink.stroke.color = Color.argb((235 * a).toInt(), 8, 8, 9); ink.stroke.strokeWidth = 1.3f * s; val g = 9 * s; c.drawLine(x - r, y, x - g, y, ink.stroke); c.drawLine(x + g, y, x + r, y, ink.stroke); c.drawLine(x, y + g, x, y + r, ink.stroke); for (i in 1..4) { val w = (6 - i) * 2 * s; c.drawLine(x - w, y + i * r * 0.13f, x + w, y + i * r * 0.13f, ink.stroke) }
-        ink.stroke.strokeWidth = 4 * s; c.drawLine(x - r, y, x - r * 0.55f, y, ink.stroke); c.drawLine(x + r * 0.55f, y, x + r, y, ink.stroke); c.drawLine(x, y + r * 0.62f, x, y + r, ink.stroke); ink.fill.color = Color.argb((255 * a).toInt(), 255, 58, 44); c.drawCircle(x, y, 1.9f * s, ink.fill)
+        val A = com.blazebaal.venice.jobs.Armory; val g = com.blazebaal.venice.jobs.ArmedRun.gun ?: return; val k = RaidRun.sight; if (k < 0.55f || !g.wanted) return; val scoped = A.scoped; val q = A.sightOf(g.arm); if (!scoped && q == null) return
+        s = lay.s; val c = ink.c; val a = ((k - 0.55f) / 0.45f).coerceIn(0f, 1f); val x = lay.w / 2; val y = lay.h / 2; val r = if (scoped) lay.h * 0.44f else lay.h * (if (g.st.zoom > 1.5f) 0.20f else 0.13f)
+        if (scoped) { ink.path.reset(); ink.path.fillType = Path.FillType.EVEN_ODD; ink.path.addRect(0f, 0f, lay.w, lay.h, Path.Direction.CW); ink.path.addCircle(x, y, r, Path.Direction.CW); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((255 * a).toInt(), 3, 3, 4); c.drawPath(ink.path, ink.fill); ink.path.fillType = Path.FillType.WINDING
+            // the edge of the lens: darker towards the tube
+            ink.fill.shader = RadialGradient(x, y, r, intArrayOf(0, 0, Color.argb((190 * a).toInt(), 0, 0, 0)), floatArrayOf(0f, 0.86f, 1f), Shader.TileMode.CLAMP); ink.fill.color = Color.WHITE; c.drawCircle(x, y, r, ink.fill); ink.fill.shader = null }
+        if (!A.reticleOn) return; val b = q?.let { GunPics.of(it.file) }
+        if (b != null) { ink.fill.color = Color.WHITE; ink.fill.alpha = (255 * a).toInt(); ink.fill.isFilterBitmap = true; c.drawBitmap(b, null, RectF(x - r, y - r, x + r, y + r), ink.fill); ink.fill.alpha = 255 }
+        else if (scoped) { ink.stroke.color = Color.argb((235 * a).toInt(), 8, 8, 9); ink.stroke.strokeWidth = 1.3f * s; c.drawLine(x - r, y, x + r, y, ink.stroke); c.drawLine(x, y - r, x, y + r, ink.stroke) }
     }
     fun draw(lay: HudSafe.Layout, b: PoliceBoxes, top: Float) {
         s = lay.s; talk(lay); cabin = null; lamp = null; loud = null; says.clear(); off = null; sight = null; val c = ink.c
@@ -58,15 +64,17 @@ class CrewHud(private val ink: Ink) {
             else { offOf = "bordo"; Hud.at("bordo") { r -> ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (com.blazebaal.venice.jobs.CrewLink.odd) "Versione diversa: aggiornate" else if (CrewRun.seated) "In cabina, accanto a lui" else if (CrewRun.sitting) "Seduto a poppa" else "Appoggiato", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
                 off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
         }
+        rackKey = null; if (com.blazebaal.venice.jobs.Armory.atRack && !(PoliceRun.busyBoarding || PoliceRun.checkOpen) && Hud.mode() != HudMode.GUNS) Hud.at("rastrelliera") { rackKey = RectF(it); key(it, "ARMERIA", Color.rgb(150, 112, 40), 11f) }
         if (com.blazebaal.venice.jobs.ArmedRun.gun?.wanted == true) { Hud.at("mira") { sight = RectF(it); key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", if (RaidRun.aimed) blue else Color.argb(210, 40, 52, 74), 11f) } }
     }
     // ---- walking about on her deck
     private var cabin: RectF? = null; private var lamp: RectF? = null; private var loud: RectF? = null; private var lines = false; private val says = ArrayList<RectF>(); private fun rf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
-    private var walk: RectF? = null; private var sideKey: RectF? = null; private var stick: FloatArray? = null; private var stickId = -1
+    private var rackKey: RectF? = null; private var walk: RectF? = null; private var sideKey: RectF? = null; private var stick: FloatArray? = null; private var stickId = -1
     fun grab(id: Int, fx: Float, fy: Float): Boolean { val x = Hud.x("passi", fx); val y = Hud.y("passi", fy); val q = stick ?: return false; if (CrewRun.deck == null || stickId >= 0 || hypot(x - q[0], y - q[1]) > q[2] * 1.25f) return false; if (!Hud.shown("passi")) return false; stickId = id; move(id, fx, fy); return true }
     fun move(id: Int, fx: Float, fy: Float): Boolean { val x = Hud.x("passi", fx); val y = Hud.y("passi", fy); val q = stick; if (id != stickId || q == null) return false; val u = (q[0] - x) / (q[2] * 0.75f); val v = (q[1] - y) / (q[2] * 0.75f); val m = max(1f, hypot(u, v)); CrewRun.stickX = u / m; CrewRun.stickY = v / m; return true }
     fun up(id: Int) { if (id == stickId || id == -2) { stickId = -1; CrewRun.stickX = 0f; CrewRun.stickY = 0f } }
     fun down(x: Float, y: Float): Boolean {
+        if (rackKey != null && Hud.hit("rastrelliera", x, y)) { com.blazebaal.venice.jobs.Armory.openRack(); return true }
         if (sideKey != null && Hud.hit("lato", x, y)) { CrewRun.tapSide = true; return true }; if (cabin != null && Hud.hit("entra", x, y)) { CrewRun.tapCabin = true; return true }; if (lamp != null && Hud.hit("faromano", x, y)) { com.blazebaal.venice.jobs.CrewLink.lampSwitch(); return true }; if (loud != null && Hud.hit("voce", x, y)) { lines = !lines; return true }
         for (i in says.indices) if (says[i].contains(x, y)) { com.blazebaal.venice.jobs.CrewLink.speaker(i); lines = false; return true }
         if (walk != null && Hud.hit("cabina", x, y)) { CrewRun.tapFeet = true; return true }

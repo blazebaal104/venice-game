@@ -55,3 +55,35 @@ anchor rack sniper 0.039 0.191 0.345
 anchor wall pistol 0.049 -0.463 1.110
 anchor wall rifle 0.049 -0.278 0.711
 anchor wall sniper 0.049 -0.278 0.316
+
+# Serie II
+att iron_p1 optic "Fibra verde P" for=pistol sway=*0.98 load=*1.01 zoom=1 price=160 rank=0
+anchor iron_p1 sight -0.0300 0 0.01300
+att iron_p2 optic "Doppio punto P" for=pistol sway=*0.96 load=*1.02 zoom=1 price=255 rank=1
+anchor iron_p2 sight -0.0300 0 0.01370
+att iron_p3 optic "Anello ambra P" for=pistol sway=*1.02 load=*0.98 zoom=1 price=350 rank=2
+anchor iron_p3 sight -0.0300 0 0.01440
+att iron_p4 optic "Tacca a U P" for=pistol sway=*0.95 load=*1.04 zoom=1 price=445 rank=3
+anchor iron_p4 sight -0.0300 0 0.01510
+att iron_p5 optic "Diottro marino P" for=pistol sway=*1 load=*1 zoom=1 price=540 rank=4
+anchor iron_p5 sight -0.0300 0 0.01580
+att iron_ar1 optic "Fibra verde AR" for=rifle sway=*0.98 load=*1.01 zoom=1 price=235 rank=0
+anchor iron_ar1 sight -0.1270 0 0.03200
+att iron_ar2 optic "Doppio punto AR" for=rifle sway=*0.96 load=*1.02 zoom=1 price=330 rank=1
+anchor iron_ar2 sight -0.1270 0 0.03300
+att iron_ar3 optic "Anello ambra AR" for=rifle sway=*1.02 load=*0.98 zoom=1 price=425 rank=2
+anchor iron_ar3 sight -0.1270 0 0.03400
+att iron_ar4 optic "Tacca a U AR" for=rifle sway=*0.95 load=*1.04 zoom=1 price=520 rank=3
+anchor iron_ar4 sight -0.1270 0 0.03500
+att iron_ar5 optic "Diottro marino AR" for=rifle sway=*1 load=*1 zoom=1 price=615 rank=4
+anchor iron_ar5 sight -0.1270 0 0.03600
+att optic_prism2 optic "Prisma 2x" for=rifle,sniper sway=*1.02 load=*1.03 zoom=2 price=780 rank=3
+anchor optic_prism2 sight 0 0 0.0415
+att optic_marine3 optic "Laguna 3x" for=rifle,sniper sway=*1.06 load=*1.04 zoom=3 price=1040 rank=5
+anchor optic_marine3 sight 0 0 0.0415
+att optic_var6 optic "Panoramico 6x" for=rifle,sniper sway=*1.19 load=*1.09 zoom=6 price=2150 rank=7
+anchor optic_var6 sight 0 0 0.0415
+att side_light_wide side "Faro diffuso" for=pistol,rifle,sniper kick=*0.96 sway=*1.06 load=*1 price=410 rank=2
+att side_laser_green side "Puntatore verde" for=pistol,rifle,sniper kick=*1 sway=*0.87 load=*1.07 price=590 rank=3
+att side_laser_light side "Modulo doppio" for=pistol,rifle,sniper kick=*1 sway=*0.94 load=*1.13 price=1320 rank=4
+att side_light_spot side "Faro a fascio stretto" for=pistol,rifle,sniper kick=*0.95 sway=*1.08 load=*1.02 price=740 rank=5

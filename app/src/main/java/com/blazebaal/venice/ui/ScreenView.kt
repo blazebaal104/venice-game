@@ -101,7 +101,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.ONLINE -> onlineReturn = if (from == Screen.ONLINE) onlineReturn else from
             Screen.MAP -> { mapReturn = if (from == Screen.MAP) mapReturn else from; centreMapOnBoat(); selX = Float.NaN }
             Screen.CHARACTER -> if (from != Screen.CHARACTER) charPage.begin()
-            Screen.ARMORY -> { armoryReturn = if (from == Screen.ARMORY) armoryReturn else from; com.blazebaal.venice.jobs.Armory.load(context); if (from != Screen.ARMORY) ArmoryView.show(com.blazebaal.venice.jobs.Armory.long ?: com.blazebaal.venice.core.Arm.PISTOL) }
+            Screen.ARMORY -> { armoryReturn = if (from == Screen.ARMORY) armoryReturn else from; com.blazebaal.venice.jobs.Armory.load(context); if (from != Screen.ARMORY) ArmoryView.aboard = false; if (from != Screen.ARMORY) ArmoryView.show(com.blazebaal.venice.jobs.Armory.long ?: com.blazebaal.venice.core.Arm.PISTOL) }
             else -> {}
         }
         if (s != Screen.MAP) MapLayer.dropRegion()
@@ -242,6 +242,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (sc != lastScreen) {
             // pages opened straight from the HUD (minimap tap, pause button) return to the game
             if (sc == Screen.MAP) { if (lastScreen == Screen.NONE) mapReturn = Screen.NONE; centreMapOnBoat(); selX = Float.NaN }
+            if (sc == Screen.ARMORY && lastScreen == Screen.NONE) armoryReturn = Screen.NONE       // (the rack in the cabin)
+            if (sc == Screen.NONE) ArmoryView.aboard = false
             if (sc == Screen.PAUSE) teleportOpen = false
             if (sc == Screen.DEALER) dealerPage.opened()
             if (sc == Screen.WORKSHOP) workshopPage.opened()

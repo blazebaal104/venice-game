@@ -28,7 +28,7 @@ class PoliceScene(private val ctx: Context) {
                 val b = Sheet.read(ctx, "boats/police/launch.jpg")
                 made.add { if (g == gen && b != null) { glActiveTexture(GL_TEXTURE6); atlas = b.upload() } }
             } catch (e: Throwable) { android.util.Log.e("Venice", "police atlas", e) }
-            for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/police/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }
+            for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/police/$n.mesh") ?: continue; if (n == "glass") screens(d, g); MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }
         }
     }
     /** the shift is over: all of it given back (GL thread) */
@@ -303,8 +303,11 @@ class PoliceScene(private val ctx: Context) {
     /** the screen's glass, after the rest of the boat */
     fun screen(vp: FloatArray, aspect: Float, cam: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, k: Float, night: Float) { if (have) art.draw(vp, me, cam, sun, sunCol, sky, k, night, aspect) }
     private val blipAt = FloatArray(3); private val GUN = floatArrayOf(1.62f, -0.26f, 1.27f)
+    /** the glass once more in bits, for when one of the front panes is shot out: what isn't windscreen, then each of its panes */
+    private fun screens(d: FloatArray, g: Int) { try { com.blazebaal.venice.core.WindscreenLife.fit(d)?.let { l -> for ((k, b) in l.withIndex()) { if (b.isEmpty()) continue; MeshIndex.prepare(b); made.add { if (g == gen) parts["glass_$k"] = Mesh(b) } } } } catch (e: Throwable) { android.util.Log.e("Venice", "windscreen", e) } }
+    private fun panes() { val w = com.blazebaal.venice.core.WindscreenLife; if (parts["glass_0"] == null || (0..2).none { w.gone(it) }) { parts["glass"]?.draw(); return }; parts["glass_0"]?.draw(); for (k in 0..2) if (!w.gone(k)) parts["glass_${k + 1}"]?.draw() }
     /** the cabin's panes and the spray screen (the tint program bound, uVP set) */
-    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw(); parts["doorglass"]?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw() } }
+    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); panes(); parts["doorglass"]?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw() } }
 
     // ---------------------------------------------------------------- the other boat
     private var hull: HullModel? = null; private var hullFor = ""; private var outboard: Mesh? = null; private var outboardAsked = false
@@ -712,10 +715,10 @@ class PoliceScene(private val ctx: Context) {
     // ---------------------------------------------------------------- the uniform's cap, vest and radio (core/PoliceKit)
     /** one officer's: fitted to the character on the worker, again whenever that one changes */
     private inner class Worn {
-        private var of: ChrData? = null; private var kit: PoliceKit.Kit? = null; private var cap: Mesh? = null; private var radio: Mesh? = null
-        fun drop(gl: Boolean) { if (gl) { cap?.release(); radio?.release() }; cap = null; radio = null; kit = null; of = null }
+        private var of: ChrData? = null; private var kit: PoliceKit.Kit? = null; private var cap: Mesh? = null; private var radio: Mesh? = null; private var helmet: Mesh? = null; private var plates: Mesh? = null; private var gear = 0
+        fun drop(gl: Boolean) { if (gl) { cap?.release(); radio?.release(); helmet?.release(); plates?.release() }; helmet = null; plates = null; cap = null; radio = null; kit = null; of = null }
         /** the shader's numbers for [c], null until they are there */
-        fun fit(c: ChrData?, build: Float): FloatArray? {
+        fun fit(c: ChrData?, build: Float, /** core/net/MateBody's HELMET, ARMOUR */ gear: Int = 0): FloatArray? { this.gear = gear
             if (c == null) return null
             if (c !== of) {
                 drop(true); of = c; val g = gen
@@ -727,16 +730,16 @@ class PoliceScene(private val ctx: Context) {
                             if (p.kind == ChrData.TOP || p.kind == ChrData.OUTFIT || p.kind == ChrData.RB_BODY) { val ix = p.idx.duplicate().order(java.nio.ByteOrder.nativeOrder()); f.cover(p.verts, p.nIdx) { if (p.idx32) ix.getInt(it * 4) else ix.getShort(it * 2).toInt() and 0xffff } }
                         }
                         val k = f.build(build)
-                        if (k != null) { MeshIndex.prepare(k.cap); MeshIndex.prepare(k.radio); made.add { if (g == gen && of === c) { cap = Mesh(k.cap); radio = Mesh(k.radio); kit = k } } }
+                        if (k != null) { MeshIndex.prepare(k.cap); MeshIndex.prepare(k.radio); MeshIndex.prepare(k.helmet); MeshIndex.prepare(k.plates); made.add { if (g == gen && of === c) { cap = Mesh(k.cap); radio = Mesh(k.radio); helmet = Mesh(k.helmet); plates = Mesh(k.plates); kit = k } } }
                     } catch (e: Throwable) { android.util.Log.e("Venice", "police cap", e) }
                 }
             }
-            return kit?.shader
+            return kit?.shader?.also { it[PoliceKit.ARMOUR] = if (gear and com.blazebaal.venice.core.net.MateBody.ARMOUR != 0) 1f else 0f }
         }
         inline fun draw(p: Program, at: (Int) -> Boolean) {
             val k = kit ?: return
-            if (at(k.head)) { p.mat4("uModel", kitM); cap?.draw() }
-            if (at(k.chest)) { p.mat4("uModel", kitM); radio?.draw() }
+            if (at(k.head)) { p.mat4("uModel", kitM); (if (gear and com.blazebaal.venice.core.net.MateBody.HELMET != 0) helmet else cap)?.draw() }
+            if (at(k.chest)) { p.mat4("uModel", kitM); radio?.draw(); if (gear and com.blazebaal.venice.core.net.MateBody.ARMOUR != 0) plates?.draw() }
         }
     }
     // ---- everybody who sits on the bench across the stern (jobs/StationRun.hold): each in his own place, whoever comes after him
@@ -757,21 +760,21 @@ class PoliceScene(private val ctx: Context) {
         if (prisonerLook.isNotEmpty() && custody == null && PoliceRun.run != null && PoliceRun.run !== prisonerOf) { prisonerLook = ""; prisoner?.release(); prisoner = null }
     }
     private val kitM = FloatArray(16); private val kits = Array(3) { Worn() }; private var helmsman: Driver? = null
-    /** whoever is carried on this launch or another (render/CrewScene), and whether he is to be seen */ var mates: () -> List<Pair<Actor, Boolean>> = { emptyList() }; /** the speed guns in their hands */ var lasers: () -> List<FloatArray> = { emptyList() }; private val mateKits = HashMap<Actor, Worn>()
+    /** whoever is carried on this launch or another (render/CrewScene), and whether he is to be seen */ var mates: () -> List<Triple<Actor, Boolean, Int>> = { emptyList() }; /** the speed guns in their hands */ var lasers: () -> List<FloatArray> = { emptyList() }; private val mateKits = HashMap<Actor, Worn>()
     /** caps and radios with the generic program [p]: the colleague's, the officer's on their feet, and those of the player at the
      *  helm ([d], null: not drawn; [inside]: the camera is in their head). Before those people are drawn: it dresses them too */
     fun kit(p: Program, d: Driver?, inside: Boolean, visible: (Float, Float, Float) -> Boolean) {
         if (!have || broken) return
         val a = crew; val o = officer
-        a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f)
+        a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f, com.blazebaal.venice.jobs.Armory.gear)
         if (helmsman !== d) { helmsman?.kit = null; helmsman = d }
-        d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f)
+        d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f, com.blazebaal.venice.jobs.CrewRun.let { if (it.riding) it.body(it.driverWho)?.flags ?: 0 else com.blazebaal.venice.jobs.Armory.gear })
         if (!visible(me[12], me[13], 6f) || Scope.outside) return
         glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
         // and everybody who rides: the same cap, radio and vest on them as on whoever drives
         val m0 = mates(); mateKits.keys.retainAll { q -> m0.any { it.first === q }.also { on -> if (!on) mateKits[q]?.drop(true) } }
-        for ((q, on) in m0) { val k = mateKits.getOrPut(q) { Worn() }; q.kit = k.fit(q.chr, q.wears.build); if (on && !q.hidden) k.draw(p) { q.jointMatrix(it, kitM) } }
+        for ((q, on, w) in m0) { val k = mateKits.getOrPut(q) { Worn() }; q.kit = k.fit(q.chr, q.wears.build, w); if (on && !q.hidden) k.draw(p) { q.jointMatrix(it, kitM) } }
         // the cuffs, between the prisoner's wrists as soon as the first has clicked
         fun cuffsOn(t: Actor, u: Float) {
             val m = cuffsM ?: PoliceKit.cuffs().let { MeshIndex.prepare(it); Mesh(it) }.also { cuffsM = it }; val a = t.handL; val b = t.handR; var dx = a[0] - b[0]; var dy = a[1] - b[1]; val n = hypot(dx, dy)

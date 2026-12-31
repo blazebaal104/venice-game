@@ -521,7 +521,7 @@ class HudView(ctx: Context) : View(ctx) {
             "lavoro" -> pill(RectF(r.centerX() - 60 * s, r.bottom - 54 * s, r.centerX() + 60 * s, r.bottom - 14 * s), "ORMEGGIA", gold, 13f); "approda" -> pill(r, "APPRODA", gold, 15f)
             "azione" -> pill(foot, "ACCOSTA!", red, 15f); "sirena" -> pill(r, "SIRENA", blue, 10f); "faro" -> pill(r, "RADIO", Color.rgb(120, 230, 150), 10f); "laser" -> pill(r, "LASER", Color.rgb(90, 200, 255), 10f); "parla" -> pill(r, "PARLA", navy, 10.5f)
             "fuoco" -> if (Hud.editing == com.blazebaal.venice.core.HudMode.GUNS) policeHud.armed.fire(c, r, s, 11, 15, -1f, false, true, 1f) else policeHud.armed.out(c, r, s)
-            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "entra" -> pill(r, "ENTRA", navy, 10.5f); "estrai" -> pill(r, "ARMA", red, 10f); "faromano" -> pill(r, "FARO A MANO", navy, 10f); "voce" -> pill(r, "ALTOPARLANTE", navy, 10f); "arma" -> pill(r, "CAMBIA", navy, 10.5f)
+            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "entra" -> pill(r, "ENTRA", navy, 10.5f); "estrai" -> pill(r, "ARMA", red, 10f); "faromano" -> pill(r, "FARO A MANO", navy, 10f); "voce" -> pill(r, "ALTOPARLANTE", navy, 10f); "arma" -> pill(r, "CAMBIA", navy, 10.5f); "rastrelliera" -> pill(r, "ARMERIA", navy, 10.5f); "arma-light", "arma-laser", "arma-reticle", "arma-zoom" -> com.blazebaal.venice.core.GunLook.keys.firstOrNull { it.hud == i.id }?.let { policeHud.armed.icon(c, r, s, it, true) }
             "arresta" -> { pill(foot, "ARRESTA", gold, 14f); pill(RectF(r.left, r.top, r.right, r.top + 38 * s), "MANDA IL COLLEGA", blue, 10.5f) }
             "bordo" -> { card(r, "A BORDO CON UN AMICO", "Il tuo posto"); pill(RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s), "SCENDI", red, 10.5f) }
             "cabina" -> pill(r, "SIEDITI", blue, 12f); "lato" -> pill(r, "LATO", navy, 10.5f); "scendi" -> pill(r, "SCENDI", red, 10.5f); "risali" -> pill(r, "SALI A BORDO", gold, 13f)
@@ -635,7 +635,7 @@ class HudView(ctx: Context) : View(ctx) {
      *  settles from large and faint to its size, a little apart letter by letter, with a hard shadow */
     private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private fun drawWasted() {
-        val f = GameState.fire; if (f > 0.01f) { // the fire is over you
+        val f = GameState.fire; if (f > 0.01f && !GameState.fireSeen) { // the fire is over you
             val t = (System.currentTimeMillis() % 100000L) / 1000f; ink.fill.style = Paint.Style.FILL; val r = width * (0.35f + 0.45f * f)
             for (i in 0..4) { val x = width * (0.5f + 0.38f * sin(t * (3.1f + i) + i * 1.9f)); val y = height * (0.62f - 0.30f * f + 0.30f * cos(t * (2.3f + i * 0.7f) + i)); ink.fill.shader = RadialGradient(x, y, r * (0.6f + 0.13f * i), intArrayOf(Color.argb((235 * f).toInt(), 255, 236 - 22 * i, 150 - 26 * i), Color.argb((170 * f).toInt(), 255, 132, 24), Color.argb(0, 120, 24, 0)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ink.fill) }; ink.fill.shader = null }
         val fade = 1f - GameState.black
