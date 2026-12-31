@@ -12,7 +12,7 @@ class CrewState(@JvmField var run: Pursuit?, @JvmField var gone: Pursuit?, @JvmF
     @JvmField var siren = false; @JvmField var radio = true; @JvmField var search = true; @JvmField var standing = 4f; @JvmField var canBoard = false; @JvmField var hint = ""; @JvmField var hull = ""; /** who goes over: 0 the driver */ @JvmField var boarder = 0; @JvmField var desk = 0; @JvmField var direct = false
     /** the pin of the call; NaN none */ @JvmField var wpX = Float.NaN; @JvmField var wpY = 0f; @JvmField var wpName = ""; /** the searchlight's yaw and pitch while somebody holds it */ @JvmField var lampYaw = Float.NaN; @JvmField var lampPitch = 0f; @JvmField var lampOn = false
 }
-enum class CrewDo { ANSWER, BIG, ORDER, BOARD, SIREN, LAMP, RADIO, PAPERS, ACT, VERDICT, REPLY, TONE, GUT, STOP, PURSUE, SAVED, SKIP, RAID, AIM, SPEAK }
+enum class CrewDo { ANSWER, BIG, ORDER, BOARD, SIREN, LAMP, RADIO, PAPERS, ACT, VERDICT, REPLY, TONE, GUT, STOP, PURSUE, SAVED, SKIP, RAID, AIM, SPEAK, /** somebody aboard wants to go ashore here */ SHORE }
 
 object CrewWire {
     private const val PIECE = 2600

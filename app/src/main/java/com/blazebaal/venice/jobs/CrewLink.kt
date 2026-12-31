@@ -57,7 +57,7 @@ object CrewLink {
             CrewDo.PAPERS -> { P.decided = Papers.Verdict.values().getOrNull(a); if (P.decided == Papers.Verdict.ARREST) hands(who) }; CrewDo.ACT -> P.tapAct = PatrolCheck.Act.values().getOrNull(a); CrewDo.VERDICT -> { val v = PatrolCheck.Verdict.values().getOrNull(a); if (v == PatrolCheck.Verdict.ARREST) arrest(who, v) else P.tapVerdict = v }
             CrewDo.REPLY -> P.tapAnswer = a; CrewDo.TONE -> P.tapTone = PatrolCheck.Tone.values().getOrNull(a); CrewDo.GUT -> P.tapGut = a
             CrewDo.SAVED -> P.measured(a, f, Wire.of(who)?.name ?: "chi è con te"); CrewDo.STOP -> if (P.choose(a, f)) P.tapStop = true; CrewDo.PURSUE -> if (P.choose(a, f)) P.tapPursue = true
-            CrewDo.SKIP -> P.skipCustody = true; CrewDo.RAID -> if (RaidRun.offer != null) RaidRun.tapAnswer = a; CrewDo.AIM -> { lamp = floatArrayOf(f, g); lampT = 0f; lampWho = who; if (a == 1) lampOn = !lampOn }; CrewDo.SPEAK -> speaker(a) }
+            CrewDo.SKIP -> P.skipCustody = true; CrewDo.RAID -> if (RaidRun.offer != null) RaidRun.tapAnswer = a; CrewDo.AIM -> { lamp = floatArrayOf(f, g); lampT = 0f; lampWho = who; if (a == 1) lampOn = !lampOn }; CrewDo.SPEAK -> speaker(a); CrewDo.SHORE -> SceneRun.tapMate = true }
     }
     private fun hands(who: Int) { if (PoliceRun.boarder != who) PoliceRun.boarder = who }
     /** the handcuffs are put on by whoever says so: if it is the one who was covering, they change places in a dark moment */

@@ -47,6 +47,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         val len get() = if (police) 8.2f else spec.lengthM; val beam get() = if (police) 2.5f else spec.beamM
         fun route(r: FloatArray?) { want = null; if (r != null && r.size >= 4) pilot.follow(r) }
         val stopped get() = abs(boat.surge) < 0.9f
+        /** still drifting, but slowly enough for a launch to lie against it and drift with it */ val slow get() = abs(boat.surge) < 2.8f
         /** the seat at the wheel in its own frame (forward, left, up), from the hull once it is there */ var seat = floatArrayOf(-0.4f, 0.25f, 0.82f)
     }
     class Case(val n: Int, var x: Float, var y: Float) { var t = 0f; internal set; var got = false; internal set }
@@ -112,6 +113,8 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         // the nerve goes with every boat round them, with being hit, with an engine that is gone
         val round = cops.count { hypot(it.x - b.x, it.y - b.y) < 60f } + craft.count { it.police && hypot(it.boat.x - b.x, it.boat.y - b.y) < 60f }
         m.nerve -= dt * (0.004f + 0.007f * round) * (when (m.nature) { Nature.SURRENDER -> 3.5f; Nature.PANIC -> 2.2f; Nature.FIGHT -> 0.6f; else -> 1f }) * (if (c.burst >= 0f) 5f else if (c.stopped && stageT > 6f) 2.5f else 1f)
+        // one of them has his hands up and the engine is gone: the others don't hold out for minutes
+        if (m.free && m.does != Does.HANDS && !m.bluffed && c.burst >= 0f && men.any { it !== m && it.craft == m.craft && (it.does == Does.HANDS || it.out) }) m.nerve -= dt * 0.12f
         if (m.does == Does.HANDS) {
             val busy = men.any { it.does == Does.TAKEN }; if (busy) m.t = min(m.t, 6f)       // his turn comes: he waits with his hands up as long as the officers are at it
             if (m.nature == Nature.BLUFF && !busy && !m.bluffed && m.t > 5f && d < 60f) { m.bluffed = true; m.nerve = 0.5f; m.go(Does.AIM); m.next = 0.25f; ev.add(Ev.Say("bluff")) }
@@ -189,7 +192,9 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
         if (stage == Stage.LOADING || c.empty || c.spare) { still(c, dt); return }
         val sp = craft.firstOrNull { it.spare }
         // everybody on it has given up and it has all but stopped: it lies there, so that somebody can come alongside and stay
-        if (stage >= Stage.SHOOTOUT && c.stopped && men.none { it.craft == c.n && it.free } && men.any { it.craft == c.n }) { b.x += cos(b.heading) * b.surge * dt; b.y += sin(b.heading) * b.surge * dt; b.sway = 0f; b.yawRate = 0f; still(c, dt); return }
+        if (stage >= Stage.SHOOTOUT && c.slow && men.none { it.craft == c.n && it.free } && men.any { it.craft == c.n }) { b.x += cos(b.heading) * b.surge * dt; b.y += sin(b.heading) * b.surge * dt; b.sway = 0f; b.yawRate = 0f; still(c, dt); return }
+        // nobody left who wants to get away: she loses her way quickly
+        if (men.any { it.craft == c.n } && men.none { it.craft == c.n && it.free }) b.surge *= exp(-dt * 0.8f)
         if (c.burst >= 0f || at == null || at.nerve <= 0f || stage >= Stage.STOPPED) { b.update(dt / 2f, 0f, 0f, world); b.update(dt / 2f, if (b.surge > 1.5f && c.burst < 0f) -0.35f else 0f, 0f, world); calm(b); return }
         val nat = at.nature; c.planT -= dt; c.hideT -= dt
         // gone: nobody has been near for a long while
@@ -288,7 +293,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     fun take(k: Case): Boolean { if (k.got) return false; k.got = true; saved++; return true }
     /** an officer (or [mate], the colleague on his launch) takes this one: false when somebody has him, or the boat is still moving, or another is being taken on it */
     fun take(m: Man, who: Int, mate: Boolean, side: Float, against: Boolean, ev: MutableList<Ev>, /** whoever is on the same launch as [who]: they share her bench */ with: Set<Int> = setOf(who)): Boolean {
-        if (m.does != Does.HANDS || !craft[m.craft].stopped || men.any { it.does == Does.TAKEN && (it.craft == m.craft || it.by == who) }) return false
+        if (m.does != Does.HANDS || !craft[m.craft].slow || men.any { it.does == Does.TAKEN && (it.craft == m.craft || it.by == who) }) return false
         m.by = who; m.mate = mate; m.side = side; m.against = against; m.apart = 0f; m.bench = (0..3).firstOrNull { b -> men.none { it !== m && (it.does == Does.CUFFED || it.does == Does.TAKEN) && it.by in with && it.bench == b } } ?: 3; m.go(Does.TAKEN); ev.add(Ev.Out(m.n, Does.TAKEN)); return true
     }
     /** while it goes on: to the end, unless whoever does it is gone or the boats have come apart - then he stands there with his hands up again, or, once in handcuffs, a patrol has him */
@@ -325,7 +330,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
     /** the last metres alongside something, slowly and exactly */
     private fun glide(b: Boat, t: FloatArray, dt: Float) { val e = hypot(t[0] - b.x, t[1] - b.y); val v = min(6f, 0.25f + e * 0.55f).coerceAtMost(abs(b.surge) + dt * 3f + 0.25f); if (e > 1e-3f) { val g = min(e, v * dt); b.x += (t[0] - b.x) / e * g; b.y += (t[1] - b.y) / e * g }; b.heading = Pilot.wrap(b.heading + Pilot.wrap(t[2] - b.heading).coerceIn(-0.9f * dt, 0.9f * dt)); b.surge = if (e > 0.3f) v else b.surge * (1f - min(1f, dt * 3f)); b.sway = 0f; b.yawRate = 0f; b.roll = 0.02f * sin(clock * 1.2f + b.heading); b.pitch *= 1f - min(1f, dt); b.z *= 1f - min(1f, dt * 2f); b.time += dt }
     /** the one an officer at (x, y) may arrest now: nobody has him, and nobody else is being taken on that boat */
-    fun arrestable(x: Float, y: Float, v: Float): Man? = if (abs(v) > 3f) null else men.filter { it.does == Does.HANDS && it.again <= 0f && craft[it.craft].stopped && men.none { o -> o.craft == it.craft && (o.does == Does.TAKEN || o.free) } }.minByOrNull { val b = craft[it.craft].boat; hypot(b.x - x, b.y - y) }?.takeIf { val b = craft[it.craft].boat; hypot(b.x - x, b.y - y) < ARREST_M }
+    fun arrestable(x: Float, y: Float, v: Float): Man? = if (abs(v) > 5f) null else men.filter { it.does == Does.HANDS && it.t >= YIELD_S && it.again <= 0f && craft[it.craft].slow && men.none { o -> o.craft == it.craft && (o.does == Does.TAKEN || o.free) } }.minByOrNull { val b = craft[it.craft].boat; hypot(b.x - x, b.y - y) }?.takeIf { val b = craft[it.craft].boat; hypot(b.x - x, b.y - y) < ARREST_M }
     /** everybody given up on: closes at once */
     fun cancel(ev: MutableList<Ev>) { go(Stage.CLOSED, ev) }
 
@@ -368,7 +373,7 @@ class Raid(val world: WorldMap, val id: Int, val seed: Int, /** the quay they ro
             for (q in mates) { val p = Craft(rd.craft.size, "polizia", true, q[0], q[1], q[2], world); rd.tune(p); p.slot = floatArrayOf(q[0], q[1], q[2]); p.set = true; rd.craft.add(p); rd.helped++ }
             rd.stage = Stage.STOPPED; rd.top = 1; rd.said.addAll(listOf("flee", "shots", "burst", "yield")); return rd
         }
-        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
+        val BOATS = listOf("montauk", "selemar", "barchino", "adriatic", "shadow", "asmarine"); const val NPC = -1; const val ARREST_M = 13f; /** the gun is down and the hands are up (core/Surrender) */ const val YIELD_S = 2.6f; private val EYE_D = floatArrayOf(13.5f, 11f, 16f, 9f); private val EYE_A = floatArrayOf(2.2f, 1.7f, 2.7f, 1.2f, 0.7f, 3.14f, 0.1f); private val SIDES = floatArrayOf(1f, -1f)
         /** which way there is most water from (x, y): the same on every phone, from the map alone */
         fun bow(world: WorldMap, x: Float, y: Float): Float { var best = 0f; var top = -1f; for (k in 0 until 36) { val a = k * 0.17453f; var l = 3f; while (l < 140f && world.solid(x + cos(a) * l, y + sin(a) * l) < 0.15f && world.solid(x + cos(a) * l - sin(a) * 2.5f, y + sin(a) * l + cos(a) * 2.5f) < 0.2f && world.solid(x + cos(a) * l + sin(a) * 2.5f, y + sin(a) * l - cos(a) * 2.5f) < 0.2f) l += 3f; if (l > top) { top = l; best = a } }; return best }
         private val RADII = floatArrayOf(11f, 14f, 9f, 18f); private val ALL = Nature.values(); private val SOLO = arrayOf(Nature.FLEE, Nature.CHANGE, Nature.PANIC, Nature.HIDE, Nature.BLUFF, Nature.FIGHT, Nature.SURRENDER)

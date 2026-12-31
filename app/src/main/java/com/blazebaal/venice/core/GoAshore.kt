@@ -6,10 +6,10 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: Berth, x: Float, y: Float, h: Float, v: Float, posts: List<FloatArray>, /** the launch's own height over the map's zero */ private val lie: Float = 0f) {
+class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: Berth, x: Float, y: Float, h: Float, v: Float, posts: List<FloatArray>, /** the launch's own height over the map's zero */ private val lie: Float = 0f, /** you don't steer her: she lies there already, and you step off from the stern */ val rider: Boolean = false, /** she is laid alongside for whoever rides; the driver stays at the wheel until he likes to go too */ stay: Boolean = false) {
     /** where she lies: x, y, heading; [side] +1 the quay to port; where your foot comes down (world), how far from her middle the edge is */
     class Berth(val x: Float, val y: Float, val h: Float, val side: Float, val footX: Float, val footY: Float, val z: Float, val edge: Float, /** the edge's own way out to the water */ val nx: Float, val ny: Float)
-    enum class Step { /** alongside */ GLIDE, /** from the seat to the rail */ OUT, /** the lines */ TIE, OVER, /** on the quay, as long as you like */ ASHORE, /** to the edge */ BACK, HOP, UNTIE, /** to the wheel */ IN, CAST, DONE }
+    enum class Step { /** alongside */ GLIDE, /** she lies there, tied, the driver in his seat */ WAIT, /** from the seat to the rail */ OUT, /** the lines */ TIE, OVER, /** on the quay, as long as you like */ ASHORE, /** to the edge */ BACK, HOP, UNTIE, /** to the wheel */ IN, CAST, DONE }
     @Volatile var step = Step.GLIDE; private set
     var t = 0f; private set
     val side = berth.side; private val c = cos(berth.h); private val s = sin(berth.h); private val nx = berth.nx; private val ny = berth.ny
@@ -32,21 +32,26 @@ class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: B
     /** core/Custody moves you now: behind somebody in handcuffs */ var led = false
     /** on your own feet again where you are now */ fun stand() { led = false; face[0] = Float.NaN; if (walk.y * side < berth.edge) walk.land(foot[0], foot[1], floor, side * PI.toFloat() / 2f) }
     private fun go(n: Step) { step = n; t = 0f }
+    private var stays = stay; /** a colleague of the same launch is on the quay: she waits for him */ @Volatile var mate = false; private var mateWas = false
+    /** the driver goes too */ fun get() { if (step == Step.WAIT) { stays = false; helm.out(side); go(Step.OUT) } }
+    /** off again without the one who wanted to get off */ fun off() { if (step == Step.WAIT && !mate) go(Step.CAST) }
+    init { if (rider) { bx = berth.x; by = berth.y; bh = berth.h; line = 1f; tied = true; helm.atRail(side); walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, side * PI.toFloat() / 2f); step = Step.TIE } }
 
     /** one frame; how you hold yourself into [a]; [deck]: your own launch's, null: not read yet */
     fun update(dt: Float, a: Act, deck: Decks? = null) {
         if (dt <= 0f || step == Step.DONE) return; t += dt; clock += dt; if (deck != null) own = deck
         when (step) {
-            Step.GLIDE -> { val k = (t / time).coerceIn(0f, 1f); val o = FloatArray(3); Mooring.glide(k, fx, fy, fh, berth.x, berth.y, berth.h, nx, ny, o); bx = o[0]; by = o[1]; bh = o[2]; if (k >= 1f) { helm.out(side); go(Step.OUT) } }
-            Step.CAST -> { val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); bx = berth.x + nx * o[0]; by = berth.y + ny * o[0]; bh = berth.h - side * o[1]; if (t > Mooring.PUSH_S) { go(Step.DONE); return } }
-            else -> { val w = Mooring.sway(clock); val k = min(1f, (if (step == Step.OUT) t else 9f) / 1.5f); bx = berth.x + nx * w[0] * k; by = berth.y + ny * w[0] * k; bh = berth.h + w[1] * k }
+            Step.GLIDE -> { val k = (t / time).coerceIn(0f, 1f); val o = FloatArray(3); Mooring.glide(k, fx, fy, fh, berth.x, berth.y, berth.h, nx, ny, o); bx = o[0]; by = o[1]; bh = o[2]; if (k >= 1f) { if (stays) go(Step.WAIT) else { helm.out(side); go(Step.OUT) } } }
+            Step.CAST -> { line = max(0f, line - dt / 0.5f); tied = false; val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); bx = berth.x + nx * o[0]; by = berth.y + ny * o[0]; bh = berth.h - side * o[1]; if (t > Mooring.PUSH_S) { go(Step.DONE); return } }
+            else -> { val w = Mooring.sway(clock); val k = min(1f, (if (step == Step.OUT || step == Step.WAIT) t else 9f) / 1.5f); bx = berth.x + nx * w[0] * k; by = berth.y + ny * w[0] * k; bh = berth.h + w[1] * k }
         }
         when (step) {
             Step.GLIDE, Step.CAST -> { sit(a); helm.update(dt, a) }
+            Step.WAIT -> { sit(a); helm.update(dt, a); line = min(1f, line + dt / TIE_S); if (line >= 1f) tied = true; if (mate) mateWas = true; if (!mate && (mateWas && t > 1.5f || t > 45f)) go(Step.CAST) }
             Step.OUT -> { helm.update(dt, a); if (helm.step == HelmWalk.Step.RAIL) { walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, side * PI.toFloat() / 2f); go(Step.TIE) } }
-            Step.TIE -> { helm.update(dt, a); line = min(1f, t / TIE_S); throwing(a, line); if (t > TIE_S + 0.35f) { tied = true; over(); go(Step.OVER) } }
-            Step.UNTIE -> { helm.update(dt, a); line = 1f - min(1f, t / 0.8f); throwing(a, 1f - line); if (t > 1.1f) { tied = false; helm.home(walk.x, walk.y, walk.yaw); go(Step.IN) } }
-            Step.IN -> { helm.update(dt, a); if (!helm.away) go(Step.CAST) }
+            Step.TIE -> { helm.update(dt, a); if (rider) { walk.pose(a, null, hand); a.ground = steps } else { line = max(line, min(1f, t / TIE_S)); throwing(a, line) }; if (t > (if (rider) 0.35f else TIE_S + 0.35f)) { tied = true; over(); go(Step.OVER) } }
+            Step.UNTIE -> if (rider) { go(Step.DONE); return } else if (mate) { helm.update(dt, a); walk.pose(a, null, hand); helm.home(walk.x, walk.y, walk.yaw); go(Step.IN) } else { helm.update(dt, a); line = 1f - min(1f, t / 0.8f); throwing(a, 1f - line); if (t > 1.1f) { tied = false; helm.home(walk.x, walk.y, walk.yaw); go(Step.IN) } }
+            Step.IN -> { helm.update(dt, a); if (!helm.away) { if (mate) { stays = true; mateWas = true; go(Step.WAIT) } else go(Step.CAST) } }
             else -> { helm.update(dt, a); if (!led) walk.update(dt, face[0], face[1]); walk.pose(a, null, hand); a.ground = steps
                 if (step == Step.OVER && !walk.walking && !walk.hopping && t > 0.5f) go(Step.ASHORE)
                 if (step == Step.BACK && !walk.walking) { if (walk.back(side)) { go(Step.HOP) } }
@@ -85,13 +90,15 @@ class GoAshore(val at: CallPoint, private val pave: Paving, private val berth: B
     fun edgeFrom(x: Float, y: Float, who: List<FloatArray>): List<FloatArray> = (pave.way(x, y, berth.footX, berth.footY, who) ?: listOf(floatArrayOf(berth.footX, berth.footY, berth.z))).map { val p = local(it[0], it[1]); floatArrayOf(p[0], p[1], it[2] - lie) }
     /** what is left of the way there, or back, at once (the picture is black) */
     fun skip() { when (step) {
-        Step.GLIDE, Step.OUT, Step.TIE, Step.OVER -> { helm.atRail(side); walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, side * PI.toFloat() / 2f); over(); walk.land(foot[0], foot[1], floor, side * PI.toFloat() / 2f); line = 1f; tied = true; bx = berth.x; by = berth.y; bh = berth.h; go(Step.ASHORE) }
-        Step.BACK, Step.HOP, Step.UNTIE, Step.IN -> { helm.reset(); walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, 0f); line = 0f; tied = false; go(Step.CAST) }
+        Step.GLIDE, Step.OUT, Step.TIE, Step.OVER -> if (stays) { bx = berth.x; by = berth.y; bh = berth.h; line = 1f; tied = true; go(Step.WAIT) } else { helm.atRail(side); walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, side * PI.toFloat() / 2f); over(); walk.land(foot[0], foot[1], floor, side * PI.toFloat() / 2f); line = 1f; tied = true; bx = berth.x; by = berth.y; bh = berth.h; go(Step.ASHORE) }
+        Step.BACK, Step.HOP, Step.UNTIE, Step.IN -> { helm.reset(); walk.reset(HelmWalk.RAIL_X, side * HelmWalk.RAIL_Y, Boarding.SOLE, 0f); line = 0f; tied = false; if (rider) go(Step.DONE) else if (mate) { line = 1f; tied = true; stays = true; mateWas = true; go(Step.WAIT) } else go(Step.CAST) }
         else -> { } } }
     /** where you look (this frame) from eyes at height [ez], into [o] */
-    fun gaze(a: Act, ez: Float, o: FloatArray) { if (step == Step.GLIDE || step == Step.CAST) { o[0] = 1f; o[1] = 0f; o[2] = -0.08f } else if (step == Step.OUT || step == Step.IN) helm.gaze(a, o) else if (step == Step.TIE || step == Step.UNTIE) { o[0] = 0.05f; o[1] = side; o[2] = -0.30f } else if (face[0].isNaN()) walk.gaze(walk.x + cos(walk.yaw) * 3f, walk.y + sin(walk.yaw) * 3f, ez - 0.35f, ez, o) else walk.gaze(face[0], face[1], face[2], ez, o) }
+    fun gaze(a: Act, ez: Float, o: FloatArray) { if (step == Step.GLIDE || step == Step.CAST || step == Step.WAIT) { o[0] = 1f; o[1] = 0f; o[2] = -0.08f } else if (step == Step.OUT || step == Step.IN) helm.gaze(a, o) else if (step == Step.TIE || step == Step.UNTIE) { o[0] = 0.05f; o[1] = side; o[2] = -0.30f } else if (face[0].isNaN()) walk.gaze(walk.x + cos(walk.yaw) * 3f, walk.y + sin(walk.yaw) * 3f, ez - 0.35f, ez, o) else walk.gaze(face[0], face[1], face[2], ez, o) }
 
     companion object {
+        /** a berth with the place where one steps off moved along the quay by [d]: two don't come down on each other's feet */
+        fun beside(b: Berth, pave: Paving, d: Float): Berth { for (q in floatArrayOf(d, -d, d * 0.7f, -d * 0.7f)) { val x = b.footX + cos(b.h) * q; val y = b.footY + sin(b.h) * q; val z = pave.height(x, y); if (!z.isNaN() && abs(z - b.z) < 0.12f && pave.free(x, y)) return Berth(b.x, b.y, b.h, b.side, x, y, z, b.edge, b.nx, b.ny) }; return b }
         /** the tests: why not */ val why = HashMap<String, Int>(); private fun no(w: String) { if (dbg) why[w] = (why[w] ?: 0) + 1 }; var dbg = false
         /** the cleats fore and aft */ const val CLEAT = 3.7f; const val TIE_S = 1.1f; /** half her beam and the fenders */ const val HALF = 1.45f
         /** a berth at [p] for a launch that points along [h]: your foot comes down where nobody of [who] stands, she lies clear of [boats] (x y heading half length) and of every wall; null: none */

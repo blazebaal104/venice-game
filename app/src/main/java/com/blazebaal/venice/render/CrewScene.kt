@@ -46,7 +46,7 @@ class CrewScene(private val ctx: Context) {
         val c = CrewRun; load(); val f = floor
         fun up(): DeckWalk? { val s = c.spot; c.spot = Spot.FEET; if (c.deck == null && f != null) c.deck = DeckWalk(f, s.x, if (s == Spot.FEET) s.y * o.side else s.y).takeIf { it.on }; return c.deck }
         fun to(s: Spot) { val w = up() ?: return; w.over(s.x, s.y); aim = s }
-        if (!c.mayWalk) { c.tapFeet = false; c.tapSide = false; c.tapCabin = false; aim = null; c.near = null; if (RaidRun.down) c.deck?.stay() else { val w = up(); if (w != null && !w.going) w.home(Spot.FEET.x, Spot.FEET.y * o.side) } }
+        if (!c.mayWalk) { c.tapFeet = false; c.tapSide = false; c.tapCabin = false; aim = null; c.near = null; if (RaidRun.down) c.deck?.stay() else { val w = up(); if (w != null && !w.going) w.home(Spot.FEET.x, Spot.FEET.y * (if (c.rail != 0f) c.rail else o.side)) } }
         else { if (c.spot != Spot.FEET && c.spot.seat >= 0 && taken(c.spot)) up(); if (c.spot == Spot.FEET && c.deck == null) up()
             if (c.tapFeet) { c.tapFeet = false; if (c.spot != Spot.FEET) up() else c.near?.let { to(it) } }
             if (c.tapSide) { c.tapSide = false; val s = c.spot; val t = when (s) { Spot.LEAN_L -> Spot.LEAN_R; Spot.LEAN_R -> Spot.LEAN_L; Spot.BENCH_L -> Spot.BENCH_R; Spot.BENCH_R -> Spot.BENCH_L; else -> null }
@@ -94,9 +94,9 @@ class CrewScene(private val ctx: Context) {
         if (holds && o.body.ready) o.body.bodyNow?.let { n -> n.handTurn(1, hz, hy); hold.hang(o.body.handR, hz, hy, dt); guns?.put(o.m, hold) }
     }
     /** for render/PoliceScene.kit: who is to be dressed, and whose cap is seen (not your own from inside your head) */
-    fun dressed(inside: Boolean): List<Pair<Actor, Boolean>> { val l = ArrayList<Pair<Actor, Boolean>>(); for (o in all.values) if (o.body.ready) l.add(o.body to (o.who != walker && !RaidRun.away(o.who))); self?.let { if (it.body.ready) l.add(it.body to (!inside && walker != Wire.me && CrewRun.walk == null && !RaidRun.taking)) }; return l }
+    fun dressed(inside: Boolean): List<Pair<Actor, Boolean>> { val l = ArrayList<Pair<Actor, Boolean>>(); for (o in all.values) if (o.body.ready) l.add(o.body to (o.who != walker && !RaidRun.away(o.who) && !com.blazebaal.venice.jobs.SceneRun.afoot(o.who))); self?.let { if (it.body.ready) l.add(it.body to (!inside && walker != Wire.me && CrewRun.walk == null && !RaidRun.taking)) }; return l }
     fun draw(vp: FloatArray, inside: Boolean, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
-        for (o in all.values) if (o.body.ready && o.who != walker && !RaidRun.away(o.who) && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && walker != Wire.me && CrewRun.walk == null && !RaidRun.taking && !(inside && RaidRun.sight > 0.5f && com.blazebaal.venice.jobs.Armory.scoped)) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
+        for (o in all.values) if (o.body.ready && o.who != walker && !RaidRun.away(o.who) && !com.blazebaal.venice.jobs.SceneRun.afoot(o.who) && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && walker != Wire.me && CrewRun.walk == null && !RaidRun.taking && !(inside && RaidRun.sight > 0.5f && com.blazebaal.venice.jobs.Armory.scoped)) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
     }
     companion object { const val SX = -1.95f; const val SY = 0.58f; const val SOLE = 0.36f }
 }
