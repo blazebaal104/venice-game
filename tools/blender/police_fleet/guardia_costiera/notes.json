@@ -1,0 +1,259 @@
+{
+  "model": "guardia_costiera",
+  "dimensions_m": [
+    10.8,
+    2.85
+  ],
+  "suggestion": {
+    "knots": 36,
+    "laden_kg": 7100,
+    "hull_100": 79,
+    "crew": 4
+  },
+  "instances": [
+    {
+      "mesh": "door",
+      "xyz": [
+        -1.656,
+        0.0,
+        0.526
+      ],
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -1.683,
+        0.355,
+        0.526
+      ]
+    },
+    {
+      "mesh": "doorlight",
+      "xyz": [
+        -1.656,
+        0.0,
+        0.526
+      ],
+      "axis": "external hinge Z, 0 to -1.570796 rad",
+      "yaw": 0,
+      "pivot_xyz": [
+        -1.683,
+        0.355,
+        0.526
+      ]
+    },
+    {
+      "mesh": "radarbar",
+      "xyz": [
+        -1.02,
+        0.0,
+        2.956
+      ],
+      "axis": "spin Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "lamp",
+      "xyz": [
+        -0.6,
+        0.49,
+        2.721
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.016,
+        -0.47738,
+        -0.7316
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -3.98,
+        -0.47738,
+        0.325
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "prop",
+      "xyz": [
+        -5.016,
+        0.47738,
+        -0.7316
+      ],
+      "axis": "spin X",
+      "yaw": 0
+    },
+    {
+      "mesh": "diesel",
+      "xyz": [
+        -3.98,
+        0.47738,
+        0.325
+      ],
+      "axis": "fixed service module",
+      "yaw": 0
+    },
+    {
+      "mesh": "wheel",
+      "xyz": [
+        1.027,
+        -0.53,
+        1.31
+      ],
+      "axis": "local X, rest Ry=-2.614",
+      "yaw": 0
+    },
+    {
+      "mesh": "lever",
+      "xyz": [
+        0.97,
+        -0.804,
+        1.233
+      ],
+      "axis": "local Y",
+      "yaw": 0
+    },
+    {
+      "mesh": "laser",
+      "xyz": [
+        1.374,
+        -0.53,
+        1.62
+      ],
+      "axis": "yaw Z",
+      "yaw": 0
+    },
+    {
+      "mesh": "rack",
+      "xyz": [
+        -1.011,
+        1.01,
+        0.53
+      ],
+      "axis": "fixed",
+      "yaw": -1.570796
+    }
+  ],
+  "sizes_triangles_bytes": {
+    "body": [
+      24620,
+      318606
+    ],
+    "glass": [
+      8,
+      180
+    ],
+    "interior": [
+      19152,
+      230027
+    ],
+    "mid": [
+      5214,
+      75264
+    ],
+    "far": [
+      160,
+      2281
+    ]
+  },
+  "door_clear_width_height": [
+    0.704,
+    1.8
+  ],
+  "walk_rects_x0_y0_x1_y1_z": [
+    [
+      -4.380000000000001,
+      -0.66,
+      -1.7000000000000002,
+      0.27,
+      0.52
+    ],
+    [
+      -1.7000000000000002,
+      -0.29,
+      -1.34,
+      0.29,
+      0.52
+    ],
+    [
+      -1.34,
+      -0.64,
+      0.14,
+      0.64,
+      0.52
+    ],
+    [
+      0.14,
+      -0.28,
+      1.02,
+      0.28,
+      0.52
+    ]
+  ],
+  "ceiling": 2.6,
+  "standing_height_m": 2.055,
+  "door_note": "Open aft about the port hinge, then duck under the header. Keep the swing sector vacant until open.",
+  "eyes": [
+    [
+      0.52,
+      -0.53,
+      1.813
+    ],
+    [
+      0.52,
+      0.53,
+      1.813
+    ]
+  ],
+  "layout": "guardia_costiera max=4 helm=sit,0.52,-0.53,1.027,0,0.52 wheel=1.027,-0.53,1.31,0.19,0.527 lever=0.97,-0.804,1.233 seat=0.52,0.53,1.027,0.52,0,chair seat=-4.76,-0.465,0.997,0.52,0,chair seat=-4.76,0.465,0.997,0.52,0,chair board=-3.51,-1.36479,1.159 board=-3.51,1.36479,1.159 prop=-5.016,-0.47738,-0.7316 prop=-5.016,0.47738,-0.7316 stand=-2.13,0.0,0.52,0.0 stand=-1.05,0.0,0.52,0.0 walk=-4.38,-0.66,-1.7,0.27 walk=-1.7,-0.29,-1.34,0.29 walk=-1.34,-0.64,0.14,0.64 walk=0.14,-0.28,1.02,0.28 low=2.575 # hand",
+  "seats": [
+    [
+      0.52,
+      -0.53,
+      1.0270000000000001
+    ],
+    [
+      0.52,
+      0.53,
+      1.0270000000000001
+    ],
+    [
+      -4.76,
+      -0.465,
+      0.997
+    ],
+    [
+      -4.76,
+      0.465,
+      0.997
+    ]
+  ],
+  "near_tris_bytes_with_instances": [
+    57216,
+    733953
+  ],
+  "source_reference": "https://www.rainews.it/tgr/veneto/video/2024/08/venezia-sicurezza-in-mare-controlli-guardia-costiera-lungo-tutto-litorale-veneto-05109f38-29aa-49eb-8a62-f146529538a2.html",
+  "design": "Rescue launch with red and blue bow slash, upper-deck survival gear and red flotation rings.",
+  "units": "metres, radians. X bow, Y port, Z up. Waterline Z=0.",
+  "crew_policy": "Crew count caps occupied seats. Stand points are alternate poses.",
+  "moving_parts": [
+    "door",
+    "doorlight",
+    "radarbar",
+    "lamp",
+    "prop",
+    "prop",
+    "wheel",
+    "lever",
+    "laser"
+  ],
+  "drive_note": "Two diesel service modules below the sole. Animate both prop instances. The layout line is a proposal, use instances for dual drives."
+}
