@@ -3903,7 +3903,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.detailDist = Settings.detailDistance
         streamer.prefetchPhysics(boat.x,boat.y)
         if (load.tick()) { android.util.Log.w("Venice", "start hangs: ${load.story()}"); com.blazebaal.venice.StartLog.hung(ctx, load.story()) }
-        watchBlack(); peekTick(); streamer.rush = load.hidden && (jobGo != null || respawnHold > 0f) || StationVisit.shooting && lookHold && rooms?.plan != null && Controls.screen == Screen.STATION
+        watchBlack(); peekTick(); streamer.rush = load.hidden && (jobGo != null || respawnHold > 0f) || StationVisit.shooting && (rooms?.plan == null || lookHold) && Controls.screen == Screen.STATION
         dealerTick(dt)
         workshopTick(dt); doorstepTick(if (Audio.paused) 0f else dt)
         if (Workshop.inside()) {
