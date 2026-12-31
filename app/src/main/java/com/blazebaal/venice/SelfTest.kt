@@ -669,7 +669,7 @@ object SelfTest {
         return l
     }
     /** two in one launch, in a real room (tools/play/test/server.mjs on the machine that runs the emulator): first you ride with core/CrewBot at the wheel, then he rides with you */
-    private fun pair(second: Boolean = false, third: Boolean = false): List<Step> {
+    private fun pair(second: Boolean = false, third: Boolean = false, /** ashore, and the launch blown up */ fourth: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val CR = com.blazebaal.venice.jobs.CrewRun; val CL = com.blazebaal.venice.jobs.CrewLink; val RR = com.blazebaal.venice.jobs.RaidRun; val AR = com.blazebaal.venice.jobs.ArmedRun; val A = com.blazebaal.venice.jobs.Armory; val W = com.blazebaal.venice.core.net.Wire; val D = com.blazebaal.venice.core.net.CrewDo.values().associateBy { it.name }; val Arms = com.blazebaal.venice.core.Arm.values(); val L = com.blazebaal.venice.online.Lobby; val V = com.blazebaal.venice.core.PatrolCheck.Verdict.ARREST
         var bot: com.blazebaal.venice.core.CrewBot? = null; var n = 0; var at0 = 0f; var stage = 0; var h0 = 0f; var b0 = 0f; val base = at(45.43150, 12.33800)
         fun look(a: Float) { Controls.camYawDelta = a / Settings.cameraSensitivity }; fun pic(q: String, every: Float, most: Int): Boolean { if (t - at0 < every || n >= most) return false; at0 = t; n++; shot("coppia-$q-$n"); return true }
@@ -709,7 +709,7 @@ object SelfTest {
             step("scoppio", 40f, { Controls.cameraMode = 2; bot!!.kept.clear(); bot!!.v = 6f }) { val b = bot!!; if (stage == 0 && t > 4f) { stage = 1; b.dead = true; b.v = 0f; at0 = t }; if (stage == 1) { pic("scoppio", 0.22f, 14); if (t - at0 > 0.8f && n >= 14) { stage = 2; b.dead = false; b.x = base[0]; b.y = base[1] } }; stage == 2 && !GameState.wrecked && t > 14f }
             step("scende", 30f, { CR.tapOff = true }) { !CR.riding && t > 6f }
             for (m in listOf(2, 0)) step("scoppio-mio-$m", 40f, { Controls.cameraMode = m; bot!!.crews.leave(); helm(0.5f, 0f) }) { if (stage == 0 && t > 4f) { stage = 1; boom = true; at0 = t }; if (stage == 1) pic("scoppio-mio-$m", 0.25f, 14); n >= 14 && !GameState.wrecked && t > 16f }
-            step("basta", 20f, { bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 5f }; return l }
+            step("basta", 20f, { bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 5f }; val late = { q: Step -> listOf("a-terra", "scoppio", "scende", "scoppio-mio").any { q.name.startsWith("coppia-$it") } }; l.removeAll { q -> !q.name.startsWith("coppia-turno") && !q.name.startsWith("coppia-sale") && !q.name.startsWith("coppia-basta") && late(q) != fourth }; return l }
         step("poppa", 70f, { h0 = boat.heading }) { if (stage == 0 && t > 3f) { stage = 1; look(0.9f) }; pic("poppa", 2.5f, 5); if (n == 2 && stage == 1) { stage = 2; Controls.camPitchDelta = 0.7f }; if (n == 3 && stage == 2) { stage = 3; Controls.camPitchDelta = -0.7f }; n >= 5 }
         // the gun out: where it points stays put in the world while the boat goes round
         step("mira", 90f, { AR.tapDraw = true }) { val g = RR.gun; if (stage == 0 && g != null && g.up > 0.97f) { stage = 1; b0 = atan2(AR.barrel[1], AR.barrel[0]); h0 = boat.heading; at0 = t }; if (stage == 1) pic("mira", 1.6f, 4); if (stage == 1 && n >= 4) { stage = 2; val w = { a: Float -> com.blazebaal.venice.render.LiveBoats.wrap(a) }; val db = w(atan2(AR.barrel[1], AR.barrel[0]) - b0); val dh = w(boat.heading - h0); Log.i(TAG, "PAIR the boat turned $dh rad, the aim $db"); if (abs(dh) < 0.15f) problem("the boat hardly turned: $dh"); if (abs(db) > 0.05f) problem("the aim went with the boat: $db rad of $dh") }; stage == 2 }
@@ -844,6 +844,7 @@ object SelfTest {
         if (only == "coppia") return pair()
         if (only == "coppiab") return pair(true)
         if (only == "coppiac") return pair(false, true)
+        if (only == "coppiad") return pair(false, true, true)
         if (only == "motore") return motor()
         if (only == "rilascio") return letGo()
         if (only == "gare") return races()

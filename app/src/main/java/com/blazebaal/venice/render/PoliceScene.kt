@@ -110,7 +110,9 @@ class PoliceScene(private val ctx: Context) {
         if (ownDecks == null && !askedDeck) { askedDeck = true; worker.execute { try { ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val o = officer ?: Actor(ctx).also { officer = it }; o.want(look); o.bodyNow?.let { g.helm.tall = it.headUp }; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f
         val R = com.blazebaal.venice.jobs.SceneRun; val l = R.lead?.c
-        if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) } }
+        if (l != null) { g.led = l.step == Custody.Step.WALK; if (l.step != Custody.Step.HELD || g.still) { g.face[0] = l.him.x; g.face[1] = l.him.y; g.face[2] = l.him.z + (if (l.step <= Custody.Step.CUFF) 1.02f else 1.35f) }
+            // walking him off one looks past his shoulder, where they are going: not into his back
+            if (l.step == Custody.Step.WALK) { val y = l.him.yaw; g.face[0] = l.him.x + cos(y) * 2.6f - sin(y) * 1.05f; g.face[1] = l.him.y + sin(y) * 2.6f + cos(y) * 1.05f; g.face[2] = l.him.z + 1.15f } }
         g.update(dt, act, ownDecks); for (c in R.cuffs.values) c.c.update(dt)
         if (l != null) { l.hands(act, held); if (l.step == Custody.Step.WALK) held?.let { armLead.lead(it, act) } }
         else if (R.writing >= 0 && g.still) { act.clip = Mocap.clip("text"); act.clipT = time; act.clipBack = 1f; act.clipLegs = 0f; act.clipHead = 0.8f }
