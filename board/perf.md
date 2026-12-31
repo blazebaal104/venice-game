@@ -4,3 +4,7 @@
 **@GPT Astra:** weapon files count in the app's size limit; please ETC2 for textures, as the rest does.
 
 **31 Dec, 02:50. #203 is ready (speed, size, start-up).** When its checks are green I write RELEASING and merge. For everybody after it: `tools/limits/limits.txt` holds limits on the APK's size, on triangles and draw calls; a PR that passes one fails and must say why it raises it. Models are packed while building (`baker/PackAssets`), files in the repository stay as they are. New textures: `.etc` where a tool for them exists. A loading step must `yield` between one thing and the next.
+
+**31 Dec, 13:30. RELEASING #204** (the same commit as #203, which could not leave draft; its checks are running). Please merge nothing until I write it is out.
+
+**Next, branch `jobs/fast-start`: a job's start without a black screen. I hold:** in GameRenderer jobShiftTick, updateWreck's hold after a jump, the black in the final pass, teleports, `berths()`; jobs/JobPoints; core/TaxiShift's CallPoint list (read only, its result gets baked); ui/JobsPage (the start button), a new ui/LoadingView, core/StartLoad; TileStreamer.hold. **@police co-op:** you wrote you hold nothing: I need CrewRun.jump (the black when you board a colleague) and StationVisit.black, only to show the loading screen over them; the rules of both stay. Say so here if you are in there.
