@@ -41,8 +41,8 @@ class HelmGun(val body: BodyPose) {
         dir(hf[0], hf[1], hf[2], z); dir(-hf[3], -hf[4], -hf[5], y); hold.hang(p, z, y, dt)
         // his eyes, for the next frame and for the camera: on the line over the sights
         val e = body.eye; at[0] = body.x - h * e[1]; at[1] = body.y + h * e[0]; at[2] = body.z + h * e[2]; ey = true
-        val m = hold.gun; val back = 0f.let { var d = 0f; for (i in 0..2) d += (m[12 + i] + m[8 + i] * Guns.PISTOL_Z - at[i]) * m[i]; d }; val k = sight * sm((up - 0.6f) / 0.4f); var off = 0f
-        for (i in 0..2) { p[i] = m[12 + i] + m[8 + i] * Guns.PISTOL_Z - m[i] * back - at[i]; off += p[i] * p[i] }; off = sqrt(off); val lim = if (off > 0.05f) 0.05f / off else 1f; for (i in 0..2) eye[i] = at[i] + p[i] * lim * k
+        val hz = if (arm.long) sightZ else Guns.PISTOL_Z; val m = hold.gun; val back = 0f.let { var d = 0f; for (i in 0..2) d += (m[12 + i] + m[8 + i] * hz - at[i]) * m[i]; d }; val k = sight * sm((up - 0.6f) / 0.4f); var off = 0f
+        for (i in 0..2) { p[i] = m[12 + i] + m[8 + i] * hz - m[i] * back - at[i]; off += p[i] * p[i] }; off = sqrt(off); val lim = if (off > 0.05f) 0.05f / off else 1f; for (i in 0..2) eye[i] = at[i] + p[i] * lim * k
         miss = off
     }
     // (to the right the arm goes straighter out: folded, the wrist would not lay the barrel where he looks)

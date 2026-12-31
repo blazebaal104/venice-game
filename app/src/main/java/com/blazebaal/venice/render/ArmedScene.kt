@@ -213,9 +213,16 @@ class ArmedScene(private val ctx: Context) {
     /** let go: from there it falls */
     fun dropped(p: FloatArray, vx: Float, vy: Float) { guns.add(Loose(p.copyOf(3), floatArrayOf(vx, vy, 0.4f), "pistol", 0f, rr(2f, 5f))) }
 
+    /** a long gun at the eye of whoever sits at the wheel: its sights on the very line he looks along (an arm bent round a wheel lays it there within a hand's breadth, and that is what the others see) */
+    private fun sighted() {
+        val g = ArmedRun.gun ?: return; val R = com.blazebaal.venice.jobs.RaidRun; if (!g.arm.long || g.reload >= 0f || R.sight <= 0.01f || eyeW[0].isNaN()) return; val k = sm(R.sight); val f = ArmedRun.barrel; val o = gunAt
+        val z = Weapons.sight(g.arm, com.blazebaal.venice.jobs.Armory.fitted(g.arm))[2]; val n = hypot(f[0], f[1]).coerceAtLeast(1e-3f); val l = floatArrayOf(-f[1] / n, f[0] / n, 0f); val u = floatArrayOf(f[1] * l[2] - f[2] * l[1], f[2] * l[0] - f[0] * l[2], f[0] * l[1] - f[1] * l[0])
+        for (i in 0..2) { o[i] += (f[i] - o[i]) * k; o[4 + i] += (l[i] - o[4 + i]) * k; o[8 + i] += (u[i] - o[8 + i]) * k; o[12 + i] += (eyeW[i] + f[i] * (0.16f - min(0.05f, g.kick * 0.35f)) - u[i] * z - o[12 + i]) * k }
+        for (c in 0..2) { val q = sqrt(o[c * 4] * o[c * 4] + o[c * 4 + 1] * o[c * 4 + 1] + o[c * 4 + 2] * o[c * 4 + 2]).coerceAtLeast(1e-3f); for (i in 0..2) o[c * 4 + i] /= q }; o.copyInto(magAt) }
+
     /** the solid things, with the generic program */
     fun draw(p: Program, inside: Boolean) {
-        if (parts.isEmpty()) { others.clear(); return }; drv?.let { d -> val h = d.gun; if (h != null && h.w >= 0.35f && d.ready) { put(d.frameNow, h.hold); magShown = h.hold.magIn } else gunShown = false }; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
+        if (parts.isEmpty()) { others.clear(); return }; drv?.let { d -> val h = d.gun; if (h != null && h.w >= 0.35f && d.ready) { put(d.frameNow, h.hold); magShown = h.hold.magIn; if (inside) sighted() } else gunShown = false }; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (gunShown) ArmedRun.gun?.let { g -> val A = com.blazebaal.venice.jobs.Armory; if (!(inside && A.scoped && com.blazebaal.venice.jobs.RaidRun.sight > 0.72f)) weapon(p, g.arm, A.fitted(g.arm), gunAt, if (magShown) magAt else null, g.slide, g.bolt, skin = A.skin(g.arm), shade = if (com.blazebaal.venice.jobs.CrewRun.riding && !com.blazebaal.venice.jobs.CrewRun.indoors) 1f else 0.4f)
             A.laser?.let { beam(gunAt, g.arm, it) } }
         lamps.clear()

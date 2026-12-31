@@ -766,9 +766,9 @@ class PoliceScene(private val ctx: Context) {
     fun kit(p: Program, d: Driver?, inside: Boolean, visible: (Float, Float, Float) -> Boolean) {
         if (!have || broken) return
         val a = crew; val o = officer
-        a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f, com.blazebaal.venice.jobs.CrewRun.wears)
+        a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f, com.blazebaal.venice.jobs.Armory.gear)
         if (helmsman !== d) { helmsman?.kit = null; helmsman = d }
-        d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f, com.blazebaal.venice.jobs.CrewRun.let { if (it.riding) it.body(it.driverWho)?.flags ?: 0 else it.wears })
+        d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f, com.blazebaal.venice.jobs.CrewRun.let { if (it.riding) it.body(it.driverWho)?.flags ?: 0 else com.blazebaal.venice.jobs.Armory.gear })
         if (!visible(me[12], me[13], 6f) || Scope.outside) return
         glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
