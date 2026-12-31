@@ -28,7 +28,7 @@ class PoliceScene(private val ctx: Context) {
                 val b = Sheet.read(ctx, "boats/police/launch.jpg")
                 made.add { if (g == gen && b != null) { glActiveTexture(GL_TEXTURE6); atlas = b.upload() } }
             } catch (e: Throwable) { android.util.Log.e("Venice", "police atlas", e) }
-            for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/police/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }
+            for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/police/$n.mesh") ?: continue; if (n == "glass") screens(d, g); MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }
         }
     }
     /** the shift is over: all of it given back (GL thread) */
@@ -301,8 +301,11 @@ class PoliceScene(private val ctx: Context) {
     /** the screen's glass, after the rest of the boat */
     fun screen(vp: FloatArray, aspect: Float, cam: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, k: Float, night: Float) { if (have) art.draw(vp, me, cam, sun, sunCol, sky, k, night, aspect) }
     private val blipAt = FloatArray(3); private val GUN = floatArrayOf(1.62f, -0.26f, 1.27f)
+    /** the glass once more in bits, for when one of the front panes is shot out: what isn't windscreen, then each of its panes */
+    private fun screens(d: FloatArray, g: Int) { try { com.blazebaal.venice.core.WindscreenLife.fit(d)?.let { l -> for ((k, b) in l.withIndex()) { if (b.isEmpty()) continue; MeshIndex.prepare(b); made.add { if (g == gen) parts["glass_$k"] = Mesh(b) } } } } catch (e: Throwable) { android.util.Log.e("Venice", "windscreen", e) } }
+    private fun panes() { val w = com.blazebaal.venice.core.WindscreenLife; if (parts["glass_0"] == null || (0..2).none { w.gone(it) }) { parts["glass"]?.draw(); return }; parts["glass_0"]?.draw(); for (k in 0..2) if (!w.gone(k)) parts["glass_${k + 1}"]?.draw() }
     /** the cabin's panes and the spray screen (the tint program bound, uVP set) */
-    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw(); parts["doorglass"]?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw() } }
+    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); panes(); parts["doorglass"]?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw() } }
 
     // ---------------------------------------------------------------- the other boat
     private var hull: HullModel? = null; private var hullFor = ""; private var outboard: Mesh? = null; private var outboardAsked = false
