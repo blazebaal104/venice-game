@@ -521,10 +521,10 @@ class HudView(ctx: Context) : View(ctx) {
             "lavoro" -> pill(RectF(r.centerX() - 60 * s, r.bottom - 54 * s, r.centerX() + 60 * s, r.bottom - 14 * s), "ORMEGGIA", gold, 13f); "approda" -> pill(r, "APPRODA", gold, 15f)
             "azione" -> pill(foot, "ACCOSTA!", red, 15f); "sirena" -> pill(r, "SIRENA", blue, 10f); "faro" -> pill(r, "RADIO", Color.rgb(120, 230, 150), 10f); "laser" -> pill(r, "LASER", Color.rgb(90, 200, 255), 10f); "parla" -> pill(r, "PARLA", navy, 10.5f)
             "fuoco" -> if (Hud.editing == com.blazebaal.venice.core.HudMode.GUNS) policeHud.armed.fire(c, r, s, 11, 15, -1f, false, true, 1f) else policeHud.armed.out(c, r, s)
-            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "entra" -> pill(r, "ENTRA", blue, 12f); "estrai" -> pill(r, "ARMA", red, 10f); "faromano" -> pill(r, "FARO A MANO", navy, 10f); "voce" -> pill(r, "ALTOPARLANTE", navy, 10f); "arma" -> pill(r, "CAMBIA", navy, 10.5f)
+            "ricarica" -> policeHud.armed.small(r, s, "RICARICA", true); "riponi" -> policeHud.armed.small(r, s, "RIPONI", false); "mira" -> pill(r, "MIRINO", navy); "entra" -> pill(r, "ENTRA", navy, 10.5f); "estrai" -> pill(r, "ARMA", red, 10f); "faromano" -> pill(r, "FARO A MANO", navy, 10f); "voce" -> pill(r, "ALTOPARLANTE", navy, 10f); "arma" -> pill(r, "CAMBIA", navy, 10.5f)
             "arresta" -> { pill(foot, "ARRESTA", gold, 14f); pill(RectF(r.left, r.top, r.right, r.top + 38 * s), "MANDA IL COLLEGA", blue, 10.5f) }
             "bordo" -> { card(r, "A BORDO CON UN AMICO", "Il tuo posto"); pill(RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s), "SCENDI", red, 10.5f) }
-            "cabina" -> pill(r, if (Hud.editing == com.blazebaal.venice.core.HudMode.FOOT) "AL POSTO" else "CAMMINA", blue, 10.5f); "scendi" -> pill(r, "SCENDI", red, 10.5f); "risali" -> pill(r, "SALI A BORDO", gold, 13f)
+            "cabina" -> pill(r, "SIEDITI", blue, 12f); "lato" -> pill(r, "LATO", navy, 10.5f); "scendi" -> pill(r, "SCENDI", red, 10.5f); "risali" -> pill(r, "SALI A BORDO", gold, 13f)
             "passi" -> { ink.glassCircle(r.centerX(), r.centerY(), r.width() / 2, Color.argb(120, 10, 16, 26)); ink.fill.color = Color.argb(215, 236, 240, 246); c.drawCircle(r.centerX(), r.centerY(), r.width() * 0.18f, ink.fill) }
             "nuota" -> disc(r, "NUOTA", Color.argb(170, 18, 60, 120), 14f); "mulinello" -> disc(r, "MULINELLO", Color.rgb(38, 130, 88), 13f); "lampeggianti" -> disc(r, "SIRENA", Color.rgb(20, 80, 200), 6.5f); "equilibrio" -> disc(r, "EQUILIBRIO", Theme.GLASS, 7f)
             "canna" -> { ink.glass(r, 24 * s); ink.label("CANNA · trascina", r.centerX(), r.top + 18 * s, 10f, Theme.TEXT_DIM, Paint.Align.CENTER); ink.fill.color = blue; c.drawCircle(r.centerX(), r.centerY() + 6 * s, 20 * s, ink.fill) }
@@ -1057,7 +1057,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawTaxiHud(); drawStationKey(); drawVoice(); drawWords()
     }
     /** what the notices have to stand beside, on the left */
-    private fun stand() { com.blazebaal.venice.core.PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f }
+    private fun stand() { com.blazebaal.venice.core.PoliceBoxes.aside = if (com.blazebaal.venice.jobs.CrewRun.riding) 104f else if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f }
     private fun drawVoice() {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now, true)

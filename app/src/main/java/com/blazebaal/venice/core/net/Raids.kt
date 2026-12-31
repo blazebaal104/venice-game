@@ -65,13 +65,15 @@ class Raids(val world: WorldMap, private val post: Post, private val now: () -> 
     fun arrest(c: Case, man: Int, who: Int, mate: Boolean, side: Float, against: Boolean) = act(c.id) { writeByte(5); writeByte(man); writeInt(who); writeBoolean(mate); writeBoolean(side > 0f); writeBoolean(against) }
     /** an arrest is over at once: nobody else is here to see it (jobs/Cut) */
     fun finish(c: Case, man: Int) = act(c.id) { writeByte(6); writeByte(man) }
+    /** no room on the launch: a patrol sees to him */ fun pass(c: Case, man: Int) = act(c.id) { writeByte(7); writeByte(man) }
+    /** an officer and whoever is on the same launch (jobs/RaidRun) */ var mates: (Int) -> Set<Int> = { setOf(it) }
     fun cuff(c: Case, man: Int) = act(c.id) { writeByte(2); writeByte(man) }
     fun block(c: Case, x: Float, y: Float) = act(c.id) { writeByte(4); writeFloat(x); writeFloat(y) }
     fun pick(c: Case, n: Int) = act(c.id) { writeByte(3); writeByte(n) }
     fun shot(c: Case, x: Float, y: Float, z: Float, tx: Float, ty: Float, tz: Float, arm: Int, on: Int) = post.cast("inc/${c.id}/f", Post.build { writeFloat(x); writeFloat(y); writeFloat(z); writeFloat(tx); writeFloat(ty); writeFloat(tz); writeByte(arm); writeByte(on) })
     private fun act(c: Case, m: Mail) { val r = c.raid ?: return; if (m.who !in c.officers) return; evs.clear(); try { DataInputStream(ByteArrayInputStream(m.data)).run { when (readUnsignedByte()) {
         0 -> { val i = readUnsignedByte(); val k = readFloat(); r.craft.getOrNull(i)?.let { r.hurt(it, k.coerceIn(0f, 0.34f), evs) } }; 1 -> { val i = readUnsignedByte(); val k = readFloat(); r.men.getOrNull(i)?.let { r.hurt(it, k.coerceIn(0f, 0.6f), evs) } }
-        2 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.does == Raid.Does.HANDS) r.cuff(it, m.who, evs) }; 6 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.by == m.who) r.finish(it) }; 3 -> r.cases.getOrNull(readUnsignedByte())?.let { r.take(it) }; 5 -> { val i = readUnsignedByte(); val w = readInt(); val mt = readBoolean(); val sd = if (readBoolean()) 1f else -1f; val ag = readBoolean(); r.men.getOrNull(i)?.let { r.take(it, w, mt, sd, ag, evs) } }; 4 -> if (!r.block(readFloat(), readFloat())) evs.add(Raid.Ev.Say("noblock")) } } } catch (e: Exception) { }; tell(c) }
+        2 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.does == Raid.Does.HANDS) r.cuff(it, m.who, evs) }; 6 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.by == m.who) r.finish(it) }; 3 -> r.cases.getOrNull(readUnsignedByte())?.let { r.take(it) }; 7 -> r.men.getOrNull(readUnsignedByte())?.let { if (it.does == Raid.Does.HANDS) r.cuff(it, Raid.NPC, evs) }; 5 -> { val i = readUnsignedByte(); val w = readInt(); val mt = readBoolean(); val sd = if (readBoolean()) 1f else -1f; val ag = readBoolean(); r.men.getOrNull(i)?.let { r.take(it, w, mt, sd, ag, evs, mates(w)) } }; 4 -> if (!r.block(readFloat(), readFloat())) evs.add(Raid.Ev.Say("noblock")) } } } catch (e: Exception) { }; tell(c) }
     private val evs = ArrayList<Raid.Ev>()
     private fun tell(c: Case) { if (evs.isEmpty()) return; c.out.addAll(evs); post.event("inc/${c.id}/ev", writeEv(evs)); if (evs.any { it is Raid.Ev.Go || it is Raid.Ev.Out }) { state(c); keep(c) }; evs.clear() }
     private fun keep(c: Case) { c.raid?.let { c.keepT = 0f; post.set("inc/${c.id}/now", it.write()) } }

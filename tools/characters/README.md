@@ -55,3 +55,10 @@ regenerating its thumb too. LogicTests checks every selector tile has a picture 
 look code that names a since-hidden garment decodes to the procedural style in that slot.
 Shader link audit (includes the character/studio programs):
 `cd app/src/main/java/com/blazebaal/venice && python3 ../../../../../tools/audit/shader_link_check.py`.
+
+## Seams, hems and streaks (30 December 2026)
+`core/Cloth.kt` has the rules, `ChrData.loadLook` uses them, `baker/ClothTests.kt` checks every garment. In short: vertices that a
+picture's cut doubles must share weights and the direction the cloth's thickness pushes them (`stitch`, last of all), four weights must
+make 255 (`weights`: cut off one by one they gave saw teeth of up to 18 mm), and a hem is where the cloth ends, not where its picture is
+cut (`ends`). `look_preview.py` doesn't have these three yet: it shows gaps and folded hems the game no longer has.
+- `calm_streaks.py` - takes the scan's dark dashes out of `fab_street12_top0.jpg` (run once, on the original).

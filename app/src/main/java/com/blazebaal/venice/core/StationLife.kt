@@ -32,20 +32,20 @@ class StationLife(val site: Station.Site, seed: Long) {
     var step = Step.NONE; private set
     var t = 0f; private set
     val him = Boarding(); val hisAct = Act(); var hisShown = false; private set
-    private val tiedL = grip(); private val tiedR = grip(); private var flip = 1f; private var bx = 0f; private var by = 0f; private val trail = ArrayList<FloatArray>(); private var all = 0f; private var cuffed = true
+    private val tiedL = grip(); private val tiedR = grip(); private var flip = 1f; private var bx = 0f; private var by = 0f; private var sitY = 0.5f; private val trail = ArrayList<FloatArray>(); private var all = 0f; private var cuffed = true
     /** they have them, or have had them: nothing more to do aboard */
     val busy get() = step in Step.COME..Step.WALK; val tied get() = cuffed
     /** a place of the launch in its berth ([x], [y] its own metres) */
     private fun own(x: Float, y: Float) = f(bx + flip * x, by + flip * y)
     private val hopX get() = bx + flip * -1.95f
     /** you lie in the berth, the bow along +x or (-1) along -x, with somebody on the stern bench */
-    fun bring(turned: Boolean, tied: Boolean): Boolean {
+    fun bring(turned: Boolean, tied: Boolean, /** across the bench */ y: Float = 0.5f): Boolean {
         if (step != Step.NONE && step != Step.GONE) return false
-        flip = if (turned) -1f else 1f; bx = site.launch[0]; by = site.launch[1]; cuffed = tied; step = Step.COME; t = 0f; all = 0f; trail.clear(); hisShown = false
+        flip = if (turned) -1f else 1f; bx = site.launch[0]; by = site.launch[1]; sitY = y; cuffed = tied; step = Step.COME; t = 0f; all = 0f; trail.clear(); hisShown = false
         // the one who walks the pontoon and one of the two from the door
         val a = officers[0]; val b = officers[1]; a.home = false; b.home = false; a.clip = "idle"; b.clip = "idle"
         a.walk.walk(Boarding.Place.OWN, listOf(f(hopX + 0.75f, plan.y + 0.1f, D))); b.walk.walk(Boarding.Place.OWN, plan.door.take(plan.door.size - 1).reversed().filter { hypot(it[0] - b.walk.x, it[1] - b.walk.y) > 0.4f && it[1] > -1.4f } + listOf(f(hopX - 0.95f, plan.y - 0.05f, D)))
-        val s = own(-2.95f, 0.5f); him.reset(s[0], s[1], DECK, if (turned) PI.toFloat() else 0f); return true
+        val s = own(-2.95f, sitY); him.reset(s[0], s[1], DECK, if (turned) PI.toFloat() else 0f); return true
     }
     /** from over the water, across your stern, on what happens between the two: eye and look at, site frame, into [o]; false: nothing (more) to see */
     fun shot(o: FloatArray): Boolean {
@@ -78,7 +78,7 @@ class StationLife(val site: Station.Site, seed: Long) {
             Step.RISE -> {
                 hisShown = true
                 // up from the bench, a step forward, to the rail
-                if (t > 1.5f && !him.walking && trail.isEmpty()) { val p = own(-2.45f, 0.45f); val q = f(hopX, by - side() * 0.70f, DECK); him.walk(Boarding.Place.OWN, listOf(f(p[0], p[1], DECK), q)); trail.add(q) }
+                if (t > 1.5f && !him.walking && trail.isEmpty()) { val p = own(-2.45f, sitY * 0.9f); val q = f(hopX, by - side() * 0.70f, DECK); him.walk(Boarding.Place.OWN, listOf(f(p[0], p[1], DECK), q)); trail.add(q) }
                 if (t > 2.2f && trail.isNotEmpty() && !him.walking) { trail.clear(); val s = side(); him.step(hopX, f(by - s * 0.70f, DECK), f(by - s * 1.10f, RAIL), f(plan.top - 0.10f, D + 0.01f), f(plan.top - 0.58f, D)); go(Step.OVER) }
             }
             Step.OVER -> if (!him.hopping && !him.walking && t > 1f) { go(Step.WALK); ev.add(Ev.Ashore); say(ev, a, "take"); him.walk(Boarding.Place.OWN, listOf(f(hopX, plan.y, D)) + plan.door) }
@@ -88,7 +88,7 @@ class StationLife(val site: Station.Site, seed: Long) {
         him.update(if (step == Step.WALK) dt * 0.86f else dt, Float.NaN, 0f)
         if (hisShown || step == Step.COME) {
             val h = hisAct; him.pose(h, null, tiedR); h.stance = 0.24f; h.lookPitch = 0.34f; h.lookYaw = 0.18f * sin(t * 0.7f); h.bend = max(h.bend, 0.05f); h.reach = 0.7f; h.clip = null; h.clipLegs = 0f; h.clipBack = 0f
-            if (step == Step.COME || step == Step.RISE && t < 0.7f) { h.body = Act.Body.SIT; val s = own(-2.95f, 0.5f); h.x = s[0]; h.y = s[1]; h.z = 0.86f; h.seat = 0.48f; h.yaw = if (flip < 0f) PI.toFloat() else 0f; h.bend = 0.14f; h.hold = -1 }
+            if (step == Step.COME || step == Step.RISE && t < 0.7f) { h.body = Act.Body.SIT; val s = own(-2.95f, sitY); h.x = s[0]; h.y = s[1]; h.z = 0.86f; h.seat = 0.48f; h.yaw = if (flip < 0f) PI.toFloat() else 0f; h.bend = 0.14f; h.hold = -1 }
             Custody.behind(h, tiedL, tiedR, cuffed, null)
             if (step == Step.WALK) trail.add(f(him.x, him.y, him.z, him.yaw))
         }

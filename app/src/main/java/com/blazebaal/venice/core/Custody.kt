@@ -5,7 +5,7 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-class Custody(private val me: Boarding, private val side: Float, x: Float, y: Float, z: Float, yaw: Float, /** on a quay, not on their boat: in cuffs they wait there until [go]; then you walk behind them, and they are the one who steps aboard */ private val quay: Boolean = false) {
+class Custody(private val me: Boarding, private val side: Float, x: Float, y: Float, z: Float, yaw: Float, /** on a quay, not on their boat: in cuffs they wait there until [go]; then you walk behind them, and they are the one who steps aboard */ private val quay: Boolean = false, /** across the launch's stern bench: where there is room for them */ private val by: Float = BY) {
     enum class Step { /** they turn their back to you */ TURN, /** up to them */ CLOSE, CUFF, /** on the quay: they stand there in cuffs */ HELD, /** to the edge, you behind them with a hand on their arm */ WALK, /** you go first */ LEAD, /** you hold their arm, they step over */ OVER, /** to the bench */ BENCH, SIT, DONE }
     @Volatile var step = Step.TURN; private set
     var t = 0f; private set
@@ -25,7 +25,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
 
     /** in cuffs already, waiting to be fetched */ fun stands() { clicks = 2; back = 1f; go(Step.HELD) }
     /** the rest of it at once: he sits there, you stand on your own deck */
-    fun skip() { if (step == Step.DONE) return; while (clicks < 2) { clicks++; events.add(Ev.CLICK) }; back = 1f; hold = 0f; if (quay && step <= Step.HELD) { go(Step.HELD); return }; if (quay) { him.reset(STOP, BY, Boarding.SOLE, 0f); go(Step.DONE); events.add(Ev.DONE); return }; him.reset(STOP, BY, Boarding.SOLE, 0f); me.reset(HX, side * HY, Boarding.SOLE, PI.toFloat()); go(Step.DONE); events.add(Ev.DONE) }
+    fun skip() { if (step == Step.DONE) return; while (clicks < 2) { clicks++; events.add(Ev.CLICK) }; back = 1f; hold = 0f; if (quay && step <= Step.HELD) { go(Step.HELD); return }; if (quay) { him.reset(STOP, by, Boarding.SOLE, 0f); go(Step.DONE); events.add(Ev.DONE); return }; him.reset(STOP, by, Boarding.SOLE, 0f); me.reset(HX, side * HY, Boarding.SOLE, PI.toFloat()); go(Step.DONE); events.add(Ev.DONE) }
     fun update(dt: Float) {
         if (dt <= 0f || step == Step.DONE) return
         t += dt; all += dt; val dx = me.x - px; val dy = me.y - py; val d = max(0.01f, hypot(dx, dy))
@@ -34,9 +34,9 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
             Step.CLOSE -> if (!me.walking && t > 0.5f) go(Step.CUFF)
             Step.CUFF -> { if (clicks == 0 && t > 1.35f || clicks == 1 && t > 2.35f) { clicks++; events.add(Ev.CLICK) }; if (t > 3.1f) { if (quay) go(Step.HELD) else { go(Step.LEAD); if (!me.back(side, HX, side * HY)) go(Step.DONE) } } }
             Step.HELD -> { }
-            Step.WALK -> if (!him.walking && t > 0.4f) { me.beside(him); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))); go(Step.OVER) }
+            Step.WALK -> if (!him.walking && t > 0.4f) { me.beside(him); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, by, Boarding.SOLE))); go(Step.OVER) }
             // room first, then they come after you as far as the rail
-            Step.LEAD -> { if (me.hopping) crossed = true; if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f && crossed && !me.hopping || t > 9f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))) } }
+            Step.LEAD -> { if (me.hopping) crossed = true; if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f && crossed && !me.hopping || t > 9f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, by, Boarding.SOLE))) } }
             Step.OVER -> if (!him.hopping && t > 1f) go(Step.BENCH)
             Step.BENCH -> if (!him.walking && t > 0.5f && abs(sin(him.yaw / 2f)) < 0.13f) go(Step.SIT)
             Step.SIT -> if (t > 1.6f) go(Step.DONE)
@@ -67,7 +67,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
     /** them, into [a]; [at]: where the body really is, a turn behind what it is told */
     fun pose(a: Act, at: BodyPose?) {
         him.pose(a, null, r); a.stance = 0.26f; a.lookPitch = 0.30f; a.bend = max(a.bend, 0.06f)
-        if (step == Step.SIT || step == Step.DONE) { a.body = Act.Body.SIT; a.x = SEAT_X; a.y = BY; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.bend = 0.16f; a.hold = -1; a.lookPitch = 0.42f }
+        if (step == Step.SIT || step == Step.DONE) { a.body = Act.Body.SIT; a.x = SEAT_X; a.y = by; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.bend = 0.16f; a.hold = -1; a.lookPitch = 0.42f }
         behind(a, l, r, if (step == Step.TURN) back > 0f else true, at); a.reach = 0.7f
     }
     /** you: only the hands, the rest is [Boarding.pose] */

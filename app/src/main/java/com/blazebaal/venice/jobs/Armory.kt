@@ -53,7 +53,7 @@ object Armory {
         val n = next ?: return; if (g.arm == n) { next = null; if (!g.wanted) g.draw(ev) } else if (g.up <= 0.03f) RaidRun.arm = n }
     val changing get() = next != null
     /** you may have it out: on your feet or at the wheel, not in a menu, nor sitting beside the driver */
-    fun mayHold() = PoliceRun.on && Controls.screen == com.blazebaal.venice.ui.Screen.NONE && !StationVisit.on && CrewRun.walk == null && !CrewRun.seated && (CrewRun.riding || PoliceRun.boarder == 0 && CrewLink.sharing || drawn) && PoliceRun.run?.custody != true && !(PoliceRun.mineToBoard && PoliceRun.run?.phase?.let { it >= Pursuit.Phase.BOARD && it <= Pursuit.Phase.LEAVE } == true)
+    fun mayHold() = PoliceRun.on && Controls.screen == com.blazebaal.venice.ui.Screen.NONE && !StationVisit.on && CrewRun.walk == null && (CrewRun.riding || PoliceRun.boarder == 0 && CrewLink.sharing || drawn) && PoliceRun.run?.custody != true && !(PoliceRun.mineToBoard && PoliceRun.run?.phase?.let { it >= Pursuit.Phase.BOARD && it <= Pursuit.Phase.LEAVE } == true)
     /** the test menu's: drawn also alone */ @Volatile var drawn = false
     /** once a frame while no robbery has the gun ([RaidRun.gun] is this one) */
     fun idle(dt: Float, g: Sidearm, boat: Boat) {

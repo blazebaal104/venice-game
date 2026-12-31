@@ -66,6 +66,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     /** for the picture of the driver: how far they look back (rad), crouch (0..1), hold their hands up (0..1) */
     var lookBack = 0f; private set; var duck = 0f; private set; var hands = 0f; private set
     val reach get() = 260f + 45f * gear
+    /** somebody aboard has measured it with the laser in his hand */ fun measure(kmh: Float, ev: MutableList<Ev>) { if (call.kind != PoliceCall.Kind.SPEED || measured > 0f || kmh <= 0f) return; laser = 1f; measured = max(kmh, call.cruise * 0.9f * 3.6f); ev.add(Ev.Info("${measured.roundToInt()} KM/H", "limite 20: ordinagli di accostare")) }
     val laserReach get() = 130f + 18f * gear
     init { boat.hitL = call.model.lengthM / 5.5f; boat.hitB = call.model.beamM / 1.8f }
     private var lookT = 0f; private var tryT = 2f; private var slipT = 0f; /** a mistake at the wheel: 1 it brakes too late, 2 the engine dies */ var slip = 0; private set; private var coughT = 0f; private var feintT = 0f; private var feint = 0f

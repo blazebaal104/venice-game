@@ -124,11 +124,17 @@ class Actor(private val ctx: Context) {
         val b = body ?: return; if (!posed) return; val p = FloatArray(3) { from[12 + it] - to[12 + it] }
         b.reframe(to[0] * p[0] + to[1] * p[1] + to[2] * p[2], to[4] * p[0] + to[5] * p[1] + to[6] * p[2], to[8] * p[0] + to[9] * p[1] + to[10] * p[2], atan2(from[1], from[0]) - atan2(to[1], to[0]))
     }
+    private val neckM = FloatArray(16); private val neckP = floatArrayOf(Float.NaN, 0f, 0f)
+    private val napeP = floatArrayOf(Float.NaN, 0f, 0f); /** where the neck ends, under the skull */ fun nape(): FloatArray { val r = body?.rig; val j = r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { napeP[0] = Float.NaN; return napeP }; for (i in 0..2) napeP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return napeP }
+    /** the foot of the neck, world; [0] NaN: nobody yet */
+    fun neck(): FloatArray { val r = body?.rig; val j = r?.neck?.firstOrNull() ?: r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { neckP[0] = Float.NaN; return neckP }; for (i in 0..2) neckP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return neckP }
+    /** the camera is in this body, and it isn't the one looked out of: nothing of it is drawn (nor what it wears: render/PoliceScene.wear) */ var hidden = false; private set
     /** draws the pose of update() lit by the sun. [noHead]: the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
         val m = model ?: return; val b = body ?: return
         if (!posed) return
         dist = sqrt((cam[0] - model4[12]).pow(2) + (cam[1] - model4[13]).pow(2) + (cam[2] - model4[14]).pow(2))
+        hidden = !noHead && dist < 4f && com.blazebaal.venice.core.NeckView.inside(cam, neck(), eye); if (hidden) return
         val skin = program()
         if (boneTex == 0) makeBones()
         boneBuf.clear(); boneBuf.put(b.skin, 0, min(b.skin.size, CharacterStudio.MAXJ * 12)); boneBuf.flip()

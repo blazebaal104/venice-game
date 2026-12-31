@@ -125,6 +125,7 @@ object PoliceRun {
     /** who goes over to the stopped boat, or puts the handcuffs on: a player's number, 0 the driver */ @Volatile var boarder = 0; /** the tap to go over was this colleague's (CrewLink); 0: yours */ @Volatile var boardBy = 0; /** your own feet are over there, the handcuffs too (render/PoliceScene) */ @Volatile var overThere = false
     /** whoever is over there now is me */ val mineToBoard get() = if (boarder == 0) !CrewRun.riding else boarder == com.blazebaal.venice.core.net.Wire.me
     /** and is it the one who rides, not the one at the wheel */ val mateBoards get() = if (CrewRun.riding) boarder == com.blazebaal.venice.core.net.Wire.me || boarder != 0 && boarder != CrewRun.driverWho else boarder != 0 && boarder != com.blazebaal.venice.core.net.Wire.me
+    /** handcuffs are going on, somebody is brought over: nothing else has a key on the screen */ val cuffing get() = (run ?: gone)?.custody == true || SceneRun.lead != null || RaidRun.taking
     /** yours are the feet on the other boat */ val busyBoarding get() = mineToBoard && (run ?: gone)?.let { it.phase == Pursuit.Phase.BOARD || it.phase == Pursuit.Phase.CHECK || it.custody } == true || overThere
     /** the check's page is on the screen (ui/PatrolHud) */ @Volatile var checkOpen = false
     fun mirror() = com.blazebaal.venice.core.net.CrewState(run, gone, mission, going, gut).also { s -> val now = System.currentTimeMillis(); line?.let { s.lineWho = it.who; s.lineText = it.text; s.lineOf = it.incident; s.lineAge = (now - it.at).toInt() }; missionOffer?.let { s.big = it.mission; s.bigAge = (now - it.at).toInt() }
@@ -142,9 +143,16 @@ object PoliceRun {
     /** the boat of the traffic with that number is the one meant, with the speed somebody aboard has measured */
     fun choose(id: Int, kmh: Float): Boolean { val t = tracks.firstOrNull { it.id == id } ?: return false; lock = t; if (kmh > 0f && kmh < 200f) t.saved = kmh; return true }
     fun saved(id: Int, kmh: Float) { tracks.firstOrNull { it.id == id }?.let { if (kmh > 0f && kmh < 200f) it.saved = kmh } }
+    private var seas: WorldMap? = null
+    /** a boat measured with the laser in somebody's hand (core/HandLaser): the same for both, whoever held it. [by]: his name, "" you */
+    fun measured(id: Int, kmh: Float, by: String) { if (kmh <= 0f || kmh > 200f) return; if (id == com.blazebaal.venice.core.HandLaser.CALL) { run?.let { if (!com.blazebaal.venice.jobs.CrewRun.riding) it.measure(kmh, ev) }; return }
+        val t = tracks.firstOrNull { it.id == id } ?: return; lock = t; t.saved = kmh; t.steady = 0f; val c = who(t); val lim = seas?.let { Waterways.at(it, t.x, t.y) }; if (lim != null) { t.limit = lim.limit; t.water = lim.label }; t.plate = if (c.readable) c.plate else "targa sporca"
+        val over = Waterways.over(kmh, t.limit); val bad = c.readable && c.stolen
+        Events.post("${kmh.roundToInt()} KM/H" + (if (t.limit > 0) ", LIMITE ${t.limit}" else ""), if (over > 0f || bad) Events.WARN else Events.GOOD, "${t.name}, ${t.plate}" + (if (bad) ": RISULTA RUBATA" else "") + (if (by.isEmpty()) "" else " · laser di $by"), cooldownMs = 0, life = 5200L); Audio.event(Audio.EV_BEEP, 1f) }
     private fun wage(dt: Float, ctx: Context) { wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) } }
     private fun alone(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (tapBoard) { boarder = boardBy; boardBy = 0 }; if (run == null && gone?.custody != true && gone?.waiting != true) boarder = 0
+        if ((tapVerdict == PatrolCheck.Verdict.ARREST || decided == Papers.Verdict.ARREST) && StationRun.full) { tapVerdict = null; decided = null; Events.post("LA PILOTINA È PIENA", Events.WARN, "porta prima in stazione i tre fermati, o fai una multa", cooldownMs = 0) }
         if (tapVerdict == PatrolCheck.Verdict.ARREST && !mineToBoard && CrewLink.sharing) { tapVerdict = null; CrewLink.arrest(com.blazebaal.venice.core.net.Wire.me, PatrolCheck.Verdict.ARREST) }
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
@@ -274,7 +282,7 @@ object PoliceRun {
     private val NAMES = mapOf("barchino" to "Barchino", "topa" to "Topa", "sandolo" to "Sandolo a motore", "sciopon" to "S'ciopon", "mototopo" to "Mototopo", "barge" to "Chiatta", "taxi" to "Motoscafo", "lancia" to "Lancia", "gondola" to "Gondola")
     /** the traffic as drawn this frame; [vp] the camera's matrix */
     fun watch(ids: List<Int>, poses: List<FloatArray>, vp: FloatArray, bx: Float, by: Float, world: WorldMap, variants: List<BoatCatalog.Variant>, dt: Float) {
-        if (!on || run != null) { if (tracks.isNotEmpty()) tracks = emptyList(); if (run != null) lock = null; return }
+        seas = world; if (!on || run != null) { if (tracks.isNotEmpty()) tracks = emptyList(); if (run != null) lock = null; return }
         val old = tracks; var out: ArrayList<Track>? = null; var n = 0
         for (i in ids.indices) {
             val id = ids[i]; if (id >= 990000 || id == taking) continue
@@ -316,7 +324,7 @@ object PoliceRun {
                 if (tap == 1) { missionOffer = null; mission = o.mission; lastBig = o.mission.kind; stepWas = null; line = null; search = true; speak(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.", null); line = null; freeSiren = o.mission.kind != PoliceMission.Kind.STAKEOUT; val (x, y) = boat.x to boat.y; bigLen = exec.submit<FloatArray?> { plan(x, y, o.mission.tx, o.mission.ty, world) } }
                 else if (tap == 2 || age > MISSION_S || run != null) { missionOffer = null; missionT = 300f + 240f * bigR.nextFloat(); if (tap == 2) { speak(PatrolRadio.YOU, "Centrale, non riusciamo. Mandate un'altra pattuglia.", null); line = null } }
                 return }
-            if (run != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null || Scope.active || !radioOn || gone != null && crate != null) return
+            if (run != null || going != null || next != null || SceneRun.mine != null || StationRun.full || Scope.active || !radioOn || gone != null && crate != null) return
             missionT -= dt; val f = making; if (StationRun.dock != StationRun.Dock.OFF) { missionT = max(missionT, 14f); return }      // not while you lie at the station
             if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
                 making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
@@ -502,7 +510,7 @@ object PoliceRun {
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
         if (run == null && tapSiren) freeSiren = !freeSiren
         if (run != null) freeSiren = false; if (mission != null && run == null && tapLamp) search = !search
-        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null || going != null || next != null || SceneRun.mine != null || StationRun.aboard != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
+        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null || going != null || next != null || SceneRun.mine != null || StationRun.full; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
         air.clear(); rd.update(dt, x, y, air); if (mission != null || missionOffer != null) air.removeAll { it is PatrolRadio.Ev.Say }      // one thing at a time on the air
         // the other patrols' ways, after yours and the suspect's
         rd.want?.let { q -> if (radioWay == null && way == null && next == null) { radioWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } } }      // one at a time: it is asked for until it is answered
