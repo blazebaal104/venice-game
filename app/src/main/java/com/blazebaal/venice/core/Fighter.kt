@@ -54,7 +54,7 @@ class Fighter(seed: Int) {
     fun roam(dt: Float, x: Float, y: Float, floor: Float, yaw: Float, look: Float, pitch: Float, holds: Boolean) {
         t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; a.yaw = yaw; this.yaw = yaw; was = Raid.Does.COVER; low = false; lowT = 9f; loose = true; a.stance = 0.30f; a.stand = Mocap.clip("idle"); a.standT = t
         ready = (ready + (if (holds) dt else -dt) / 0.35f).coerceIn(0f, 1f); val k = ready * ready * (3f - 2f * ready); if (k > 0f) { clip("f_pstand", t, 0f, k); a.clipHead = k } else { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.clipHead = 0f }
-        a.lookYaw = Pilot.wrap(look - yaw).coerceIn(-1.3f, 1.3f) * (1f - k); a.lookPitch = pitch.coerceIn(-0.6f, 0.7f) * (1f - 0.6f * k); a.twist = a.lookYaw * 0.25f; a.roof = Aboard::roof; armed = holds
+        a.lookYaw = Pilot.wrap(look - yaw).coerceIn(-1.3f, 1.3f) * (1f - k); a.lookPitch = pitch.coerceIn(-0.6f, 0.7f) * (1f - 0.6f * k); a.twist = a.lookYaw * 0.25f; a.roof = Aboard::roof; a.bend = Aboard.stoop(x, y); if (a.bend > 0f && k < 1f) a.lookPitch -= 0.5f * a.bend * (1f - k); armed = holds
     }
     /** how a rifle is held on foot: the left shoulder forward (or the hand doesn't get to the front of it), the eyes ahead */
     fun blade() { act.yaw -= BLADE; act.lookYaw += BLADE }

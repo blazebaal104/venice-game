@@ -6,7 +6,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 object NeckView {
-    /** how far before the neck the eye is, looking level, and looking straight down */ const val LEVEL = 0.15f; const val DOWN = 0.235f
+    /** how far before the neck the eye is, looking level, and looking straight down */ const val LEVEL = 0.15f; const val DOWN = 0.30f
     fun reach(down: Float): Float { val k = (down / 0.8f).coerceIn(0f, 1f); return LEVEL + (DOWN - LEVEL) * k * k * (3f - 2f * k) }
     /** [eye] is moved (x, y) so that the neck [n] lies behind whoever looks towards [yaw], [down] rad below level */
     fun clear(eye: FloatArray, n: FloatArray, yaw: Float, down: Float, /** also not beside it (not with a gun up: the eye is on its sights) */ level: Boolean = true) {

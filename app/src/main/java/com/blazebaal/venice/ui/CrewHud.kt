@@ -24,7 +24,7 @@ class CrewHud(private val ink: Ink) {
     private var talk: RectF? = null; private val rows = ArrayList<RectF>(); private var open = false
     /** the preset words: a key by the map, six lines when it is open. For whoever has somebody to say them to, or a robbery on */
     private fun talk(lay: HudSafe.Layout) {
-        talk = null; rows.clear(); if (PoliceRun.checkOpen || CrewRun.mates.isEmpty() && CrewRun.aboard.isEmpty() && !CrewRun.riding && !RaidRun.busy || RaidRun.still) { open = false; return }
+        talk = null; rows.clear(); if (PoliceRun.checkOpen || PoliceRun.cuffing || CrewRun.mates.isEmpty() && CrewRun.aboard.isEmpty() && !CrewRun.riding && !RaidRun.busy || RaidRun.still) { open = false; return }
         val k = Hud.places["parla"] ?: return; if (!k.shown) return; val r = Hud.box("parla")!!; talk = r; Hud.at("parla") { key(it, if (open) "CHIUDI" else "PARLA" + (if (CrewRun.aboard.isNotEmpty()) " ${CrewRun.aboard.size}" else ""), if (open) Color.rgb(74, 60, 64) else Color.argb(210, 40, 52, 74), 10.5f) }; if (!open) return; val w = RaidRun.Word.values(); val wide = 2 * 88 * s; val tall = (w.size + 1) / 2 * 38 * s
         // the words hang under the key, or stand over it when it is low on the screen
         val y = if (r.bottom + 8 * s + tall < lay.h) r.bottom + 8 * s else r.top - 3 * s - tall; val x1 = r.right.coerceIn(wide + 4 * s, lay.w - 4 * s)

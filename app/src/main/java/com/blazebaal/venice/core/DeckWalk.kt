@@ -14,7 +14,8 @@ enum class Spot(val x: Float, val y: Float, val what: String, val seat: Int = -1
 object Aboard {
     const val SOLE = 0.36f; /** the cabin's ceiling, the top of its doorway */ const val CEIL = 1.89f; const val DOOR_TOP = 1.87f; const val DOOR_X = -0.80f; const val DOOR_Y = 0.40f
     fun inCabin(x: Float, y: Float) = x > -0.92f && x < 1.6f && abs(y) < 1.0f
-    fun head(x: Float, y: Float) = if (inCabin(x, y)) 1.24f else 1.72f
+    fun head(x: Float, y: Float) = if (x > -0.98f && x < -0.62f && y > 0.13f && y < 0.69f) -0.36f else if (inCabin(x, y)) 1.24f else 1.72f
+    /** how far somebody stoops there by himself, going in: before the lintel, not under it */ fun stoop(x: Float, y: Float): Float { if (!inCabin(x, y) && abs(y - DOOR_Y) > 0.6f) return 0f; val k = ((x + 1.65f) / 0.5f).coerceIn(0f, 1f); return 0.42f * k * k * (3f - 2f * k) }
     /** what is over the head there */ fun roof(x: Float, y: Float) = if (!inCabin(x, y)) 9f else if (x < -0.66f) DOOR_TOP else CEIL
 }
 
@@ -28,7 +29,7 @@ class DeckWalk(private val d: Decks, x0: Float, y0: Float) {
     /** [fwd], [left]: the stick, -1..1, against where you look ([look], against the bow) */
     fun step(dt: Float, fwd: Float, left: Float, look: Float, others: List<FloatArray>, /** a gun up: he stands square to where he looks */ square: Boolean = false) {
         if (!on || dt <= 0f) return; val w = way
-        if (w != null) { val p = w[i]; val e = hypot(p[0] - x, p[1] - y); val s = (if (quick) QUICK else PACE) * dt; if (e <= s) { x = p[0]; y = p[1]; i++; if (i >= w.size) { on = stays; stays = false; quick = false; way = null } } else { x += (p[0] - x) / e * s; y += (p[1] - y) / e * s; turn(atan2(p[1] - y, p[0] - x), dt) } }
+        if (w != null) { val p = w[i]; val e = hypot(p[0] - x, p[1] - y); val s = (if (quick && x < -1.6f) QUICK else PACE) * dt; if (e <= s) { x = p[0]; y = p[1]; i++; if (i >= w.size) { on = stays; stays = false; quick = false; way = null } } else { x += (p[0] - x) / e * s; y += (p[1] - y) / e * s; turn(atan2(p[1] - y, p[0] - x), dt) } }
         else { val m = max(1f, hypot(fwd, left)); val k = min(1f, dt * 6f); vx += ((cos(look) * fwd - sin(look) * left) / m * PACE - vx) * k; vy += ((sin(look) * fwd + cos(look) * left) / m * PACE - vy) * k; val a = x + vx * dt; val b = y + vy * dt
             if (ok(a, b, others)) { x = a; y = b } else if (ok(a, y, others)) { x = a; vy = 0f } else if (ok(x, b, others)) { y = b; vx = 0f } else { vx = 0f; vy = 0f }
             var o = look - yaw; while (o > PI) o -= 2 * PI.toFloat(); while (o < -PI) o += 2 * PI.toFloat(); if (abs(o) > (if (square || hypot(vx, vy) > 0.15f) 0.05f else 0.6f)) turn(look, dt) }
