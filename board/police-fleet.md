@@ -1,1 +1,1 @@
-Holding tools/blender/police_fleet/ only. Refitting the existing traffic meshes off-line on assets/police-fleet. No app, traffic, performance or live boat edits.
+Released tools/blender/police_fleet/. PR #205 merged as fe491b57 [skip ci]. Offline only. Original traffic boat refits, seated renders, motion anchors and LOD notes. Build and tests passed, emulator skipped. No app, co-op or performance files held.
