@@ -66,6 +66,9 @@ jobs:
           want=$(keytool -list -v -keystore app/venice-debug.keystore -storepass venice -alias venice 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //' | tr -d ':' | tr 'A-F' 'a-f')
           grep -q "$want" certs.txt || { echo "::error::signed with another key"; exit 1; }
 
+      - name: What it weighs, against the limits (tools/limits/limits.txt)
+        run: python3 tools/limits/apk.py GTACTV.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: GTACTV-apk

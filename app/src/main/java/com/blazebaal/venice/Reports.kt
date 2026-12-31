@@ -82,7 +82,7 @@ object Reports {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val seen = prefs(ctx).getLong("exitSeen", -1L); var newest = seen
         // what was using the memory shortly before (MemTrack's last snapshot of the previous run)
-        val mem = MemTrack.saved()
+        val mem = MemTrack.saved() + "\n" + com.blazebaal.venice.render.BootLog.before(ctx)
         for (x in am.getHistoricalProcessExitReasons(null, 0, 5)) {
             newest = maxOf(newest, x.timestamp)
             // the first launch with this code: what happened before it is an older build's business
@@ -95,9 +95,10 @@ object Reports {
                 else -> continue
             }
             if (x.reason == ApplicationExitInfo.REASON_LOW_MEMORY) lighter(ctx)
-            // a freeze comes with every thread's stack: the main thread's is the one that matters
+            // a freeze comes with every thread's stack: the main thread's, and the drawing thread's it was waiting for
             val trace = if (x.reason != ApplicationExitInfo.REASON_ANR) "" else try {
-                x.traceInputStream?.bufferedReader()?.useLines { l -> l.dropWhile { !it.startsWith("\"main\"") }.take(30).joinToString("\n") } ?: ""
+                x.traceInputStream?.bufferedReader()?.useLines { l -> val all = l.toList(); fun of(n: String, k: Int) = all.dropWhile { !it.startsWith("\"" + n) }.take(k).filter { !it.startsWith("  | ") }.joinToString("\n")
+                    of("main\"", 30) + "\n\n" + of("GLThread", 40) } ?: ""
             } catch (_: Exception) { "" }
             save(ctx, base(ctx, "exit").put("title", title).put("body", "${stamp(x.timestamp)} · ${x.description ?: ""} · pss ${x.pss / 1024} MB · status ${x.status}\n$mem\n$trace".take(6000)))
         }

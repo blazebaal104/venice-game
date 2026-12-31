@@ -155,7 +155,7 @@ class MainActivity : Activity(), GameActions {
                     if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
                 // the player's own test started over adb (the emulator check): --ez bench_phone true; the report goes to the log
-                if (benchPhone && GameState.booted && Controls.screen == Screen.MENU) { if (benchBootT == 0L) benchBootT = System.currentTimeMillis() else if (System.currentTimeMillis() - benchBootT > 6000) { benchPhone = false; startPhoneTest(false) } }
+                if (benchPhone && GameState.booted && Controls.screen == Screen.MENU) { if (benchBootT == 0L) benchBootT = System.currentTimeMillis() else if (System.currentTimeMillis() - benchBootT > 6000) { benchPhone = false; startPhoneTest(false, brief = intent?.getBooleanExtra("bench_brief", false) == true) } }
                 // once, on the title screen, when no other dialog is in front: would you run the performance test?
                 if (!Bench.active && !benchLog && !inviteChecked && GameState.booted && Controls.screen == Screen.MENU && hasWindowFocus()) { inviteChecked = true; if (!Reports.invited(this@MainActivity)) invite() }
                 // the self-test sent to the background comes back to the pause menu: carry on from there
@@ -300,10 +300,14 @@ class MainActivity : Activity(), GameActions {
         if (!renderer.ready || Bench.active) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
-            .setMessage("La barca va da sola in sei posti di Venezia (anche di notte con la pioggia), con la grafica che usi adesso, poi si ferma per circa due minuti e misura quanto costa ogni parte della grafica. (lo schermo può sembrare strano: è normale). In tutto circa 5 minuti. La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
-            .setPositiveButton("Inizia") { _, _ -> startPhoneTest(false) }
-            .setNeutralButton("Prova a 120 FPS") { _, _ -> startPhoneTest(false, 120) }
+            .setMessage("Veloce, 2 minuti: la barca va da sola sul Canal Grande, a Santa Lucia, al Ponte della Libertà, a Rialto e a San Marco, di giorno e di notte con la pioggia, con la grafica che usi adesso.\n\nCompleta, 5 minuti: sei posti, poi la barca si ferma e misura quanto costa ogni parte della grafica (lo schermo può sembrare strano: è normale).\n\nPrima: risparmio energetico spento, batteria sopra il 30%, telefono non in carica e non caldo.")
+            .setPositiveButton("Veloce") { _, _ -> startPhoneTest(false, brief = true) }
+            .setNeutralButton("Completa") { _, _ -> fullTest() }
             .setNegativeButton("Annulla", null).show()
+    }
+    private fun fullTest() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Prova completa").setMessage("Con gli FPS che hai scelto nelle impostazioni, o con il limite a 120?")
+            .setPositiveButton("I miei FPS") { _, _ -> startPhoneTest(false) }.setNeutralButton("120 FPS") { _, _ -> startPhoneTest(false, 120) }.setNegativeButton("Annulla", null).show()
     }
     private var inviteChecked = false
     private val benchLog by lazy { intent?.getBooleanExtra("bench_phone", false) == true }
@@ -313,9 +317,9 @@ class MainActivity : Activity(), GameActions {
     private fun invite() {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Invio dati facoltativo")
-            .setMessage("Vuoi fare una prova veloce della grafica? La barca va da sola in sei posti di Venezia, poi misura la grafica da ferma (circa 5 minuti in tutto).\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
+            .setMessage("Vuoi fare una prova veloce della grafica? La barca va da sola in cinque posti di Venezia (circa 2 minuti).\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
             .setCancelable(false)
-            .setPositiveButton("Sì, fai la prova") { _, _ -> Reports.setInvited(this); startPhoneTest(true) }
+            .setPositiveButton("Sì, fai la prova") { _, _ -> Reports.setInvited(this); startPhoneTest(true, brief = true) }
             .setNegativeButton("No, grazie") { _, _ ->
                 Reports.setInvited(this)
                 AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -326,11 +330,11 @@ class MainActivity : Activity(), GameActions {
             .show()
     }
     /** agreed: the player has already said yes to sending the result */
-    private fun startPhoneTest(agreed: Boolean, target: Int = 0) {
+    private fun startPhoneTest(agreed: Boolean, target: Int = 0, brief: Boolean = false) {
         Settings.save(this)
         screens.open(Screen.NONE)
         // the page is closed first (an open page stops the run), then the run starts on the GL thread
-        glView.queueEvent { Bench.startPhone(this, target) { r -> runOnUiThread { if (!isFinishing) phoneResult(r, agreed) } } }
+        glView.queueEvent { Bench.startPhone(this, target, brief) { r -> runOnUiThread { if (!isFinishing) phoneResult(r, agreed) } } }
     }
     private fun phoneResult(r: JSONObject, agreed: Boolean) {
         val mode = if (Settings.simple) "Semplice" else "Realistica"

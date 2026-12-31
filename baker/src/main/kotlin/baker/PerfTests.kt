@@ -9,13 +9,14 @@ private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
 fun perfTests(assets: java.io.File, world: WorldMap, test: (String, () -> String) -> Unit) {
     test("performance test: every track stays on the water for as long as it is measured, without a jerk") {
         val o = FloatArray(3); val out = StringBuilder()
-        for (s in BenchPlan.SCENES) {
+        for (s in BenchPlan.SCENES + BenchPlan.SHORT) {
             val run = s.kmh / 3.6f * (s.seconds + 4f); need(run < s.rail.length) { "${s.id}: the track is ${s.rail.length} m, the run $run m" }
             var d = 0f; var ph = Float.NaN; var turn = 0f
             while (d < run) { s.rail.pose(d, o); need(world.solid(o[0], o[1]) < 0.4f) { "${s.id}: on land at $d m (${o[0]}, ${o[1]})" }
                 if (!ph.isNaN()) { var t = abs(o[2] - ph); if (t > PI) t = (2 * PI).toFloat() - t; turn = max(turn, t) }; ph = o[2]; d += 1f }
             need(turn < 0.2f) { "${s.id}: turns by $turn rad in a metre" }; out.append("${s.id} ${run.roundToInt()} m, ")
         }
+        need(BenchPlan.SHORT.sumOf { it.seconds.toDouble() + 5 } <= 120) { "the short test is not two minutes" }; need(listOf("lucia", "liberta", "market", "basin", "canal", "night").all { n -> BenchPlan.SHORT.any { it.id == n } }) { "a heavy place is missing" }
         out.toString()
     }
     test("performance test: a part's cost comes out right on a phone that heats up and stutters") {

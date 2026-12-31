@@ -69,6 +69,7 @@ object Bench {
     val CATS = arrayOf("other", "ground", "facade", "facadeLod", "generic", "detail", "veg", "landmarks", "vaporetti", "moored", "boat", "refl")
     @JvmField var cat = 0
     @JvmField val catVerts = LongArray(12)
+    /** corners drawn by model file, while the self-test runs */ @JvmField val byName = HashMap<String, Long>()
     private val phCatVerts = LongArray(12)
     fun cat(c: Int) { cat = c }
     /** chunks uploaded / render targets re-created this frame (hitch attribution) */
@@ -158,14 +159,15 @@ object Bench {
     }
 
     // ---- the player's test, part 1: the scenes (core/BenchPlan), one after the other, the boat on its rails
+    /** the test under way: the whole one or the two-minute one */ private var plan = com.blazebaal.venice.core.BenchPlan.SCENES; private var short = false
     private var sceneIdx = -1; private var sceneT = 0f; private var railD = 0f; private var measuring = false; private var allLoaded = 0f
     private val railAt = FloatArray(3); private var results = org.json.JSONArray(); private var mainResult: org.json.JSONObject? = null
     private var hourWas = Float.NaN; private var weatherWas = 0; private var lightsWas = false
     /** where the renderer holds the boat now (x, y, heading), and how fast it moves (m/s); null: it is free */
     fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else SelfTest.rail
-    val railSpeed get() = if (SelfTest.rail != null) SelfTest.railSpeed else if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
+    val railSpeed get() = if (SelfTest.rail != null) SelfTest.railSpeed else if (measuring) plan[sceneIdx].kmh / 3.6f else 0f
     private fun toScene(i: Int) {
-        val s = BenchPlan.SCENES[i]; sceneIdx = i; sceneT = 0f; railD = if (ablWait) BenchPlan.HOLD_AT else 0f; allLoaded = 0f; measuring = false; inGame = false
+        val s = plan[i]; sceneIdx = i; sceneT = 0f; railD = if (ablWait) BenchPlan.HOLD_AT else 0f; allLoaded = 0f; measuring = false; inGame = false
         GameState.hourOverride = s.hour; com.blazebaal.venice.live.Weather.override = s.weather
         Controls.lightsOn = s.hour > 20f || s.hour < 6f
         s.rail.pose(railD, railAt); Controls.teleportX = railAt[0]; Controls.teleportY = railAt[1]; teleportHeading = railAt[2]
@@ -177,7 +179,7 @@ object Bench {
         // the clock's own time, not the game's (which never steps by more than 50 ms): every phone sees the same stretch
         val now = System.nanoTime(); val dt = if (railNs == 0L) frameDt else ((now - railNs) / 1e9f).coerceIn(0f, 1f); railNs = now
         if (sceneIdx < 0) { toScene(0); return }
-        val s = BenchPlan.SCENES[sceneIdx]; steer = 0f; sceneT += dt
+        val s = plan[sceneIdx]; steer = 0f; sceneT += dt
         if (abl) { thr = 0f; s.rail.pose(BenchPlan.HOLD_AT, railAt); return }
         if (measuring) { thr = 0.45f; railD += s.kmh / 3.6f * dt; s.rail.pose(railD, railAt); return }
         thr = 0f; s.rail.pose(railD, railAt)
@@ -188,13 +190,13 @@ object Bench {
     private var startScene = false
     /** the scene's time is up: its numbers, then the next, then the parts */
     private fun sceneEnd(now: Long, scale: Float) {
-        val s = BenchPlan.SCENES[sceneIdx]; commit(Long.MAX_VALUE); last = null; summary(now)
+        val s = plan[sceneIdx]; commit(Long.MAX_VALUE); last = null; summary(now)
         last?.let { j -> j.put("scene", s.id).put("loadS", ((sceneT - s.seconds) * 10).roundToInt() / 10.0)
             if (mainResult == null) mainResult = j
             else { val c = org.json.JSONObject(); for (k in SCENE_KEYS) if (j.has(k)) c.put(k, j.get(k)); results.put(c) } }
         measuring = false; inGame = false
-        if (sceneIdx + 1 < BenchPlan.SCENES.size) { toScene(sceneIdx + 1); return }
-        val m = mainResult; if (m != null && Thermal.step == 0) { ablWait = true; toScene(0) } else finish()
+        if (sceneIdx + 1 < plan.size) { toScene(sceneIdx + 1); return }
+        val m = mainResult; if (m != null && !short && Thermal.step == 0) { ablWait = true; toScene(0) } else finish()
     }
     private var ablWait = false
     private val SCENE_KEYS = listOf("scene", "secs", "frames", "fps", "low1", "low01", "p50Ms", "p95Ms", "p99Ms", "maxFrameMs", "over50ms", "cpuMs", "cpuThreadMs", "scaleAvg", "tilesAvg", "gcCount", "gcMs", "allocKbFrame", "loadS",
@@ -202,7 +204,7 @@ object Bench {
     private fun finish() {
         val r = mainResult; val f = phoneDone
         if (r != null) {
-            r.put("schema", 3).put("scenes", results).put("spikes", org.json.JSONArray(spikes.sortedByDescending { it.first }.take(14).map { it.second })).put("spikeCauses", org.json.JSONObject(spikeCauses as Map<*, *>))
+            r.put("schema", 3).put("short", short).put("scenes", results).put("spikes", org.json.JSONArray(spikes.sortedByDescending { it.first }.take(14).map { it.second })).put("spikeCauses", org.json.JSONObject(spikeCauses as Map<*, *>))
                 .put("textures", try { com.blazebaal.venice.render.TexBook.json() } catch (_: Throwable) { org.json.JSONObject() }).put("vboMb", MemTrack.vbo.get() shr 20).put("vboPeakMb", MemTrack.vboPeak.get() shr 20)
                 .put("fastPrograms", fastWalls).put("fastWhy", fastWhy.take(300)).put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
         }
@@ -218,7 +220,7 @@ object Bench {
         if (interval > 45.0 && interval > usualMs * 1.6 || interval > usualMs * 2.2 && interval > 20.0) {
             val g = stat("art.gc.gc-count"); val c = BenchPlan.cause(interval, g > gcSeen, prevRetargets > 0, prevUploads, prevFrameSec, usualSec, SEC); gcSeen = g
             spikeCauses[c] = (spikeCauses[c] ?: 0) + 1
-            if (spikes.size < 200) spikes.add(interval to String.format(java.util.Locale.US, "%s %.1fs %.0fms %s cpu%.0f up%d", BenchPlan.SCENES[sceneIdx].id, (now - phStart) / 1e9, interval, c, prevCpu, prevUploads))
+            if (spikes.size < 200) spikes.add(interval to String.format(java.util.Locale.US, "%s %.1fs %.0fms %s cpu%.0f up%d", plan[sceneIdx].id, (now - phStart) / 1e9, interval, c, prevCpu, prevUploads))
         } else { usualMs += (interval - usualMs) * 0.05; for (i in 0 until NS) usualSec[i] += (prevFrameSec[i] - usualSec[i]) * 0.05 }
         if (measuredFrames % 30L == 0L) gcSeen = stat("art.gc.gc-count")
     }
@@ -292,9 +294,9 @@ object Bench {
     private var last: org.json.JSONObject? = null
 
     /** on the GL thread */
-    fun startPhone(ctx: Context, target: Int = 0, done: (org.json.JSONObject) -> Unit) {
+    fun startPhone(ctx: Context, target: Int = 0, brief: Boolean = false, done: (org.json.JSONObject) -> Unit) {
         if (active || phone) return
-        appCtx = ctx.applicationContext; phoneDone = done; last = null
+        appCtx = ctx.applicationContext; phoneDone = done; last = null; short = brief; plan = if (brief) BenchPlan.SHORT else BenchPlan.SCENES
         savedDamage = Settings.damage; Settings.damage = false
         // the same trim for every phone's run (and it can't be touched while the test drives)
         savedTrim = Controls.trimPct; Controls.trimPct = 30
@@ -623,7 +625,7 @@ object Bench {
                 }
             }
         }
-        if (phone && measuring && !ablWait && inGame && (end - phStart) / 1e9 >= BenchPlan.SCENES[sceneIdx].seconds) sceneEnd(end, scale)
+        if (phone && measuring && !ablWait && inGame && (end - phStart) / 1e9 >= plan[sceneIdx].seconds) sceneEnd(end, scale)
         prevUploads = uploads; prevRetargets = retargets; prevCpu = cpu; uploads = 0; retargets = 0
         System.arraycopy(frameSec, 0, prevFrameSec, 0, NS); frameSec.fill(0.0)
         if (end - secStart >= 1_000_000_000L) {

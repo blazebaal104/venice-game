@@ -187,3 +187,42 @@ graphics, limited by the GPU). Nothing was measured on a phone since.
 **A page closed by Android and opened again** (`[jobs:vita]`, `[jobs:pagine]`): the game grew by 80 - 130 MB each time (1494 MB after nine returns; 1624 before the first fixes). Two causes: `object`s
 that kept the old page (`GameRenderer.unhook`), and meshes and textures the destroyed OpenGL context did not give back (`render/CleanContext` empties it first). Now 332 MB after the same nine
 returns. Whether a real phone's driver also kept them is not known; emptying costs nothing.
+
+## 31 Dec: speed, size and stability after the canals, the city's life, Santa Lucia and the HUD (#203)
+
+**Nothing here was measured on a phone.** The emulator draws in software: its counts (triangles, draws, memory, the order of the loading times) are true, its fps are not. The last bench of a real
+A16 is still build 581 (25 fps, Semplice). What a phone gains has to come from the two-minute test (Impostazioni, Archivio, Prova prestazioni, Veloce).
+
+**The freeze of build 767 (Nothing A001T).** Loading ran whole steps on the drawing thread: "I ponti" was 9.4 s in one go on the emulator (3.4 - 3.6 s before 29 Dec), and some thirty shaders followed in one step.
+Android asks the page to answer within 5 s, so leaving the game while it loaded froze it. Now every step gives the screen back (`stage { yield }`), models are read ahead on the other cores (`render/Ahead`), the boxes of the
+bridges come ready in the APK (`core/BridgeBake`), and a freeze report carries the drawing thread's stack and the loading times (`render/BootLog`). Longest piece now about 1 s on the emulator (a machine many times slower than a phone at shaders).
+
+**Thousands of triangles in view, Semplice, by day** (`[jobs:luoghi]`, standing still; people and boats move, so two runs of one build differ by 5 - 10 %):
+
+| place | before 29 Dec | build 767 | now |
+|---|---|---|---|
+| Santa Lucia | 324 | 475 | 303 - 310 |
+| San Marco | 301 | 437 | 294 - 299 |
+| Rialto | 415 | 412 | 394 - 414 |
+| Grand Canal | 422 | 448 | 374 - 415 |
+| Ponte della Liberta | 153 | 164 | 162 - 170 |
+
+(Build 767 was measured before the tour waited for a place to be loaded; the other two after.) So Semplice is back to what it drew before the station, with the station in it.
+Realistica, build 769 -> now: Santa Lucia 369 -> 303, Rialto 891 -> 827, San Marco 844 -> 845; textures 107 - 137 -> 79 - 117 MB.
+**Textures, MB, Semplice**: city 100 - 107 -> 73 - 95, control rooms 192 - 202 -> 172 - 173. On a phone the materials take some 18 MB less than that: the emulator refuses compressed arrays and unpacks them.
+("tex A in B" in older logs is A megabytes in B textures, whatever the "MB" after B said.) Meshes did not shrink on the GPU (Santa Lucia 189 -> 212 MB with the new station).
+
+What was wrong: the big monuments of the west side were drawn whole when a corner was in view (70 - 85 % of their triangles were outside it): `core/MeshRuns` cuts them in runs of 512 and draws the ones in view.
+Trains behind the station were drawn through it (`SantaLucia.hides`).
+
+**Shaders, static cycles on a Mali-G57** (`[mali]`; the A16's GPU; fewer is faster): walls near 5.69 -> 4.56, far 6.0 -> 4.69, mirrored 5.3 -> 4.25, night 7.75 -> 6.94, far at night 8.2 -> 7.06. The near and the mirrored one also fit
+twice as many threads. Realistica's nearest walls (70 m, 205 - 268 cycles) are as they were: every way to make them cheaper could be seen.
+
+**Memory on the GPU**: the photo materials 47 -> 12 MB (ETC2, `c_/n_*.etc`), the monuments' sheets by distance (`render/LmAtlas`: 512 px always, the whole within about 550 m), the stations' rooms and objects compressed.
+The rooms' light is not: ETC2 has steps of 8 and the shader squares the light, so dark corners showed coloured patches. Its brightness stays at eight bits (`_lamp`, `_day`), only the tint is compressed (`_tint.etc`).
+
+**The APK** (490.4 MB in build 769): tiles 101.7 -> 76.9, models 133.4 -> 56.4 (`core/MeshPack`), people 46 -> 20 (`core/ChrPack`), materials 13.7 -> 4.9, hidden clothes and pictures with a compressed twin left out.
+`baker/PackAssets` does it while building; the files in the repository stay as the tools write them.
+
+**It stays that way**: `tools/limits/limits.txt` holds every limit. The build fails when the APK or one kind of file passes its own (`tools/limits/apk.py`), the tests when a heavy place draws too much ("limits: ..."),
+`tools/bench/limits.py` checks a `[jobs:luoghi,luoghir]` log.
