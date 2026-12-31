@@ -4242,7 +4242,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
-        policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.boarderLook = ::boarderLook; police.selfLook = ::mineOnDuty; police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
+        police.blown = exploded; raid.blown = exploded; policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.boarderLook = ::boarderLook; police.selfLook = ::mineOnDuty; police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
         else { police.release(); heli.release(); gunfight.release(); paneGlass.release() }
         stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }

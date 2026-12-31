@@ -102,12 +102,11 @@ object RaidRun {
             if (p != null) back.add { q.report((System.currentTimeMillis() / 100L % 100000000L).toInt(), SHOPS[(seed and 0x7fffffff) % SHOPS.size] + ", " + p.name, p.cx, p.cy, seed) } } catch (t: Throwable) { android.util.Log.e("Venice", "raid place", t) } }
     }
     /** those I have put a round into, and how many of them are down: it costs */ private val mineHit = HashSet<Pair<Int, Int>>(); private var felled = 0; private val q0 get() = raids
-    private var strayT = 0f; private val had = HashSet<Pair<Int, Int>>()
+    private val had = HashSet<Pair<Int, Int>>()
     private fun alert(dt: Float, q: Raids, boat: Boat) {
         // carried: whatever your driver is on you are on, whenever you came aboard, whatever you had left or missed before
         if (CrewRun.riding && scene < 0f) { val his = CrewRun.driverWho; val on = q.cases.lastOrNull { !it.over && it.inc != null && it.raid?.stage != Raid.Stage.CLOSED && his in it.officers }
-            if (on != null && q.mine !== on) { told = on.id; q.answer(on); felled = 0; mineHit.clear(); offer = null; tapAnswer = 0; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; return }
-            val m = q.mine; if (m != null && on == null && his !in m.officers) { strayT += dt; if (strayT > 6f) { strayT = 0f; q.leave(m); reset() } } else strayT = 0f }
+            if (on != null && q.mine !== on) { told = on.id; q.answer(on); felled = 0; mineHit.clear(); offer = null; tapAnswer = 0; hp = 1f; downT = 0f; civil = 0; armedSaid = 0; return } }
         val o = q.offers.lastOrNull(); val free = q.mine == null && scene < 0f
         if (o == null || !free) { offer = null; offerT = 0f; tapAnswer = 0; if (o != null && !free) return; return }
         if (o.id != told) { told = o.id; offerT = 0f; val i = o.inc!!; val d = hypot(i.x - boat.x, i.y - boat.y); Audio.event(Audio.EV_SIREN, 0.7f, boat.x, boat.y); Audio.event(Audio.EV_RADIO, 1f); PoliceRun.onAir(PatrolRadio.ROOM, "Centrale a tutte le pattuglie: rapina in corso, ${i.place}. Uomini in fuga in barca, a ${meters(d)} da voi.", words = false) }

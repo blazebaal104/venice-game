@@ -111,3 +111,14 @@ one gives no throttle, one leaves), `tools/play/test/run.sh`, the logic tests `r
 
 ## Weapons (core/Weapons, jobs/Armory, assets/jobs/gun)
 `weapons.txt` says the numbers, prices, ranks and points; a line it hasn't is built in. A shape without a file is drawn by `core/Guns.stand`. A new attachment needs its line and its mesh, no code.
+
+## Two aboard, what went wrong on real phones (31 Dec 2026, after build 811)
+
+- **"è uscito", "è entrato" every half second.** Every key a passenger touches is a message (`CrewLink.send`), sent from the screen's thread; Android throws when that thread uses the network, `WsClient.send` took the exception for a dead link and shut it. `send` now only puts the message in line, a thread of its own writes. A link cut for good reason is made again after 0.12 s, and nobody is told that somebody left until he has been away for 9 s (`core/net/Presence`).
+- **The loading screen that never ended.** `GameState.black` was set to 1 once and nobody set it back (a prisoner handed in from another berth, SALTA on the way back aboard). Whoever wants the picture dark now says so every frame; 0.4 s after the last word it gets light by itself.
+- **Everything of the police gone until the game was reopened** (helicopter, robberies, whoever is aboard): one exception shut all of it. `core/Faults` leaves the part out for a moment, tries again and reports it.
+- **Prisoners gone, cuffs in the air.** Those on the bench were posed and their cuffs drawn, they themselves were not. They belong to the launch (`StationRun.hold`) from the moment the second cuff clicks, whatever becomes of the robbery. Cuffs are measured on each wrist and hang on the hand's joint (`render/CuffArt`).
+- **Windscreen whole after shooting from the cabin.** Standing, the eyes are level with the top of the frame: the rounds went a finger over the glass. `WindscreenLife.outward`.
+- **The helicopter nobody saw.** Two phones that both flew it each gave way to the other; on a passenger's phone that ran the robbery nobody flew it; it set out from 1250 m.
+- **Police boats like walls.** They are moved out of a player's way (`core/GiveWay`), he is never moved by them; and no boat shoves another more than 0.3 m a step, into a wall or into the air (`Boat.collide`).
+

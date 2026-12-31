@@ -764,7 +764,7 @@ class PoliceScene(private val ctx: Context) {
     /** caps and radios with the generic program [p]: the colleague's, the officer's on their feet, and those of the player at the
      *  helm ([d], null: not drawn; [inside]: the camera is in their head). Before those people are drawn: it dresses them too */
     fun kit(p: Program, d: Driver?, inside: Boolean, visible: (Float, Float, Float) -> Boolean) {
-        if (!have || broken) return
+        if (!have || broken || blown) return
         val a = crew; val o = officer
         a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f, com.blazebaal.venice.jobs.Armory.gear)
         if (helmsman !== d) { helmsman?.kit = null; helmsman = d }
@@ -786,6 +786,7 @@ class PoliceScene(private val ctx: Context) {
         if (helmFor !== h) { helmFor = h; val e = h.engines(1); helmIs = Helms.forBoat(m.id, h.centre, e[0], e[2], h.engineScale(m.maxHp / max(1, m.engines))) }
         return helmIs
     }
+    /** the launch has just gone up: nobody sits where she was */ var blown = false
     private val folk = PoliceFolk(ctx)
     /** the mission's people; [t], [amp]: the sea's */
     fun folk(dt: Float, t: Float, amp: Float) { if (!broken && have) try { folk.update(me, dt, t, amp) } catch (e: Throwable) { android.util.Log.e("Venice", "mission people", e); broken = true } }
@@ -794,7 +795,7 @@ class PoliceScene(private val ctx: Context) {
         if (!broken) try {
             if (!Scope.outside) folk.draw(vp, sunDir, sun, sky, cam, visible)
             // (those who sit in handcuffs across the stern: for a day only their cuffs were drawn, hanging over an empty bench)
-            if (!Scope.outside) { for (q in sat.values) if (q.body.ready) q.body.draw(vp, false, sunDir, sun, sky, cam, 1f); crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
+            if (!Scope.outside && !blown) { for (q in sat.values) if (q.body.ready) q.body.draw(vp, false, sunDir, sun, sky, cam, 1f); crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
         } catch (e: Throwable) { android.util.Log.e("Venice", "police crew", e); broken = true }
         val p = PoliceRun.shown
         if (p == null && seated0 && feet && !broken) try { officer?.draw(vp, talk > 0.45f, sunDir, sun, sky, cam, 1f) } catch (e: Throwable) { android.util.Log.e("Venice", "police ashore", e); broken = true }
