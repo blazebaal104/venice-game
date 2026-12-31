@@ -102,6 +102,7 @@ object Jobs {
     fun comfortLevel() = level[1]
     fun engineLevel() = level[0]
     fun hullLevel() = level[2]
+    /** the self test looks at an upgrade it hasn't bought (never saved) */ fun tryHull(l: Int) { if (com.blazebaal.venice.SelfTest.on) level[2] = l }
     /** fares are multiplied by this */
     /** what a ride pays: the fares doubled (Dec 2026: the real ones made the taxi a slow way to earn a boat), +3 % an upgrade */
     fun payMultiplier() = 2f * (1f + 0.03f * totalLevels())

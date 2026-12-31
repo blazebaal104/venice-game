@@ -204,7 +204,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (fenderTried) return fenderKit
         fenderTried = true
         val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
-        val fs = base.parts.filter { it.name.startsWith("fender_") }
+        // three a side: the moored boat has them towards its quay only
+        val fs = base.parts.filter { it.name.startsWith("fender_") }.flatMap { listOf(it, BoatCatalog.Part(it.name, it.x, -it.y, it.z, PI.toFloat() - it.yaw, it.pitch)) }
         if (fs.isEmpty()) return null
         val d = BoatCatalog.mergeParts(BoatCatalog.Variant(9002, base.base, base.len, base.beam, base.material, base.propulsion, base.hp, base.paint, fs, base.model), { data(it) })
         if (d.isEmpty()) return null

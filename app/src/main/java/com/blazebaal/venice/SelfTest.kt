@@ -289,6 +289,17 @@ object SelfTest {
         l += Step("luoghi-fine", 5f, {}) { true }
         return l
     }
+    /** the taxi's fenders ("parabordi"): from both sides, from ahead, turning at speed */
+    private fun fenders(): List<Step> {
+        val l = ArrayList<Step>(); fun turnCam(r: Float) { Controls.camYawDelta += r / max(0.05f, Settings.cameraSensitivity) }
+        l += Step("parabordi-pronti", 400f, { Controls.menuContext = false; Settings.damage = false; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 11f }) { frames > 25 && !GameState.loading }
+        l += Step("parabordi-turno", 400f, { com.blazebaal.venice.jobs.Jobs.tryHull(1); GameState.jobRequest = "taxi" }) { GameState.taxiOn && frames > 40 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
+        l += Step("parabordi-largo", 200f, { go(2300f, -1500f, 0.6f) }) { frames > 40 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
+        for ((n, a) in listOf("dietro" to 0f, "sinistra" to 1.3f, "davanti" to 1.2f, "destra" to 2.2f)) l += Step("parabordi-$n", 60f, { Controls.camHeld = true; helm(0f, 0f); turnCam(a) }) { if (frames == 30) shot("parabordi-$n"); frames > 34 }
+        l += Step("parabordi-corsa", 60f, { helm(1f, 0.25f) }) { if (frames == 40 || frames == 70 || frames == 100) shot("parabordi-corsa-${frames}"); frames > 104 }
+        l += Step("parabordi-fine", 60f, { helm(0f, 0f); Controls.camHeld = false; GameState.jobRequest = "-" }) { frames > 10 }
+        return l
+    }
     /** how long a job takes to start, by the clock on the wall ("avvii"): each job from the other side of the lagoon with nothing ready (the first shift since the
      *  game was opened), again from far, and from its own pontoon; then the start button tapped over and over. "TOP START job case seconds, the longest frame" */
     private fun starts(): List<Step> {
@@ -867,6 +878,7 @@ object SelfTest {
     private fun jobs(only: String): List<Step> {
         if (only == "memoria") return memoryTour()
         if (only == "avvii") return starts()
+        if (only == "parabordi") return fenders()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
