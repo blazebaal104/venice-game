@@ -302,7 +302,8 @@ object SelfTest {
             val on = JB.active == id && ended(); if (on && !wasOn) began++; wasOn = on
             if (on && began == 1 && !told) { told = true; Log.i(TAG, "TOP START $id $how %.2f s, longest frame %d ms, $frames frames, the berths known after %.2f s, tiles ${GameState.tilesLoaded}/${GameState.tilesWanted}".format((now - at0) / 1e9, worst / 1000000, (ptsAt - at0) / 1e9)); shot("avvio-$id-$how"); endAt = now }
             if (!told) return@Step false
-            if (now - endAt < (if (taps > 1) 25_000_000_000L else 2_000_000_000L)) return@Step false
+            val rest = if (taps > 1) 25_000_000_000L else 2_000_000_000L
+            if (now - endAt <= rest) return@Step false
             if (taps > 1) { Log.i(TAG, "TOP TAPS $id $taps taps, it began $began times"); if (began != 1) problem("$taps taps began $id $began times") }
             true
         }
