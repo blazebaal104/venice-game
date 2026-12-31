@@ -1,6 +1,6 @@
-"""The police stations' pictures as the GPU reads them (assets/jobs/station): a room's lamp light and daylight together in one ETC2 RGBA
-sheet (the whole and the half size, no other levels), the walls' and the prints' sheets, every object's picture with its gloss.
-Uncompressed they were 100 to 190 MB of graphics memory from the moment one walked in. The JPEGs stay the sources; the APK leaves them out.
+"""The police stations' pictures as the GPU reads them (assets/jobs/station): the tint of a room's lamps
+(half size; how bright they and the day are stays in the JPEGs at eight bits: ETC2's steps showed as coloured patches in the dark corners), the walls' and the prints' sheets, every object's picture with its gloss.
+Uncompressed they were 100 to 190 MB of graphics memory from the moment one walked in. The JPEGs stay the sources, always the first ones, never saved again; the APK leaves out those with a twin here.
 Use: python3 tools/textures/station.py [name...]"""
 import glob, os, sys
 import numpy as np
@@ -11,7 +11,10 @@ import etc2a
 D = 'app/src/main/assets/jobs/station/'
 def job(j):
     kind, n = j; rd = lambda f, m: np.asarray(Image.open(D + f).convert(m)).astype(np.float32)
-    if kind == 'light': a = rd(n + '_lamp.jpg', 'RGB'); d = rd(n + '_day.jpg', 'L'); etc2a.write(np.dstack([a, d]), D + n + '_light.etc', n + ' light', True, 2)
+    if kind == 'light':
+        # the tint alone: each colour over the brightest of the three, half as big (bright pixels count more; black is white: nothing to tint)
+        a = rd(n + '_lamp.jpg', 'RGB'); h, w = a.shape[:2]; a = a.reshape(h // 2, 2, w // 2, 2, 3).sum((1, 3)); t = np.where(a.max(2, keepdims=True) > 0, a / np.maximum(1, a.max(2, keepdims=True)), 1) * 255
+        etc2a.write(np.dstack([t, np.full(t.shape[:2], 255.0)]), D + n + '_tint.etc', n + ' tint', False, 2)
     elif kind == 'sheet': a = rd(n + '.jpg', 'RGB'); etc2a.write(np.dstack([a, np.full(a.shape[:2], 255.0)]), D + n + '.etc', n, False)
     else:
         c = Image.open(D + n + '.jpg').convert('RGB'); a = Image.open(D + n + '_a.jpg').convert('L'); w, h = c.size

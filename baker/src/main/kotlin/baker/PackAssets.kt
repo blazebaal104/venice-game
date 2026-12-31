@@ -24,9 +24,9 @@ fun main(args: Array<String>) {
     fun unread(n: String) = ((n.startsWith("landmarks/") || n.startsWith("bridges/")) && n.endsWith("_atlas.jpg") || n in sheets) && n.substringBeforeLast('.') + ".etc" in names
     // the photo materials (render/Gl TexArrays): the .etc alone; the PNGs and JPEGs stay for the map editor's tools
     fun material(n: String) = n.startsWith("tex/") && (n.endsWith(".png") || n.endsWith(".jpg")) && n.substringBeforeLast('.') + ".etc" in names
-    // the stations' rooms (render/StationRooms): the compressed sheets (tools/textures/station.py). prints.jpg stays: a page shows it too
+    // the stations' rooms (render/StationRooms): the compressed sheets (tools/textures/station.py). prints.jpg stays (a page shows it too) and so does the rooms' light (_lamp, _day)
     fun room(n: String): Boolean { if (!n.startsWith("jobs/station/") || !n.endsWith(".jpg") || n.endsWith("/prints.jpg")) return false
-        val b = n.removeSuffix(".jpg"); return b.removeSuffix("_lamp").removeSuffix("_day") + "_light.etc" in names || b.removeSuffix("_a") + ".etc" in names }
+        val b = n.removeSuffix(".jpg"); return b.removeSuffix("_a") + ".etc" in names }
     // a garment taken out of the wardrobe (core/Look: hidden, a saved look that wears it opens without) and the pictures only such ones have
     val (gone, worn) = files.filter { it.name.endsWith(".chr") }.partition { f -> com.blazebaal.venice.core.Wardrobe.all.any { it.hidden && "characters/" + it.asset == f.relativeTo(from).invariantSeparatorsPath } }
     val used = worn.map { String(ChrPack.open(it.inputStream()), Charsets.ISO_8859_1) }
