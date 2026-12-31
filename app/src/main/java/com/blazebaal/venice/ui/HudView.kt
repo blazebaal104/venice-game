@@ -1057,7 +1057,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawTaxiHud(); drawStationKey(); drawVoice(); drawWords()
     }
     /** what the notices have to stand beside, on the left */
-    private fun stand() { com.blazebaal.venice.core.PoliceBoxes.aside = if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f }
+    private fun stand() { com.blazebaal.venice.core.PoliceBoxes.aside = if (com.blazebaal.venice.jobs.CrewRun.riding) 104f else if (Settings.steerMode == 2) 172f else if (Settings.damage && !GameState.noMotor) 104f else 0f }
     private fun drawVoice() {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now, true)

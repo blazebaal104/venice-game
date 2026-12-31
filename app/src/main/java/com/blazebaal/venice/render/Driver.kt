@@ -292,6 +292,7 @@ class Driver(private val ctx: Context) {
     fun jointMatrix(j: Int, out: FloatArray): Boolean { if (!posed || j * 12 + 12 > pose.size) return false; com.blazebaal.venice.core.PoliceKit.joint(model4, pose, j, out); return true }
 
     private val neckM = FloatArray(16); private val neckP = floatArrayOf(Float.NaN, 0f, 0f)
+    private val napeP = floatArrayOf(Float.NaN, 0f, 0f); /** where the neck ends, under the skull */ fun nape(): FloatArray { val r = helmBody?.body?.rig; val j = r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { napeP[0] = Float.NaN; return napeP }; for (i in 0..2) napeP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return napeP }
     /** the foot of the neck, world; [0] NaN: nobody yet */
     fun neck(): FloatArray { val r = helmBody?.body?.rig; val j = r?.neck?.firstOrNull() ?: r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { neckP[0] = Float.NaN; return neckP }; for (i in 0..2) neckP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return neckP }
     /** the camera is in this body, and it isn't the one looked out of: nothing of it is drawn (nor what it wears: render/PoliceScene.wear) */ var hidden = false; private set

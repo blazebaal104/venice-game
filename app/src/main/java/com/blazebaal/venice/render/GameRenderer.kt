@@ -4236,7 +4236,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
             // never over the open collar (core/NeckView), never through the cabin's ceiling
             if (com.blazebaal.venice.jobs.CrewRun.walk == null && !rowing) { val n = if (com.blazebaal.venice.jobs.CrewRun.riding) crew.neck else if (ambArt?.meAway == true || cargoArt?.meAway == true) null else driver?.takeIf { it.ready && !driverBroken }?.neck()
-                if (n != null && !n[0].isNaN()) { gangEye[0] = camX; gangEye[1] = camY; gangEye[2] = camZ; NeckView.clear(gangEye, n, yaw, hp, (com.blazebaal.venice.jobs.ArmedRun.gun?.up ?: 0f) < 0.05f); camX = gangEye[0]; camY = gangEye[1] }
+                if (n != null && !n[0].isNaN()) { gangEye[0] = camX; gangEye[1] = camY; gangEye[2] = camZ; NeckView.clear(gangEye, n, (if (com.blazebaal.venice.jobs.CrewRun.riding) crew.nape else driver?.nape()) ?: n, yaw, hp, (com.blazebaal.venice.jobs.ArmedRun.gun?.up ?: 0f) < 0.05f); camX = gangEye[0]; camY = gangEye[1] }
                 if (police.on) moored?.playerModel?.let { m -> if (m[15] != 0f) { val a = camX - m[12]; val b = camY - m[13]; val q = camZ - m[14]; val lx0 = m[0] * a + m[1] * b + m[2] * q; val ly0 = m[4] * a + m[5] * b + m[6] * q; val lz0 = m[8] * a + m[9] * b + m[10] * q; val over = lz0 - (Aboard.roof(lx0, ly0) - 0.10f); if (over > 0f) { camX -= m[8] * over; camY -= m[9] * over; camZ -= m[10] * over } } } }
             var lx = cos(yaw) * cos(hp); var ly = sin(yaw) * cos(hp); var lz = -sin(hp)
             // a pistol up: it points where you look, drawn a little towards the engine when it is nearly there; its kick lifts the view
@@ -4500,7 +4500,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val e = police.talkEye; val d = police.talkDir; camX += (e[0] - camX) * eyesK; camY += (e[1] - camY) * eyesK; camZ += (e[2] - camZ) * eyesK
             val cy = cos(camYawOff); val sy = sin(camYawOff); val dx = d[0] * cy - d[1] * sy; val dy = d[0] * sy + d[1] * cy; val dz = d[2] - (if (mode == 2) helmPitch - 0.02f else 0f)
             val lx = -view[2] + (dx + view[2]) * eyesK; val ly = -view[6] + (dy + view[6]) * eyesK; val lz = -view[10] + (dz + view[10]) * eyesK
-            if (eyesK > 0.6f && police.neck[0].let { !it.isNaN() }) { gangEye[0] = camX; gangEye[1] = camY; gangEye[2] = camZ; NeckView.clear(gangEye, police.neck, atan2(ly, lx), asin((-lz).coerceIn(-1f, 1f)), true); val k = ((eyesK - 0.6f) / 0.4f); camX += (gangEye[0] - camX) * k; camY += (gangEye[1] - camY) * k }
+            if (eyesK > 0.6f && police.neck[0].let { !it.isNaN() }) { gangEye[0] = camX; gangEye[1] = camY; gangEye[2] = camZ; NeckView.clear(gangEye, police.neck, police.nape, atan2(ly, lx), asin((-lz).coerceIn(-1f, 1f)), true); val k = ((eyesK - 0.6f) / 0.4f); camX += (gangEye[0] - camX) * k; camY += (gangEye[1] - camY) * k }
             view = Mat4.lookAt(camX, camY, camZ, camX + lx * 10f, camY + ly * 10f, camZ + lz * 10f, 0f, 0f, 1f, sceneView)
         }
         val sc = scene!!

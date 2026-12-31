@@ -52,7 +52,7 @@ class CrewHud(private val ink: Ink) {
             // the launch's own things, for whoever isn't steering: the searchlight in your hand, the loudspeaker
             if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
                 if (lines) for ((i, q) in CL.LOUD.withIndex()) says.add(rf(b.crew(i % 3, i / 3)).also { key(it, q.first.uppercase(), blue, 10.5f) }) } else lines = false
-            if (dw != null) { offOf = "scendi"; Hud.at("scendi") { off = RectF(it); key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
+            if (guns) { } else if (dw != null) { offOf = "scendi"; Hud.at("scendi") { off = RectF(it); key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
             else { offOf = "bordo"; Hud.at("bordo") { r -> ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (com.blazebaal.venice.jobs.CrewLink.odd) "Versione diversa: aggiornate" else if (CrewRun.seated) "In cabina, accanto a lui" else if (CrewRun.sitting) "Seduto a poppa" else "Appoggiato", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
                 off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
         }

@@ -22,6 +22,7 @@ class CrewScene(private val ctx: Context) {
     private val all = LinkedHashMap<Int, One>(); private var frame = 0L; private val xf = Mat4.HullTransform(); private val shots = HashMap<Int, Float>()
     /** you, while you are carried */ private var self: One? = null; private var kneel = 0f
     val eye get() = self?.body?.takeIf { it.ready && !it.eye[0].isNaN() }?.eye
+    val nape get() = self?.body?.takeIf { it.ready }?.nape()
     val neck get() = self?.body?.takeIf { it.ready }?.neck()
     /** what your hands hold, from ArmedScene, in the boat's frame */
     /** how you hold yourself, for the others */ var mine0: MateBody? = null

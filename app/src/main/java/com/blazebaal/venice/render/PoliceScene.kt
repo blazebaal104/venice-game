@@ -512,7 +512,7 @@ class PoliceScene(private val ctx: Context) {
     fun theirHull(): Triple<FloatArray, FloatArray, FloatArray?>? = hull?.takeIf { it.mesh != null }?.let { Triple(hisHull, it.data, it.glass) }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
     /** your eyes while you are on your feet (world), where they look, how much the picture is theirs 0..1 */
-    private val noNeck = floatArrayOf(Float.NaN, 0f, 0f); /** the officer's on his feet, whose eyes these are */ val neck get() = officer?.takeIf { it.ready }?.neck() ?: noNeck
+    private val noNeck = floatArrayOf(Float.NaN, 0f, 0f); /** the officer's on his feet, whose eyes these are */ val neck get() = officer?.takeIf { it.ready }?.neck() ?: noNeck; val nape get() = officer?.takeIf { it.ready }?.nape() ?: noNeck
     val talkEye = floatArrayOf(Float.NaN, 0f, 0f); val talkDir = FloatArray(3); var talk = 0f; private set
     private val lookV = FloatArray(3); private val eyeTo = FloatArray(3); private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
     /** a point of the other boat in your own boat's frame */

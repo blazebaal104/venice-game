@@ -125,6 +125,7 @@ class Actor(private val ctx: Context) {
         b.reframe(to[0] * p[0] + to[1] * p[1] + to[2] * p[2], to[4] * p[0] + to[5] * p[1] + to[6] * p[2], to[8] * p[0] + to[9] * p[1] + to[10] * p[2], atan2(from[1], from[0]) - atan2(to[1], to[0]))
     }
     private val neckM = FloatArray(16); private val neckP = floatArrayOf(Float.NaN, 0f, 0f)
+    private val napeP = floatArrayOf(Float.NaN, 0f, 0f); /** where the neck ends, under the skull */ fun nape(): FloatArray { val r = body?.rig; val j = r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { napeP[0] = Float.NaN; return napeP }; for (i in 0..2) napeP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return napeP }
     /** the foot of the neck, world; [0] NaN: nobody yet */
     fun neck(): FloatArray { val r = body?.rig; val j = r?.neck?.firstOrNull() ?: r?.head ?: -1; if (r == null || j < 0 || !jointMatrix(j, neckM)) { neckP[0] = Float.NaN; return neckP }; for (i in 0..2) neckP[i] = neckM[i] * r.rest[j * 3] + neckM[4 + i] * r.rest[j * 3 + 1] + neckM[8 + i] * r.rest[j * 3 + 2] + neckM[12 + i]; return neckP }
     /** the camera is in this body, and it isn't the one looked out of: nothing of it is drawn (nor what it wears: render/PoliceScene.wear) */ var hidden = false; private set
