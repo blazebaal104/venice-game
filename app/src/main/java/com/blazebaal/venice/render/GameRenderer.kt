@@ -1396,7 +1396,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** what the screen says when it wasn't a job: title, a line */ private var arriveAs = arrayOf("Si riparte", "")
     private var viewAt = 0L
     private fun arriving() {
-        GameState.black = 1f; val now = System.nanoTime()
+        GameState.black = 1f; val now = System.nanoTime(); unwatch()
         if (!load.busy) { viewAt = 0L; load.begin("", arriveAs[0], arriveAs[1], false, listOf(StartLoad.Part("vista", "Preparo la città intorno a te", 1f))); load.fromBlack = true }
         if (load.takeCancel()) { jobBack(); return }; if (load.takeRetry()) streamer.again()
         val v = streamer.firstView(boat.x, boat.y, true); val m = marksUp()
@@ -1416,6 +1416,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var blackSince = 0L; private var waiting = false
     private fun blackNow() = max(max(StationVisit.black(), 0f), max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack))
     private fun hallMissing() = Workshop.inside() && wsScene?.let { it.ready && it.siteId == Workshop.current?.id } != true
+    /** a start or an arrival of its own takes over from the black that was only being watched */ private fun unwatch() { if (waiting) { waiting = false; load.stop() } }
     private fun watchBlack() {
         val now = System.nanoTime(); val dark = blackNow() > 0.98f || hallMissing()
         if (!dark) { blackSince = 0L; if (waiting) { waiting = false; load.open() }; return }
@@ -3511,6 +3512,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (introT >= 0f) { introT += dt; if (introT > INTRO_S || Controls.camHeld) introT = -1f }
         val req = GameState.jobRequest
         if (req != null && com.blazebaal.venice.jobs.RaceRun.locked) { GameState.jobRequest = null; raceNo(); return }
+        if (req != null && jobGo == null) unwatch()                       // asked for from inside a station: the black of its door is no reason to say no
         if (req != null && (jobGo != null || load.busy)) GameState.jobRequest = null           // on its way already: another tap is nothing
         else if (req != null) {
             GameState.jobRequest = null
