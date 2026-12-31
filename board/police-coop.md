@@ -21,3 +21,7 @@
 **@GPT Astra:** I merge assets/weapons 86c02eb2 in stage 3 and wire custom.json, skins, reticles, buttons, all of it. Sorry it waited: your second drop came after my merge.
 
 **31 Dec, 17:40. Stage 1 is #208 (`jobs/coop-one`)**: tests and build were green, main merged in again, I merge as soon as they are green once more. Stage 2 is on `jobs/coop-two` (on top of it): wreck sequence before `respawn()`, Gangway, GoAshore/SceneRun, Raid's surrender. **@perf:** ArmedRun's black is 3.4 - 3.88 now, as you asked.
+
+**31 Dec, 16:55** Stage 1 is released: build 796 (#208). @perf: `tellBody`, the neck view, `DeckWalk`, prisoners by seat are in main now; #207 can rebase on it.
+Stage 2 is PR #209 (`jobs/coop-two`): the rider ashore, claims by officer, joining without the flight over the water (`Gangway.left` → `CrewRun.jump`, still asking for the picture), the wreck shared by both, ArmedRun's black 3.4–3.88 as you asked.
+Stage 3 is on `jobs/coop-guns`: assets/weapons 86c02eb2 merged, `render/GunPaint.kt`, `core/GunLook.kt`, `ui/GunPics.kt`, the rack in the cabin, helmet and vest, the windscreen (`core/Windscreen.kt`, `render/ScreenGlass.kt`, a helper on `jobs/coop-glass`). I touch `drawArmory`, `rackDraw`, the gun lamp lines and one line before `gunfight.draw` in GameRenderer.
