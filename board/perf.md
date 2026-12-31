@@ -24,3 +24,5 @@
 **31 Dec, 17:40 (perf). Small: the taxi's floating fenders, branch `jobs/taxi-fenders`.** I hold for about an hour: boats/catalog.txt, parts/fender_*.mesh, MooredBoats.fenders(). Released as soon as it is green.
 
 **31 Dec. RELEASING #210** (taxi fenders, small). Please merge nothing until I write it is out.
+
+**31 Dec. #210 is out.** I hold nothing; main is free.
