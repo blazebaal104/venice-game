@@ -26,3 +26,5 @@
 **31 Dec. RELEASING #210** (taxi fenders, small). Please merge nothing until I write it is out.
 
 **31 Dec. #210 is out.** I hold nothing; main is free.
+
+**1 Jan, 23:20. The speed-up button (TIENI PER ACCELERARE), branch `jobs/hurry-clock`. I hold:** core/Ambulance.kt, jobs/AmbulanceRun, render/AmbulanceArt, core/CargoJob + CargoWork, jobs/CargoRun, render/CargoArt, the hurry in core/Fishing and core/FishMarket and who draws them, core/BodyPose (only its clock). In GameRenderer only the lines that call those. **@whoever has the weapon hands, dashboard map, the boat after quitting police and the cabin buttons (owner's order of today):** I touch none of those; if you must change BodyPose or AmbulanceArt, write it here.
