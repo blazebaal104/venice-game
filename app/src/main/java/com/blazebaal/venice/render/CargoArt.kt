@@ -178,10 +178,14 @@ class CargoArt(private val ctx: Context) {
     private val men = Array(3) { Actor(ctx) }; private val me = Actor(ctx); private val ident = Mat4.identity(); private var shownWork: CargoWork? = null
     val meAway get() = job?.let { j -> working(j) && j.work?.meAway == true } == true && me.ready
     val meEye get() = me.eye
+    private val through: (CargoWork, Float) -> Unit = { q, h -> if (q === shownWork) for (i in 0..2) men[i].between(ident, q.people[i].act, h); if (q === job?.work && meCode.isNotEmpty()) me.between(ident, q.me.act, h) }
     fun pose(bm: FloatArray, dt: Float, camX: Float, camY: Float) {
         val j = job ?: return; if (bm[15] == 0f) return; bm.copyInto(frame)
         val w = j.work; val l = j.left; val s = if (w != null && hypot(w.ex - camX, w.ey - camY) < 120f) w else if (l != null && hypot(l.ex - camX, l.ey - camY) < 120f) l else null
         shownWork = s
+        // (hurried, the work takes several small steps a frame: the bodies were there for all of them but the last, which is this one)
+        j.between = through
+        val dt = if (dt > 0f && j.pace.running) j.pace.step else dt
         if (s != null) for (i in 0..2) { men[i].want(if (i < 2) menCodes[i] else if (s.drop) customerCode else bossCode); men[i].update(ident, s.people[i].act, dt) }
         me.want(if (w != null && (working(j) || j.phase == CargoJob.Phase.MOOR_IN || j.phase == CargoJob.Phase.MOOR_OUT)) meCode else ""); if (w != null && meCode.isNotEmpty()) me.update(ident, w.me.act, dt)
     }
@@ -204,7 +208,7 @@ class CargoArt(private val ctx: Context) {
     }
 
     fun release() {
-        for (q in men) q.release(); me.release(); lid?.release(); lid = null; for (m in meshes.values) m.release(); meshes.clear(); asked.clear(); data.clear(); job = null; frame[15] = 0f
+        for (q in men) q.release(); me.release(); lid?.release(); lid = null; for (m in meshes.values) m.release(); meshes.clear(); asked.clear(); data.clear(); job?.between = null; job = null; frame[15] = 0f
         for (q in pics.values) if (q.tex != 0) glDeleteTextures(1, intArrayOf(q.tex), 0); pics.clear(); props.clear(); worker.shutdownNow()
     }
     fun dropContext() { for (q in men) q.dropContext(); me.dropContext(); worker.shutdownNow() }

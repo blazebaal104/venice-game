@@ -6,6 +6,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class CargoJob(private val world: WorldMap) {
+    companion object { /** how fast the work goes with nobody hurrying it */ const val CALM = 1.15f }
     enum class Phase { /** looking for the next depot */ IDLE, TO_DEPOT, MOOR_IN, /** the board: pick one */ ORDERS, LOAD, RUN, MOOR_OUT, UNLOAD, SIGN, /** paid; still tied up for a moment */ RESULT }
     sealed class Ev {
         class Info(val text: String, val sub: String = "", val good: Boolean = true) : Ev()
@@ -28,6 +29,8 @@ class CargoJob(private val world: WorldMap) {
     var loadLevel = 0; var levels = 0
     /** the player is in a hurry to see the work done */
     var hurry = false
+    /** the work's own clock; the people's bodies go by it too (render/CargoArt) */ val pace = SceneClock(3.5f / CALM)
+    /** called between two small steps of a hurried frame, with the seconds the bodies have to go through */ var between: ((CargoWork, Float) -> Unit)? = null
     // the boat held at its berth, and the two lines (as core/Errand's)
     class Auto(var x: Float, var y: Float, var h: Float)
     private val pose = Auto(0f, 0f, 0f); private var held = false
@@ -73,7 +76,7 @@ class CargoJob(private val world: WorldMap) {
         }
         hint = target?.let { moorHint(x, y, h, surge, it) } ?: ""
         val w = work; if (w != null) { w.boat(if (phase.ordinal in Phase.MOOR_IN.ordinal..Phase.LOAD.ordinal || phase.ordinal >= Phase.MOOR_OUT.ordinal) boatM else null) }
-        val rate = if (hurry) 3.5f else 1.15f
+        val sec = pace.tick(dt, hurry && (phase == Phase.LOAD || phase == Phase.UNLOAD))
         when (phase) {
             Phase.TO_DEPOT -> w?.step(dt)
             Phase.MOOR_IN, Phase.MOOR_OUT -> {
@@ -85,7 +88,8 @@ class CargoJob(private val world: WorldMap) {
             Phase.LOAD, Phase.UNLOAD -> {
                 lie(dt)
                 // small steps, so that a quick look doesn't make anybody jump
-                var t = dt * rate; while (t > 1e-4f) { val s = min(t, 0.034f); w!!.step(s); t -= s; for (q in w.sounds) ev.add(Ev.Sound(q, 1f)) }
+                if (!pace.running) { var t = sec * CALM; while (t > 1e-4f) { val s = min(t, 0.034f); w!!.step(s); t -= s; for (q in w.sounds) ev.add(Ev.Sound(q, 1f)) } }
+                else for (i in 0 until pace.steps) { w!!.step(pace.step * CALM); for (q in w.sounds) ev.add(Ev.Sound(q, 1f)); if (i < pace.steps - 1) between?.invoke(w, pace.step) }
                 if (!w!!.working) if (phase == Phase.LOAD) { castOff(ev); left = w; work = next; phase = Phase.RUN; clock = 0f; pu = Float.NaN; wholeSaid = 1f; ev.add(Ev.Info("Consegna a ${order!!.to.name}", order!!.load.title)) } else { phase = Phase.SIGN; w.sign() }
             }
             Phase.RUN -> { clock += dt; w?.step(dt); drive(dt, x, y, h, surge, sway, yaw, roll, pitch, knock, ev) }

@@ -61,3 +61,11 @@ the wrist, so `back` is a wish; `p` is exact as long as it is in reach (about 0.
 ## Pictures of a pose without a phone
 `tools/actor/PoseDump.kt` (compile it with core/Body*.kt and core/Act.kt) runs a scene and draws the skinned mesh to a PNG.
 Add your scene to `scene()` and look at it before you ship it.
+
+## A scene that can be hurried ("TIENI PER ACCELERARE")
+
+The script and the bodies go by ONE clock, `core/SceneClock`: `tick(dt, hurry)` gives the scene's seconds of this frame (never add to a scene's time
+by yourself), `play(dt) { sec, back, last -> … }` runs the bodies through the same seconds in small steps. For each step put the script back to `back` seconds
+before now, then `Actor.between(frame, act, sec)`, and `Actor.update(frame, act, sec)` on the last. A script that only runs ahead asks its people to walk at 4 m/s:
+BodyPose takes that for a jump and slides after it. At 1x there is one step, the frame's own. Small gestures (`sin(time …)`) take the scene's time too.
+Tests: "hurry: …" (baker/HurryTests), pictures: tools/actor/HurryShots.kt, in the game: `[jobs:fretta]`.

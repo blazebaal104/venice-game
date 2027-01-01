@@ -197,6 +197,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     var t = 0f; private set; var clock = 0f; private set; var allowed = 1f; private set
     /** the scene runs faster while this is held */
     var hurry = false
+    /** the scene's own clock: people, stretcher, doors and bodies all go by it (render/AmbulanceArt takes the same steps) */
+    val pace = SceneClock(3f)
     /** the crew works the switches: the blue lights, the siren (the siren brings the lights on with it) */
     var siren = false; set(v) { field = v; if (v) beacons = true }
     var beacons = false; set(v) { field = v; if (!v) siren = false }
@@ -239,7 +241,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
 
     /** [side]: the sideways push of the turn, m/s2; [slam] a hard landing on the water */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, push: Float, impact: Float, slam: Float): List<Ev> {
-        val ev = ArrayList<Ev>(2); time += dt; lastV = v; val s = state; val c = call
+        val working = phase == Phase.RESCUE || phase == Phase.HANDOVER; val sec = pace.tick(dt, hurry && working)
+        val ev = ArrayList<Ev>(2); time += sec; lastV = v; val s = state; val c = call
         if (said.isNotEmpty()) { ev.addAll(said); said.clear() }
         if (dt > 1e-4f) acc += ((v - prevV) / dt - acc) * min(1f, dt * 5f); prevV = v
         if (pendingDock >= 0) { ev.add(Ev.Dock(pendingDock)); pendingDock = -1 }
@@ -249,8 +252,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
             hold(from[0] + nx * o[0], from[1] + ny * o[0], from[2] - side * o[1]); if (k >= 1f) pushT = -1f
         }
         // the doctors walk off while you are already on your way
-        if (tailT >= 0f) { tailT += dt; val sc = scene; if (sc == null || sc.rescue || tailT > sc.tail) tailT = -1f else sc.at(sc.duration + tailT, time) }
-        t += dt
+        if (tailT >= 0f) { tailT += sec; val sc = scene; if (sc == null || sc.rescue || tailT > sc.tail) tailT = -1f else sc.at(sc.duration + tailT, time) }
+        t += if (working) sec else dt
         when (phase) {
             Phase.IDLE -> {}
             Phase.CALL -> { clock += dt; scene?.waiting(time); if (t > CALL_S) accept() }
@@ -285,7 +288,6 @@ class Ambulance(private val world: WorldMap, seed: Long) {
                 if (k >= 1f) { tied = 0f; opened = false; go(if (phase == Phase.MOOR_A) Phase.RESCUE else Phase.HANDOVER) }
             }
             Phase.RESCUE, Phase.HANDOVER -> {
-                if (hurry) t += dt * 2f
                 tied += dt; val w = Mooring.sway(tied); hold(berth[0] + nx * w[0], berth[1] + ny * w[0], berth[2] + w[1] * side)
                 val sc = scene!!; sc.at(min(t, sc.duration), time)
                 if (!opened && sc.doors > 0.02f) { opened = true; ev.add(Ev.Doors) } else if (opened && sc.doors < 0.02f) { opened = false; ev.add(Ev.Doors) }
@@ -345,7 +347,7 @@ class Ambulance(private val world: WorldMap, seed: Long) {
         if (vd == Mooring.Verdict.SLOPPY && loaded) state?.hurt(4f); if (phase == Phase.TO_PATIENT) response = clock
         go(if (phase == Phase.TO_PATIENT) Phase.MOOR_A else Phase.MOOR_B); return true
     }
-    fun stop() { siren = false; beacons = false; said.clear(); phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
+    fun stop() { pace.reset(); siren = false; beacons = false; said.clear(); phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
 
     companion object { const val CALL_S = 12f; const val RESULT_S = 12f; const val KIT_FROM = 0.6f; const val KIT_TO = 15f
         /** the dispatcher knows you have them aboard: you never speak */

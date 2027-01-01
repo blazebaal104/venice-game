@@ -51,9 +51,10 @@ class MarketVisit {
     @Volatile var done = 0; private set
     @Volatile var shown = 0f; private set
     @Volatile var total = 0f; private set
-    private var hurry = 1f
+    private var hurry = false
+    /** the scene's own clock; you, the fishmonger and the camera go by it (render/MarketScene, FishingScene) */ val pace = SceneClock(3f)
     /** a tap: it all goes faster until the next moment */
-    fun hasten() { hurry = 3f }
+    fun hasten() { hurry = true }
 
     // ---- the boat
     var bx = 0f; private set; var by = 0f; private set; var bh = 0f; private set
@@ -84,7 +85,7 @@ class MarketVisit {
         return true
     }
     private var said = false; private var step = 0f; private var sway1 = 0f
-    private fun go(p: Phase) { phase = p; t = 0f; hurry = 1f }
+    private fun go(p: Phase) { phase = p; t = 0f; hurry = false }
     /** whatever was going on ends: the boat is yours where it lies, nothing sold, nothing lost */
     fun abort() { go(Phase.OUT); linesOn = false; loads = emptyList() }
     /** the receipt read */
@@ -96,7 +97,7 @@ class MarketVisit {
     fun update(dt: Float, cue: (Cue) -> Unit): Boolean {
         if (phase == Phase.OUT) return false
         if (!said) { said = true; cue(if (bump) Cue.BUMP else Cue.DOCK) }
-        val was = t; t += dt * hurry; var paid = false
+        val was = t; t += pace.tick(dt, hurry); var paid = false
         fun at(s: Float) = was < s && t >= s
         when (phase) {
             Phase.MOOR -> {
@@ -146,7 +147,9 @@ class MarketVisit {
     private fun shot(n: Int, ex: Float, ey: Float, ez: Float, lx: Float, ly: Float, lz: Float, f: Float, k: Float) { if (n != shotNow) { shotNow = n; cut++ }; eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = lx; look[1] = ly; look[2] = lz; fov = f; follow = k }
 
     /** poses everybody ashore for this moment ([dt] only for the breathing). The fishmonger is there whenever the stall is open */
-    fun pose(dt: Float) {
+    fun pose(dt: Float, /** as it was so many seconds before now: a hurried frame is posed in small steps (core/SceneClock) */ late: Float = 0f) { val now = t; t = max(0f, t - late); stepped = ashore; posed(dt); t = now }
+    /** you were ashore in the moment posed last */ var stepped = false; private set
+    private fun posed(dt: Float) {
         clock += dt; fish = -1; money = false
         idle(); monger.x += sway1; step = 0f
         if (!ashore) { inCrate = 0; if (phase == Phase.OUT) shotNow = -1; return }
