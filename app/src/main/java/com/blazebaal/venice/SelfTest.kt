@@ -314,6 +314,17 @@ object SelfTest {
         }
         return l
     }
+    /** the same for the cargo's people ("frettam"): loaded with the button held */
+    private fun hurriedCargo(): List<Step> {
+        val l = ArrayList<Step>(); val CR = com.blazebaal.venice.jobs.CargoRun; var n = 0; var at0 = -9f; var long = 0f
+        l += Step("fretta-pronti", 400f, { Controls.menuContext = false; Settings.damage = false; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1 }) { frames > 25 && !GameState.loading }
+        l += Step("fretta-merci-turno", 400f, { GameState.jobRequest = "merci" }) { CR.job?.depot != null && frames > 20 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
+        l += Step("fretta-merci-ormeggio", 400f, { helm(0f, 0f); at0 = -9f }) { val j = CR.job; if (j == null) { problem("the shift ended"); true } else { val p = j.target
+            if (p != null && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up) { if (j.canMoor && t > 2f) CR.moorTap = true else if (t - at0 > 14f) { at0 = t; go(p.cx, p.cy, atan2(p.nx, -p.ny)) } }; if (j.phase == com.blazebaal.venice.core.CargoJob.Phase.ORDERS && j.orders != null) CR.pick = 0; j.phase == com.blazebaal.venice.core.CargoJob.Phase.LOAD } }
+        l += Step("fretta-merci-carico", 600f, { n = 0; long = 0f; at0 = 0f }) { val j = CR.job; val on = j?.phase == com.blazebaal.venice.core.CargoJob.Phase.LOAD; CR.hurry = on; if (on) { long += dt; if (long - at0 > 1.1f && n < 24) { at0 = long; n++; Log.i(TAG, "HURRY cargo $n rate %.2f steps ${j!!.pace.steps}".format(j.pace.rate)); shot("fretta-merci-${"%02d".format(n)}") } } else Log.i(TAG, "HURRY cargo loaded in %.1f s of play".format(long)); !on }
+        l += Step("fretta-merci-fine", 20f, { CR.hurry = false; GameState.jobRequest = "-" }) { frames > 10 }
+        return l
+    }
     /** the taxi's fenders ("parabordi"): from both sides, from ahead, turning at speed */
     private fun fenders(): List<Step> {
         val l = ArrayList<Step>(); fun turnCam(r: Float) { Controls.camYawDelta += r / max(0.05f, Settings.cameraSensitivity) }
@@ -969,6 +980,7 @@ object SelfTest {
         if (only == "avvii") return starts()
         if (only == "parabordi") return fenders()
         if (only == "fretta") return hurried()
+        if (only == "frettam") return hurriedCargo()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()
