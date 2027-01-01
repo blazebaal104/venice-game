@@ -110,17 +110,24 @@ class AmbulanceArt(private val ctx: Context) {
     /** the scene has you out of your seat and there is somebody to draw for it: the driver steps aside */
     val meAway get() = scene?.meAway == true && me.ready
     val meEye get() = me.eye
-    private fun body(q: Actor, p: AmbPerson, code: String, dt: Float) {
-        q.want(code); if (code.isEmpty() || !p.shown) return
-        between(p.aboard); q.update(mix, p.act, dt)
+    private fun body(q: Actor, p: AmbPerson, code: String, dt: Float, last: Boolean) {
+        if (last) q.want(code); if (code.isEmpty() || !p.shown) return
+        between(p.aboard); if (last) q.update(mix, p.act, dt) else q.between(mix, p.act, dt)
     }
+    /** the scene's clock (core/Ambulance.pace): while it is hurried the bodies go through the same small steps as the scene, never through one long one */
+    var pace: SceneClock? = null
     /** poses everybody for this frame ([bm] the boat's matrix); before the camera, which may look out of your eyes */
     fun pose(bm: FloatArray, dt: Float, camX: Float, camY: Float) {
         val s = scene ?: return; if (bm[15] == 0f) return
-        bm.copyInto(frame); quayFrame(); body(me, s.me, meCode, dt); body(para, s.para, paraCode, dt); body(nurse, s.nurse, nurseCode, dt)
-        patient.want(patientCode)
+        bm.copyInto(frame); quayFrame(); val near = berth.let { it != null && !it[0].isNaN() && hypot(it[0] - camX, it[1] - camY) < 160f }
+        val p = pace; if (p == null) { everybody(s, dt, near, true); return }
+        p.play(dt) { sec, back, last -> if (p.running && p.steps > 1) s.before(back); everybody(s, sec, near, last) }
+    }
+    private fun everybody(s: AmbulanceScene, dt: Float, near: Boolean, last: Boolean) {
+        body(me, s.me, meCode, dt, last); body(para, s.para, paraCode, dt, last); body(nurse, s.nurse, nurseCode, dt, last)
+        if (last) patient.want(patientCode)
         if (patientCode.isNotEmpty() && s.patient.shown) {
-            between(s.patient.aboard)
+            between(s.patient.aboard); var f = mix
             if (s.patientOnBed && abs(s.bedPitch) > 0.002f) {
                 // lying on a stretcher that slopes: the frame turned about the hips, so the change is never a jump
                 val v = s.patient.act; val cy = cos(s.bedYaw); val sy = sin(s.bedYaw); val cp = cos(s.bedPitch); val sp = sin(s.bedPitch)
@@ -128,12 +135,12 @@ class AmbulanceArt(private val ctx: Context) {
                 val ux = -sy; val uy = cy; val t = 1f - cp; val sn = -sp
                 b.fill(0f); b[0] = t * ux * ux + cp; b[1] = t * ux * uy; b[2] = -sn * uy; b[4] = t * ux * uy; b[5] = t * uy * uy + cp; b[6] = sn * ux; b[8] = sn * uy; b[9] = -sn * ux; b[10] = cp; b[15] = 1f
                 for (i in 0..2) b[12 + i] = -(b[i] * v.x + b[4 + i] * v.y + b[8 + i] * v.z) + (if (i == 0) v.x else if (i == 1) v.y else v.z)
-                Mat4.mul(mix, b, c); patient.update(c, s.patient.act, dt)
-            } else patient.update(mix, s.patient.act, dt)
+                Mat4.mul(mix, b, c); f = c
+            }
+            if (last) patient.update(f, s.patient.act, dt) else patient.between(f, s.patient.act, dt)
             patient.chestUp()?.let { s.chest = it }
         }
-        val near = berth.let { it != null && !it[0].isNaN() && hypot(it[0] - camX, it[1] - camY) < 160f }
-        for (i in 0..1) if (near) body(other[i], if (s.rescue) s.kin[i] else s.doc[i], otherCodes[i], dt)
+        for (i in 0..1) if (near) body(other[i], if (s.rescue) s.kin[i] else s.doc[i], otherCodes[i], dt, last)
     }
     private fun show(q: Actor, p: AmbPerson, code: String, vp: FloatArray, noHead: Boolean, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, cam: FloatArray) { if (code.isNotEmpty() && p.shown && q.ready) q.draw(vp, noHead, sun, sunCol, sky, cam, 1f) }
     fun people(vp: FloatArray, helmView: Boolean, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, cam: FloatArray) {

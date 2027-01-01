@@ -147,17 +147,18 @@ class FishingScene(private val ctx: Context) {
             ph == Fishing.Phase.FIGHT -> { swimming(dt); local(mouth[0], mouth[1], wave(mouth[0], mouth[1]) + max(0f, -s.fight.depth) * 0.6f, fl3) }
         }
         if (ph != Fishing.Phase.FIGHT) lastFish = Float.NaN
-        stage.update(dt, s, fl3)
-        rod(dt, ph)
+        // (hurried: every small step of the frame in turn, the last one as ever)
+        var h = dt; var all = 0f
+        (if (vis.busy) vis.pace else s.pace).play(dt) { sec, back, last -> h = sec; all += sec; stage.update(sec, s, fl3, back); rod(sec, ph); if (!last) actor?.between(me, stage.act, sec) }
         world(me, tip[0], tip[1], tip[2], pa); s.tipX = pa[0]; s.tipY = pa[1]; s.tipZ = pa[2]
         // ---- you: loaded when you come into a shoal, so that nobody waits at the wheel
         if (s.away || s.zone != null || vis.busy || gr.busy || FishingRun.nearGear != null) {
             val o = actor ?: Actor(ctx).also { actor = it }; if (o.belly > 0f) stage.room = max(0f, o.belly - FishStage.SLIM)
-            o.want(look); o.update(me, stage.act, dt); feet = stage.up && o.ready || market.feet
+            o.want(look); o.update(me, stage.act, h); feet = stage.up && o.ready || market.feet
         } else { feet = false; actor?.release(); actor = null }
         s.hooked?.let { fish(it.id) }; s.current?.let { fish(it.sp.id) }
         for (i in max(0, s.hold.size - ON_ICE) until s.hold.size) if (s.away) fish(s.hold[i].sp.id)
-        tail += dt * (5f + 9f * min(1.5f, stage.fishWag))
+        tail += all * (5f + 9f * min(1.5f, stage.fishWag))
         water(dt, ph, fx)
     }
     /** how the hooked fish lies in the water: along its way when it runs, towards the rod when it is drawn in */
@@ -579,7 +580,7 @@ class FishingScene(private val ctx: Context) {
             if (mine) { pb.copyInto(se); pa.copyInto(sl) } else if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
             val sf = if (mine) lens else if (shore) vis.fov else stage.fov; val cutN = if (mine) 777777 else if (shore) 100000 + vis.cut else stage.cut
             if (!seen || cutN != lastCut) { se.copyInto(ce); sl.copyInto(cl); cf = sf; if (seen) blend = 1f; seen = true; lastCut = cutN }
-            else { val k = 1f - exp(-dt * (if (mine) 5f else if (shore) vis.follow else stage.follow)); val ek = if (mine) 1f - exp(-dt * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
+            else { val cd = dt * (if (vis.busy) vis.pace.rate else f.pace.rate); val k = 1f - exp(-cd * (if (mine) 5f else if (shore) vis.follow else stage.follow)); val ek = if (mine) 1f - exp(-cd * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
         }
         // the player looks about: round the person, the way the finger went
         if (!FishingRun.peeking) { val r = exp(-dt * 1.6f); FishingRun.peekYaw *= r; FishingRun.peekPitch *= r }

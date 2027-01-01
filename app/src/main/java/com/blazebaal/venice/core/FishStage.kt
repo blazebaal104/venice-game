@@ -185,11 +185,12 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     }
 
     /** [f] the session; [fl3] the float (or the fish on the line) in the boat's frame */
-    fun update(dt: Float, f: Fishing, fl3: FloatArray) {
-        clock += dt; step = dt; clipOn = false; deckId = f.deckId; if (dt > 0f) said(dt, f, fl3); recordings()
+    fun update(dt: Float, f: Fishing, fl3: FloatArray, /** as it was so many seconds before now: a hurried frame is posed in small steps (core/SceneClock) */ late: Float = 0f) {
+        this.late = late; clock += dt; step = dt; clipOn = false; deckId = f.deckId; if (dt > 0f) said(dt, f, fl3); recordings()
     }
+    private var late = 0f
     private fun said(dt: Float, f: Fishing, fl3: FloatArray) {
-        val p = f.phase; val t = f.t; val out = f.side * PI2
+        val p = f.phase; val t = max(0f, f.t - late); val out = f.side * PI2
         if (p != lastPhase) { e0 = elev; s0 = side; f0 = fwd; l0 = left; h0 = high; y0 = act.yaw; bend0 = act.bend; tw0 = act.twist; ln0 = act.lean; lastPhase = p }
         for (i in 0..2) { rest[i] = deck.rod[i]; restD[i] = deck.rod[i + 3] - deck.rod[i] }; unit(restD)
         leaning(f.side)
@@ -201,7 +202,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         crate[0] = deck.ice[0]; crate[1] = deck.ice[1]; crate[2] = deck.ice[2] + 0.35f; crate[3] = facing(crate[0], crate[1]) - PI2
         val hl = haul; trapShown = false; roped = false
         if (hl != null && hl.busy) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); hauling(hl, out, f.side); return }
-        if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); if (v.home) reload(v.homeT, v.side) else unload(v.t, v.side); return }
+        if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); if (v.home) reload(max(0f, v.homeT - late), v.side) else unload(max(0f, v.t - late), v.side); return }
         up = p > Fishing.Phase.READY
         when (p) {
             Fishing.Phase.FREE, Fishing.Phase.READY -> { sit(); stowed(); act.bend = 0f; act.twist = 0f; act.lean = 0f; baited = false; bail = 0f; elev = 1.05f; side = LEFTW; fwd = AHEAD; left = LEFT0; high = HOLD; hookHangs(); wide(0f, f.side) }
