@@ -300,7 +300,7 @@ object SelfTest {
             if (r == null) { problem("the shift ended"); true } else { if (r.phase == AmbPhase.CALL) AR.acceptTap = true; val p = to(r)
                 if (r.driving && p != null && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up) { if (t - at0 > 14f) { at0 = t; go(p.cx, p.cy, atan2(p.nx, -p.ny)) } else if (r.canMoor && t - at0 > 3f) AR.moorTap = true }
                 r.phase == AmbPhase.MOOR_A || r.phase == AmbPhase.MOOR_B } } }
-        for ((name, how) in listOf("1x" to 0, "3x" to 1, "scatti" to 2)) {
+        for ((name, how) in listOf("3x" to 1, "scatti" to 2, "1x" to 0)) {
             l += Step("fretta-$name-chiamata", 60f, { AR.hurry = false; if (trip == null) trip = AR.run?.call?.trip else trip?.let { AR.run?.assign(it) } }) { frames > 3 }
             for ((part, rescue) in listOf("paziente" to true, "ospedale" to false)) {
                 moor("$name-$part") { it.target }
