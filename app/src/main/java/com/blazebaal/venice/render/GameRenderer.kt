@@ -1031,6 +1031,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         bodyOrig = body; bodyData = body // the same one until the first dent (8 MB)
         bodyMesh = Mesh(bodyData!!, dynamic = true)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
+        android.util.Log.e("VeniceTest", "PROBLEM hull made: on ${attached.count { it }} of ${attached.size} svc ${svc != null} dmg ${Settings.damage} own ${ownHull != null} glass ${glassMesh != null} job ${com.blazebaal.venice.jobs.JobBook.active}")
         boatMesh = null
         blastMesh = InstMesh(Blast.OUT, intArrayOf(3, 3, 3), Blast.MAX)
     }
@@ -1218,6 +1219,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  rearing over. Bow down: it buries its nose and goes down. Off a post (a bricola works as a ramp): it is
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
+        android.util.Log.e("VeniceTest", "PROBLEM hull wreck begins: on ${attached.count { it }} of ${attached.size} svc ${svc != null} dmg ${Settings.damage} own ${ownHull != null} glass ${glassMesh != null} job ${com.blazebaal.venice.jobs.JobBook.active}")
         wreckT = 0f; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f; if (wreckIn) inFire.ready()
         com.blazebaal.venice.jobs.FishingRun.wreck()
         // the place the boat comes back at: loaded (at full detail) while the crash plays
@@ -1479,6 +1481,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun respawn() {
+        android.util.Log.e("VeniceTest", "PROBLEM hull respawn: on ${attached.count { it }} of ${attached.size} svc ${svc != null} dmg ${Settings.damage} own ${ownHull != null} glass ${glassMesh != null} job ${com.blazebaal.venice.jobs.JobBook.active}")
         if (police.on && !com.blazebaal.venice.jobs.CrewRun.riding) com.blazebaal.venice.jobs.PaneLink.mend()
         wreckT = -1f; exploded = false; GameState.fire = 0f; wreckIn = false
         // carried: you come back where whoever drives comes back, with his boat, and it isn't yours to pay for
@@ -1509,6 +1512,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         propX = Float.NaN
     }
     private fun restoreBoat() {
+        android.util.Log.e("VeniceTest", "PROBLEM hull restore: on ${attached.count { it }} of ${attached.size} svc ${svc != null} dmg ${Settings.damage} own ${ownHull != null} glass ${glassMesh != null} job ${com.blazebaal.venice.jobs.JobBook.active}")
         damage.reset(); blast.clear(); zones.reset(); GameState.zones = zones.health.copyOf()
         if (svc != null) return
         val bo = bodyOrig; val bd = bodyData
@@ -3531,6 +3535,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var taxiTuned = false
     private fun jobFault() { endJob(); svc = null; damage = ownDamage; boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f; Events.post("TURNO INTERROTTO", Events.WARN, "", cooldownMs = 0) }
     private fun endJob() {
+        android.util.Log.e("VeniceTest", "PROBLEM hull job ends: on ${attached.count { it }} of ${attached.size} svc ${svc != null} dmg ${Settings.damage} own ${ownHull != null} glass ${glassMesh != null} job ${com.blazebaal.venice.jobs.JobBook.active}")
         com.blazebaal.venice.jobs.CargoRun.stop(); com.blazebaal.venice.jobs.AmbulanceRun.stop(); com.blazebaal.venice.jobs.PoliceRun.stop(); com.blazebaal.venice.jobs.TraghettoRun.stop(); com.blazebaal.venice.jobs.FishingRun.stop(ctx)
         if (taxiMode || firstCall != null) { firstCall?.cancel(true); firstCall = null; shift?.stop(); passengers.clear(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; GameState.taxiOn = false }
         boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f          // your own boat puts its own back (above)

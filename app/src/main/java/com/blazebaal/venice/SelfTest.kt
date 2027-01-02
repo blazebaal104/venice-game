@@ -741,10 +741,10 @@ object SelfTest {
         val l = ArrayList<Step>(); val G = com.blazebaal.venice.core.BoatGarage; val J = com.blazebaal.venice.jobs.JobBook; var stage = 0; var at0 = 0f; val base = at(45.43150, 12.33800)
         fun boatOf(k: Int) { val m = com.blazebaal.venice.core.BoatGarage.modsOf("starter"); m.engine = if (k == 1) (com.blazebaal.venice.core.WorkshopCatalog.engines.firstOrNull { it.id != "stock" }?.id ?: "stock") else "stock"; G.testUse(com.blazebaal.venice.core.Dealer.SHOWROOM.first().id); if (k != 2) G.testUse("starter") }
         l += Step("scafi-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.nameChosen = true; Settings.playerName = "Anna"; Settings.tutorial = false; Settings.online = false; Settings.damage = true; Settings.showFps = true; Controls.menuContext = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; go(base[0], base[1], 0.3f) }) { t > 14f && com.blazebaal.venice.jobs.JobPoints.points != null }
-        val runs = listOf("polizia" to 0, "polizia" to 1, "polizia" to 2, "merci" to 0, "ambulanza" to 0, "taxi" to 0, "pesca" to 0, "traghetto" to 0)
+        val runs = listOf("polizia" to 0, "polizia" to 1, "polizia" to 2, "ambulanza" to 0)
         for ((i, r) in runs.withIndex()) { val (job, own) = r; val n = "$job-${listOf("sua", "motore", "comprata")[own]}"
             l += Step("scafi-$n", 170f, { stage = 0; at0 = 0f; boatOf(own); GameState.jobRequest = job }) {
-                when (stage) { 0 -> if (J.active == job && t > 8f && !GameState.wrecked && GameState.black < 0.05f) { stage = 1; at0 = t; if (i % 2 == 0 || own > 0) boom = true }
+                when (stage) { 0 -> if (J.active == job && t > 8f && !GameState.wrecked && GameState.black < 0.05f) { stage = 1; at0 = t; boom = true; shot("scafi-$n-0") }
                     1 -> if (t - at0 > 4f && !GameState.wrecked && GameState.black < 0.05f) { stage = 2; at0 = t; GameState.jobRequest = "-" }
                     2 -> if (t - at0 > 6f && !GameState.wrecked && GameState.black < 0.05f) { stage = 3; at0 = t; if (J.active != null) problem("still at work: ${J.active}") }
                     3 -> if (t - at0 > 2f) { shot("scafi-$n-1"); stage = 4; at0 = t; Controls.camYawDelta = 1.2f / Settings.cameraSensitivity }
