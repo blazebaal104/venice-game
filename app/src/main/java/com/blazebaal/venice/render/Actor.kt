@@ -92,22 +92,31 @@ class Actor(private val ctx: Context) {
     fun chestUp(): Float? = body?.let { if (it.rig.ok && it.rig.front > 0f) it.chestUp() else null }
     fun update(frame: FloatArray, act: Act, dt: Float) {
         poll()
+        step(frame, act, dt)
+        place(frame)
+    }
+    /** a moment in between two pictures (a scene that is hurried: core/SceneClock): the body goes through it, nothing is shown of it. update() ends the frame */
+    fun between(frame: FloatArray, act: Act, dt: Float) { if (posed) step(frame, act, dt) }
+    private fun step(frame: FloatArray, act: Act, dt: Float) {
         val b = body
         if (b == null || !b.rig.ok || model == null) {
             // nobody to see yet: the props stay where the hands will be
             act.left?.p?.copyInto(handL); act.right?.p?.copyInto(handR)
             return
         }
-        // far away nobody sees every frame of a gesture
+        // far away nobody sees every frame of a gesture (but a body takes no more than a tenth of a second at once: what is over would be lost)
         owed += dt
         val every = if (dist > 45f) 4 else if (dist > 18f) 2 else 1
-        if (!posed || ++skipped >= every) {
+        if (!posed || ++skipped >= every || owed + dt > 0.1f) {
             // the world's up as the frame sees it: a person keeps their balance on a heeling boat
             val c = cos(act.yaw); val s = sin(act.yaw); val h = look.height * scale
             b.update(act, owed, h, frame[2] * c + frame[6] * s, frame[6] * c - frame[2] * s)
             owed = 0f; skipped = 0
             b.hands[0].copyInto(handL); b.hands[1].copyInto(handR)
         }
+    }
+    private fun place(frame: FloatArray) {
+        val b = body; if (b == null || !b.rig.ok || model == null) return
         val h = look.height * scale; val cs = cos(b.yaw) * h; val sn = sin(b.yaw) * h
         for (i in 0..2) {
             val fx = frame[i]; val fy = frame[4 + i]; val fz = frame[8 + i]

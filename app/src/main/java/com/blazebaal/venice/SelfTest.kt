@@ -8,6 +8,7 @@
 // emulator draws a few frames a second and must get through the same script as a phone.
 package com.blazebaal.venice
 
+import com.blazebaal.venice.core.Ambulance.Phase as AmbPhase
 import android.opengl.GLES30
 import android.util.Log
 import com.blazebaal.venice.core.Boat
@@ -288,6 +289,29 @@ object SelfTest {
                 shot("luogo-$n-$when_-${g.take(4)}"); shotAt = frames; false }
         }
         l += Step("luoghi-fine", 5f, {}) { true }
+        return l
+    }
+    /** the speed-up ("fretta"): the same rescue and hand-over at 1x and with the button held, pictures at the same moments of the scene; then the same with the button pressed again and again */
+    private fun hurried(): List<Step> {
+        val l = ArrayList<Step>(); val AR = com.blazebaal.venice.jobs.AmbulanceRun; var trip: com.blazebaal.venice.core.JobTrip? = null; var n = 0; var at0 = 0f; var long = 0f; var worst = 0f
+        l += Step("fretta-pronti", 400f, { Controls.menuContext = false; Settings.damage = false; Settings.tutorial = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1 }) { frames > 25 && !GameState.loading }
+        l += Step("fretta-turno", 400f, { GameState.jobRequest = "ambulanza" }) { AR.run?.call != null && frames > 20 && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up }
+        fun moor(what: String, to: (com.blazebaal.venice.core.Ambulance) -> com.blazebaal.venice.core.CallPoint?) { l += Step("fretta-$what", 400f, { n = 0; at0 = -9f; helm(0f, 0f) }) { val r = AR.run
+            if (r == null) { problem("the shift ended"); true } else { if (r.phase == AmbPhase.CALL) AR.acceptTap = true; val p = to(r)
+                if (r.driving && p != null && GameState.black < 0.1f && !com.blazebaal.venice.ui.LoadingView.up) { if (t - at0 > 14f) { at0 = t; go(p.cx, p.cy, atan2(p.nx, -p.ny)) } else if (r.canMoor && t - at0 > 3f) AR.moorTap = true }
+                r.phase == AmbPhase.MOOR_A || r.phase == AmbPhase.MOOR_B } } }
+        for ((name, how) in listOf("1x" to 0, "3x" to 1, "scatti" to 2)) {
+            l += Step("fretta-$name-chiamata", 60f, { AR.hurry = false; if (trip == null) trip = AR.run?.call?.trip else trip?.let { AR.run?.assign(it) } }) { frames > 3 }
+            for ((part, rescue) in listOf("paziente" to true, "ospedale" to false)) {
+                moor("$name-$part") { it.target }
+                l += Step("fretta-$name-$part-scena", 600f, { n = 0; long = 0f; worst = 0f }) { val r = AR.run; val sc = r?.scene
+                    if (r == null || sc == null) { problem("the scene is gone"); return@Step true }
+                    val on = r.phase == (if (rescue) AmbPhase.RESCUE else AmbPhase.HANDOVER); AR.hurry = on && (how == 1 || how == 2 && (t * 0.9f).toInt() % 2 == 1)
+                    if (on) { long += dt; if (r.t >= 2f + n * 2f) { Log.i(TAG, "HURRY $name $part picture $n scene %.2f rate %.2f steps ${r.pace.steps}".format(r.t, r.pace.rate)); shot("fretta-$part-${"%02d".format(n)}-$name"); while (r.t >= 2f + n * 2f) n++ } }
+                    val end = r.phase == (if (rescue) AmbPhase.TO_HOSPITAL else AmbPhase.RESULT); if (end) { AR.hurry = false; Log.i(TAG, "HURRY $name $part done in %.1f s of play".format(long)) }; end }
+            }
+            l += Step("fretta-$name-fine", 60f, { AR.closeTap = false }) { if (t > 3f) AR.closeTap = true; AR.run?.phase == AmbPhase.IDLE || AR.run?.phase == AmbPhase.CALL || t > 40f }
+        }
         return l
     }
     /** the taxi's fenders ("parabordi"): from both sides, from ahead, turning at speed */
@@ -973,6 +997,7 @@ object SelfTest {
         if (only == "memoria") return memoryTour()
         if (only == "avvii") return starts()
         if (only == "parabordi") return fenders()
+        if (only == "fretta") return hurried()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))
         if (only == "vita") return lifecycle()

@@ -156,7 +156,8 @@ class Fishing(seed: Long = System.nanoTime()) {
     @Volatile var phase = Phase.FREE; private set
     /** seconds into the phase (PREPARE, REBAIT, LAND, STOW and PACK follow FishStage's timeline, hurried by a tap) */
     var t = 0f; private set
-    private var hurry = 1f
+    private var hurry = false
+    /** the work's own clock; your body, the rod and the camera go by it (render/FishingScene) */ val pace = SceneClock(2.6f)
     var zone: FishZones.Shoal? = null; private set
     // gear (levels 0..5 of the ladders)
     var baitLv = 0; var gearLv = 0; var holdLv = 0; var finderLv = 0
@@ -212,13 +213,13 @@ class Fishing(seed: Long = System.nanoTime()) {
     val away get() = phase > Phase.READY
     val learning get() = landed == 0
 
-    private fun go(p: Phase) { phase = p; t = 0f; hurry = 1f }
+    private fun go(p: Phase) { phase = p; t = 0f; hurry = false }
 
     /** each frame: the boat's position, heading, speed (m/s), the clock (hour, month 1..12), the waves (time, height) */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, hour: Int, month: Int, ev: MutableList<Ev>, waveT: Float = 0f, waveAmp: Float = 0f) {
         lastHour = hour; lastMonth = month
         val was = t
-        t += dt * hurry
+        val sec = pace.tick(dt, hurry); t += if (phase == Phase.PREPARE || phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK) sec else dt
         if (zones.update(dt, x, y)) zones.list.lastOrNull()?.let { ev.add(Ev.Moved(it.ground.name)) }
         val here = zones.at(x, y)
         if (!away) {
@@ -360,8 +361,8 @@ class Fishing(seed: Long = System.nanoTime()) {
         aim = 0f; rodDown = false; go(Phase.PREPARE); return true
     }
     /** a tap while the body moves: it hurries, once the whole of it has been seen */
-    fun hasten() { if (phase == Phase.WAIT && castT < RodTrack.END) { castT = RodTrack.END; return }; if (phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK || phase == Phase.PREPARE && prepared > 0) hurry = 2.6f }
-    val canHasten get() = hurry == 1f && (phase == Phase.PREPARE && prepared > 0)
+    fun hasten() { if (phase == Phase.WAIT && castT < RodTrack.END) { castT = RodTrack.END; return }; if (phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK || phase == Phase.PREPARE && prepared > 0) hurry = true }
+    val canHasten get() = !hurry && (phase == Phase.PREPARE && prepared > 0)
     fun charge() { if (phase == Phase.STANCE) { power = 0f; up = true; perfect = false; go(Phase.CHARGE) } }
     /** let go: away it flies ([h] the boat's heading) */
     fun release(h: Float, ev: MutableList<Ev>) {

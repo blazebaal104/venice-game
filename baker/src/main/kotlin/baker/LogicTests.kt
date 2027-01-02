@@ -1207,7 +1207,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
     crewTests({ n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     Navigator.moored = FleetBake.moored(BoatCatalog(File(assets, "boats/catalog.txt").readLines())); convoyTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world).let { pts -> mirrorTests(world, pts, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } } }
-    startTests(assets, world) { n, f -> test(n, f) }; fenderTests(assets) { n, f -> test(n, f) }
+    startTests(assets, world) { n, f -> test(n, f) }; fenderTests(assets) { n, f -> test(n, f) }; hurryTests(assets, world) { n, f -> test(n, f) }
     raidTests(world, CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world), { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     rifleTest(assets, { n, f -> test(n, f) }) { ok, why -> check(ok) { why() } }
     test("people: every movement of every job, frame by frame, no worse than it was (baker/BodyGate)") { BodyGate.run(assets) }

@@ -183,7 +183,9 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
         else when { t < tLift1 -> "Sbloccate la barella"; t < tDown -> "Portate il paziente sul pontile"; t < tUpD -> "Lo affidate ai medici"; else -> "Torni al timone" } }
 
     private val a = FloatArray(4); private val b = FloatArray(4)
-    private var last = -1f
+    private var last = Float.NaN; private var lastTime = 0f
+    /** the scene as it was [back] seconds before the moment shown last: a hurried frame is posed in small steps (core/SceneClock), and ends where it was. Nothing to do while nobody is at work */
+    fun before(back: Float) { if (last.isNaN()) return; val t = last; val w = lastTime; at(max(0f, t - back), w - back); last = t; lastTime = w }
 
     // ------------------------------------------------------------------ helpers
     private fun put(p: AmbPerson, x: Float, y: Float, z: Float, yaw: Float) {
@@ -286,6 +288,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
 
     /** under way: the crew in their seats, the patient aboard or not; the paramedic keeps a hand on the stretcher */
     fun underWay(loaded: Boolean, stress: Float, time: Float) {
+        last = Float.NaN
         patientOnBed = false; bedLocked(); bedShown = true; doors = 0f; meAway = false; me.shown = false; crewSeats()
         if (rescue) { for (d in doc) d.shown = false; relativesAt(duration, time) } else doctors(-1f, time)
         if (loaded) {
@@ -298,6 +301,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
 
     /** the people ashore while the boat is still coming: the patient and the relatives calling (or the doctors waiting) */
     fun waiting(time: Float) {
+        last = Float.NaN
         patientOnBed = false; bedLocked(); bedShown = true; doors = 0f; meAway = false; me.shown = false; crewSeats()
         if (!rescue) onBed()
         if (rescue) { patientWaits(); relativesAt(-1f, time) } else doctors(-1f, time)
@@ -333,7 +337,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
 
     /** the whole scene at [t] seconds (0..[duration], the doctors to duration + [tail]); [time] runs the small gestures */
     fun at(t: Float, time: Float) {
-        bedShown = true; patientOnBed = false; meAway = t < duration - 0.35f && t > 0.35f; last = t
+        bedShown = true; patientOnBed = false; meAway = t < duration - 0.35f && t > 0.35f; last = t; lastTime = time
         crewSeats(); bedLocked()
         // whoever rides along stands up by the front wall while the stretcher goes past the seat, out and in again
         if (extra) { val last = if (rescue) tLock else tFree; val k = ramp(t, tBed - 0.8f, tBed + 0.3f) * (1f - ramp(t, last + 0.2f, last + 1.2f)); val s = AmbBoat.SEAT_EXTRA; if (k > 0.05f) { put(nurse, s[0] + 0.42f * k, s[1] + 0.30f * k * (1f - k) * 4f * 0.6f + 0.02f * k, AmbBoat.SOLE, PI.toFloat() / 2f + 0.35f + 0.7f * k); nurse.act.lookYaw = 0.2f; nurse.act.lookPitch = -0.2f } }

@@ -30,10 +30,12 @@ class MarketScene(private val ctx: Context, private val s: FishingScene) {
         if (d > (if (near) 330f else 270f)) { if (near) release(); return }
         near = true; props.load(!Settings.simple)
         val c = cos(Pescheria.rot); val n = sin(Pescheria.rot); frame.fill(0f); frame[0] = c; frame[1] = n; frame[4] = -n; frame[5] = c; frame[10] = 1f; frame[12] = Pescheria.x; frame[13] = Pescheria.y; frame[15] = 1f
-        v.pose(dt)
-        if ((open || v.busy) && d < 110f) { val a = monger ?: Actor(ctx).also { monger = it; if (who.isEmpty()) who = someone() }; a.want(who); a.update(frame, v.monger, dt) } else { monger?.release(); monger = null }
+        // (hurried: every small step of the frame posed in turn, the last one as ever)
+        var h = dt
+        v.pace.play(dt) { sec, back, last -> h = sec; v.pose(sec, back); if (!last) { monger?.between(frame, v.monger, sec); me?.between(frame, if (v.stepped) v.me else away, sec) } }
+        if ((open || v.busy) && d < 110f) { val a = monger ?: Actor(ctx).also { monger = it; if (who.isEmpty()) who = someone() }; a.want(who); a.update(frame, v.monger, h) } else { monger?.release(); monger = null }
         // you: loaded while the boat glides in, out of sight until you step over the side (a jump that long is a cut, not a walk)
-        if (v.busy && !(v.home || v.phase == MarketVisit.Phase.PUSH)) { val a = me ?: Actor(ctx).also { me = it }; a.want(look); a.update(frame, if (v.ashore) v.me else away, dt) } else { me?.release(); me = null }
+        if (v.busy && !(v.home || v.phase == MarketVisit.Phase.PUSH)) { val a = me ?: Actor(ctx).also { me = it }; a.want(look); a.update(frame, if (v.ashore) v.me else away, h) } else { me?.release(); me = null }
         if (v.ashore) { val l = v.loads; val i = v.fish; if (i in l.indices) s.fish(l[i].sp.id); for (k in 0 until min(3, v.inCrate)) s.fish(l[l.size - v.inCrate + k].sp.id); for (k in 1..min(3, v.done)) s.fish(l[v.done - k].sp.id) }
         else if (v.busy) for (k in 0 until min(3, v.loads.size)) s.fish(v.loads[k].sp.id)
     }
