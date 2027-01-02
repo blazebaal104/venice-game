@@ -3,7 +3,7 @@
 // No template literals (the deploy may embed this file in another script).
 import { RaceRoom } from "./race.js";
 
-export const P = { RACE: 9, RACE_OUT: 25, HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20, POST: 8, MAIL: 21, CASTED: 22, ACK: 23, ALL: 24 };
+export const P = { RACE: 9, RACE_OUT: 25, HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20, VOICE: 26, VOICE_OUT: 27, POST: 8, MAIL: 21, CASTED: 22, ACK: 23, ALL: 24 };
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
@@ -11,6 +11,7 @@ const SNAP_MS = 33;                  // checked 30 times a second (each boat sti
                                      // a 66 ms tick added up to 66 ms of uneven delay to every boat)
 const MAX_MSG = 4096;
 const MAX_PER_SEC = 220; 
+const VOICE_MAX = 1000, VOICE_PER_SEC = 70;   // a voice has a budget of its own, so that talking never costs him his boat
 const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
                                      // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
 
@@ -49,7 +50,7 @@ export class RoomCore {
   join(send, close) {
     if (this.peers.size >= MAX_PLAYERS) { send(new Uint8Array([P.FULL])); close(); return -1; }
     const id = this.freeId();
-    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now(), knows: 0, traffic: 0, inside: null });
+    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, voice: VOICE_PER_SEC, budgetAt: this.now(), knows: 0, traffic: 0, inside: null });
     return id;
   }
 
@@ -80,7 +81,8 @@ export class RoomCore {
     // a simple budget: a player flooding the room is ignored for the rest of that second
     const t = this.now();
     p.lastMsg = t;
-    if (t - p.budgetAt > 1000) { p.budget = MAX_PER_SEC; p.budgetAt = t; }
+    if (t - p.budgetAt > 1000) { p.budget = MAX_PER_SEC; p.voice = VOICE_PER_SEC; p.budgetAt = t; }
+    if (bytes[0] === P.VOICE) { if (--p.voice >= 0 && bytes.length > 1 && bytes.length <= VOICE_MAX + 1) this.speak(id, bytes); return; }
     if (--p.budget < 0) return;
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     try {
@@ -195,6 +197,13 @@ export class RoomCore {
   /** everyone hears how many here have another traffic than his (another version of the game: he sees other boats) */
   tellOdd() {
     for (const [, p] of this.peers) { if (!p.hello || !p.traffic) continue; let n = 0; for (const [, q] of this.peers) if (q.hello && q.traffic !== p.traffic) n++; if (n !== (p.odd || 0)) { p.odd = n; try { p.send(new Uint8Array([P.ODD, n])); } catch (e) { } } }
+  }
+
+  /** a voice: to whoever is in the same boat, and to nobody else */
+  speak(id, bytes) {
+    const me = this.post.peers.get(id); if (!me) return; const near = this.post.mates(me.who); if (!near.size) return;
+    const o = new Uint8Array(bytes.length + 4); new DataView(o.buffer).setInt32(1, me.who); o[0] = P.VOICE_OUT; o.set(bytes.subarray(1), 5);
+    for (const [i, q] of this.post.peers) { const p = this.peers.get(i); if (i !== id && near.has(q.who) && p && (p.knows & 16)) try { q.send(o); } catch (e) { } }
   }
 
   raceOut(id, text) { const p = this.peers.get(id); if (!p) return; const b = new TextEncoder().encode(text), o = new Uint8Array(1 + b.length); o[0] = P.RACE_OUT; o.set(b, 1); try { p.send(o); } catch (e) { } }
@@ -320,7 +329,15 @@ export class PostRoom {
     k.answers.set(n, ok); if (k.answers.size > 64) k.answers.delete(k.answers.keys().next().value);
     ack(ok);
   }
+  /** who is in one boat with him (the same rule as core/net/Party.together): crew/<id> and host/<id> are boats, whoever set them has the wheel; what lies under them are the places */
+  mates(who) {
+    if (!this.boats) { const b = new Map(), of = new Map();
+      for (const [topic, e] of this.shelf) { const m = /^((?:crew|host)\/[^\/]+)(?:\/(.+))?$/.exec(topic); if (!m || m[2] === "at") continue; if (!b.has(m[1])) b.set(m[1], new Set()); b.get(m[1]).add(e.owner); if (m[2] || !of.has(e.owner)) of.set(e.owner, m[1]); }
+      this.boats = { b: b, of: of }; }
+    return this.boats.b.get(this.boats.of.get(who)) || new Set();
+  }
   put(op, topic, data, who, ttl) {
+    if (op !== EVENT) this.boats = null;
     const seq = ++this.seq;
     if (op === SET) this.shelf.set(topic, { data: data, rev: seq, owner: who, ttl: ttl }); else if (op === DEL) this.shelf.delete(topic);
     const m = join([head(12, function (w) { w.setUint8(0, P.MAIL); w.setUint8(1, op); w.setInt32(2, seq); w.setInt32(6, who); w.setUint16(10, ttl); }), str(topic), data]);
