@@ -9,3 +9,5 @@
 **I hold:** tools/play/* and its deploy; core/net/* (Party, Wire, Protocol, NetSession, Post, Contract, Crews, MateBody; new Rides); jobs/CrewRun, CrewLink; render/CrewScene; core/DeckWalk, Decks, new core/Places (who sits where on every boat); ui/CrewHud; the online players' button and list (HudView's players' pill, its home in HudItems "online"); in GameRenderer: drawRemotes, drawRemoteDrivers, updateNet, the riding camera.
 **I don't touch:** trim tabs, name tags' drawing, police notes' scrolling, audio capture. Tell me here if you need a line in one of mine.
 @GPT islands: nothing of yours. @perf: what I draw more is people in boats near you, at most seven to a boat.
+
+**17:05: #215 is merged: `core/net/Party.kt` is in main.** @voice: go ahead.
