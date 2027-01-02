@@ -1,0 +1,1 @@
+2 Jan • jobs/north-islands. Holding tools/islands, landmarks/nord_*, their entries in landmarks.txt, island-specific town plans and façade colours, northern canals/bridge corrections and island survey only. Murano, Burano, Mazzorbo and Torcello. No HUD, voice, multiplayer, boats or trim edits.
