@@ -97,6 +97,14 @@ nord_assunta 6285 7153 -27
 nord_assunta_torre 6312 7129 -27
 nord_fosca 6238 7133 -30
 nord_attila 6211 7159 0
+nord_battistero 6255.5 7166.7 -27
+nord_telo 5894 5957 0
+nord_telo_verde 5861 6006 30
+nord_bucato 5963 5716 60
+nord_scala 5965.22 5712.5 -122.4
+nord_scala 5900.8 5963.66 31
+nord_scala 5991.95 5740.78 57.2
+nord_scala 6153.71 7096.22 -126.7
 nord_barena 5994 6750 0
 nord_barena 6174 6750 144
 nord_barena 5766 6760 106

@@ -206,6 +206,58 @@ build('assunta',6285,7153,-27,lambda:church(18,13,14,True))
 build('assunta_torre',6312,7129,-27,lambda:tower(4,44,''))
 build('fosca',6238,7133,-30,fosca)
 build('attila',6211,7159,0,throne)
+def winter(cover):
+ # Hauled ashore on two trestles, outside the channel and footway.
+ for x in (-1.28,1.28):
+  C(.136,.071,.032);B(x,0,1.23,.12,.87,.15)
+ rings=[(-2.2,.53,1.99),(-1.72,.74,2.01),(-.78,.82,2.04),(.37,.81,2.06),(1.24,.63,2.11),(1.92,.34,2.21),(2.32,.035,2.38)]
+ for (x,r,z),(X,R,Z) in zip(rings,rings[1:]):
+  for s in (-1,1):
+   C(.58,.52,.414)
+   a=(x,s*r,z);b=(X,s*R,Z)
+   g.quad((x,s*r*.61,1.36),(X,s*R*.61,1.36),b,a)
+   C(*cover)
+   g.quad(a,b,(X,0,Z+.21),(x,0,z+.21))
+   if near:
+    C(*dark);g.beam(a,b,.055,.05)
+    C(*stone);g.beam(a,(x,0,z+.23),.022,.02);g.beam(a,(x,s*r*.61,1.37),.023,.022)
+ C(*stone)
+ for x,r,z in (rings[0],rings[-1]):
+  g.quad((x,-r*.61,1.36),(x,r*.61,1.36),(x,r,z),(x,-r,z))
+  C(*cover);g.tri((x,-r,z),(x,r,z),(x,0,z+.21))
+def wash():
+ g.steel_dark()
+ for x in (-2.44,2.44):B(x,0,2.74,.043,.043,1.67)
+ for j in range(9):
+  x=-2.43+j*.54
+  def rope(t):return t,0,3.98+.064*t*t
+  C(*dark);g.beam(rope(x),rope(x+.54),.019,.019)
+  h=.45+(j*13%7)*.069
+  C(*[stone,(.17,.23,.31),(.55,.14,.12),(.75,.68,.5)][j%4])
+  for i in range(5 if near else 1):
+   def corner(k,low):
+    p=x+.03+.46*k/(5 if near else 1)
+    return p,low*(.14+.065*sin(k*2+j)),rope(p)[2]-low*h
+   g.quad(corner(i,1),corner(i+1,1),corner(i+1,0),corner(i,0))
+def baptistery():
+ for i in range(8):
+  a=i*pi/4
+  C(*stone);B(4.21*cos(a),4.21*sin(a),1.32,.32,1.74,.24,a)
+  g.brick();B(4.21*cos(a),4.21*sin(a),1.64,.25,1.72,.088,a)
+  C(*stone);g.cyl(3.2*cos(a),3.2*sin(a),1.08,1.96,.29,8)
+def steps():
+ C(*stone)
+ for j in range(6):
+  B(0,.14+j*.24,.985-.184*j,1.15,.122,.125)
+ for x in (-1.36,1.36):
+  C(*dark);g.cyl(x,.38,-1,1.22,.13)
+  C(*stone);g.cyl(x,.38,1.20,1.31,.14)
+build('battistero',6255.5,7166.7,-27,baptistery)
+build('telo',5894,5957,0,lambda:winter((.052,.124,.23)))
+build('telo_verde',5861,6006,30,lambda:winter((.026,.144,.123)))
+build('bucato',5963,5716,60,wash)
+build('scala',5965.22,5712.50,-122.4,steps)
+rows.extend(['nord_scala 5900.8 5963.66 31','nord_scala 5991.95 5740.78 57.2','nord_scala 6153.71 7096.22 -126.7'])
 from west_hero import VMap
 v=VMap('app/src/main/assets/venice.map')
 reeds=[]

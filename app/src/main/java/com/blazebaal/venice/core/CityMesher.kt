@@ -640,6 +640,33 @@ class CityMesher {
         val pnF = if (st.pn) 1.22f else 1f
         for (bay in bays) {
             if (bay.kind == 2) continue
+            // Painted civic numerals on a small enamel plaque by the jamb.
+            // Two triangles per stroke, only submitted in the existing near cell.
+            if (bay.ground == 1 && !water && bay.w > 2.12f && st.type == 0) {
+                val centre = bay.c + .88f
+                val bottom = Z.GROUND + 1.73f
+                fun mark(u: Float, v: Float, w: Float, h: Float, d: Float) {
+                    val x = centre + u
+                    val z = bottom + v
+                    det.quad(Vec3(wx(x,d),wy(x,d),z),Vec3(wx(x+w,d),wy(x+w,d),z),
+                        Vec3(wx(x+w,d),wy(x+w,d),z+h),Vec3(wx(x,d),wy(x,d),z+h))
+                }
+                det.color(.81f,.75f,.63f,.1f)
+                mark(-.135f,0f,.27f,.198f,.051f)
+                det.color(.29f,.038f,.017f,0f)
+                val number = 10 + (rnd(es+bay.jseed,182)*89).toInt()
+                for (j in 0..1) {
+                    val digit = if (j==0) number/10 else number%10
+                    val bits = when(digit) {0->63;1->6;2->91;3->79;4->102;5->109;6->125;7->7;8->127;else->111}
+                    val x = -.094f + j*.113f
+                    for (n in 0..6) if ((bits and (1 shl n))!=0) {
+                        val h = n==0 || n==3 || n==6
+                        val left = x + (if (n==1 || n==2) .059f else 0f)
+                        val low = when(n) {0->.155f;1,5,6->.091f;else->.027f}
+                        mark(left,low,if(h) .073f else .014f,if(h) .014f else .078f,.057f)
+                    }
+                }
+            }
             // ---- ground floor: paline in front of water doors, awnings over shops
             if (bay.ground == 1 && !water && rnd(es + bay.jseed, 13) < 0.22f && !TownKeeps.town(tileX + wx(bay.c, 0f), tileY + wy(bay.c, 0f))) {
                 // potted shrubs either side of a front door (vegetation mesh: shorter draw distance, dither fade)

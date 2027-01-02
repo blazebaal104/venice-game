@@ -329,7 +329,7 @@ vec3 fogDone(vec3 c, highp vec3 wpos) { return mix(c, uFogCol * 1.15, fogLowF(wp
     private const val ISLAND_PAINT = """
 vec3 islandPaint(highp float s) {
     highp vec3 hue = clamp(abs(fract(s + vec3(0.,.6666667,.3333333))*6.-3.)-1.,0.,1.);
-    return mix(vec3(1.),hue,.69+.22*fract(s*47.))*(.79+.18*fract(s*13.));
+    return mix(vec3(1.),hue,.56+.31*fract(s*47.))*(.76+.18*fract(s*13.));
 }
 """
     val FACADE_LOW_FS = """#version 300 es
@@ -737,7 +737,7 @@ void main() {
         if (lay < 5.5)
 #endif
         {
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.30 - 0.068 * vUv.y, -0.024, 0.30);
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + clamp(0.105 + 0.19 * (old.g - .5) - 0.051 * vUv.y, -0.024, 0.17);
 #ifndef FAR
             gone += (a.g - 0.5) * 0.12 + fract(lay) * 0.14;
 #endif
@@ -1695,7 +1695,7 @@ void main() {
             float grey = dot(alb, vec3(0.333));
             alb = mix(alb, grey * vec3(1.16, 1.06, 0.92), 0.50 * smoothstep(0.50, 0.66, old.r));
             alb *= 0.74 + 0.52 * smoothstep(0.28, 0.72, old.g);
-            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + 0.30 * smoothstep(4.4, 0.0, rel) - 0.016 * smoothstep(5.0, 9.0, rel) + (matC == 1 ? 0.035 : 0.0) - 0.012 * smoothstep(4.0, 6.0, rel) + (noise(uv * 3.1) - 0.5) * 0.040 + (noise(uv * 11.0) - 0.5) * 0.030;
+            float gone = old.r * 0.45 + old.b * 0.55 - 0.014 + (.105 + .19 * (old.g-.5)) * (1.-smoothstep(0.,2.8,rel)) - 0.016 * smoothstep(5.0, 9.0, rel) + (matC == 1 ? 0.035 : 0.0) - 0.012 * smoothstep(4.0, 6.0, rel) + (noise(uv * 3.1) - 0.5) * 0.040 + (noise(uv * 11.0) - 0.5) * 0.030;
             float bare = smoothstep(0.610, 0.622, gone);
             if (bare > 0.0) {
                 // small hand-made bricks, each its own red, laid in broken bond; the joints go out where they are smaller than a pixel
