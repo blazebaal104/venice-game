@@ -313,6 +313,7 @@ class HudView(ctx: Context) : View(ctx) {
 
     // ---------------------------------------------------------------- input
     @SuppressLint("ClickableViewAccessibility")
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); com.blazebaal.venice.SelfTest.glass = java.lang.ref.WeakReference(this) }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (Controls.screen == Screen.HUD) { if (editor.isOpen) { release(-2); updateCutouts(); Hud.begin(null, lay); editor.touch(e); invalidate() }; return true }
         if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted() || com.blazebaal.venice.core.Fuel.Stop.scripted()) { release(-2); return false }

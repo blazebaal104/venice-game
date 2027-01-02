@@ -39,6 +39,11 @@ object SelfTest {
     /** a vaporetto has just come alongside where the picture looks */ @Volatile var townDock: FloatArray? = null
     /** a narrower view for a picture, degrees; 0: as it is */ @Volatile var zoom = 0f
     /** the clock of the people on the quays, held for a picture; NaN: the real one */ @Volatile var townNow = Double.NaN
+    /** where a thing of the HUD is (its name: left, top, right, bottom), said by who draws it, and the HUD itself, for a real finger on it */ val spots = java.util.concurrent.ConcurrentHashMap<String, FloatArray>(); @Volatile var glass: java.lang.ref.WeakReference<android.view.View>? = null
+    fun spot(n: String, r: android.graphics.RectF) { if (on) spots[n] = floatArrayOf(r.left, r.top, r.right, r.bottom) }
+    private var pressT = 0L
+    /** one finger: 0 down, 2 moved, 1 up */
+    fun finger(what: Int, x: Float, y: Float) { val v = glass?.get() ?: return; v.post { val now = android.os.SystemClock.uptimeMillis(); if (what == 0) pressT = now; val e = android.view.MotionEvent.obtain(pressT, now, what, x, y, 0); v.dispatchTouchEvent(e); e.recycle() } }
     /** a film taken picture by picture: how far the world moves for each (s), and one step of it asked for; NaN: the real clock */ @Volatile var filmDt = Float.NaN; @Volatile private var filmGo = false
     fun filmStep(): Float { val g = filmGo; filmGo = false; return if (g) filmDt else 0.0004f }
     /** how soaked the city is, for a picture (GameRenderer.wet); NaN: as the weather made it */ @Volatile var wetTest = Float.NaN
@@ -326,6 +331,38 @@ object SelfTest {
         l += Step("parabordi-fine", 60f, { helm(0f, 0f); Controls.camHeld = false; GameState.jobRequest = "-" }) { frames > 10 }
         return l
     }
+    /** the trim tabs ("flap"): close up on every hull, in and down, then under way with the trim going from one end to the other */
+    private fun flaps(): List<Step> {
+        val l = ArrayList<Step>(); val G = com.blazebaal.venice.core.BoatGarage; val TT = com.blazebaal.venice.core.TrimTabs; val FB = com.blazebaal.venice.core.FuelBoats; var n = 0; var at0 = 0f; var lift = 0f; val lastV = HashMap<String, Float>()
+        /** the camera off the boat's stern: [a] round it, [d] away, [h] up; looking at the tabs */
+        fun eye(id: String, a: Float, d: Float, h: Float, side: Float) { val f = TT.of(id) ?: return; val c = cos(boat.heading); val s = sin(boat.heading); val lx = f.x - f.mid - 0.10f; val ly = side * (f.y0 + f.y1) / 2f; val lz = (f.z0 + f.top) / 2f; val ex = lx - cos(a) * d; val ey = ly - sin(a) * d; val z = boat.z; FB.view = floatArrayOf(boat.x + ex * c - ey * s, boat.y + ex * s + ey * c, z + lz + h, boat.x + lx * c - ly * s, boat.y + lx * s + ly * c, z + lz) }
+        l += Step("flap-pronti", 200f, { Settings.character = Look("rb_m01").encode(); Settings.nameChosen = true; Settings.playerName = "Io"; Settings.tutorial = false; Settings.damage = false; Controls.menuContext = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 13f; helm(0f, 0f); val w = at(45.42780, 12.33000); go(w[0], w[1], 1.2f) }) { t > 12f && frames > 30 && !GameState.loading }
+        for (m in com.blazebaal.venice.core.BoatModels.ALL) { val id = m.id
+            l += Step("flap-$id", 120f, { n = 0; at0 = 0f; lift = 0f; G.testUse(id); val q = G.modsOf(id).copy(); q.levels[TT.ID] = 2; G.setMods(id, q); helm(0f, 0f); Controls.engineOn = false }) {
+                // (held out of the water, to be seen)
+                if (t > 2.5f) { boat.z = 0.62f; boat.vz = 0f; boat.pitch = 0f; boat.roll = 0f }; val dn = n in 2..3; val v = if (dn) 1f else 0f; if (t > 2f) { boat.tab[0] = v; boat.tab[2] = v; boat.tab[1] = 0f; boat.tab[3] = 0f }
+                if (n % 2 == 0) eye(id, -0.85f, 1.05f, 0.42f, -1f) else eye(id, -0.30f, 2.1f, 0.30f, 0f)
+                if (t > 7f && t - at0 > 1.6f && n < 4 && boat.tabKit > 0) { at0 = t; shot("flap-$id-${if (dn) "giu" else "su"}-${n % 2}"); n++ }; if (t > 115f) problem("$id: no tabs, kit ${boat.tabKit}"); n >= 4 && t - at0 > 0.5f } }
+        // under way: bow down, then bow up, then a turn: each ram by itself; the numbers of every picture in the log
+        l += Step("flap-corsa", 170f, { n = 0; at0 = 0f; G.testUse("selemar"); Controls.engineOn = true; Controls.trimPct = 0; val w = at(45.41500, 12.33500); go(w[0], w[1], 0.9f) }) {
+            val u = t - 8f; if (u > 0f) helm(1f, if (u > 16f) 0.7f else 0f); Controls.trimPct = if (u < 5f) 0 else if (u < 11f) ((u - 5f) / 6f * 100f).toInt() else 40; eye("selemar", -0.55f, 1.7f, 0.75f, -0.4f)
+            if (u > 0f && t - at0 > 0.9f && n < 22) { at0 = t; n++; Log.i(TAG, "TOP FLAP $n trim ${Controls.trimPct} v %.1f tabs %.2f %.2f roll %.1f pitch %.1f".format(boat.surge, boat.tab[0], boat.tab[2], boat.roll * 57.3f, boat.pitch * 57.3f)); shot("flap-corsa-%02d".format(n)) }; n >= 22 }
+        l += Step("flap-fine", 20f, { FB.view = null; helm(0f, 0f); Controls.trimPct = 50 }) { frames > 4 }
+        return l
+    }
+    /** the notes of a police stop ("note"): a real stop, entries one after the other, a real finger that drags them while the picture must not move */
+    private fun notes(): List<Step> {
+        val l = letGo().take(3).toMutableList(); val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f; var yaw0 = 0f
+        l += Step("note-lista", 120f, { n = 0; at0 = 0f }) { val k = PR.run?.check ?: return@Step (t > 110f).also { if (it) problem("no check") }; k.ask?.let { k.answer(0) }
+            val txt = listOf("Alcol: 0,92 g/l, oltre il limite", "Patente nautica scaduta a marzo", "Una sacca sotto la panca, non dice di chi sia", "Hashish, 14 grammi", "Assicurazione falsa", "Numero di scafo limato"); val b = SelfTest.spots["note"]
+            if (t > 3f && t - at0 > 2.2f) { at0 = t
+                if (n < 6) { k.findings.add(com.blazebaal.venice.core.PatrolCheck.Finding(null, txt[n], n % 2 == 0, PA.DOCUMENTS)) } else if (n == 7 && b != null) { yaw0 = Controls.camYawDelta; finger(0, (b[0] + b[2]) / 2, b[3] - 4f) } else if (n == 8 && b != null) { for (i in 1..12) finger(2, (b[0] + b[2]) / 2 + i * 9f, b[3] - 4f + i * (b[3] - b[1]) * 0.07f); if (Controls.camHeld) problem("the notes' finger holds the picture") } else if (n == 9 && b != null) { finger(1, (b[0] + b[2]) / 2, b[3]); if (Controls.camHeld || Controls.leftHeld || Controls.rightHeld) problem("the notes' finger steers") }
+                else if (n == 10) k.findings.add(com.blazebaal.venice.core.PatrolCheck.Finding(null, "Ultima: arma non denunciata", true, PA.DOCUMENTS)); n++ }
+            else if (t - at0 > 1.5f && n in 1..11 && shotN != n) { shotN = n; shot("note-%02d".format(n)) }; n >= 12 }
+        l += Step("note-fine", 30f, { GameState.jobRequest = "-" }) { t > 6f }
+        return l
+    }
+    private var shotN = 0
     /** how long a job takes to start, by the clock on the wall ("avvii"): each job from the other side of the lagoon with nothing ready (the first shift since the
      *  game was opened), again from far, and from its own pontoon; then the start button tapped over and over. "TOP START job case seconds, the longest frame" */
     private fun starts(): List<Step> {
@@ -998,6 +1035,8 @@ object SelfTest {
         if (only == "memoria") return memoryTour()
         if (only == "avvii") return starts()
         if (only == "parabordi") return fenders()
+        if (only == "flap") return flaps()
+        if (only == "note") return notes()
         if (only == "fretta") return hurried()
         if (only == "luoghi" || only == "luoghir") return places(only == "luoghi")
         if (only.startsWith("canali")) return canals(only.removePrefix("canali"))

@@ -151,7 +151,7 @@ class PatrolHud(private val ink: Ink) {
     /** all that has been found, in the order it came: three in sight, the finger drags the rest up and down, a new one brings the list down to itself */
     private val roll = NoteRoll(); private val noteR = RectF(); private var noteId = -1; private var noteY = 0f; private var noteT = 0L; private var rollT = 0L
     private fun notes(f: RectF, g: List<PatrolCheck.Finding>) {
-        val c = ink.c; val now = System.nanoTime(); roll.tick(g.size, ((now - rollT) / 1e9f).coerceIn(0f, 0.1f)); rollT = now; noteR.set(f)
+        val c = ink.c; val now = System.nanoTime(); roll.tick(g.size, ((now - rollT) / 1e9f).coerceIn(0f, 0.1f)); rollT = now; noteR.set(f); com.blazebaal.venice.SelfTest.spot("note", f)
         if (g.isEmpty()) { fit("Quello che scopri compare qui", f.left + 10 * s, f.centerY() + 4 * s, f.width() - 20 * s, 10.5f, Theme.TEXT_DIM); return }
         val rh = ROW * s; val sv = c.save(); c.clipRect(f.left, f.top + 3 * s, f.right, f.bottom - 3 * s); val w = f.width() - (if (roll.scrolls) 40 * s else 30 * s)
         for ((i, q) in g.withIndex()) { val yy = f.top + 15 * s + (i - roll.at) * rh; if (yy < f.top - rh || yy > f.bottom + rh) continue
