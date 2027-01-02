@@ -262,3 +262,13 @@ stuck-mototopo -1971.8 1274.9 10 the crane basin of the workshop
 stuck-mototopo 4.0 -104.3 10 the gondolas' mooring at the Giardinetti: the way is on the other side
 stuck-mototopo 1299.7 -165.2 10 a blind end or a bend with a boat moored in it: the bot stops, there is room to go back
 stuck-mototopo 1136.0 -4747.9 10 a blind end or a bend with a boat moored in it: the bot stops, there is room to go back
+# Northern lagoon. These are enclosed waters and a shared bridge landing on the source map.
+overlap 5978.0 5721.9 1.5 Burano, two arms on the common landing of Tre Ponti, OSM 585788820
+sealed 6011.5 7287.7 2 Torcello field drainage comb, OSM 491783214 and streams 491756958-64 terminate inside the embankment
+sealed 6373.5 7119.7 2 Torcello inland pond, OSM 845789138
+sealed 6250.5 6988.7 2 Torcello inland pond, OSM 491783091
+sealed 5771.5 6843.7 2 Torcello reservoir, OSM 491757006
+sealed 6358.0 7033.7 2 Torcello inland pond, OSM 845789137
+# Two existing dead ends sampled differently by the taller grid. Neither is a through canal.
+stuck-lancia 6455.3 769.6 2 seven metre dogleg by the mooring where the mototopo also turns back (6455.7 769.6)
+stuck-mototopo -1401.6 178.0 2 terminal basin with a single entrance from the southwest, no exit past the berth

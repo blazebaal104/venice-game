@@ -80,3 +80,75 @@ z_ferrovia_stop_b -1328.2 774.5 51.3 3.0 4.4
 z_ferrovia_stop_d -1391.6 694.3 51.3 3.0 3.6
 z_ferrovia_stop_hall -1320.7 793.6 51.3 2.5 2.5
 libreria_molo 31.75 -89.09 23.30
+nord_faro 1220 2093 0 4 4
+nord_stefano 1101 2376 4 3 3
+nord_cometa 1100 2361 0
+nord_vetrai 1075 2318.63 0 2.1 2.62
+nord_pietro 1062 2345 -83 26 14
+nord_pietro_torre 1041 2362 7 4 4
+nord_donato 1422 2615 0 21 14
+nord_donato_torre 1402 2587 0 4 4
+nord_martino 6245 5577 16
+nord_pendente 6219 5563 16
+nord_merletti 6248 5621 16
+nord_caterina 5226 5556 0
+nord_caterina_torre 5243 5547 0
+nord_assunta 6285 7153 -27
+nord_assunta_torre 6312 7129 -27
+nord_fosca 6238 7133 -30
+nord_attila 6211 7159 0
+nord_battistero 6255.5 7166.7 -27
+nord_telo 5894 5957 0
+nord_telo_verde 5861 6006 30
+nord_bucato 5963 5716 60
+nord_scala 5965.22 5712.5 -122.4
+nord_scala 5900.8 5963.66 31
+nord_scala 5991.95 5740.78 57.2
+nord_scala 6153.71 7096.22 -126.7
+nord_barena 5994 6750 0
+nord_barena 6174 6750 144
+nord_barena 5766 6760 106
+nord_barena 6018 6770 8
+nord_barena 6162 6770 152
+nord_barena 5766 6780 126
+nord_barena 6018 6780 18
+nord_barena 6162 6780 162
+nord_barena 5754 6790 124
+nord_barena 5790 6790 160
+nord_barena 5802 6790 172
+nord_barena 6162 6790 172
+nord_barena 5742 6800 122
+nord_barena 5778 6800 158
+nord_barena 5790 6800 170
+nord_barena 5826 6800 26
+nord_barena 5838 6800 38
+nord_barena 6150 6800 170
+nord_barena 5814 6810 24
+nord_barena 5730 6820 130
+nord_barena 5790 6820 10
+nord_barena 5838 6820 58
+nord_barena 5850 6820 70
+nord_barena 6018 6820 58
+nord_barena 6078 6820 118
+nord_barena 6090 6820 130
+nord_barena 6126 6820 166
+nord_barena 5874 6830 104
+nord_barena 6018 6830 68
+nord_barena 6066 6830 116
+nord_barena 6090 6830 140
+nord_barena 6114 6830 164
+nord_barena 5766 6840 6
+nord_barena 5862 6840 102
+nord_barena 5874 6840 114
+nord_barena 6018 6840 78
+nord_barena 6054 6840 114
+nord_barena 6126 6840 6
+nord_barena 5778 6850 28
+nord_barena 5862 6850 112
+nord_barena 6018 6850 88
+nord_barena 5754 6860 14
+nord_barena 6030 6860 110
+nord_barena 6054 6860 134
+nord_barena 5754 6870 24
+nord_barena 5766 6870 36
+nord_barena 6030 6870 120
