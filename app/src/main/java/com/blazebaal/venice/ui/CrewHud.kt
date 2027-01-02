@@ -57,7 +57,7 @@ class CrewHud(private val ink: Ink) {
                 val t = if (placed) "ALZATI" else if (go) "" else CrewRun.near?.what ?: ""; if (t.isNotEmpty()) Hud.at("cabina") { walk = RectF(it); key(it, t, blue, 12f) }
                 if (!CrewRun.indoors && !go) Hud.at("lato") { sideKey = RectF(it); key(it, "LATO", k0, 10.5f) }
                 // (from the seat one gets up first: then there is the way out. Getting off the boat altogether is SCENDI)
-                if (!go && (CrewRun.indoors && !placed || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "ENTRA", k0, 10.5f) } }
+                if (!go && (CrewRun.indoors && !placed || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "SUL PONTE" else "IN CABINA", k0, 10.5f) } }
             // the launch's own things, for whoever isn't steering: the searchlight in your hand, the loudspeaker
             if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; if (CL.holdLamp || com.blazebaal.venice.render.DayCycle.night > 0.3f) Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; if (lines || PoliceRun.run != null || PoliceRun.mission != null) Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
                 if (lines) for ((i, q) in CL.LOUD.withIndex()) says.add(rf(b.crew(i % 3, i / 3)).also { key(it, q.first.uppercase(), blue, 10.5f) }) } else lines = false

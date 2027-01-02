@@ -122,3 +122,10 @@ one gives no throttle, one leaves), `tools/play/test/run.sh`, the logic tests `r
 - **The helicopter nobody saw.** Two phones that both flew it each gave way to the other; on a passenger's phone that ran the robbery nobody flew it; it set out from 1250 m.
 - **Police boats like walls.** They are moved out of a player's way (`core/GiveWay`), he is never moved by them; and no boat shoves another more than 0.3 m a step, into a wall or into the air (`Boat.collide`).
 
+
+## What is held aboard, the dash map, your own hull (1 Jan 2027, after build 815)
+- **A hand and what it holds are worked out in the boat's own frame, and nowhere else** (`core/GunCarry.kt`, `BodyPose.eyeIn`). The partner's eye was last picture's in the world, taken into this picture's boat: at 95 km/h 44 cm off at 60 pictures a second, 94 at 30. A test with the boat lying still can't see it.
+- **How a gun is held** is in `core/GunHold.kt` (found by `tools/actor/GunSweep.kt`, looked at with `tools/actor/GunSheet.kt`), and `baker/GripTests.kt` fails if a hand is more than 2.5 cm from its place for longer than a moment. A new weapon, foregrip or pose goes into `GripPlay.POSES` first.
+- **A body turns all the time, a little behind**, never in steps (`Fighter.deck`): a step is a jump of the elbow.
+- **The dash map** (`core/MapPage.kt`, `render/DashMap.kt`): the picture and the place it shows are one thing, handed over at once; the boat moves over it in the shader every frame; the next one is asked for before she gets to its edge. What lies on a plate lies clear of it (0.8 mm, and the glass 2.2) and is worked out from the eye, not from the map's origin: 3 km out a float has a quarter of a millimetre.
+- **What is left of your own boat** is in `core/HullParts.kt`: an accident in a job's boat never touches it, whatever becomes of the job meanwhile.

@@ -96,7 +96,7 @@ object HudItems {
         // what is fitted to it, two keys at a time: the lamp and the laser with the gun before you, the sight's mark and its nearer step with your eye at it
         add(HudItem("arma-light", "Torcia dell'arma", GUNS, POLICE, never = "timone leva motore trim lift luci arma-reticle arma-zoom") { corner(254f, 109f, 32f, 32f) }); add(HudItem("arma-laser", "Laser dell'arma", GUNS, POLICE, never = "timone leva motore trim lift luci arma-reticle arma-zoom") { corner(218f, 160f, 36f, 36f) })
         add(HudItem("arma-reticle", "Reticolo", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(254f, 109f, 32f, 32f) }); add(HudItem("arma-zoom", "Ingrandimento", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(218f, 160f, 36f, 36f) })
-        add(HudItem("rastrelliera", "Armeria di bordo", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali arresta") { if (mode == HudMode.DRIVE) left(290f, 24f, 80f, 38f) else corner(236f, 154f, 84f, 34f) })
+        add(HudItem("rastrelliera", "Armeria di bordo", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali arresta") { if (mode == HudMode.DRIVE) left(290f, 24f, 80f, 38f) else if (mode == HudMode.FOOT) left(264f, 64f, 72f, 42f) else corner(236f, 154f, 84f, 34f) })
         add(HudItem("arma", "Cambia arma", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(202f, 120f, 72f, 38f) })
         add(HudItem("arresta", "Arresta, rianima", ANY, POLICE, never = "nuota risali") { if (mode == HudMode.DRIVE) (if (h < 340 * s) corner(333f, 48f, 110f, 92f) else corner(227f, 152f, 120f, 92f)) else corner(298f, 48f, 124f, 92f) })
         add(HudItem("estrai", "Prendi l'arma", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali") { police.arm })
