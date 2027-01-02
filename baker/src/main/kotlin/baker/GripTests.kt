@@ -48,7 +48,7 @@ fun gripTests(assets: File, check: (String, () -> String) -> Unit) {
         fun told(): String { require(far == 0 && bad * 1000 <= n) { "$bad of $n, worst %.1f cm: ".format(worst * 100) + by.entries.sortedByDescending { it.value }.take(30).joinToString("; ") { "%s %.2f".format(it.key, it.value) } }; return "$n moments, $bad over 2.5 cm, at most %.1f cm".format(worst * 100) } }
     fun aimed(g: FloatArray, yaw: Float, pitch: Float): Float { val d = g[0] * cos(yaw) * cos(pitch) + g[1] * sin(yaw) * cos(pitch) + g[2] * sin(pitch); return acos(d.coerceIn(-1f, 1f)) }
     fun measure(s: Sum, name: String, b: BodyPose, h: GunHold, arm: Arm, post: Boolean, yaw: Float, pitch: Float, straight: Boolean) { s.add(name, second(b, h, arm, post), first(b, h), if (straight) aimed(h.gun, yaw, pitch) else 0f) }
-    val whos = listOf("mhp_bruce", "mhp_ada")
+    val whos = listOf("mhp_bruce", "mhp_ada", "mhp_cameron")
     check("hands: a partner with every weapon, everything fitted, in every pose: both hands on it and the barrel where he aims") { all(); val s = Sum()
         for (w in whos) { val b = BodyPose(rig(w)); for (arm in Arm.values()) for (f in fits(arm)) for (p in GripPlay.POSES) { if (p.reload >= 0f || f.isNotEmpty() && f.none { it.slot == Weapons.Slot.UNDER } && p.name !in listOf("aim", "low", "turn")) continue
             GripPlay.play(b, p, arm, f, 3.4f) { g, t -> measure(s, "$w ${arm.id}${f.joinToString("") { "+" + it.id }} ${p.name}", b, g.hold, arm, f.any { it.slot == Weapons.Slot.UNDER }, p.look(t), p.pitch, p.up >= 1f && p.name != "turn") } } }; s.told() }
