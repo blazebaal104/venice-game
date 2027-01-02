@@ -445,16 +445,16 @@ object SelfTest {
         }
         if (bridge) {
             view("road", 16.08f, -2586.54f,1753.21f,8.15f, -2621.76f,1781.22f,8.15f)
-        for (h in listOf(11f,21f)) {
-            val light=if (h==11f) "day" else "night"
-            view("murano-$light",h,1082f,2321f,5f,1100f,2374f,11f)
-            view("burano-$light",h,5946f,5697f,5.6f,5980f,5724f,3.8f)
-            view("mazzorbo-$light",h,5848f,5948f,6f,5884f,5988f,3.5f)
-            view("torcello-$light",h,6150f,7058f,15f,6250f,7140f,11f)
-        }
-        view("house-far",14f,5894f,5782f,13f,5990f,5723f,4f)
-        view("house-mid",14f,5959f,5742f,6f,5990f,5723f,4f)
-        view("house-near",14f,5980f,5729f,3f,5990f,5723f,4f)
+            for (h in listOf(11f, 21f)) {
+                val light = if (h == 11f) "day" else "night"
+                view("murano-$light", h, 1086f,2325f,5f, 1100f,2374f,11f)
+                view("burano-$light", h, 5961f,5694f,6.8f, 5980f,5724f,3.8f)
+                view("mazzorbo-$light", h, 5869f,5966f,3f, 5884f,5988f,3.5f)
+                view("torcello-$light", h, 6180f,7179f,21f, 6250f,7140f,6f)
+            }
+            view("house-far", 14f, 6000f,5666f,32f, 5989f,5729f,4f)
+            view("house-mid", 14f, 5993f,5702f,11f, 5989f,5729f,4f)
+            view("house-near", 14f, 5990f,5718f,4f, 5989f,5729f,4f)
             view("arches", 16f, -2113f,1368f,1.9f, -2154f,1427.75f,4f)
             view("lagoon", 10.026f, -2470f,1865f,29f, -2636.8f,1832f,6f)
             view("span", 10.026f, -2063f,1426f,2.4f, -2154f,1427.75f,4f)

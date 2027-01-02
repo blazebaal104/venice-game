@@ -83,7 +83,7 @@ libreria_molo 31.75 -89.09 23.30
 nord_faro 1220 2093 0 4 4
 nord_stefano 1101 2376 4 3 3
 nord_cometa 1100 2361 0
-nord_vetrai 1075 2318 0 2.4 5.7
+nord_vetrai 1075 2318.63 0 2.1 2.62
 nord_pietro 1062 2345 -83 26 14
 nord_pietro_torre 1041 2362 7 4 4
 nord_donato 1422 2615 0 21 14
