@@ -16,8 +16,45 @@ def build(id,x,y,deg,fn,hx=0,hy=0):
  rows.append(f'{name} {x} {y} {deg}'+(f' {hx} {hy}' if hx else ''))
  for near in (True,False):
   g=W(name,(0,0));B=g.box;C=g.col
-  fn()
+  if near or not distant(id):fn()
   g.m.write(str(folder/(name+('' if near else '_lod')+'.mesh')))
+def distant(id):
+ # Reduce at source, keeping the roof outline, cross and lantern.
+ if id=='attila':
+  C(*stone);B(0,0,1.4,.72,.56,.33);B(0,.44,2.1,.72,.15,.69)
+ elif id=='battistero':
+  g.brick();g.cyl(0,0,1.06,1.72,4.55,8);cone(0,0,1.72,4.55,.01,8)
+ elif id=='scala':
+  C(*stone);B(0,.32,.49,1.15,.36,.52);B(0,1,.21,1.15,.35,.24)
+ elif id=='bucato':
+  C(*dark)
+  for x in (-2.44,2.44):B(x,0,2.74,.043,.043,1.67)
+  for j in range(9):
+   C(*(stone if j%2 else (.17,.23,.31)))
+   x=-2.43+j*.54;z=3.98+.064*x*x
+   g.quad((x,0,z-.6),(x+.44,0,z-.6),(x+.44,0,z),(x,0,z))
+ elif id=='fosca':
+  g.brick()
+  for a in (0,pi/2):B(0,0,4.4,11.1,5,4.4,a)
+  rotunda(0,8,7.9,5.9,8,False)
+  C(*tile);cone(0,0,5.1,14.4,3.8,8,pi/8)
+  C(*stone)
+  for i in range(24):g.cyl(13*cos(i*pi/12),13*sin(i*pi/12),1,5.2,.23,4)
+ elif id=='merletti':
+  for y in (-7,0,7):
+   C(*stone);B(0,y,3.68,1.31,2.37,.08);B(.3,y,1.55,.7,2,.48)
+   C(*dark)
+   for j in (-1,1):
+    for k in (-1,1):B(j,y+2*k,2.35,.052,.052,1.29)
+ elif id=='vetrai':
+  g.brick();B(-.32,0,3.1,2.01,5.81,2.1)
+  for y in (1.42,4.14):
+   g.brick();g.cyl(-1,y,4.8,7,.46,6)
+   C(*gold);B(1.71,y,2.36,.025,.66,.42)
+  C(*tile);B(0,0,5.32,2.62,6,.22)
+  C(.063,.21,.25);B(1.71,-3,2.8,.025,2.29,1.48)
+ else:return False
+ return True
 def cone(x,y,z,r,h,n=12,rot=0):
  for j in range(n):
   def p(i):return x+r*cos(rot+2*pi*i/n),y+r*sin(rot+2*pi*i/n),z
@@ -61,7 +98,7 @@ def tower(r,h,kind):
   for j in (-1,1):arch(*at(j*r*.42,r+.03),h+.32,a,r*.33,3.18)
  g.brick();B(0,0,h+2.7,r,r,2.52)
  if clock:
-  for i in range(4):
+  for i in range(4 if near else 0):
    for j in range(4):B((i-1.5)*r*.58,(j-1.5)*r*.58,h+5.8,.26,.26,.57)
   B(0,0,h+6.6,1.24,1.18,1.1);arch(0,-1.2,h+5.7,0,.61,1)
   top=h+7.8
@@ -126,7 +163,7 @@ def fosca():
 def faro():
  for j,(z,t,r) in enumerate([(0,3,3.8),(3,21,3.18),(21,24,3),(24,28,3),(28,31,3),(31,33,3),(33,33.6,3.63),(33.6,34.4,2.2),(34.4,36,1.67)]):
   C(*(dark if j in (2,4,7) else gold if j==8 else (.78,.73,.61)))
-  g.cyl(0,0,z,t,r,24);cone(0,0,t,r,.025,24)
+  g.cyl(0,0,z,t,r,24 if near else 10);cone(0,0,t,r,.025,24 if near else 10)
  C(*dark);cone(0,0,36,2,1.6,16)
  if near:
   for i in range(24):
@@ -184,7 +221,7 @@ def throne():
  for j in range(11):
   x=(j-5)*.12;B(x,.44,2.5,.065,.15,.1+.24*sqrt(1-(x/.62)**2))
 def fen():
- for j in range(48 if near else 13):
+ for j in range(48 if near else 11):
   x=g.rng.uniform(-4,4);y=g.rng.uniform(-3,3)
   for i in range(5):
    C(.116+.022*i,.154+.031*i,.043)
