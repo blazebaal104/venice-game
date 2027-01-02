@@ -111,7 +111,7 @@ fun holed(): List<Pair<ArmedScene.Marks, (Int) -> FloatArray?>> = if (boats.none
                     if (a.splash > 0f && !wet.contains(key)) { wet.add(key); splash(s.m, a.man) }
                     val o = one(key, m, s, m.seed, false); o.aboard(s.c, s.m); o.cuffs = a.closed; o.body.update(s.m, a.man, dt)
                     val f = one(rd.id * 1000L + 700 + m.n, null, s, if (pt != null) rd.seed + pt.n * 17 + 1 else rd.seed + 991, true); if (pt == null && !m.mate) dressOf(m.by)?.let { f.body.want(it) }; f.aboard(s.c, s.m); val gun = a.gun
-                    if (gun) { val dx = a.man.x - a.officer.x; val dy = a.man.y - a.officer.y; val low = if (a.step >= Arrest.Step.KNEEL || a.step == Arrest.Step.SWIM) 0.75f else 0f; f.gun.before(f.body, a.officer, s.m, atan2(dy, dx), -atan2(low + (a.officer.z - a.man.z), max(0.6f, hypot(dx, dy))), a.raise, Arm.PISTOL, false, dt) }
+                    if (gun) { val dx = a.man.x - a.officer.x; val dy = a.man.y - a.officer.y; val low = if (a.step >= Arrest.Step.KNEEL || a.step == Arrest.Step.SWIM) 0.75f else 0f; f.gun.before(f.body, a.officer, atan2(dy, dx), -atan2(low + (a.officer.z - a.man.z), max(0.6f, hypot(dx, dy))), a.raise, Arm.PISTOL, false, dt) }
                     if (o.body.ready) o.body.bodyNow?.let { a.touch(it) }; f.body.update(s.m, a.officer, dt); if (gun) f.gun.after(f.body, s.m, dt, guns) }
                 else if (m.does == Raid.Does.HOP) { val t = boats.firstOrNull { it.c.n == m.to && it.rd === rd } ?: continue; val key = rd.id * 1000L + 500 + m.n; val h = Hop(m.how); val at = rd.spot(m); val fl = max(0.18f, t.c.seat[2] - 0.46f); val o = one(key, m, s, m.seed, false); o.aboard(s.c, s.m); val lead = m.nature == Raid.Nature.CHANGE
                     h.pose(m.t, Hop.Place(at[0], at[1], at[2] - (if (at[2] > 0.6f) 0.46f else 0f), c.beam / 2f, c.rail, m.side, heading(s.m, t.m), t.c.beam / 2f, t.c.rail, fl, if (lead) t.c.seat else floatArrayOf(t.c.seat[0] - 1.25f, 0.3f, fl), lead) { x, y, z -> into(s.m, t.m, x, y, z) }, time)
@@ -149,7 +149,7 @@ fun holed(): List<Pair<ArmedScene.Marks, (Int) -> FloatArray?>> = if (boats.none
     private fun splash(m: FloatArray, a: Act) { val x = m[0] * a.x + m[4] * a.y + m[12]; val y = m[1] * a.x + m[5] * a.y + m[13]; RaidRun.splashes.add(floatArrayOf(x, y, 0.9f)); com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SPLASH, 1.2f, x, y) }
     private fun one(key: Long, m: Raid.Man?, s: Seen, seed: Int, police: Boolean): One { val o = folk.getOrPut(key) { One(key, m, s).also { it.way = Fighter(seed); it.body.want(m?.look?.ifEmpty { null } ?: look(seed, police)) } }; o.at = s; o.used = true; return o }
     private val at = FloatArray(3)
-    private fun before(o: One, s: Seen, dt: Float, aims: Boolean, low: Boolean, yaw: Float, reload: Float = -1f) { o.gun.before(o.body, o.way.act, s.m, yaw, 0f, if (aims) 1f else 0f, Arm.PISTOL, low, dt, reload) }
+    private fun before(o: One, s: Seen, dt: Float, aims: Boolean, low: Boolean, yaw: Float, reload: Float = -1f) { o.gun.before(o.body, o.way.act, yaw, 0f, if (aims) 1f else 0f, Arm.PISTOL, low, dt, reload) }
     private fun after(o: One, s: Seen, dt: Float, guns: ArmedScene?) { val g = guns ?: return; if (o.way.drops) { val h = o.body.handR; val f = s.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; g.dropped(at, f[4] * 1.6f, f[5] * 1.6f) } else o.gun.after(o.body, s.m, dt, g) }
 
     // ---------------------------------------------------------------- drawing

@@ -1004,7 +1004,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (up) { ink.stroke.color = Color.argb(170, 255, 199, 44); ink.stroke.strokeWidth = 1.5f * s; c.drawRoundRect(wr, 14 * s, 14 * s, ink.stroke) }
         ink.coin(wr.left + 15 * s, wr.centerY(), 8.5f * s)
         ink.label(mt, wr.left + 29 * s, wr.centerY() + 5 * s, 13f, Theme.YELLOW, face = Theme.black)
-        rowLeft = if (onJob) { drawOnlineChip(width - margin, wr.bottom + 6 * s, wr.bottom + 34 * s); wr.left } else drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
+        rowLeft = if (onJob && com.blazebaal.venice.jobs.PoliceRun.on) drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom) /* (under the money are the police's keys: it used to lie behind SIRENA) */ else if (onJob) { drawOnlineChip(width - margin, wr.bottom + 6 * s, wr.bottom + 34 * s); wr.left } else drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
     }
     /** where the top-right row (weather, money, online) ends on the left */
     private var rowLeft = 0f

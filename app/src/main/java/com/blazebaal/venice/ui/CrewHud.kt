@@ -56,13 +56,15 @@ class CrewHud(private val ink: Ink) {
             if (CrewRun.mayWalk) {
                 val t = if (placed) "ALZATI" else if (go) "" else CrewRun.near?.what ?: ""; if (t.isNotEmpty()) Hud.at("cabina") { walk = RectF(it); key(it, t, blue, 12f) }
                 if (!CrewRun.indoors && !go) Hud.at("lato") { sideKey = RectF(it); key(it, "LATO", k0, 10.5f) }
-                if (!go && (CrewRun.indoors || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "ENTRA", k0, 10.5f) } }
+                // (from the seat one gets up first: then there is the way out. Getting off the boat altogether is SCENDI)
+                if (!go && (CrewRun.indoors && !placed || CrewRun.nearDoor)) Hud.at("entra") { cabin = RectF(it); key(it, if (CrewRun.indoors) "ESCI" else "ENTRA", k0, 10.5f) } }
             // the launch's own things, for whoever isn't steering: the searchlight in your hand, the loudspeaker
-            if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
+            if (!RaidRun.busy && !guns) { val CL = com.blazebaal.venice.jobs.CrewLink; if (CL.holdLamp || com.blazebaal.venice.render.DayCycle.night > 0.3f) Hud.at("faromano") { lamp = RectF(it); key(it, if (CL.holdLamp) "LASCIA IL FARO" else "FARO A MANO", if (CL.holdLamp) Color.rgb(196, 160, 60) else k0, 10f) }; if (lines || PoliceRun.run != null || PoliceRun.mission != null) Hud.at("voce") { loud = RectF(it); key(it, if (lines) "CHIUDI" else "ALTOPARLANTE", if (lines) Color.rgb(74, 60, 64) else k0, 10f) }
                 if (lines) for ((i, q) in CL.LOUD.withIndex()) says.add(rf(b.crew(i % 3, i / 3)).also { key(it, q.first.uppercase(), blue, 10.5f) }) } else lines = false
-            if (guns) { } else if (dw != null) { offOf = "scendi"; Hud.at("scendi") { off = RectF(it); key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } }
+            val slow = GameState.speedKmh < 25f      // (nobody gets off at full speed)
+            if (guns) { } else if (dw != null) { if (slow) { offOf = "scendi"; Hud.at("scendi") { off = RectF(it); key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
             else { offOf = "bordo"; Hud.at("bordo") { r -> ink.glass(r, 14 * s, Color.argb(185, 10, 16, 26)); fit("A bordo con ${CrewRun.driver}", r.left + 12 * s, r.top + 19 * s, 118 * s, 11.5f, Theme.TEXT, true); fit(if (com.blazebaal.venice.jobs.CrewLink.odd) "Versione diversa: aggiornate" else if (CrewRun.seated) "In cabina, accanto a lui" else if (CrewRun.sitting) "Seduto a poppa" else "Appoggiato", r.left + 12 * s, r.top + 35 * s, 118 * s, 9.5f, Theme.TEXT_DIM)
-                off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
+                if (slow) off = RectF(r.right - 74 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s).also { key(it, "SCENDI", Color.rgb(150, 52, 46), 10.5f) } } }
         }
         rackKey = null; if (com.blazebaal.venice.jobs.Armory.atRack && !(PoliceRun.busyBoarding || PoliceRun.checkOpen) && Hud.mode() != HudMode.GUNS) Hud.at("rastrelliera") { rackKey = RectF(it); key(it, "ARMERIA", Color.rgb(150, 112, 40), 11f) }
         if (com.blazebaal.venice.jobs.ArmedRun.gun?.wanted == true) { Hud.at("mira") { sight = RectF(it); key(it, if (RaidRun.aimed) "ABBASSA" else "MIRINO", if (RaidRun.aimed) blue else Color.argb(210, 40, 52, 74), 11f) } }

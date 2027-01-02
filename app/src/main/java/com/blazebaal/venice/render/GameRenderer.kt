@@ -898,7 +898,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val chunkFirst = ArrayList<Int>(); private val chunkCount = ArrayList<Int>()
     private val chunkCentres = ArrayList<FloatArray>()
     private val chunkBin = ArrayList<IntArray>()            // ix (0 stern .. 3 bow), iy, iz
-    private var attached = BooleanArray(0); private var allAttached = true
+    /** what is left of your own boat (core/HullParts) */ private val parts = HullParts()
     private val dirtyChunk = HashSet<Int>()
     private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * Blast.OUT)
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
@@ -1030,7 +1030,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         engineMesh = Mesh(engineBlock())
         bodyOrig = body; bodyData = body // the same one until the first dent (8 MB)
         bodyMesh = Mesh(bodyData!!, dynamic = true)
-        attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
+        parts.made(chunkFirst.size); parts.glass = false
         boatMesh = null
         blastMesh = InstMesh(Blast.OUT, intArrayOf(3, 3, 3), Blast.MAX)
     }
@@ -1066,14 +1066,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun drawBodyRanges() {
         bodyMesh?.let { bm ->
-            if (allAttached) bm.draw()
+            if (parts.all) bm.draw()
             else {
                 // what's left: neighbouring sections merged into one range each
                 var i = 0
                 while (i < chunkFirst.size) {
-                    if (!attached[i]) { i++; continue }
+                    if (!parts[i]) { i++; continue }
                     val first = chunkFirst[i]; var n = chunkCount[i]; var j = i + 1
-                    while (j < chunkFirst.size && attached[j]) { n += chunkCount[j]; j++ }
+                    while (j < chunkFirst.size && parts[j]) { n += chunkCount[j]; j++ }
                     bm.drawRange(first, n); i = j
                 }
             }
@@ -1090,7 +1090,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val dents = FloatArray(8 * 8); private var dentN = 0
     private var dentedAny = false
     private fun dent(ox: Float, oy: Float, depth: Float, along: Float, speed: Float) {
-        if (svc != null) return          // the job's boat: your own bodywork stays as it was
+        if (bigBoat) return          // the job's boat: your own bodywork stays as it was
         // the mark: oldest replaced once there are eight
         val k = if (dentN < 8) dentN++ else { System.arraycopy(dents, 8, dents, 0, 7 * 8); 7 }
         val r = if (depth > 0.03f) 0.28f + depth * 1.6f else 0f
@@ -1130,7 +1130,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** the windscreen breaking where it was hit: holes punched through, the glass round them crazed white */
     private fun shatterGlass(seed: Int) {
-        val g = glassOrig ?: return; val out = ArrayList<Float>(g.size)
+        if (bigBoat) return; val g = glassOrig ?: return; val out = ArrayList<Float>(g.size)
         val rnd = java.util.Random(seed.toLong())
         val holes = Array(3 + rnd.nextInt(3)) { floatArrayOf(1.8f + rnd.nextFloat() * 0.35f, -0.28f + rnd.nextFloat() * 0.56f, 0.95f + rnd.nextFloat() * 0.33f, 0.05f + rnd.nextFloat() * 0.07f) }
         val tri = STRIDE * 3; var t = 0
@@ -1152,14 +1152,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             t += tri
         }
         glassMesh?.release(); glassMesh = if (out.isEmpty()) null else Mesh(out.toFloatArray())
-        damageGlassShown = true
+        parts.glass = true
     }
-    private var damageGlassShown = false
 
     /** a section coming off: thrown out along the blow (n) and up, tumbling */
     private fun detach(ci: Int, nx: Float, ny: Float, sp: Float, up: Float, burn: Float) {
-        if (ci !in attached.indices || !attached[ci]) return
-        attached[ci] = false; allAttached = false
+        if (!parts.off(ci, bigBoat)) return
         val bm = boatModel(); val c = chunkCentres[ci]; val w = objToWorld(bm, c[0], c[1], c[2])
         val v = boatVel()
         val rnd = java.util.Random()
@@ -1218,7 +1216,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  rearing over. Bow down: it buries its nose and goes down. Off a post (a bricola works as a ramp): it is
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
-        wreckT = 0f; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f; if (wreckIn) inFire.ready()
+        wreckT = 0f; wreckJob = bigBoat; exploded = false; hulkWet = false; wreckIn = Controls.cameraMode == 2 && !Scope.outside; fireT = -1f; GameState.fire = 0f; if (wreckIn) inFire.ready()
         com.blazebaal.venice.jobs.FishingRun.wreck()
         // the place the boat comes back at: loaded (at full detail) while the crash plays
         streamer.hold = if (com.blazebaal.venice.jobs.RaceRun.locked) null else floatArrayOf(SPAWN_X, SPAWN_Y)
@@ -1463,16 +1461,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val rnd = java.util.Random()
         // every section still together is thrown off by the blast, out from the centre and up
         for (ci in chunkBin.indices) {
-            if (!attached[ci]) continue
+            if (!parts.off(ci, bigBoat)) continue
             val cc = chunkCentres[ci]; val w = objToWorld(bm, cc[0], cc[1], cc[2])
             val ox = w[0] - boat.x; val oy = w[1] - boat.y; val ol = max(0.3f, hypot(ox, oy))
             val sp = 5f + rnd.nextFloat() * 9f
-            attached[ci] = false; allAttached = false
             blast.fling(Blast.Piece(ci, bm, w[0], w[1], w[2]), hvx * 0.5f + ox / ol * sp, hvy * 0.5f + oy / ol * sp, max(0f, hvz) * 0.5f + 5f + rnd.nextFloat() * 10f, 2f + rnd.nextFloat() * 8f, if (rnd.nextFloat() < 0.55f) 3f + rnd.nextFloat() * 5f else 0f)
         }
         if (!damage.cowlLost) { val cw = objToWorld(bm, -0.32f, 0f, 0.72f); blast.fling(Blast.Piece(-1, bm, cw[0], cw[1], cw[2]), hvx * 0.3f, hvy * 0.3f, 12f, 8f, 4f) }
         val ew = objToWorld(bm, -0.3f, 0f, 0.6f); blast.fling(Blast.Piece(-2, bm, ew[0], ew[1], ew[2]), hvx * 0.3f - cos(boat.heading) * 4f, hvy * 0.3f - sin(boat.heading) * 4f, 9f, 5f, 6f)
-        if (glassMesh != null) { val g = objToWorld(bm, 2.0f, 0f, 1.1f); blast.shards(g[0], g[1], g[2], hvx, hvy); glassMesh?.release(); glassMesh = null; damageGlassShown = true }
+        if (glassMesh != null) { val g = objToWorld(bm, 2.0f, 0f, 1.1f); blast.shards(g[0], g[1], g[2], hvx, hvy); if (parts.smash(bigBoat)) { glassMesh?.release(); glassMesh = null } }
         fx.burst(boat.x, boat.y, 1f)
         blastFlash = 1f
         Audio.event(Audio.EV_EXPLODE, 1f, boat.x, boat.y)
@@ -1484,7 +1481,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // carried: you come back where whoever drives comes back, with his boat, and it isn't yours to pay for
         if (com.blazebaal.venice.jobs.CrewRun.riding) { remoteBlast.absorb(blast); restoreBoat(); cameraHome(); GameState.wasted = 0f; GameState.black = 1f; com.blazebaal.venice.jobs.CrewRun.jump = true; return }
         // the salvage: your boat brought back and rebuilt, paid by you and your insurance (core/Insurance). The job's boat is the company's
-        if (Settings.damage && svc == null) {
+        if (Settings.damage && !wreckJob) {
             val price = BoatGarage.activeModel().price
             val pay = Insurance.youPay(price); val total = Insurance.salvage(price)
             val took = min(pay.toLong() * 100L, Jobs.cents); if (took > 0) Jobs.spend(took)
@@ -1510,11 +1507,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun restoreBoat() {
         damage.reset(); blast.clear(); zones.reset(); GameState.zones = zones.health.copyOf()
-        if (svc != null) return
+        if (bigBoat || wreckJob) { wreckJob = false; return }      // (the job's boat has been mended: nothing has happened to yours)
+        mendOwn()
+    }
+    /** the wreck was of a job's boat, whatever has become of the job since */ private var wreckJob = false
+    /** your own boat whole again: her hull, her paint, her windscreen */
+    private fun mendOwn() {
         val bo = bodyOrig; val bd = bodyData
         if (bo != null && bd != null && dentedAny) { bodyData = bo; bodyMesh?.update(bo) }
-        attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false; dentN = 0
-        glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
+        parts.mend(); dirtyChunk.clear(); dentedAny = false; dentN = 0
+        glassOrig?.let { if (parts.glass) { glassMesh?.release(); glassMesh = Mesh(it); parts.glass = false } }
     }
 
     private fun drawBlast(vp: FloatArray, src: Blast = blast) {
@@ -2763,6 +2765,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         i.beacons = com.blazebaal.venice.jobs.AmbulanceRun.beaconsOn; i.siren = com.blazebaal.venice.jobs.AmbulanceRun.on && com.blazebaal.venice.jobs.AmbulanceRun.run?.siren == true
         dash.bx = boat.x; dash.by = boat.y; dash.goalName = if (GameState.hasWaypoint()) GameState.wpName else ""; dash.goalM = GameState.waypointDistance()
         if (dash.map == null && d.screens.any { it.kind == Dashes.Scr.MAP }) dash.map = DashMap(world)
+        if (d.screens.any { it.kind == Dashes.Scr.MAP }) dash.map?.want(boat.x, boat.y, GameState.routeDraw, System.nanoTime() / 1e9)
         i.wear = if (!bigBoat && WorkshopCatalog.loaded) BoatGarage.modsOf().engineWear / 100f else 0f
         i.pitchRate = boat.pitch * 4f
         ins.update(dt)
@@ -2870,7 +2873,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val can = Controls.screen == Screen.NONE && !com.blazebaal.venice.jobs.RaceRun.locked && !bigBoat && wreckT < 0f && respawnHold <= 0f && !exploded && !SelfTest.on && !Bench.active && !Dealer.scripted()
             Workshop.watch(boat.x, boat.y, boat.heading, boat.surge, can, dt)?.let { st ->
                 ws.prefetch(st.id, !Settings.simple && Settings.quality >= 2); Audio.event(Audio.EV_DEPART, 0.6f)
-                Workshop.damage = WorkshopCatalog.Damage(damage.hits, dentN, damageGlassShown || damage.glassBroken, damage.cowlLost)
+                Workshop.damage = WorkshopCatalog.Damage(damage.hits, dentN, parts.glass || damage.glassBroken, damage.cowlLost)
                 Workshop.boatLen = BoatGarage.activeModel().lengthM
             }
         } else Workshop.update(dt)
@@ -4104,7 +4107,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             remoteShake = max(0f, remoteShake - sdt * 1.4f)
             // damage switched off in the settings: the boat is whole again, nothing smokes
-            if (!Settings.damage && svc == null && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny || dentN > 0)) restoreBoat()
+            if (!Settings.damage && !bigBoat && wreckT < 0f && (damage.hits > 0 || !parts.all || parts.glass || dentedAny || dentN > 0)) restoreBoat()
+            if (parts.check(wreckT >= 0f || exploded, bigBoat)) { mendOwn(); android.util.Log.e("Venice", "her hull was gone"); SelfTest.fault("her hull was gone, and nobody had blown her up") }
             if (dirtyChunk.isNotEmpty()) { bodyData?.let { bd -> bodyMesh?.update(bd) }; dirtyChunk.clear() }
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
             GameState.hits = damage.hits; GameState.healthFlash = damage.hitFlash
@@ -5179,8 +5183,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (!noBoat && police.on && svc != null) policeSafe("launch") { police.launch(generic, reflection, Settings.simple) }
         else if (!noBoat && svc != null) drawService(reflection)
         else if (!noBoat && taxiMode) drawTaxiMine(reflection)
-        else if (!noBoat && ownHull?.mesh != null) drawOwn(generic, bm)
-        else if (!noBoat) {
+        else if (!noBoat && ownHull?.mesh != null) { bare(); drawOwn(generic, bm) }
+        else if (!noBoat) { bare()
             generic.mat4("uModel", bm)
             // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, boat.leg, 2f + ownYaw())
@@ -5224,6 +5228,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (!reflection) moored?.playerModel?.let { pm -> police.rope { lx, sd, x, y, z, t -> drawLine(pm, lx, sd, x, y, z, t) } }
         }
     }
+    /** nothing of what fades, is cut or dissolved in the city or on another boat is left for your own (render/CargoArt, AmbulanceArt do the same for theirs) */
+    private fun bare() { glUniform1f(generic.loc("uDither"), 0f); generic.f("uFadeDist", 0f); generic.f("uCut", 0f) }
     /** distance from the camera to the nearest point of a chunk's square (0 inside it). Detail and vegetation fade
      *  out completely at their distance (dithered discard in the shader), so a chunk whose square is entirely past
      *  it draws nothing visible: skipping it saves the vertex work. The old test (centre within distance + half

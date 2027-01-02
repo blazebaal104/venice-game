@@ -6,7 +6,7 @@ package com.blazebaal.venice.core
 
 /** something held: the hand closes round it, every finger until it touches */
 class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the thing held (unit), from the little finger to the index */ val axis: FloatArray,
-           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP,
+           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ var radius: Float, val kind: Kind = Kind.WRAP,
            /** the hand may slip round what it holds to spare the wrist; false: nothing is really held, a gesture, and it would only wobble */ val slips: Boolean = true) {
     /** held to the head: the right or left ear, the mouth. [face] 0 the grip is where [p] says .. 1 it is [facePt] from there, [faceAxis], [faceBack] turned with the head
      *  (the head's own directions: x to the person's left, y backwards, z up), so that a phone lies on this person's ear however tall and however they look round */

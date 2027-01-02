@@ -499,7 +499,7 @@ class PoliceScene(private val ctx: Context) {
         val w = giveActs[1]; if (a.step >= Armed.Step.STOPPED) { w.x = max(low, st[0] - 1.87f); w.y = -min(0.36f, p.call.model.beamM * 0.17f) } else { w.x = max(low + 0.9f, st[0] - 0.42f); w.y = -0.30f }; w.z = floor; val to2 = atan2(ly - w.y, lx - w.x); val o1 = atan2(w.y - g.y, w.x - g.x); val o2 = atan2(g.y - w.y, g.x - w.x)
         val s0 = a.yielding(0); val s1 = a.yielding(1)
         if (s0 >= 0f) gives[0].give(g, dt, s0, to, o1) else if (a.step == Armed.Step.STOPPED) gives[0].rise(g, dt, a.stepT, to) else gives[0].fight(g, dt, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, max(0f, 1f - a.theirShot / 0.16f))
-        if (s0 < 0f && a.step <= Armed.Step.FIGHT) gunHands[0].before(m, g, his, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, Arm.PISTOL, false, dt)
+        if (s0 < 0f && a.step <= Armed.Step.FIGHT) gunHands[0].before(m, g, to, atan2(me[14] + 1.2f - his[14] - floor - 0.95f, max(3f, d)), a.raise, Arm.PISTOL, false, dt)
         m.update(his, g, dt)
         // the other: at the wheel until the engine goes, then up from there
         if (a.step >= Armed.Step.BURST) { val o = second ?: Actor(ctx).also { second = it }; o.want(suspectLook); if (s1 >= 0f) gives[1].give(w, dt, s1, to2, o2) else if (a.step == Armed.Step.STOPPED) gives[1].rise(w, dt, a.stepT, to2) else gives[1].fight(w, dt, to2, 0f, 0f, 0f); o.update(his, w, dt); if (o.ready) onFeet = true }

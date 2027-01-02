@@ -35,6 +35,8 @@ class BodyPose(val rig: BodyRig) {
     /** the hand's own directions in the frame: from the little finger to the index in [z], out of the palm in [y] */
     fun handTurn(s: Int, z: FloatArray, y: FloatArray) { val H = rig.hand[s] * 9; val f = rig.handFrame[s]; M.apply(turn, H, f[0], f[1], f[2], v0, 0); M.apply(turn, H, -f[3], -f[4], -f[5], v1, 0)
         z[0] = -v0[1] * cs - v0[0] * sn; z[1] = -v0[1] * sn + v0[0] * cs; z[2] = v0[2]; y[0] = -v1[1] * cs - v1[0] * sn; y[1] = -v1[1] * sn + v1[0] * cs; y[2] = v1[2] }
+    /** the eyes in the frame, as he was last posed in it: it may have gone anywhere since */
+    fun eyeIn(o: FloatArray) = outOf(eye[0], eye[1], eye[2], o)
     /** 1 when the hand has arrived at what it holds */
     fun arrived(s: Int) = if (arm[s].held) arm[s].t else 0f
 
