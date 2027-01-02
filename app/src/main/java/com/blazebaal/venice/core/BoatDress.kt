@@ -302,8 +302,7 @@ object BoatDress {
         }
         if (mods.level("ambient") > 0) for (side in floatArrayOf(1f, -1f))
             sideStrip(o, s, side, xs + 0.15f * L, xb - 0.2f * L, { s.sheerAt(it) - 0.045f * m }, { s.sheerAt(it) - 0.03f * m }, -0.03f * m, lamp, lens(floatArrayOf(1f, 0.75f, 0.4f)), rows = 1, steps = 10)
-        if (mods.level("trim_tabs") > 0) for (side in floatArrayOf(1f, -1f))
-            box(o, xs - 0.12f * m, side * s.beam * 0.28f, 0.05f * m, 0.12f * m, 0.16f * m, 0.012f * m, -1.6f, steel)
+        // (the trim tabs have parts that move: core/TrimTabs, render/TabArt)
         if (mods.level("anchor_winch") > 0) { val x = xb - 0.1f * L; box(o, x, 0f, s.sheerAt(x) + 0.05f * m, 0.08f * m, 0.06f * m, 0.05f * m, -1.85f, steel) }
         if (mods.level("stereo") > 1) for (side in floatArrayOf(1f, -1f)) rod(o, xs + 0.2f * L, side * s.beam * 0.3f, s.transomZ + 0.05f * m, xs + 0.2f * L, side * s.beam * 0.3f, s.transomZ + 0.22f * m, 0.06f * m, -1.6f, black, 10)
         return o.result()

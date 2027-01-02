@@ -22,6 +22,8 @@ class BoatLook {
     private var shape: BoatDress.Shape? = null; private var shapeOf: Any? = null
     /** the hull's fitted shape (model units), for the workshop's slings */
     val hullShape get() = shape
+    /** the trim tabs: fitted on which hull ("" none), and how far down each is (core/TrimTabs; whoever draws the boat says so) */
+    var tabsOn = ""; private set; var tabPort = TrimTabs.FLUSH; var tabStar = TrimTabs.FLUSH; private val tabs = TabArt(); private var unitM = 1f
     /** the engines: count, scale, hp label */
     var engineCount = 1; private set
     var engineHpEach = 115; private set
@@ -45,6 +47,7 @@ class BoatLook {
         BoatDress.recolor(boatId, mods, recolor)
         val m = BoatModels.byId(boatId) ?: BoatModels.STARTER
         val (e, n) = WorkshopCatalog.engineOf(m, mods)
+        tabsOn = if (mods.level(TrimTabs.ID) > 0 && TrimTabs.of(m.id) != null) m.id else ""; unitM = unit
         engineCount = n; engineHpEach = e.hp; inboard = e.inboard
         // the cowl: both modelled greys to the brand's colour; the modelled label painted over in it
         cowlN = 0; cowlFrom.fill(0f); cowlTo.fill(0f)
@@ -181,12 +184,14 @@ class BoatLook {
     private val prevTex = IntArray(1)
     /** the accessories and decals, with the hull's matrix, the decal sheet on unit [unit] (the program's uAtlas) */
     fun drawExtras(p: Program, model: FloatArray, unit: Int) {
+        drawTabs(p, model)
         val m = extras ?: return
         glActiveTexture(GL_TEXTURE0 + unit); glGetIntegerv(GL_TEXTURE_BINDING_2D, prevTex, 0)
         if (tex != 0) glBindTexture(GL_TEXTURE_2D, tex)
         p.mat4("uModel", model); m.draw()
         glBindTexture(GL_TEXTURE_2D, prevTex[0]); glActiveTexture(GL_TEXTURE0)
     }
+    fun drawTabs(p: Program, model: FloatArray) { if (tabsOn.isNotEmpty()) tabs.draw(p, tabsOn, model, unitM, tabPort, tabStar) }
     /** the engine labels, with an outboard's own matrix */
     fun drawLabel(p: Program, engineModel: FloatArray, unit: Int) {
         val l = labels ?: return
@@ -201,8 +206,8 @@ class BoatLook {
     fun release() {
         extras?.release(); extras = null; labels?.release(); labels = null
         if (tex != 0) { glDeleteTextures(1, intArrayOf(tex), 0); tex = 0 }
-        key = ""; shape = null; shapeOf = null
+        key = ""; shape = null; shapeOf = null; tabs.release()
     }
     /** the GL context went: forget the names */
-    fun lost() { extras = null; labels = null; tex = 0; key = ""; shape = null; shapeOf = null }
+    fun lost() { tabs.lost(); extras = null; labels = null; tex = 0; key = ""; shape = null; shapeOf = null }
 }

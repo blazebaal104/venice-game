@@ -334,6 +334,7 @@ class HudView(ctx: Context) : View(ctx) {
                     fishHud.down(id, x, y) -> {}
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     com.blazebaal.venice.jobs.PoliceRun.on && sceneHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    policeHud.patrol.noteDown(id, x, y) -> {}
                     policeHud.patrol.hold(id, x, y) -> haptic()
                     policeHud.crew.grab(id, x, y) -> haptic()
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -371,6 +372,7 @@ class HudView(ctx: Context) : View(ctx) {
                 if (traghettoHud.move(id, x, y)) continue
                 if (cargoHud.move(id, x, y)) continue
                 if (policeHud.crew.move(id, x, y)) continue
+                if (policeHud.patrol.noteMove(id, y)) continue
                 fishHud.move(id, x, y)
                 when (id) {
                     leverId -> setLever(Hud.y("leva", y))

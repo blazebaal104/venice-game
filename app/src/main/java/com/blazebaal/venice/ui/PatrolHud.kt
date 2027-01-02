@@ -9,6 +9,8 @@ import com.blazebaal.venice.jobs.Banners
 import com.blazebaal.venice.jobs.PoliceRun
 import kotlin.math.*
 
+private const val ROW = 16.5f
+
 class PatrolHud(private val ink: Ink) {
     private val blue = Banners.colors.getValue("polizia"); private val red = Color.rgb(255, 82, 70); private val gold = Color.rgb(255, 199, 44); private val green = Color.rgb(120, 230, 150)
     private var s = 1f; private var box: PoliceBoxes? = null; private var top = 0f
@@ -49,7 +51,7 @@ class PatrolHud(private val ink: Ink) {
     // ---------------------------------------------------------------- in the canal: where the way out is, the arms, out
     private var stroke = -1; private val pull = RectF()
     fun hold(id: Int, x: Float, y: Float): Boolean { if (PoliceRun.run?.overboard != true || !PoliceRun.swim.inWater || !Hud.hit("nuota", pull, x, y)) return false; stroke = id; PoliceRun.swimOn = true; return true }
-    fun up(id: Int) { if (stroke >= 0 && (id == stroke || id == -2)) { stroke = -1; PoliceRun.swimOn = false } }
+    fun up(id: Int) { if (noteId >= 0 && (id == noteId || id == -2)) { noteId = -1; roll.let() }; if (stroke >= 0 && (id == stroke || id == -2)) { stroke = -1; PoliceRun.swimOn = false } }
     private fun water(lay: HudSafe.Layout) {
         val w = PoliceRun.swim; if (w.step != com.blazebaal.venice.core.Swim.Step.WATER) return; val c = ink.c; val b = SwimBoxes(lay)
         val t = b.sign; val r = RectF(t[0], t[1], t[2], t[3]); ink.glass(r, 14 * s, Color.argb(180, 10, 24, 44)); val cx = r.left + 24 * s; val cy = r.centerY()
@@ -115,7 +117,7 @@ class PatrolHud(private val ink: Ink) {
 
     // ---------------------------------------------------------------- alongside
     private fun panel(lay: HudSafe.Layout, r: Pursuit, k: PatrolCheck) {
-        if (of !== k) { of = k; tab = 0; sure = null; seenAt.clear() }
+        if (of !== k) { of = k; tab = 0; sure = null; seenAt.clear(); roll.clear(); noteId = -1 }; noteR.setEmpty()
         val c = ink.c; val now = System.currentTimeMillis(); val b0 = StopBoxes(lay); val p = RectF(b0.talk[0], b0.talk[1], b0.act[2], b0.act[3]); val w = p.width(); val h = p.height()
         // the person stays in the picture: what is said on the left, what you can do on the right
         talkR.set(b0.talk[0], b0.talk[1], b0.talk[2], b0.talk[3]); actR.set(b0.act[0], b0.act[1], b0.act[2], b0.act[3]); ink.glass(talkR, 16 * s, Color.argb(168, 10, 22, 40)); ink.glass(actR, 16 * s, Color.argb(206, 10, 24, 44))
@@ -144,9 +146,22 @@ class PatrolHud(private val ink: Ink) {
         val f = RectF(x0, p.bottom - 68 * s, x1, p.bottom - 12 * s); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(f, 11 * s, 11 * s, ink.fill)
         val d = k.doing
         if (d != null) { ink.label(d.label.uppercase(), f.left + 10 * s, f.top + 20 * s, 10.5f, Theme.TEXT, face = Theme.black); val b = RectF(f.left + 10 * s, f.top + 30 * s, f.right - 10 * s, f.top + 37 * s); ink.fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(b, 4 * s, 4 * s, ink.fill); ink.fill.color = blue; c.drawRoundRect(RectF(b.left, b.top, b.left + max(8 * s, b.width() * (k.doingT / d.takes).coerceIn(0f, 1f)), b.bottom), 4 * s, 4 * s, ink.fill) }
-        else { val g = k.findings.sortedByDescending { (it.trouble?.weight ?: 0) * 10 + (if (it.cleared) -3 else if (it.proof) 0 else 5) }.take(3); if (g.isEmpty()) fit("Quello che scopri compare qui", f.left + 10 * s, f.centerY() + 4 * s, f.width() - 20 * s, 10.5f, Theme.TEXT_DIM)
-            for ((i, q) in g.withIndex()) { val yy = f.top + (15 + i * 16.5f) * s; ink.fill.color = if (q.trouble != null) red else if (q.proof) green else if (q.cleared) Color.GRAY else gold; c.drawCircle(f.left + 13 * s, yy - 3.5f * s, 3.4f * s, ink.fill); fit(if (q.cleared) "${q.text} (spiegato)" else q.text, f.left + 22 * s, yy, f.width() - 30 * s, 10.5f, if (q.cleared) Theme.TEXT_DIM else Theme.TEXT) } }
+        else notes(f, k.findings)
     }
+    /** all that has been found, in the order it came: three in sight, the finger drags the rest up and down, a new one brings the list down to itself */
+    private val roll = NoteRoll(); private val noteR = RectF(); private var noteId = -1; private var noteY = 0f; private var noteT = 0L; private var rollT = 0L
+    private fun notes(f: RectF, g: List<PatrolCheck.Finding>) {
+        val c = ink.c; val now = System.nanoTime(); roll.tick(g.size, ((now - rollT) / 1e9f).coerceIn(0f, 0.1f)); rollT = now; noteR.set(f)
+        if (g.isEmpty()) { fit("Quello che scopri compare qui", f.left + 10 * s, f.centerY() + 4 * s, f.width() - 20 * s, 10.5f, Theme.TEXT_DIM); return }
+        val rh = ROW * s; val sv = c.save(); c.clipRect(f.left, f.top + 3 * s, f.right, f.bottom - 3 * s); val w = f.width() - (if (roll.scrolls) 40 * s else 30 * s)
+        for ((i, q) in g.withIndex()) { val yy = f.top + 15 * s + (i - roll.at) * rh; if (yy < f.top - rh || yy > f.bottom + rh) continue
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = if (q.trouble != null) red else if (q.proof) green else if (q.cleared) Color.GRAY else gold; c.drawCircle(f.left + 13 * s, yy - 3.5f * s, 3.4f * s, ink.fill); fit(if (q.cleared) "${q.text} (spiegato)" else q.text, f.left + 22 * s, yy, w, 10.5f, if (q.cleared) Theme.TEXT_DIM else Theme.TEXT) }
+        c.restoreToCount(sv)
+        if (roll.scrolls) { val x = f.right - 8 * s; val y0 = f.top + 7 * s; val h = f.height() - 14 * s; ink.fill.color = Color.argb(45, 255, 255, 255); c.drawRoundRect(RectF(x, y0, x + 3 * s, y0 + h), 2 * s, 2 * s, ink.fill); ink.fill.color = Color.argb(if (noteId >= 0) 230 else 150, 255, 255, 255); c.drawRoundRect(RectF(x, y0 + h * roll.barTop, x + 3 * s, y0 + h * (roll.barTop + roll.barLong)), 2 * s, 2 * s, ink.fill) }
+    }
+    /** a finger on the notes is theirs until it leaves: neither the picture nor the helm hears of it */
+    fun noteDown(id: Int, x: Float, y: Float): Boolean { if (!PoliceRun.checkOpen || noteId >= 0 || !noteR.contains(x, y)) return false; noteId = id; noteY = y; noteT = System.nanoTime(); roll.grab(); return true }
+    fun noteMove(id: Int, y: Float): Boolean { if (id != noteId || id < 0) return false; val now = System.nanoTime(); roll.drag((noteY - y) / (ROW * s), (now - noteT) / 1e9f); noteY = y; noteT = now; return true }
     // ---- your own voice in the talk: gold, broken edge, an eye that opens; what it would do, and letting it go
     private val talkR = RectF(); private val actR = RectF(); private var gut: Instinct? = null; private val seenAt = HashMap<Int, Long>(); private val dash = DashPathEffect(floatArrayOf(9f, 6f), 0f)
     private fun thought(l: RectF, y: Float, m: PatrolCheck.Said, i: Int, now: Long): Float {

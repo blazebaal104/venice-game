@@ -912,6 +912,8 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         pr.f("uCutEngine", 0f)
         pr.f("uRecolor", 0f)
         look.extras?.let { pr.mat4("uModel", model); it.draw() }
+        // (looking at the stern the tabs are tried out: down, a moment, up again)
+        run { val t = if (Controls.wsPart == "stern") (0.5f - 0.75f * cos(time * 1.1f)).coerceIn(0f, 1f) else TrimTabs.FLUSH; look.tabPort = t; look.tabStar = t; look.drawTabs(pr, model); pr.mat4("uModel", model) }
         if (!inspectionReady()) drawEngines(pr, mods, false, bx, bz)
         pr.f("uWire", if (mirrorPass) 0f else wire)
         if (!mirrorPass) slings(pr, bx, bz)

@@ -146,6 +146,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** the transom against where it rides on average (m, + deeper): a wave under it, a hop */ private var sternAv = Float.NaN; private var sternDip = 0f
     /** how much the leg turned up by [a] lifts the propeller (m): it goes round the tilt tube, at the top of the bracket */
     private fun raised(a: Float) = 0.70f * sin(a) + 0.98f * (1f - cos(a))
+    /** the workshop's trim tabs (core/TrimTabs): 0 none fitted, 1 or 2 the kit; where the two rams are and how fast they go (port at, speed, starboard at, speed; 0 in .. 1 down) */
+    var tabKit = 0; val tab = floatArrayOf(TrimTabs.FLUSH, 0f, TrimTabs.FLUSH, 0f); /** the list the levelling sees (rad, + port up), the chop taken out of it */ private var tabLean = 0f; /** what stays when she runs straight (people on one side): taken out little by little */ private var tabHold = 0f
+    private fun tabs(dt: Float, thr: Float) { if (tabKit <= 0) return
+        tabLean += (roll - tabLean) * min(1f, dt * 3.5f); val g = if (engineRunning) thr else 0f
+        if (surge > 4f) { if (abs(yawRate) < 0.12f) tabHold = (tabHold + roll * dt * 0.9f).coerceIn(-0.09f, 0.09f) } else tabHold -= tabHold * min(1f, dt); val lean = tabLean + tabHold
+        TrimTabs.ram(tab, 0, TrimTabs.want(trim, surge, g, -lean), dt); TrimTabs.ram(tab, 2, TrimTabs.want(trim, surge, g, lean), dt) }
     fun updateProp(dt: Float, throttle: Float, engineOn: Boolean, planing: Float) {
         val jm = if (hasJack) jack.coerceIn(0f, 1f) * 0.14f else 0f
         val want = Outboard.angle((trim + 1f) / 2f, if (outboard) tilt else 0f); val gap = want - leg; val pace = if (want > Outboard.angle(1f, 0f) + 0.01f || leg > Outboard.angle(1f, 0f) + 0.01f) 0.24f else 0.5f
@@ -183,14 +189,19 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val planingH = (abs(surge) / 11f).coerceIn(0f, 1f)
         val holeShot = 1f + (1f - planingH) * (-0.22f * trim) - (if (hasJack) (1f - planingH) * 0.25f * jack else 0f)
         updateProp(dt, thr, engineRunning, planingH)
+        // the tabs: how far each one is down past flush, and what the water running under it makes of that (nothing astern or in the air)
+        tabs(dt, thr); val tk = if (tabKit <= 0 || !inWater || surge <= 0f) 0f else if (tabKit > 1) 1f else 0.75f
+        val tp = tk * ((tab[0] - TrimTabs.FLUSH) / (1f - TrimTabs.FLUSH)).coerceIn(0f, 1f); val ts = tk * ((tab[2] - TrimTabs.FLUSH) / (1f - TrimTabs.FLUSH)).coerceIn(0f, 1f)
+        val both = (tp + ts) * 0.5f; val run = (surge / 10f).coerceIn(0f, 1f).let { it * it }; val climb = (surge / 5f).coerceIn(0f, 1f)
         // a ventilating prop loses its grip; out of the water it pushes nothing at all
         val bite = 1f - ventilation
-        val thrust = 9.4f * thrustK * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * holeShot * bite
+        // (the stern held up, she climbs over her own bow wave sooner: less of the hump to push through)
+        val thrust = 9.4f * thrustK * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * (holeShot + 0.55f * both * climb * (1f - planingH * planingH)) * bite
         // weed round the prop: less and less thrust as it wraps up (in the grass it wraps faster the harder you push)
         val weed = 1f - entangle * entangle * 0.92f
         val accel = (if (!inWater) 0f else if (thr >= 0) thr * thrust else thr * (if (surge > 0.5f) 11f else 2.6f) * bite) * weed
         val dragK = (9.4f * thrustK * 0.8f - 0.06f * top) / (top * top)       // thrust = drag exactly at the top speed
-        val drag = if (surge >= 0) dragK * surge * abs(surge) else 2.6f / (REVERSE_SPEED * REVERSE_SPEED) * surge * abs(surge)
+        val drag = if (surge >= 0) dragK * surge * abs(surge) * (1f + 0.07f * both * run) else 2.6f / (REVERSE_SPEED * REVERSE_SPEED) * surge * abs(surge)
         // the grass itself drags on the hull
         val grass = marsh * (0.35f + 0.04f * abs(surge)) * surge
         surge += (accel - drag * (if (inWater) 1f else 0.15f) - (if (surge >= 0) 0.06f else 0.3f) * surge * (if (inWater) 1f else 0.1f) - grass) * dt / mass
@@ -231,8 +242,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // only going ahead: astern a hull doesn't plane and its bow doesn't climb (that sank the transom under the
         // water); going astern it sits a touch higher at the stern, as the prop wash lifts it
         val planing = (surge / 9f).coerceIn(0f, 1f)
-        val lift = planing * (0.16f + 0.06f * trim) + (-surge / 4f).coerceIn(0f, 1f) * 0.05f
-        val hump = sin(PI.toFloat() * (surge / 8f).coerceIn(0f, 1f)) * 0.10f
+        val lift = planing * (0.16f + 0.06f * trim) + (-surge / 4f).coerceIn(0f, 1f) * 0.05f + 0.022f * both * run
+        val hump = sin(PI.toFloat() * (surge / 8f).coerceIn(0f, 1f)) * 0.10f * (1f - 0.45f * both)
         // hull point heights given current pose
         val zb = z + sin(pitch) * L; val zs = z - sin(pitch) * L
         val zp = z + sin(roll) * B; val zst = z - sin(roll) * B
@@ -294,9 +305,9 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val runAttitude = 0.6f * trim + 0.15f + 3.2f * flat * flat * (0.8f + 0.2f * max(trim, 0f))
         // on the plane the bow leaves the water: it stops carrying the boat (the hull rides on its after part)
         val bowSupport = 1f - 0.85f * flat * flat
-        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + loadTrim * (6f + 8.4f * L) else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
+        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + (loadTrim - 0.032f * both * run) * (6f + 8.4f * L) else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
-        val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f + (if (airborne) 0f else list * (5f + 12.2f * B)) - rollRate * (if (airborne) 0.4f else 3.5f)
+        val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f + (if (airborne) 0f else (list + 0.075f * (tp - ts) * run) * (5f + 12.2f * B)) - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
         if (wasAir && !airborne && vz < -1.2f) { splash = max(splash, -vz); bump = max(bump, -vz * 0.6f) }
         if (!airborne && vz < -2.5f) vz *= 0.6f

@@ -379,7 +379,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         studio?.dropContext(); studio = null
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishing.lost(); ferry.lost(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; cargoArt?.dropContext(); cargoArt = null; helmParts.lost(); dash.lost()
         rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
-        wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
+        wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); remoteTabArt.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); parkedDrivers.forEach { it.dropContext() }; parkedDrivers.clear(); police.lost(); station.lost(); raid.lost(); paneGlass.lost(); inFire.lost(); armScene = null; crew.lost(); folk.lost(); fuelBoats.lost(); races.lost(); raceGlow.lost(); raceFans.lost(); tvHelis.forEach { it.lost() }; tvHelis = emptyList(); tvPilots.clear(); raceBad = false; heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
@@ -3140,6 +3140,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         (BoatGarage.modsOf().engine != "stock" || BoatGarage.modsOf().level("power_lift") > 0)
     private fun drawStarterExtras(p: Program, bm: FloatArray) {
         if (p !== generic || taxiMode) return
+        ownLook.tabPort = boat.tab[0]; ownLook.tabStar = boat.tab[2]
         if (starterSwapped()) ownLook.let { lk ->
             outboardTick()
             ownOutboard?.let { ob ->
@@ -3259,6 +3260,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ownRecolor(p, !bigBoat)
         h.mesh?.draw()
         ownRecolor(p, false)
+        ownLook.tabPort = boat.tab[0]; ownLook.tabStar = boat.tab[2]
         if (p === generic && !bigBoat) ownLook.drawExtras(p, ownM, 6)
         p.mat4("uModel", ownM)
         if (!(WorkshopCatalog.loaded && ownLook.inboard && !bigBoat)) ownOutboard?.let { ob ->
@@ -4050,6 +4052,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val am = BoatGarage.activeModel(); val amods = BoatGarage.modsOf(am.id)
                 val hasJ = !bigBoat && WorkshopCatalog.loaded && amods.level("power_lift") > 0 && !WorkshopCatalog.engineOf(am, amods).first.inboard
                 Controls.hasJack = hasJ; boat.hasJack = hasJ
+                boat.tabKit = if (!bigBoat && !rowing && svc == null && WorkshopCatalog.loaded && TrimTabs.of(am.id) != null) amods.level(TrimTabs.ID) else 0
                 // the hydraulic ram: 14 cm in about 9 s
                 val want = if (hasJ) Controls.jackPct / 100f else 0f
                 boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
@@ -5756,6 +5759,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, if (boat.outboard) Outboard.packedOf(boat.leg) else 0.12f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
+        TabNet.frame(if (boat.tabKit > 0 && wreckT < 0f) BoatGarage.active else null, boat.tab)
         if (!n.online) { remotes.clear(); everybody.clear(); GameState.players = emptyList(); return }
         if (n.odd > oddSaid && com.blazebaal.venice.core.net.Online.warn.isEmpty()) Events.post(if (n.odd == 1) "UN GIOCATORE HA UN'ALTRA VERSIONE" else "${n.odd} GIOCATORI HANNO UN'ALTRA VERSIONE", Events.WARN, "vedono barche diverse: aggiornate il gioco", life = 8000L, key = "odd"); oddSaid = n.odd
         n.players.sample(n.serverNow(), remotes)   // per-peer delay inside Interp
@@ -5968,6 +5972,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val yawOf = HashMap<Int, FloatArray>()
     /** how another player's motor is steered: read off the way their boat turns */
     private fun remoteYaw(id: Int, s: FloatArray): Float { val q = yawOf.getOrPut(id) { floatArrayOf(s[3], 0f, boat.time) }; val dt = boat.time - q[2]; if (dt > 0.01f) { val w = (LiveBoats.wrap(s[3] - q[0]) / dt).coerceIn(-1.5f, 1.5f); val want = -(w / (0.16f + 0.05f * min(abs(s[6]), 9f))).coerceIn(-1f, 1f) * Outboard.STEER; q[1] += (want - q[1]) * min(1f, dt * 4f); q[0] = s[3]; q[2] = boat.time }; return q[1] }
+    /** another player's trim tabs, where he has them now (the matrix of his hull is the one just used: about its middle, in metres) */
+    private val remoteTabArt = TabArt(); private val tabM = FloatArray(16)
+    private fun remoteTabs(id: Int, hull: String, dist: Float, reflection: Boolean, see: Float) {
+        if (reflection || dist > 70f) return; val q = TabNet.of(com.blazebaal.venice.jobs.NetTie.who(id), hull) ?: return; val f = TrimTabs.of(hull) ?: return; val s = remotes.firstOrNull { it.first == id }?.second ?: return
+        transforms.set(s[0], s[1], s[2], s[3], -s[4], s[5], 1f, 0f, tabM); for (i in 0..2) tabM[12 + i] -= tabM[i] * f.mid
+        glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f); if (see < 1f) glUniform1f(generic.loc("uDither"), see); remoteTabArt.draw(generic, hull, tabM, 1f, q[0], q[2]); if (see < 1f) glUniform1f(generic.loc("uDither"), 0f)
+    }
     private fun drawRemotes(reflection: Boolean) {
         for ((id, s) in remotes) {
             if (id in remoteExploded) continue                     // blown up: pieces and smoke, no boat
@@ -5983,7 +5994,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             val dist = hypot(s[0] - camX, s[1] - camY); val hb = hullOf(id); val see = if (com.blazebaal.venice.jobs.RaceRun.solid(id) || com.blazebaal.venice.jobs.RaceRun.view.let { it.step == com.blazebaal.venice.jobs.RaceRun.Step.COUNT || it.step == com.blazebaal.venice.jobs.RaceRun.Step.RACE && it.race?.men?.any { m -> m.seat == id } == true }) 1f else 0.55f
             // his own boat, light enough for a whole grid (the first boat right beside us keeps its full model, with the engine that steers)
-            if (hb != "starter" || see < 1f || dist > 16f || com.blazebaal.venice.jobs.RaceRun.locked) { var ok = false; raceSafe("boats") { ok = races.boat(generic, hb, transforms.set(s[0], s[1], s[2], s[3], -s[4], s[5], 1f, 0f, remoteModel), dist, reflection, see) }; if (ok) continue }
+            if (hb != "starter" || see < 1f || dist > 16f || com.blazebaal.venice.jobs.RaceRun.locked) { var ok = false; raceSafe("boats") { ok = races.boat(generic, hb, transforms.set(s[0], s[1], s[2], s[3], -s[4], s[5], 1f, 0f, remoteModel), dist, reflection, see) }; if (ok) { remoteTabs(id, hb, dist, reflection, see); continue } }
+            remoteTabs(id, hb, dist, reflection, 1f)
             remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, Outboard.unpack(s[7]), 2f + remoteYaw(id, s))
