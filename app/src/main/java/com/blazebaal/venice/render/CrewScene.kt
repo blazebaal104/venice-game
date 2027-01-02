@@ -85,7 +85,7 @@ class CrewScene(private val ctx: Context) {
             if (mineToo(o) && atDoor(o.fx, o.fy)) door?.invoke(dt); hold(o, sp, o.fx, o.fy, o.fz, o.fyaw, o.look, o.pitch, b?.has(MateBody.KNEEL) == true, lies, has || b?.has(MateBody.LASER) == true, b?.has(MateBody.TALK) == true, dt)
             val las = b?.has(MateBody.LASER) == true && !has; o.laser.k = (o.laser.k + (if (las) dt else -dt) / 0.45f).coerceIn(0f, 1f); o.laser.before(o.body, o.way.act, o.look, o.pitch, o.laser.k, b?.has(MateBody.KNEEL) == true, dt)
             if (has) o.aimP += ((h?.pitch ?: 0f) - o.aimP) * (1f - exp(-dt * 11f)) else o.aimP = 0f
-            if (has) o.gun.before(o.body, o.way.act, o.look, o.aimP, h?.up ?: (if (hot) 1f else 0f), h?.arm ?: Arm.PISTOL, hot && h == null, dt, h?.reload ?: -1f, h?.kick ?: 0f, h?.fit ?: emptyList()); o.body.update(o.m, o.way.act, dt); o.laser.after(o.body, o.m, dt); if (has) o.gun.after(o.body, o.m, dt, guns) }
+            if (has) o.gun.before(o.body, o.way.act, o.look, o.aimP, h?.up ?: (if (hot) 1f else 0f), h?.arm ?: Arm.PISTOL, hot && h == null, dt, h?.reload ?: -1f, h?.kick ?: 0f, h?.fit ?: emptyList()); o.body.update(o.m, o.way.act, dt); if (o.body.ready) o.body.eye.let { com.blazebaal.venice.core.net.Party.sees(c.who, it[0], it[1], it[2]) }; o.laser.after(o.body, o.m, dt); if (has) o.gun.after(o.body, o.m, dt, guns) }
         val i = all.entries.iterator(); while (i.hasNext()) { val o = i.next().value; if (o.seen != frame) { o.body.release(); i.remove() } }
         // you
         if (!CrewRun.riding || mine == null) { self?.let { it.body.release(); self = null }; deckEye.reset(); CrewRun.deck = null; mine0 = null; aim = null; return }

@@ -27,6 +27,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     /** how many in the room have another version's traffic: they see other boats than this phone */ @Volatile var odd = 0; private set
     /** what the races' referee says (called on the reading thread); set before start */ @Volatile var onRace: ((String) -> Unit)? = null
     fun race(text: String) { val w = ws; if (online && w != null) w.send(Protocol.race(text)) }
+    /** a packet of sound for those in my boat: nothing is kept for later */ fun voice(b: ByteArray, len: Int) { val w = ws; if (online && w != null) w.send(Protocol.voice(b, len)) }
     val online get() = myId >= 0 && ws?.open == true
     @Volatile var names: Map<Int, String> = emptyMap(); private set
     /** the players' characters (core/Look codes), by id, for those who made one */
@@ -120,6 +121,7 @@ class NetSession(private val url: String, @Volatile var name: String, /** which 
     private fun onMessage(b: ByteArray) {
         if (b.isNotEmpty() && b[0] in Post.MAIL..Post.ALL) { post?.receive(b); return }
         if (b.isNotEmpty() && b[0].toInt() == Protocol.RACE_OUT) { onRace?.invoke(String(b, 1, b.size - 1, Charsets.UTF_8)); return }
+        if (b.isNotEmpty() && b[0].toInt() == Protocol.VOICE_OUT) { Party.heard(b); return }
         when (val m = Protocol.read(b)) {
             is Protocol.Msg.Welcome -> { links++; myId = m.id; status = "online"; odd = 0; players.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0); onLink?.invoke() }
             is Protocol.Msg.Pong -> {
