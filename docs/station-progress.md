@@ -54,3 +54,24 @@ Photo review on 52421253850 showed a column over the platform number, unlit cano
 The full Canal bot on 616ae371 plus the first bridge found 17 open mototopo stops, mostly on the shoulder of overlapping rail foundations. Replaced the second row of 221 wet footings with braced crossheads on the existing piers. Regenerated the seven bridge meshes and LODs, reran station_place, verified unrelated decompressed meshes identical. Distant silhouettes now cost 450–736 triangles per chunk.
 
 52560966892 reduced the open stops to four. Combined adjacent bays into wider arches at chainages 266, 654, 1120 and 2993 m. These four deviations from the historical reference bring the mapped layout to 218 spans including the navigation section. Distant mesh count now 440–726 per section. Full canal gate unchanged.
+
+## 31 December • rail access and traffic
+
+The road and rail deck part company at rail chainage 398 m. Only the throat
+owns the approach from there to the station. MapFixes clips the obsolete
+quay fill and the deck collision export includes both track pairs. Run
+west_hero.py, station_place.py, levels.py for the changed bridge chunks,
+then rail_distance.py. Never copy unrelated generated landmarks back.
+
+Run santa_lucia.vehicles() to export the rolling stock and road vehicles.
+The dispatch sequence is Rock, ETR1000, Pop, ETR1000, Rock, Pop. The last
+express coach stays locked at the short platform. Keep traffic.bin with
+all three meshes. Its first/count pairs refer to unpacked triangle corners.
+Cab light ranges share the collector and spark slots of the centre cars.
+The four lane paths use separate arc lengths for the two tram guides.
+
+Run python3 tools/procedural/check_rail.py after regeneration. This samples
+adjacent car bodies every 25 cm and verifies mesh ranges and path framing.
+It doesn't measure device frame time, dynamic suspension or clearance from
+every piece of trackside scenery. The station and liberta surveys include
+clocked rolling-stock, traffic and marina views.

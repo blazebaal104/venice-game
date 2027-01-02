@@ -301,8 +301,12 @@ object MapFixes {
         return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, cls, walls, buildings, keepP.map { t.points[it] }, t.bridges, t.piers, t.pierPolys).also { it.ids = ids }
     }
 
+    // The railway viaduct at the marina is open underneath. Clip the
+    // old 55 m wide map fill and its quay, leaving the adjacent yard intact.
+    private val railInlet = floatArrayOf(-1811f, 1150f, -.633f, 48f, 32f)
+
     private fun clearBoxes(t: TileData): TileData {
-        val hit = (water + workshops).filter { z -> val r = z[3] + z[4] + 2f
+        val hit = (water + workshops + listOf(railInlet)).filter { z -> val r = z[3] + z[4] + 2f
             z[0] + r > t.ox && z[0] - r < t.ox + TILE_SIZE && z[1] + r > t.oy && z[1] - r < t.oy + TILE_SIZE }
         if (hit.isEmpty()) return t
         val walls = t.walls.filter { w ->
@@ -315,7 +319,7 @@ object MapFixes {
             if (hit.any { inside(it, x, y) }) hard[j * MASK_N + i] = 0
         }
         // inside a workshop box nothing but water stays: piers, pontoons, props and buildings whose middle is in it go
-        val box = workshops.filter { it in hit }
+        val box = (workshops + listOf(railInlet)).filter { it in hit }
         if (box.isEmpty()) return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, walls, t.buildings, t.points, t.bridges, t.piers, t.pierPolys).also { it.ids = t.ids }
         fun mid(xy: FloatArray): Boolean { var sx = 0f; var sy = 0f; val n = xy.size / 2; if (n == 0) return false
             for (i in 0 until n) { sx += xy[i * 2]; sy += xy[i * 2 + 1] }; return box.any { inside(it, t.ox + sx / n, t.oy + sy / n) } }

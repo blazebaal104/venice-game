@@ -1066,6 +1066,7 @@ def rail_line():
         pts.append((p[0] + n[0] * off, p[1] + n[1] * off)); s += 60.0
     return pts
 RAIL = rail_line()
+RAIL_JOIN = 398.0  # common tangent where Santa Lucia leaves the road alignment
 def rail_z(s): return road_z(s) + 0.55
 
 def catenary_portal(w, p, t, n, half_w, z):
@@ -1173,6 +1174,7 @@ def brick_viaduct(w, lod, start, end):
         pier=min(chain,key=lambda u:abs(u-crossing))
         assert abs(pier-crossing)<1
         chain.remove(pier)
+    chain = [RAIL_JOIN] + [u for u in chain if u > RAIL_JOIN+5]
     pier_s = [u for u in chain if start <= u < end or u == end == ROAD_L]
     def top_z(s): return rail_z(s) - 1.50                      # wall top, tucked into the deck slab
     def arch_z(sa, sb, u):
@@ -1508,7 +1510,7 @@ def cannaregio_bridges(w, lod):
 def liberta_chunk(name, origin, s0, s1):
     for lod in (False, True):
         w = W(name, origin, lod)
-        rs0 = max(s0, 105)   # rail deck starts at the throat landfall, not over P.le Roma
+        rs0 = max(s0, RAIL_JOIN)   # rail deck starts at the throat landfall, not over P.le Roma
         road = subline(ROAD, s0, s1); rail = subline(RAIL, rs0, s1)
         rz = lambda s: bridge_z(s0 + s); lz = lambda s: rail_z(rs0 + s)
         # road deck: two carriageways + median, 20 m overall
@@ -1578,7 +1580,7 @@ def liberta_chunk(name, origin, s0, s1):
             track(w,offset(twin,q),0,zfn=lambda u: lz(u)+.06,flat_sleepers=True)
         w.guardrail(twin,-5.55,0,zfn=lz)
         # catenary portals + wires, median lighting
-        s = max(math.ceil(s0 / 46.0) * 46.0, 110.0)
+        s = math.ceil(rs0 / 46.0) * 46.0
         while s < s1:
             rp, rt, rn = at_s(RAIL, s)
             catenary_portal(w, rp, rt, rn, 5.4, rail_z(s))
@@ -1606,8 +1608,11 @@ def liberta_chunk(name, origin, s0, s1):
             # mainland landfall (QA3): the decks used to end mid-water. Both decks taper and
             # descend onto a low causeway that runs on past the modelled end, on a terminal
             # pier cluster + abutment, so nothing floats and nothing is cut off square.
-            for line, width, zend, is_rail in ((ROAD, 20.0, road_z(ROAD_L), False), (RAIL, 11.5, rail_z(ROAD_L), True)):
-                p, t, n = at_s(line, plen(line))
+            for line, width, zend, is_rail in ((ROAD, 20.0, road_z(ROAD_L), False), (RAIL, 11.5, rail_z(ROAD_L), True), (offset(RAIL,-11.5), 11.5, rail_z(ROAD_L), True)):
+                p, t, n = at_s(line, ROAD_L)
+                if is_rail and line is not RAIL:
+                    p,t,n=at_s(RAIL,ROAD_L)
+                    p=(p[0]-11.5*n[0],p[1]-11.5*n[1])
                 ext = [(p[0] + t[0] * d, p[1] + t[1] * d) for d in (0, 90, 190, 320)]
                 ez = lambda ss, zend=zend: zend + (1.7 - zend) * min(1.0, ss / 320.0) ** 1.3
                 w.deck_taper(ext, width, width * 0.62, ez, 1.5,
@@ -1628,8 +1633,8 @@ def liberta_chunk(name, origin, s0, s1):
                                     3.2, width / 2, (zend - 1.5 + 1.8) / 2, math.atan2(t[1], t[0]))
         w.write()
     deck_segments(subline(ROAD, s0, s1), 20.0, 0, 1.5, zfn=lambda s: bridge_z(s0 + s))
-    deck_segments(offset(subline(RAIL,max(s0,105),s1),-11.5),11.5,0,1.7,zfn=lambda s: rail_z(max(s0,105)+s))
-    deck_segments(subline(RAIL, max(s0, 105), s1), 11.5, 0, 1.7, zfn=lambda s: rail_z(max(s0, 105) + s))
+    deck_segments(offset(subline(RAIL,max(s0,RAIL_JOIN),s1),-11.5),11.5,0,1.7,zfn=lambda s: rail_z(max(s0,RAIL_JOIN)+s))
+    deck_segments(subline(RAIL, max(s0, RAIL_JOIN), s1), 11.5, 0, 1.7, zfn=lambda s: rail_z(max(s0, RAIL_JOIN) + s))
 
 # ---------------------------------------------------------------- People Mover guideway
 # Centreline from OpenStreetMap (railway=monorail, the real People Mover) and checked against
@@ -2935,11 +2940,11 @@ def rail_throat():
     # across the fan tracks and the ballast fan spilled over the inlet; both are gone -- the
     # pair rides a narrow ballasted bed on piers only where it crosses water, and every other
     # fan track branches out of it (outer tracks diverge later), like a real throat.
-    join = 398.0
+    join = RAIL_JOIN
     bp, bt, bn = at_s(RAIL, join)
     ep, et, en = at_s(axis, 135)
-    c1 = (bp[0] - bt[0] * 95, bp[1] - bt[1] * 95)
-    c2 = (ep[0] - et[0] * 95, ep[1] - et[1] * 95)
+    c1 = (bp[0] - bt[0] * 192, bp[1] - bt[1] * 192)
+    c2 = (ep[0] - et[0] * 47, ep[1] - et[1] * 47)
     main = []
     for k in range(25):
         t = k / 24
@@ -2989,52 +2994,47 @@ def rail_throat():
                             w.quad(c, d, (d[0], d[1], zb), (c[0], c[1], zb))
                 off = o1
             s += step
-        # ---- main pair on its curve (QA3): TAPERED bed 11.5 m at the Liberta rail bridge
-        # narrowing to 7 m where it merges into the fan -- no slab, no square cut, no gap
-        w.deck_taper(main, 11.5, 7.0, main_z, 1.35, top_mat=lambda: w.col(0.125, 0.072, 0.045, 0.0),
-                     side_mat=lambda: w.col(0.085, 0.115, 0.105, 0.45), step=10.0)
-        for off in (-2.7, 2.7):
-            line = offset(main,off)
-            track(w,line,0,zfn=lambda ss: main_z(ss)+.06,sleepers=True)
-            wire(w,line,lambda u: main_z(u)+5.75)
-        for u in range(28,int(mainL),46):
-            catenary_portal(w,*at_s(main,u),5.2,main_z(u))
-        for sgn in (-1, 1):   # parapet upstands following the taper
-            pp = []
-            ss2 = 0.0
-            while ss2 <= mainL:
-                q, qt, qn = at_s(main, ss2)
-                hw = (11.5 + (7.0 - 11.5) * ss2 / mainL) / 2 - 0.2
-                pp.append((q[0] + qn[0] * hw * sgn, q[1] + qn[1] * hw * sgn)); ss2 += 14.0
-            w.deck(pp, 0.36, 0, 0.55, top_mat=lambda: w.concrete(),
-                   zfn=lambda ss: main_z(ss * mainL / max(plen(pp), 1.0)) + 0.55, step=14.0)
-        ss = 26.0
-        while ss < mainL - 18:
-            pp, tt, nn = at_s(main, ss)
-            if VMAP.solid(pp[0], pp[1]) < 0.55:
-                w.pier_pair(pp, tt, nn, 4.2, main_z(ss) - 1.35, r=0.95, block=not lod, clearance=main_z(ss) - 1.35)
-            ss += 34.0
-        # embankment walls under the main pair where it runs over land: piers were only
-        # placed over water, so the elevated bed floated over the throat wedge
-        ss = 0.0
-        while ss < mainL - 10:
-            ss2 = ss + 10.0
-            for sgn in (-1, 1):
-                def EP(sv, sgn=sgn):
-                    q, qt, qn = at_s(main, sv)
-                    hw = (11.5 + (7.0 - 11.5) * sv / mainL) / 2
-                    return (q[0] + qn[0] * hw * sgn, q[1] + qn[1] * hw * sgn)
-                ea, eb = EP(ss), EP(ss2)
-                if VMAP.solid(*ea) > 0.5 and VMAP.solid(*eb) > 0.5:
-                    w.col(0.085, 0.055, 0.040, 0.0)
-                    za, zb2 = main_z(ss) - 1.30, main_z(ss2) - 1.30
-                    if sgn > 0:
-                        w.quad((eb[0], eb[1], zb2), (ea[0], ea[1], za), (ea[0], ea[1], G - 0.45), (eb[0], eb[1], G - 0.45))
-                    else:
-                        w.quad((ea[0], ea[1], za), (eb[0], eb[1], zb2), (eb[0], eb[1], G - 0.45), (ea[0], ea[1], G - 0.45))
-            ss = ss2
-        if not lod:
-            deck_segments(main, 11.0, 0, 1.35, zfn=main_z)
+        # Follow the curve with both decks. The secondary pair faces NE
+        # on the reversed approach and terminates on the station side.
+        for centre in (0,11.5):
+            bed=offset(main,centre)
+            scale=mainL/plen(bed)
+            w.deck(bed,11.5,0,1.35,zfn=lambda u:main_z(u*scale),
+                   top_mat=lambda:w.col(.125,.072,.045),step=6)
+            if not lod:
+                deck_segments(bed,11.5,0,1.35,zfn=lambda u:main_z(u*scale))
+            for off in (-2.7,2.7):
+                line=offset(main,centre+off)
+                ratio=mainL/plen(line)
+                track(w,line,0,zfn=lambda u:main_z(u*ratio)+.06,sleepers=not centre,flat_sleepers=bool(centre))
+                wire(w,line,lambda u:main_z(u*ratio)+5.75)
+                if centre:
+                    (x,y),t,n=at_s(line,plen(line)-1)
+                    w.concrete()
+                    w.box(x,y,2.65,.42,1.32,.62,math.atan2(t[1],t[0]))
+            for u in range(28,int(mainL),46):
+                catenary_portal(w,*at_s(bed,u/scale),5.2,main_z(u))
+            edge=offset(main,centre+(5.55 if centre else -5.55))
+            w.deck(edge,.36,0,.55,top_mat=lambda:w.concrete(),
+                   zfn=lambda u:main_z(u*mainL/plen(edge))+.55,step=8)
+        # Shared caps bridge both track pairs without an extra row of
+        # obstructions across the marina entrance. Embed the toes below water.
+        for u in range(23,int(mainL),27):
+            p,t,n=at_s(main,u)
+            z=main_z(u)-1.31
+            w.concrete()
+            w.box(p[0]+5.75*n[0],p[1]+5.75*n[1],z-.33,1.22,11.45,.38,math.atan2(t[1],t[0]))
+            for d in (-2.9,5.75,14.4):
+                x,y=p[0]+d*n[0],p[1]+d*n[1]
+                w.cyl(x,y,-2.4,z-.52,1.04,10)
+                if not lod:
+                    BLOCKS.append((x,y,0,1.05,1.05,z-.52))
+            if not lod:
+                BLOCKS.append((p[0]+5.75*n[0],p[1]+5.75*n[1],math.degrees(math.atan2(t[1],t[0])),1.22,11.45,z-.71))
+        # Close the short transition to the wider fan at quay level.
+        for centre in (0,11.5):
+            lead=[P(u,centre,0)[:2] for u in (135,144,153)]
+            w.deck(lead,11.5,2.01,3.8,top_mat=lambda:w.col(.14,.08,.05))
         # ---- the 25 station tracks: rails + sleepers on the rusty fan, contact wire over
         # every road, buffer stop at the concourse end of each
         lines = {}
@@ -3042,7 +3042,7 @@ def rail_throat():
             line = track_line(off)
             lines[off] = line
             track(w, line, RAIL_Z, bed=False, rusty=True, flat_sleepers=True)
-            wire(w,line,lambda u: 7.55)
+            wire(w,line,lambda u: 7.79)
             # buffer stop: concrete block, inclined steel struts, red/white beam, red lamp
             bs = end_s(off) + 0.9
             (bx, by), bt2, bn2, brot = frame(bs, off)
@@ -3066,10 +3066,6 @@ def rail_throat():
                 pts.append(P(s, off_at(72.7, s) + (soff - 72.7) * u, 0)[:2]); s += 16.0
             track(w, pts, RAIL_Z, bed=False, rusty=True, flat_sleepers=True)
             w.steel_dark(); w.strip(pts, 0, 0.05, 7.55, step=22.0)
-            if soff == 100.5:
-                train2(w, pts, 55, 3, 'silver', z=2.24, cab_end=-1)
-            if soff == 109.0:
-                train2(w, pts, 62, 3, 'blue', z=2.24, cab_end=1)
             if soff == 92.0 and not lod:
                 for fs in (48, 73, 98):
                     p2, t2, n2 = at_s(pts, fs)
@@ -3349,15 +3345,6 @@ def rail_throat():
                 w.col(0.32, 0.31, 0.29, 0.05); w.strip(pts, 0, 0.55, 2.16, step=18.0)
             fence(w, [P(ss, -102, 0)[:2] for ss in range(285, 461, 22)], z=1.7, h=2.0)
             fence(w, [P(ss, 83, 0)[:2] for ss in range(300, 461, 22)], z=1.7, h=2.0)
-        # catenary portals + wires over the main pair
-        ss = 30.0
-        while ss < mainL:
-            pp, tt, nn = at_s(main, ss)
-            catenary_portal(w, pp, tt, nn, 5.2, main_z(ss))
-            ss += 52.0
-        w.steel_dark()
-        for off in (-2.7, 2.7):
-            w.strip(offset(main, off), 0, 0.05, 0, zfn=lambda ss: main_z(ss) + 5.75, step=20.0)
         # Ferrovia fondamenta (station side, facing Tronchetto across the canal): the plain
         # striped slabs get a worked waterfront -- quay furniture, ACTV-style shelters and
         # lamps on the pavement in front of the station wings, all land/building validated
