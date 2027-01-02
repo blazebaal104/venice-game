@@ -324,6 +324,14 @@ vec3 fogLow(vec3 c, highp vec3 wpos) {
 float wetDark(vec3 n) { return 1.0 - uWet * mix(0.2, n.z > 0.7 ? 0.25 : 0.14, uWetK); }
 vec3 fogDone(vec3 c, highp vec3 wpos) { return mix(c, uFogCol * 1.15, fogLowF(wpos) * beamClear(wpos)); }
 """
+    // The paint is a function of house seed in every wall program. A
+    // vertex selects the same swatch as the fallback per-fragment path.
+    private const val ISLAND_PAINT = """
+vec3 islandPaint(highp float s) {
+    highp vec3 hue = clamp(abs(fract(s + vec3(0.,.6666667,.3333333))*6.-3.)-1.,0.,1.);
+    return mix(vec3(1.),hue,.69+.22*fract(s*47.))*(.79+.18*fract(s*13.));
+}
+"""
     val FACADE_LOW_FS = """#version 300 es
 precision mediump float;
 $COMMON_LOW
@@ -346,7 +354,9 @@ vec3 paint(float s) {
 }
 // west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
 // quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
+""" + ISLAND_PAINT + """
 vec3 paintWest(float s, float wx) {
+    if (wx > 5750.0 && wx < 6500.0 && vW.y > 5390.0 && vW.y < 6020.0) return lin(islandPaint(s));
     if (wx > -1400.0) return paint(s);
     int i = int(floor(s * 10.0)) % 10;
     vec3 c = paint(s);
@@ -624,6 +634,7 @@ $WALL_PLAN
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }
 // (no table: an array indexed on the fly is where old drivers fall over)
+""" + ISLAND_PAINT + """
 vec3 paint(float seed) { float i = floor(fract(seed) * 10.0);
     vec3 a = i < 1.0 ? vec3(0.66, 0.35, 0.27) : (i < 2.0 ? vec3(0.80, 0.63, 0.43) : (i < 3.0 ? vec3(0.80, 0.60, 0.53) : (i < 4.0 ? vec3(0.82, 0.59, 0.46) : vec3(0.86, 0.80, 0.67))));
     vec3 b = i < 6.0 ? vec3(0.83, 0.80, 0.73) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.79, 0.54, 0.37) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.72, 0.43, 0.38))));
@@ -654,6 +665,7 @@ void main() {
         else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
     } else {
     fAlb = vec4(lin(paint(seed) * (0.92 + 0.16 * hash11(seed * 91.7))), floor(hash11(seed * 5.77) * 6.0));
+    if (w.x > 5750.0 && w.x < 6500.0 && w.y > 5390.0 && w.y < 6020.0) fAlb.rgb = lin(islandPaint(seed));
     int c2 = int(aStyle.w + 0.5), bits; float bayW = aAttr.w, winW, winH; bool pn, blank = false; float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
 #ifdef FAR
     pn = ((c2 >> 10) & 1) == 1; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
@@ -740,6 +752,16 @@ void main() {
                 } else alb = vec3(0.36, 0.29, 0.22) * (0.6 + 0.6 * old.b);
             } else alb = mix(alb, alb.g * vec3(1.16, 1.06, 0.92), clamp(old.r * 3.1 - 1.55, 0.0, 0.5)) * clamp(old.g * 1.2 + 0.4, 0.74, 1.26);
         }
+#if !defined(FAR) && !defined(MIRROR)
+        // Salt bloom follows an uneven capillary line. Use the existing
+        // weather sample, with no second texture fetch or overlay geometry.
+        if (vUv.y < 1.8) {
+            float line = vUv.y - (old.b*.76 + old.g*.47 - .31);
+            alb *= .71 + .29*smoothstep(-.67,.08,line);
+            alb = mix(alb,vec3(.69,.64,.53),.29*(1.-smoothstep(.025,.16,abs(line)))*old.r);
+            alb = mix(alb,vec3(.034,.064,.027),.63*(1.-smoothstep(-1.06,-.55,vUv.y-.24*old.g)));
+        }
+#endif
         vec4 fC = vec4(unpackHalf2x16(gDown.x), unpackHalf2x16(gDown.y));
 #ifndef FAR
         float x = vXF.x;
@@ -778,6 +800,21 @@ void main() {
 #else
         bool closed = (here & 1) == 1;
 #endif
+        // Identical phase on the packed strip and an individual bay.
+#ifdef FAR
+        float phase = fract((fD.x + job)*.37 + fl*.23);
+#else
+        float phase = fract(fD.x*.37 + fl*.23);
+#if !defined(MIRROR)
+        float tear = max(0.,1.-abs(dx-.063)*12.) * max(0.,1.-low*(.76+old.g));
+        if (low>0. && up>=0.) alb *= 1.-tear*(.14+.26*old.r);
+        if (fl>0. && fz<.45) alb *= 1.-(.45-fz)*max(0.,old.r-.36)*.51;
+#endif
+#endif
+        bool leafSide = (phase < .5) == (x < 0.);
+        bool halfLeaf = phase > .68 && phase < .86;
+        if (!closed && up>=0. && !tall && fLeaf.g>0. && leafSide)
+            closed = phase < .16 || (halfLeaf && lx > box.x*.46);
         // the stone frame a hand wider than the opening; most of a wall is neither
         if (max(dx, max(low + 0.02, fz - box.z)) <= 0.1) {
             if (max(dx, dz) <= 0.0) {
@@ -807,14 +844,16 @@ void main() {
         } else if (dx < 0.54 && up >= 0.0 && !tall) {
             // the open shutters against the wall, and the rain's tears under the sill
             float lf = dx - 0.12;
-            if (fLeaf.g > 0.0 && lf > 0.0 && lf < min(box.x, 0.42) && dz <= 0.0) { if (!closed) leaf = 1.0; }
+            if (fLeaf.g > 0.0 && lf > 0.0 && lf < min(box.x, 0.42) && dz <= 0.0) { if (!closed && !(halfLeaf && leafSide)) leaf = 1.0; }
             else if (low > 0.0 && lf < 0.0) alb *= 0.74 + 0.24 * min(low, 1.08);
         }
         if (leaf != 0.0) { if (leaf > 0.0) alb = fLeaf.rgb * leaf;
 #if defined(FAR) || defined(MIRROR)
             alb *= 0.85; }
 #else
-            alb *= fract(vUv.y * 6.667) < 0.35 ? 0.62 : 1.0; }
+            float slat = fract(vUv.y * 6.667 + phase);
+            float gain = 1.0-smoothstep(.04,.14,fwidth(vUv.y));
+            alb *= mix(.85,slat < .35 ? .62 : 1.,gain) * (.83+.26*old.g); }
 #endif
     } else if (fAlb.w > -1.5) alb *= 0.84 + 0.16 * step(0.5, float(fract(vUv.x * 2.4)));
     else if (fAlb.w > -2.5) { float z = vUv.y; if (z <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (z >= 0.52 && z <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
@@ -1356,7 +1395,9 @@ vec3 paint(float s) {
 }
 // west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
 // quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
+""" + ISLAND_PAINT + """
 vec3 paintWest(float s, float wx) {
+    if (wx > 5750.0 && wx < 6500.0 && vW.y > 5390.0 && vW.y < 6020.0) return lin(islandPaint(s));
     if (wx > -1400.0) return paint(s);
     int i = int(floor(s * 10.0)) % 10;
     vec3 c = paint(s);
@@ -1737,12 +1778,14 @@ void main() {
         }
         // polifora columns between the lights
         if (poly && ax > hw && fz > y0 && fz < y1) frame = 1.0;
+        float phase = fract((float(jseed)+seed*17.)*.37+float(fl)*.23);
+        bool sideLeaf = ((phase < .5)==(lx < 0.)) && (phase < .16 || (phase > .68 && phase < .86));
         float stone = max(max(frame, sill2), ped);
         if (has && fl >= 1) {
             // rain off the sills: long dirty tears below the window
             if (fz < y0 && ax < hw + 0.16) alb *= 1.0 - 0.42 * smoothstep(1.15, 0.0, y0 - fz) * (0.6 + 0.4 * sin(u * 23.0) * sin(u * 9.1));
             // the open shutters, folded back against the wall
-            if (shut != 0 && !balHere && !poly && (winType == 0 || winType >= 4) && (jseed * 5 + fl * 11) % 7 >= 2) {
+            if (!sideLeaf && shut != 0 && !balHere && !poly && (winType == 0 || winType >= 4) && (jseed * 5 + fl * 11) % 7 >= 2) {
                 float in0 = hw + fw + 0.01, lw = min(hw, bayW * 0.5 - in0 - abs(xoff) - 0.04), lf = ax - in0;
                 if (lw > 0.16 && lf > -0.01 && lf < lw + 0.05 && fz > y0 - 0.06 && fz < y1 + 0.02) {
                     if (lf < lw && fz > y0 - 0.01) { alb = leafCol(shut, seed); float slat = 0.55 + 0.45 * smoothstep(0.1, 0.7, fract(fz / 0.075));
@@ -1761,7 +1804,7 @@ void main() {
             float depthO = waterDoor ? 0.6 : (door || shop ? 0.18 : 0.22);
             vec2 q = vec2(lx, fz) - vt.xy / vt.z * depthO;
             float back = (abs(q.x) < hw && q.y > y0 && q.y < archTop(shape, abs(q.x), hw, y1)) ? 1.0 : 0.0;
-            bool closed = !poly && fl >= 1 && shut != 0 && (jseed * 5 + fl * 11) % 7 < 2;
+            bool closed = !poly && fl >= 1 && shut != 0 && ((jseed * 5 + fl * 11) % 7 < 2 || (sideLeaf && !balHere && (phase < .16 || ax > hw*.46)));
             if (back < 0.5) {
                 // jamb / soffit of the reveal, in shade
                 alb = alb * 0.55; ao = 0.6; rough = 0.9;

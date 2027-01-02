@@ -16,7 +16,7 @@ class TileMeshes(val facade: FloatArray, val generic: FloatArray, val detail: Fl
 /** What tools/town/place.py puts down from its own models in the centre, and the map's mesh leaves out */
 internal object TownKeeps {
     /** in the centre the lamps, benches, wells, bins and fountains are the town's own models (tools/town/place.py, render/TownKit): here only the lamps' light */
-    fun town(x: Float, y: Float) = TownAreas.ALL.any { it.holds(x, y, 8f) }
+    fun town(x: Float, y: Float) = TownAreas.ALL.any { it.name != "nord" && it.holds(x, y, 8f) }
     /** a news-stand or a ticket booth of the centre: a model of the town's too, no box of plaster */
     fun kiosk(b: BuildingData, t: TileData): Boolean { if (b.height > 4.01f) return false; val n = b.ringSizes[0]; var a = 0f; var j = n - 1; for (i in 0 until n) { a += b.xy[j * 2] * b.xy[i * 2 + 1] - b.xy[i * 2] * b.xy[j * 2 + 1]; j = i }; return abs(a) * 0.5f in 5f..17f && town(t.ox + b.xy[0], t.oy + b.xy[1]) }
 }
@@ -318,7 +318,12 @@ class CityMesher {
         for (i in 0 until n0) { val j = (i + 1) % n0; area2 += b.xy[i * 2] * b.xy[j * 2 + 1] - b.xy[j * 2] * b.xy[i * 2 + 1]; ccx += b.xy[i * 2]; ccy += b.xy[i * 2 + 1] }
         val area = abs(area2) / 2; val wcx = t.ox + ccx / max(n0, 1); val wcy = t.oy + ccy / max(n0, 1)
         val ind = if (b.kind == 6) 0 else WestOverlay.classify(wcx, wcy, area, b.height)
-        val st = styleFor(b, longest, waterFront, ind, area, wcx, wcy)
+        // A Burano house shares the same seed, floor line and openings in
+        // both meshes. Keep the colour coat even on the weathered variants.
+        val burano = wcx in 5750f..6500f && wcy in 5390f..6020f
+        val st = if (burano) Style(0, 2.77f, 2.92f, false, if (rnd(b.seed, 7)<.16f) 1 else 0,
+            1+(rnd(b.seed,8)*2.99f).toInt(), 1, .95f, 1.54f, if (rnd(b.seed,9)<.25f) 1 else 0,
+            0, false, 0, .39f, .20f, .25f) else styleFor(b, longest, waterFront, ind, area, wcx, wcy)
         // the main facade (polifora + balconies) of a palazzo: its longest canal front, else its longest street front
         var main = -1; var mainLen = 0f
         if (st.type in 1..3) for (i in 0 until n0) {
@@ -420,7 +425,8 @@ class CityMesher {
         } else {
             val target = when (st.type) { 0 -> 2.6f + rnd(b.seed, 7) * 0.8f; 4 -> 2.9f + rnd(b.seed, 7) * 0.5f; else -> 3.2f + rnd(b.seed, 7) * 0.6f }
             val nb = max(1, (len / target).toInt())
-            val w = FloatArray(nb) { if (st.type == 0) 1f + 0.45f * (rnd(es, 60 + it) - 0.5f) else 1f }
+            // The packed far strip uses a uniform pitch. Use exactly those centres up close.
+            val w = FloatArray(nb) { 1f }
             val ws = w.sum()
             var u = 0f
             val doorAt = if (water) -1 else (rnd(es, 5) * nb).toInt().coerceAtMost(nb - 1)
@@ -704,7 +710,7 @@ class CityMesher {
                 val cu = bay.c + xoff
                 if (balHere) balcony(wx(cu, 0f), wy(cu, 0f), rot, nx, ny, ow / 2 + 0.28f, Z.GROUND + fs - 0.02f, st.type in 1..3, false, es + bay.jseed * 17 + fl)
                 // washing hung out on a line along the facade (ordinary houses, never on palazzi or over a balcony)
-                if (!balHere && st.type == 0 && fl <= 3 && rnd(es + bay.jseed, 60 + fl) < 0.06f) laundry(::wx, ::wy, rot, cu, Z.GROUND + fs + sill - 0.25f, es + bay.jseed * 3 + fl)
+                if (!balHere && st.type == 0 && fl <= 3 && rnd(es + bay.jseed, 60 + fl) < (if (tileY in 5100f..6000f) 0.19f else 0.06f)) laundry(::wx, ::wy, rot, cu, Z.GROUND + fs + sill - 0.25f, es + bay.jseed * 3 + fl)
                 // (the open leaves of the shutters are the wall's own shader's: render/Shaders, FACADE_FS and WALL_FS)
                 // a few flower boxes on sills
                 if (!balHere && rnd(es + bay.jseed, 30 + fl) < 0.07f) {
@@ -713,6 +719,22 @@ class CityMesher {
                     det.box(wx(cu, 0.17f), wy(cu, 0.17f), zz + 0.08f, ow / 2, 0.11f, 0.08f, rot)
                     plant(wx(cu - ow * 0.24f, 0.17f), wy(cu - ow * 0.24f, 0.17f), zz + 0.16f, 0.22f, es + fl * 5, true); plant(wx(cu + ow * 0.24f, 0.17f), wy(cu + ow * 0.24f, 0.17f), zz + 0.16f, 0.21f, es + fl * 9, true)
                 }
+            }
+        }
+        // A drooping service line fixed beneath the string course. Flat
+        // strips use the same detail cells and distance fade as the gutter.
+        if (st.type==0 && len in 5f..24f && relTop>4f && rnd(es,178)<.24f) {
+            det.color(.024f,.021f,.017f,0f)
+            val sag=.09f+.23f*rnd(es,179)
+            for (j in 0..4) {
+                val u=j/5f
+                val v=(j+1)/5f
+                val z=Z.GROUND+st.groundH+.16f
+                val a=z-4f*sag*u*(1-u)
+                val b1=z-4f*sag*v*(1-v)
+                val x0=wx(len*u,.075f); val y0=wy(len*u,.075f)
+                val x1=wx(len*v,.075f); val y1=wy(len*v,.075f)
+                det.quad(Vec3(x0,y0,a),Vec3(x1,y1,b1),Vec3(x1,y1,b1+.026f),Vec3(x0,y0,a+.026f))
             }
         }
         // ---- downpipe at one end and a gutter along the eave (plain houses)
@@ -733,7 +755,7 @@ class CityMesher {
      *  Iron (poggiolo): straight bars, the bellied Venetian "pancia", or bars with a crossed band. Some carry plants. */
     private fun balcony(cx: Float, cy: Float, rot: Float, nx: Float, ny: Float, hw: Float, z: Float, stone: Boolean, gothic: Boolean, seed: Int) {
         val style = (rnd(seed, 1) * 3).toInt().coerceAtMost(2)
-        val d = if (stone) 0.55f else 0.42f + (if (!stone && style == 1) 0.08f else 0f)
+        val d = (if (stone) .54f else if (style == 1) .48f else .37f) + .21f * rnd(seed, 190)
         val ox = cx + nx * d / 2; val oy = cy + ny * d / 2
         val tx = -ny; val ty = nx
         det.color(Palette.ISTRIAN)
