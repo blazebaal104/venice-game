@@ -98,11 +98,22 @@ class BodyPose(val rig: BodyRig) {
         for (i in 0 until n) if (rig.hipJoint[i]) { M.copy(hipD, 0, turn, i * 9); place(i) }
         for (i in 0..1) leg(i)
         kneesApart()
-        for (s in 0..1) { arm(s, dt); if (recW > 0f) standArm(s); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb); if (!arm[s].held) { human(s); clear(s) } else outs[s].fill(0f); calm(s, if (cb > 0.5f) 24f else 11f) }
+        // something held in both hands: the right arm first, then the thing as it lies in that hand, then the left to where it really is (told beforehand, it was last
+        // picture's: on a phone that struggles the hand was centimetres beside the gun)
+        val two = act.both; if (two != null && act.right === two.right && arm[1].held) { nearer(two, act.left); oneArm(1, dt); handTurn(1, bz, by); two.lies(hands[1], bz, by); val g = act.left; if (g === two.left && arm[0].held) { aimed(0, arm[0], g); hold(arm[0], arm[0].turn) }; oneArm(0, dt) } else for (s in 0..1) oneArm(s, dt)
         finish()
         started = true
         watch?.invoke(this, act, dt)
     }
+
+    private val bz = FloatArray(3); private val by = FloatArray(3)
+    /** his second arm doesn't get that far: he holds the thing so much closer to that shoulder, as anybody would. Both hands come, and the thing with them */
+    private fun nearer(two: GunHold, g: Grip?) {
+        if (g !== two.left || !arm[0].held || two.stays <= 0f) return; val a = arm[0]; val C = rig.clav[0]; val U = rig.upper[0]; place(C); M.copy(turn, rig.chest * 9, turn, C * 9); place(U); val l = (rig.upperLen[0] + rig.foreLen[0]) * REACH
+        val dx = a.w[0] - pos[U * 3]; val dy = a.w[1] - pos[U * 3 + 1]; val dz = a.w[2] - pos[U * 3 + 2]; val d = sqrt(dx * dx + dy * dy + dz * dz); val k = -min(0.14f, soft(d - l)) * two.stays / max(0.05f, d); if (k > -0.001f) return
+        outOf(a.gp[0], a.gp[1], a.gp[2], bz); outOf(a.gp[0] + dx * k, a.gp[1] + dy * k, a.gp[2] + dz * k, by); for (q in 0..2) by[q] -= bz[q]; two.moved(by); aimed(1, arm[1], two.right); hold(arm[1], arm[1].turn)
+    }
+    private fun oneArm(s: Int, dt: Float) { arm(s, dt); if (recW > 0f) standArm(s); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb); if (!arm[s].held) { human(s); clear(s) } else outs[s].fill(0f); calm(s, if (cb > 0.5f) 24f else 11f) }
 
     /** the act goes on in another frame (off one boat, onto the next): the body is where it was, only its numbers change. The new frame sees the old one's origin at ([dx], [dy], [dz]), turned by [dyaw] */
     fun reframe(dx: Float, dy: Float, dz: Float, dyaw: Float) {
@@ -574,6 +585,12 @@ class BodyPose(val rig: BodyRig) {
         val dx = g.p[0] - x; val dy = g.p[1] - y; if (dx * dx + dy * dy < 0.02f) return false
         val az = M.wrap(atan2(dy, dx) - yaw) * (if (s == 0) 1f else -1f); return az > (if (a.waits) 1.3f else 1.6f) || az < (if (a.waits) -0.6f else -0.8f)
     }
+    /** the grip as the hand needs it: its place, the way of the bar, the hand's turn */
+    private fun aimed(s: Int, a: ArmState, g: Grip) {
+        into(g.p[0], g.p[1], g.p[2], a.gp, 0); intoDir(g.axis[0], g.axis[1], g.axis[2], a.ga, 0); intoDir(g.back[0], g.back[1], g.back[2], v0, 0)
+        val l = max(1e-6f, sqrt(a.ga[0] * a.ga[0] + a.ga[1] * a.ga[1] + a.ga[2] * a.ga[2])); for (q in 0..2) a.ga[q] /= l
+        M.frame(a.ga[0], a.ga[1], a.ga[2], v0[0], v0[1], v0[2], m0, 0); M.tmul(m0, 0, rig.handFrame[s], 0, a.gr, 0)
+    }
     /** the grips in this frame, before the back bends towards them */
     private fun targets(act: Act, dt: Float) {
         for (s in 0..1) {
@@ -593,9 +610,7 @@ class BodyPose(val rig: BodyRig) {
             for (q in 0..2) { a.p[q] = g.p[q]; a.axis[q] = g.axis[q]; a.back[q] = g.back[q] }
             a.goal.set(rig.shape(s, g.kind, g.radius / h))
             a.face = g.face; if (g.face > 0f) { a.faceAt = g.faceAt; g.facePt.copyInto(a.facePt); g.faceAxis.copyInto(a.faceAxis); g.faceBack.copyInto(a.faceBack) }
-            into(g.p[0], g.p[1], g.p[2], a.gp, 0); intoDir(g.axis[0], g.axis[1], g.axis[2], a.ga, 0); intoDir(g.back[0], g.back[1], g.back[2], v0, 0)
-            val l = max(1e-6f, sqrt(a.ga[0] * a.ga[0] + a.ga[1] * a.ga[1] + a.ga[2] * a.ga[2])); for (q in 0..2) a.ga[q] /= l
-            M.frame(a.ga[0], a.ga[1], a.ga[2], v0[0], v0[1], v0[2], m0, 0); M.tmul(m0, 0, rig.handFrame[s], 0, a.gr, 0)
+            aimed(s, a, g)
             if (a.face > 0f) { v0.copyInto(a.gb); a.gp.copyInto(a.gp0); a.ga.copyInto(a.ga0); if (started) toFace(s, a) }
             hold(a, a.turn)
         }
@@ -1168,7 +1183,7 @@ class BodyPose(val rig: BodyRig) {
     val headUp get() = if (rig.ok) rig.rest[rig.head * 3 + 2] * h else 1.6f
     fun joint(j: Int, o: FloatArray) = outOf(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2], o)
 
-    companion object {
+    companion object { /** as far as the second arm goes out with a thing in both hands, of its length */ var REACH = 0.96f
         /** the animation checker (baker/BodyCheck) looks at every pose there is; in the game nobody does */ var watch: ((BodyPose, Act, Float) -> Unit)? = null
         /** the hip joints over a seat, over a bed; the knee over the floor (flesh and cloth); how far a kneeling foot rolls up */
         /** s it takes to make up for a jump of the act's */ const val EASE = 0.38f
