@@ -130,3 +130,10 @@ one gives no throttle, one leaves), `tools/play/test/run.sh`, the logic tests `r
 - **A body turns all the time, a little behind**, never in steps (`Fighter.deck`): a step is a jump of the elbow.
 - **The dash map** (`core/MapPage.kt`, `render/DashMap.kt`): the picture and the place it shows are one thing, handed over at once; the boat moves over it in the shader every frame; the next one is asked for before she gets to its edge. What lies on a plate lies clear of it (0.8 mm, and the glass 2.2) and is worked out from the eye, not from the map's origin: 3 km out a float has a quarter of a millimetre.
 - **What is left of your own boat** is in `core/HullParts.kt`: an accident in a job's boat never touches it, whatever becomes of the job meanwhile.
+
+## Who is in my boat, and voices (core/net/Party, 2 Jan 2027)
+- `Party.aboard`, `members()`, `head(id, out)`, `sendVoice`, `onVoice`: whatever boat it is, a friend's own or the police's launch. Ids are `Wire.me`'s kind, not the room's seat.
+- A boat with room in it is an entry `host/<who>` set by its owner; a place in it is `host/<who>/<place>`, claimed by whoever sits there (ttl 6: gone with him). The police's are `crew/<id>` and `crew/<id>/<seat>`.
+- **Voice:** message 26 up, 27 down with the speaker's number in front, 1000 bytes and 70 a second at most, a budget of its own. The room works out from the shelf who is in the same boat
+  (`PostRoom.mates` in room.js, the same rule as `Party.together`: change both) and sends it to them only, and only to phones whose HELLO has the bit 16. Nobody can ask for somebody else's.
+- Tests: `party:` in the logic tests, `node --experimental-default-type=module tools/play/test/voice.mjs`.

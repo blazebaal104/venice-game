@@ -5957,7 +5957,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             val arm = if (duty) com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.gunOf(it.who) } else null; gunfight.wheelArm(d, arm.takeIf { police.on })      // the pistol in his hand is seen here too
             val hb = if (duty) com.blazebaal.venice.jobs.CrewRun.body(com.blazebaal.venice.jobs.NetTie.who(id)) else null
-            d.update(f, if (seen && s[9] >= -0.5f) -remoteYaw(id, s) / Outboard.STEER * 1.7f else 0f, hb?.look ?: 0f, hb?.pitch ?: 0.12f, dt, s[6], visible = seen); if (police.on && seen) gunfight.wheelGun(d, com.blazebaal.venice.jobs.NetTie.who(id))
+            d.update(f, if (seen && s[9] >= -0.5f) -remoteYaw(id, s) / Outboard.STEER * 1.7f else 0f, hb?.look ?: 0f, hb?.pitch ?: 0.12f, dt, s[6], visible = seen); if (d.ready) com.blazebaal.venice.jobs.NetTie.who(id).let { w -> if (w != 0) com.blazebaal.venice.core.net.Party.sees(w, d.eye[0], d.eye[1], d.eye[2]) }; if (police.on && seen) gunfight.wheelGun(d, com.blazebaal.venice.jobs.NetTie.who(id))
             if (d.ready && seen && !(duty && com.blazebaal.venice.core.net.Wire.others().firstOrNull { it.seat == id }?.let { com.blazebaal.venice.jobs.RaidRun.away(it.who) || com.blazebaal.venice.jobs.SceneRun.afoot(it.who) } == true))      // (he is over there making an arrest)
                 d.draw(vp, false, sunDir, litSun(k), litSky(k), litCam(), 1f)
         }

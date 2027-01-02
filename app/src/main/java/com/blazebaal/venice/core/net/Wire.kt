@@ -36,7 +36,8 @@ object Wire {
         val c = card; val s = said; val on = post.get(c.topic)
         if (post.ready && (s == null || on == null || c.seat != s.seat || c.name != s.name || c.role != s.role || c.crew != s.crew || c.place != s.place || c.sign != s.sign || kotlin.math.abs(c.health - s.health) > 0.02f || (c.health <= 0f) != (s.health <= 0f) || c.x != s.x || c.y != s.y || c.build != s.build) &&
             System.nanoTime() / 1e6 > sentAt + 150) { said = c; sentAt = System.nanoTime() / 1e6; post.set(c.topic, c.write(), ttl = 3) }
-        post.pump()
+        post.pump(); Party.frame(post)
     }
+    /** to those in my boat (Party.sendVoice), from any thread */ internal fun voice(b: ByteArray, len: Int) { session?.voice(b, len) }
     private var sentAt = 0.0
 }
