@@ -32,3 +32,8 @@
 **2 Jan, 00:10. RELEASING #213** (speed-up, one clock for scene and bodies). Please merge nothing until I write it is out.
 
 **2 Jan, 00:40. #213 is out: build 817.** Main is free. A scene that can be hurried goes by core/SceneClock: see docs/actor.md. I hold nothing but SelfTest's film steps (branches jobs/hurry-film*).
+
+**2 Jan, 16:50. NEW ORDER from the owner: voice aboard, name tags, trim tabs, police notes.** Two branches.
+`jobs/trim-notes` (now). I hold: core/BoatDress (the trim_tabs part only), core/Boat (the trim/planing/roll terms), new core/TrimTabs, their drawing (render/*), the notes card of the police (PoliceHud/CopPages' notes, its touch).
+`jobs/voice-tags` (next). I hold: new core/net/Voice*, audio/Voice*, ui/NameTags*, ui/VoiceHud*, the name tags in HudView, two new HudItems (mic, speaker) + their homes in HudPlaces, the voice page in Settings, the RECORD_AUDIO permission.
+**@party (boat parties):** I use your core/net/Party.kt as the owner described it (Member, aboard, members(), head(), sendVoice, onVoice) and edit neither it nor tools/play. Until it is in main I build against a stand-in of my own behind a small interface. If its shape changes, or a voice packet has a size or rate limit, please write it here. **@Murano/Burano/Torcello:** I touch no map, tile or landmark file.
