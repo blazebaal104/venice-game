@@ -26,6 +26,31 @@ fun fixTests(assets: String, world: WorldMap, check: (String, () -> String) -> U
         val was = off; h += 0.1f; off = a.step(false, h, off); require(off == was); h += 2f; off = a.step(true, h, off); require(off == was) { "a jump turned it" }; require(a.pitch(0.1f, 0.12f, 1f) == 0.1f && a.pitch(0.1f, 0.12f, 0f) < 0.05f); "15 turns and swings, not a thousandth off" }
     check("fixes: whoever aims stands square to it: the chest never more than a hand's breadth off the barrel, wherever he had been walking") {
         val f = Fighter(3); var worst = 0f; val dt = 1f / 30f; for (n in 0..11) { val yaw = n * 0.55f; for (i in 0..40) { f.roam(dt, -1.9f, 0f, 0.36f, yaw, -2f + n * 0.3f, 0f, true); if (i > 14) worst = max(worst, abs(Pilot.wrap(-2f + n * 0.3f - f.act.yaw))) } }; require(worst < 0.25f) { "%.2f rad".format(worst) }; "at most %.2f rad".format(worst) }
+    check("fixes: your own boat has her hull after every job, however it ends: given up, done, failed, blown up (once, three times, as a guest), the line cut, the partner gone") {
+        val o = ArrayList<String>(); var n = 0; val jobs = listOf("taxi", "merci", "ambulanza", "polizia", "polizia a bordo", "traghetto", "pesca")
+        for (job in jobs) for (end in listOf("quit", "done", "blown, mended, quit", "blown, quit before the yard", "blown three times", "hard knocks", "line cut while she burns", "partner gone while she burns")) {
+            val p = HullParts(); p.made(16); val before = (0 until 16).filter { p[it] }; var on = true; fun boom() { for (i in 0 until 16) p.off(i, on); p.smash(on) }
+            when (end) { "blown, mended, quit" -> boom(); "blown three times" -> repeat(3) { boom() }; "hard knocks" -> for (i in 0..4) p.off(i * 3, on); "quit", "done" -> {}; else -> boom() }; on = false; n++
+            if (!p.seen || !p.all || p.glass || (0 until 16).filter { p[it] } != before) o.add("$job, $end: hull ${p.seen}, glass gone ${p.glass}"); if (p.check(false, on)) o.add("$job, $end: had to be mended") }
+        // what she had lost of her own before the shift is still lost after it, and no more; her own wreck is whole again at the yard; and if ever there is no hull, there is one again
+        val p = HullParts(); p.made(16); p.off(3, false); for (i in 0 until 16) p.off(i, true); require(!p[3] && (0 until 16).count { p[it] } == 15); for (i in 0 until 16) p.off(i, false); require(!p.seen && !p.check(true, false) && !p.check(false, true)); require(p.check(false, false) && p.all && p.glass); require(!p.check(false, false))
+        // and the game goes by it
+        val r = File("app/src/main/java/com/blazebaal/venice/render/GameRenderer.kt"); if (r.isFile) { val s = r.readText(); require(Regex("parts\\.off\\(ci, bigBoat\\)").findAll(s).count() == 2 && "parts.smash(bigBoat)" in s && "parts.check(" in s && "attached[" !in s) { "GameRenderer takes the hull apart some other way" } }
+        require(o.isEmpty()) { o.joinToString("; ") }; "$n ends of ${jobs.size} jobs" }
+    check("fixes: the sat-nav in the dash: at 110 km/h, turning, with a slow painter, it never runs out of picture, never jumps, and a new picture changes nothing that was on it") {
+        val pg = MapPage(); var x = 3000f; var y = -1200f; var h = 0.3f; val dt = 1f / 60f; var shown: FloatArray? = null; var coming: FloatArray? = null; var ready = 0f; val a = FloatArray(2); var out = 0; var jump = 0f; var pages = 0; val last = FloatArray(2) { Float.NaN }; var t = 0f
+        val wide = 0.25f / 0.25f
+        while (t < 240f) { t += dt; h += 0.5f * sin(t * 0.21f) * dt; x += 30.5f * cos(h) * dt; y += 30.5f * sin(h) * dt
+            if (coming == null && pg.far(x, y)) { pg.at(x, y); coming = floatArrayOf(pg.x, pg.y); ready = t + 1.5f }; coming?.let { if (t >= ready) { shown = it; coming = null; pages++ } }; val s = shown ?: continue
+            for (sx in floatArrayOf(0f, 1f)) for (sy in floatArrayOf(0f, 1f)) { MapPage.uv(sx, sy, x - s[0], y - s[1], h, wide, a); if (a[0] !in 0.002f..0.998f || a[1] !in 0.002f..0.998f) out++ }
+            // the same house on the glass from one picture of the game to the next: the point 60 m ahead, in the world
+            MapPage.uv(0.5f, MapPage.BOAT - 60f / MapPage.TALL, x - s[0], y - s[1], h, wide, a); val wx = s[0] + (a[0] - 0.5f) * MapPage.SPAN; val wy = s[1] + (0.5f - a[1]) * MapPage.SPAN; val ex = x + 60f * cos(h); val ey = y + 60f * sin(h); jump = max(jump, hypot(wx - ex, wy - ey)) }
+        require(out == 0) { "$out corners past the picture" }; require(jump < 0.05f) { "%.2f m off".format(jump) }; require(pages in 20..120) { "$pages pictures" }
+        // the glass over the plate behind it, far out in the lagoon: through the world's coordinates they change places, straight to the screen they don't
+        fun depth(z: Float, k: Int, straight: Boolean): Float { val yaw = 0.7f + k * 0.001f; val tx = 3120.37f + k * 0.44f; val ty = -2210.81f + k * 0.13f; val lx = 1.1f; val ly = 0.2f; val cx = tx + 0.3f; val cy = ty - 0.2f; val fx = cos(yaw); val fy = sin(yaw); val px = lx + z
+            return if (straight) { val ox = ((tx.toDouble() - cx) * fx + (ty.toDouble() - cy) * fy).toFloat(); (cos(yaw) * fx + sin(yaw) * fy) * px + (-sin(yaw) * fx + cos(yaw) * fy) * ly + ox } else { val wx = tx + cos(yaw) * px - sin(yaw) * ly; val wy = ty + sin(yaw) * px + cos(yaw) * ly; (wx * fx + wy * fy) + -(cx * fx + cy * fy) } }
+        var old = 0; var now = 0; for (k in 0 until 600) { if (depth(0.0072f, k, false) <= depth(0.0070f, k, false)) old++; if (depth(0.0078f, k, true) <= depth(0.0070f, k, true)) now++ }; require(now == 0) { "$now of 600" }; require(old > 20) { "it never fought: $old" }
+        "$pages pictures in 4 minutes; before, the plate came through in $old of 600 frames, now in none" }
     check("fixes: another player with a gun: both his hands stay on it while he aims about, on foot, on every body, at 30 and at 12 pictures a second") {
         for (f in listOf("jobs/ambulance/mocap.bin", "jobs/police/mocap.bin")) File(assets, f).takeIf { it.isFile }?.inputStream()?.use { Mocap.load(it) }
         val o = ArrayList<String>(); var bad = 0; var all = 0; var worst = 0f; val per = HashMap<String, FloatArray>()

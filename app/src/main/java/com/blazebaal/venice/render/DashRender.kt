@@ -40,10 +40,10 @@ class DashRender {
     var heading = 0f; var depth = 5f; var waterC = 15f; var tripKm = 0f; var hours = 0f; var clock = "12:00"; var litres = 0f; var trimPct = 30
     var engines = 1; var fuelName = ""
 
-    fun lost() { prog = null; glassP = null; stat = null; glass = null; wheelM = null; dyn = null; shade = null; atlas = 0; screenTex = 0; built = null; wheelFor = ""; wheelDash = null; wheelHelm = null; bmp = null }
+    fun lost() { prog = null; glassP = null; stat = null; glass = null; wheelM = null; dyn = null; shade = null; atlas = 0; screenTex = 0; built = null; wheelFor = ""; wheelDash = null; wheelHelm = null; bmp = null; mapTex = 0; mapX = Float.NaN; map?.again() }
     fun release() {
         stat?.release(); glass?.release(); wheelM?.release()
-        if (atlas != 0) Tex.release(atlas); if (screenTex != 0) Tex.release(screenTex)
+        if (atlas != 0) Tex.release(atlas); if (screenTex != 0) Tex.release(screenTex); if (mapTex != 0) Tex.release(mapTex)
         lost()
     }
 
@@ -215,9 +215,10 @@ class DashRender {
             val fr = 0.006f
             b.box(f.at(s.x, s.y, 0.003f), f.rx, f.uy, f.n, s.w / 2 + fr, s.h / 2 + fr, 0.004f, M_PLASTIC, 0x0C0C0E)
             val u0 = i.toFloat() / scrCells; val u1 = (i + 1f) / scrCells
-            b.quad(f.at(s.x - s.w / 2, s.y - s.h / 2, 0.0072f), f.at(s.x + s.w / 2, s.y - s.h / 2, 0.0072f), f.at(s.x + s.w / 2, s.y + s.h / 2, 0.0072f), f.at(s.x - s.w / 2, s.y + s.h / 2, 0.0072f),
-                M_SCREEN, 0xFFFFFF, u0, 0f, u1, 1f)
-            gl.quad(f.at(s.x - s.w / 2, s.y - s.h / 2, 0.0078f), f.at(s.x + s.w / 2, s.y - s.h / 2, 0.0078f), f.at(s.x + s.w / 2, s.y + s.h / 2, 0.0078f), f.at(s.x - s.w / 2, s.y + s.h / 2, 0.0078f),
+            b.quad(f.at(s.x - s.w / 2, s.y - s.h / 2, 0.0078f), f.at(s.x + s.w / 2, s.y - s.h / 2, 0.0078f), f.at(s.x + s.w / 2, s.y + s.h / 2, 0.0078f), f.at(s.x - s.w / 2, s.y + s.h / 2, 0.0078f),
+                M_SCREEN, 0xFFFFFF, u0, 0f, u1, 1f, a0 = if (s.kind == Dashes.Scr.MAP) 1f else 0f)
+            if (s.kind == Dashes.Scr.MAP) { mapCell[0] = u0; mapCell[1] = 1f / (u1 - u0); mapWide = s.w / s.h }
+            gl.quad(f.at(s.x - s.w / 2, s.y - s.h / 2, 0.0092f), f.at(s.x + s.w / 2, s.y - s.h / 2, 0.0092f), f.at(s.x + s.w / 2, s.y + s.h / 2, 0.0092f), f.at(s.x - s.w / 2, s.y + s.h / 2, 0.0092f),
                 M_GLASS, 0xFFFFFF, 0f, 0f, 1f, 1f)
             // the screen's buttons along its bottom edge
             for (k in 0 until 4) { val bx = s.x - s.w * 0.3f + s.w * 0.2f * k; b.box(f.at(bx, s.y - s.h / 2 - fr * 0.5f, 0.0075f), f.rx, f.uy, f.n, 0.007f, 0.0018f, 0.0012f, M_PLASTIC, 0x2A2A2E) }
@@ -630,16 +631,22 @@ class DashRender {
         sf.color = if (abs(li) > 0.05f) 0xFFFF4A38.toInt() else 0xFFFFB040.toInt(); val by2 = h * (0.39f + (li / 0.12f).coerceIn(-1f, 1f) * 0.28f); c.drawCircle(w * 0.88f, by2, w * 0.055f, sf)
         txt(c, "${((hd?.kg ?: 0f) / 10f).roundToInt() * 10} kg", w * 0.5f, h * 0.87f, h * 0.10f, 0xFFF2F6FA.toInt()); txt(c, if (hd == null || hd.kg < 1f) "VUOTO" else "INTATTA ${(hd.whole() * 100).roundToInt()}%", w * 0.5f, h * 0.965f, h * 0.075f, 0xFFFFB040.toInt())
     }
+    private val mapCell = floatArrayOf(0f, 1f); private var mapWide = 1f; private var mapTex = 0; private var mapX = Float.NaN; private var mapY = 0f
+    /** a new picture of the city, if there is one: its pixels and its place in the same moment */
+    private fun mapUp() {
+        val p = map?.take() ?: return; val fresh = mapTex == 0
+        if (fresh) { val ids = IntArray(1); glGenTextures(1, ids, 0); mapTex = ids[0] }; glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, mapTex)
+        if (fresh) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); bitmapTex(GL_TEXTURE_2D, 0, p.bitmap, 0) }
+        else GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, p.bitmap)
+        mapX = p.x0; mapY = p.y0; map?.done(p)
+    }
+    private val mvp = FloatArray(16)
     /** the sat-nav: the houses round the boat (render/DashMap), the way, the goal; the map turns with the bow up */
     var map: DashMap? = null; var bx = 0f; var by = 0f; var goalName = ""; var goalM = 0f
     private val way = Path()
     private fun mapScr(c: Canvas, w: Float, h: Float) {
-        c.drawColor(0xFF12324A.toInt()); val k = h / 210f; val cy = h * 0.60f                    // 210 m from top to bottom
-        c.save(); c.translate(w / 2, cy); c.rotate(-90f + Math.toDegrees(heading.toDouble()).toFloat())
-        map?.let { m -> m.want(bx, by); m.bitmap?.let { b -> c.save(); val s = k * m.span / b.width; c.translate((m.x0 - bx) * k, -(m.y0 - by) * k); c.scale(s, s); c.drawBitmap(b, -b.width / 2f, -b.height / 2f, null); c.restore() } }
-        com.blazebaal.venice.ui.GameState.routeDraw?.let { r -> way.reset(); var i = 0; while (i + 1 < r.size) { val x = (r[i] - bx) * k; val y = -(r[i + 1] - by) * k; if (i == 0) way.moveTo(x, y) else way.lineTo(x, y); i += 2 }
-            ss.color = 0xFF08222E.toInt(); ss.strokeWidth = 13f; c.drawPath(way, ss); ss.color = 0xFFFFB030.toInt(); ss.strokeWidth = 7f; c.drawPath(way, ss) }
-        c.restore()
+        // only what stands still on the glass: the city and the way under it are turned by the shader, every frame (render/DashMap, core/MapPage)
+        c.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); val cy = h * com.blazebaal.venice.core.MapPage.BOAT
         sf.color = Color.WHITE; way.reset(); way.moveTo(w / 2, cy - 15f); way.lineTo(w / 2 + 10f, cy + 11f); way.lineTo(w / 2, cy + 5f); way.lineTo(w / 2 - 10f, cy + 11f); way.close(); c.drawPath(way, sf)
         if (goalName.isNotEmpty()) {
             sf.color = 0xE0101820.toInt(); c.drawRect(0f, h * 0.80f, w, h, sf)
@@ -855,9 +862,14 @@ class DashRender {
             switchParts(d, lights)
             dyn!!.upload(dd, dn); shade!!.upload(sh, sn)
         }
+        mapUp()
         if (helmView && d.screens.isNotEmpty()) { scrT -= dt; if (scrT <= 0f) { scrT = if (hi) 0.12f else 0.28f; paintScreens(d, hi) } }
         // ---- the uniforms
         p.use(); p.mat4("uVP", vp); p.mat4("uModel", frame)
+        // straight from the dash's own frame to the screen: through the world's coordinates (kilometres, to a quarter of a millimetre) the picture and the plate behind it changed places as she went
+        Mat4.mul(vp, frame, mvp); p.mat4("uMvp", mvp)
+        val hasMap = mapTex != 0 && !mapX.isNaN(); val S = com.blazebaal.venice.core.MapPage.SPAN; val T = com.blazebaal.venice.core.MapPage.TALL
+        glUniform4f(p.loc("uMap0"), if (hasMap) (bx - mapX) / S else 9f, if (hasMap) (by - mapY) / S else 9f, cos(heading), sin(heading)); glUniform4f(p.loc("uMap1"), mapCell[0], mapCell[1], T * mapWide / S, T / S)
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); p.vec3("uSky", sky[0], sky[1], sky[2]); p.vec3("uCam", cam[0], cam[1], cam[2])
         p.f("uK", k); p.f("uNight", night); p.f("uHi", if (hi) 1f else 0f)
         val bl = inst.backlight * (0.45f + 1.1f * max(night, if (lights) 0.7f else 0f))
@@ -870,20 +882,20 @@ class DashRender {
         }
         glUniform4fv(p.loc("uLampC"), 16, lampU, 0)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlas); p.i("uAtlas", 0)
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, if (screenTex != 0) screenTex else atlas); p.i("uScreen", 1)
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, if (screenTex != 0) screenTex else atlas); p.i("uScreen", 1); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, if (mapTex != 0) mapTex else atlas); p.i("uMap", 2)
         glEnable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE)
         stat?.draw()
         dyn?.draw(GL_TRIANGLES)
         if (drawWheel && helm.wheel != null) {
-            wheelMatrix(helm, wheelAng); Mat4.mul(frame, wm, model); p.mat4("uModel", model)
+            wheelMatrix(helm, wheelAng); Mat4.mul(frame, wm, model); p.mat4("uModel", model); Mat4.mul(vp, model, mvp); p.mat4("uMvp", mvp)
             wheelM?.draw()
-            p.mat4("uModel", frame)
+            p.mat4("uModel", frame); Mat4.mul(vp, frame, mvp); p.mat4("uMvp", mvp)
         }
         // ---- the needles' shadows and the glass, blended
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         if (hi && helmView) shade?.draw(GL_TRIANGLES)
         val gp = glassP!!
-        gp.use(); gp.mat4("uVP", vp); gp.mat4("uModel", frame)
+        gp.use(); gp.mat4("uVP", vp); gp.mat4("uModel", frame); gp.mat4("uMvp", mvp)
         gp.vec3("uSunDir", sunDir); gp.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); gp.vec3("uSky", sky[0], sky[1], sky[2]); gp.vec3("uCam", cam[0], cam[1], cam[2])
         gp.f("uK", k); gp.f("uHi", if (hi) 1f else 0f)
         glass?.draw()
@@ -930,10 +942,10 @@ class DashRender {
         internal const val VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in float aMat;
 layout(location=4) in vec3 aCol; layout(location=5) in vec3 aAux;
-uniform mat4 uVP; uniform mat4 uModel;
+uniform mat4 uVP; uniform mat4 uModel; uniform highp mat4 uMvp;
 out vec3 vN; out vec3 vP; out vec2 vUv; out vec3 vCol; out vec3 vAux; out vec3 vL; flat out int vMat;
 void main() {
-    vec4 w = uModel * vec4(aPos, 1.0); gl_Position = uVP * w;
+    vec4 w = uModel * vec4(aPos, 1.0); gl_Position = uMvp * vec4(aPos, 1.0);
     vN = normalize(mat3(uModel) * aNrm); vP = w.xyz; vUv = aUv; vCol = aCol; vAux = aAux; vMat = int(aMat + 0.5); vL = aPos;
 }
 """
@@ -943,7 +955,9 @@ in vec3 vN; in vec3 vP; in vec2 vUv; in vec3 vCol; in vec3 vAux; in vec3 vL; fla
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uCam; uniform vec3 uBack;
 uniform float uK; uniform float uNight; uniform float uHi; uniform float uScreenOn;
 uniform vec4 uLampC[16];
-uniform sampler2D uAtlas; uniform sampler2D uScreen;
+uniform sampler2D uAtlas; uniform sampler2D uScreen; uniform sampler2D uMap;
+uniform vec4 uMap0;   // the boat from the middle of the sat-nav's picture (in pictures), her heading (cos, sin)
+uniform vec4 uMap1;   // the screen's place among the others (u0, 1 / its width), how much of the picture it shows across and down
 out vec4 o;
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -982,7 +996,12 @@ void main() {
         emit = lin(lc.rgb) * lc.a * (0.35 + 1.9 * ic) * 1.6;
     } else if (m == 10) { rough = 0.4; emit = alb * uBack * 0.9; }
     else if (m == 11) { float g = texture(uAtlas, vUv).r; alb = vec3(0.0); emit = uBack * g * 2.2 + vec3(0.02, 0.03, 0.025) * g * (1.0 - step(0.01, uBack.r + uBack.g)); }
-    else if (m == 12) { vec3 s = lin(texture(uScreen, vUv).rgb); alb = vec3(0.01); rough = 0.2; emit = s * uScreenOn * 1.25; }
+    else if (m == 12) { vec4 t = texture(uScreen, vUv);
+        if (vAux.x > 0.5) { // the sat-nav: the city turned under the boat (core/MapPage.uv), what is written on the glass over it
+            vec2 q = vec2(((vUv.x - uMap1.x) * uMap1.y - 0.5) * uMap1.z, (0.60 - vUv.y) * uMap1.w);
+            vec2 w = uMap0.xy + vec2(q.y * uMap0.z + q.x * uMap0.w, q.y * uMap0.w - q.x * uMap0.z); vec2 a = vec2(0.5 + w.x, 0.5 - w.y); vec2 e = abs(w);
+            vec3 g = max(e.x, e.y) < 0.498 ? texture(uMap, a).rgb : vec3(0.0706, 0.196, 0.290); t.rgb += g * (1.0 - t.a); }
+        vec3 s = lin(t.rgb); alb = vec3(0.01); rough = 0.2; emit = s * uScreenOn * 1.25; }
     else if (m == 15) { float g = texture(uAtlas, vUv).r; alb = mix(alb, vec3(0.75), g); rough = 0.5; emit = uBack * g * 0.8; }
     // ---- light: the sky from above, the sun, a bounce from the deck below; the contact shadow
     vec3 amb = uSky * mix(0.45, 1.0, n.z * 0.5 + 0.5);

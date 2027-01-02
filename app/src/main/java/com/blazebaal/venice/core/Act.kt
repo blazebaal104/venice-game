@@ -6,7 +6,7 @@ package com.blazebaal.venice.core
 
 /** something held: the hand closes round it, every finger until it touches */
 class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the thing held (unit), from the little finger to the index */ val axis: FloatArray,
-           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP,
+           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ var radius: Float, val kind: Kind = Kind.WRAP,
            /** the hand may slip round what it holds to spare the wrist; false: nothing is really held, a gesture, and it would only wobble */ val slips: Boolean = true) {
     /** held to the head: the right or left ear, the mouth. [face] 0 the grip is where [p] says .. 1 it is [facePt] from there, [faceAxis], [faceBack] turned with the head
      *  (the head's own directions: x to the person's left, y backwards, z up), so that a phone lies on this person's ear however tall and however they look round */
@@ -45,6 +45,7 @@ class Act {
     var hold = -1; var holdFoot = 0; val holdAt = FloatArray(4); var holdT = 1f; var holdUp = 0.1f
     /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
+    /** the one thing that [left] and [right] hold together: where the second hand goes is told once it lies in the first */ var both: GunHold? = null
     /** a recorded movement laid over all this: where in it (s), how much of it for hips and legs, and for back, head and free arms */
     var clip: Mocap.Clip? = null; var clipT = 0f; var clipLegs = 0f; var clipBack = 0f; var clipMirror = false
     /** laid on top of a recording: leaning forward (+) or back, to the left, the shoulders turned, the hips lower (m): the same person pulled at by something */ var clipLean = 0f; var clipSide = 0f; var clipTwist = 0f; var clipLow = 0f

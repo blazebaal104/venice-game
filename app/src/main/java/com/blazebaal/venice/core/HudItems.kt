@@ -27,6 +27,8 @@ class HudSpot(val lay: HudSafe.Layout, val mode: HudMode, val steer: Int) {
     fun corner(x: Float, y: Float, bw: Float, bh: Float) = floatArrayOf(w - m - (x + bw / 2) * s, h - m - (y + bh / 2) * s, w - m - (x - bw / 2) * s, h - m - (y - bh / 2) * s)
     /** the same from the bottom left corner */
     fun left(x: Float, y: Float, bw: Float, bh: Float) = floatArrayOf(m + (x - bw / 2) * s, h - m - (y + bh / 2) * s, m + (x + bw / 2) * s, h - m - (y - bh / 2) * s)
+    /** a key under the row of the police keys, [x] dp in from its end; the two that stand there go round the camera's hole together */
+    fun under(x: Float): FloatArray { val t = police.siren[3] + 20 * s; val b = t + 32 * s; val e = w - m; val dx = HudSafe.shiftX(e - 78 * s, t, e, b, lay.cuts.filter { it[1] > 0f }, w, 4 * s); return floatArrayOf(e - (x + 78f) * s + dx, t, e - x * s + dx, b) }
     fun round(x: Float, y: Float, r: Float) = floatArrayOf(x - r * s, y - r * s, x + r * s, y + r * s)
 }
 
@@ -94,18 +96,18 @@ object HudItems {
         // what is fitted to it, two keys at a time: the lamp and the laser with the gun before you, the sight's mark and its nearer step with your eye at it
         add(HudItem("arma-light", "Torcia dell'arma", GUNS, POLICE, never = "timone leva motore trim lift luci arma-reticle arma-zoom") { corner(254f, 109f, 32f, 32f) }); add(HudItem("arma-laser", "Laser dell'arma", GUNS, POLICE, never = "timone leva motore trim lift luci arma-reticle arma-zoom") { corner(218f, 160f, 36f, 36f) })
         add(HudItem("arma-reticle", "Reticolo", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(254f, 109f, 32f, 32f) }); add(HudItem("arma-zoom", "Ingrandimento", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(218f, 160f, 36f, 36f) })
-        add(HudItem("rastrelliera", "Armeria di bordo", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali arresta") { if (mode == HudMode.DRIVE) left(290f, 24f, 80f, 38f) else corner(236f, 154f, 84f, 34f) })
+        add(HudItem("rastrelliera", "Armeria di bordo", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali arresta") { if (mode == HudMode.DRIVE) left(290f, 24f, 80f, 38f) else if (mode == HudMode.FOOT) left(264f, 64f, 72f, 42f) else corner(236f, 154f, 84f, 34f) })
         add(HudItem("arma", "Cambia arma", GUNS, POLICE, never = "timone leva motore trim lift luci") { corner(202f, 120f, 72f, 38f) })
         add(HudItem("arresta", "Arresta, rianima", ANY, POLICE, never = "nuota risali") { if (mode == HudMode.DRIVE) (if (h < 340 * s) corner(333f, 48f, 110f, 92f) else corner(227f, 152f, 120f, 92f)) else corner(298f, 48f, 124f, 92f) })
         add(HudItem("estrai", "Prendi l'arma", DRIVE or RIDE or FOOT, POLICE, never = "nuota risali") { police.arm })
         // carried, and on your feet
-        add(HudItem("entra", "Entra ed esci dalla cabina", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) left(178f, 69f, 68f, 34f) else left(196f, 64f, 56f, 42f) })
-        add(HudItem("lato", "Cambia lato", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) left(106f, 69f, 68f, 34f) else left(196f, 20f, 56f, 40f) })
-        add(HudItem("faromano", "Faro a mano", RIDE or FOOT, POLICE) { corner(40f, 154f, 74f, 34f) })
+        add(HudItem("entra", "Entra ed esci dalla cabina", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) left(34f, 74f, 68f, 36f) else left(196f, 64f, 56f, 42f) })
+        add(HudItem("lato", "Cambia lato", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) left(108f, 74f, 68f, 36f) else left(196f, 20f, 56f, 40f) })
+        add(HudItem("faromano", "Faro a mano", RIDE or FOOT, POLICE) { under(0f) })
         add(HudItem("esiti", "Leggi il controllo (chi copre)", GUNS, POLICE, never = "timone leva motore trim lift luci") { left(136f, 20f, 56f, 40f) })
-        add(HudItem("voce", "Altoparlante", RIDE or FOOT, POLICE) { corner(140f, 154f, 74f, 34f) })
+        add(HudItem("voce", "Altoparlante", RIDE or FOOT, POLICE) { under(84f) })
         add(HudItem("bordo", "A bordo con…, scendi", RIDE, POLICE) { floatArrayOf(m, h - m - 50 * s, m + 214 * s, h - m) })
-        add(HudItem("cabina", "Siediti, appoggiati, alzati", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) left(34f, 69f, 68f, 34f) else left(136f, 64f, 56f, 42f) })
+        add(HudItem("cabina", "Siediti, appoggiati, alzati", RIDE or FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { if (mode == HudMode.RIDE) { if (w < 780 * s) left(182f, 69f, 68f, 34f) else left(260f, 25f, 80f, 46f) } else left(136f, 64f, 56f, 42f) })
         add(HudItem("scendi", "Scendi", FOOT, POLICE) { left(136f, 20f, 56f, 40f) })
         add(HudItem("passi", "Levetta per camminare", FOOT or GUNS, POLICE, never = "timone leva motore trim lift luci") { left(52f, 52f, 104f, 104f) })
         add(HudItem("nuota", "Nuota", FOOT, POLICE) { SwimBoxes(lay).pull })

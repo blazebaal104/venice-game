@@ -760,7 +760,23 @@ object SelfTest {
         return l
     }
     /** two in one launch, in a real room (tools/play/test/server.mjs on the machine that runs the emulator): first you ride with core/CrewBot at the wheel, then he rides with you */
-    private fun pair(second: Boolean = false, third: Boolean = false, /** ashore, and the launch blown up */ fourth: Boolean = false, /** what the owner and his friend ran into on 31 Dec 2026 */ fifth: Boolean = false): List<Step> {
+    /** your own boat after a shift that went wrong: the launch blown up, and out; each boat you may have, and each job */
+    private fun ownHulls(): List<Step> {
+        val l = ArrayList<Step>(); val G = com.blazebaal.venice.core.BoatGarage; val J = com.blazebaal.venice.jobs.JobBook; var stage = 0; var at0 = 0f; val base = at(45.43150, 12.33800)
+        fun boatOf(k: Int) { val m = com.blazebaal.venice.core.BoatGarage.modsOf("starter"); m.engine = if (k == 1) (com.blazebaal.venice.core.WorkshopCatalog.engines.firstOrNull { it.id != "stock" }?.id ?: "stock") else "stock"; G.testUse(com.blazebaal.venice.core.Dealer.SHOWROOM.first().id); if (k != 2) G.testUse("starter") }
+        l += Step("scafi-pronti", 120f, { Settings.character = Look("rb_m01").encode(); Settings.nameChosen = true; Settings.playerName = "Anna"; Settings.tutorial = false; Settings.online = false; Settings.damage = true; Settings.showFps = true; Controls.menuContext = false; Controls.screen = Screen.NONE; Controls.cameraMode = 0; helm(0f, 0f); com.blazebaal.venice.live.Weather.override = 1; GameState.hourOverride = 11f; go(base[0], base[1], 0.3f) }) { t > 14f && com.blazebaal.venice.jobs.JobPoints.points != null }
+        val runs = listOf("polizia" to 0, "polizia" to 1, "polizia" to 2, "merci" to 0, "ambulanza" to 0, "taxi" to 0, "pesca" to 0, "traghetto" to 0)
+        for ((i, r) in runs.withIndex()) { val (job, own) = r; val n = "$job-${listOf("sua", "motore", "comprata")[own]}"
+            l += Step("scafi-$n", 170f, { stage = 0; at0 = 0f; boatOf(own); GameState.jobRequest = job }) {
+                Settings.damage = true       // (as it is played: without damage she was mended by herself)
+                when (stage) { 0 -> if (J.active == job && t > 8f && !GameState.wrecked && GameState.black < 0.05f) { stage = 1; at0 = t; boom = true }
+                    1 -> if (t - at0 > 4f && !GameState.wrecked && GameState.black < 0.05f) { stage = 2; at0 = t; GameState.jobRequest = "-" }
+                    2 -> if (t - at0 > 6f && !GameState.wrecked && GameState.black < 0.05f) { stage = 3; at0 = t; if (J.active != null) problem("still at work: ${J.active}") }
+                    3 -> if (t - at0 > 2f) { shot("scafi-$n-1"); stage = 4; at0 = t; Controls.camYawDelta = 1.2f / Settings.cameraSensitivity }
+                    4 -> if (t - at0 > 2f) { shot("scafi-$n-2"); stage = 5; at0 = t } }
+                if (t > 165f) { problem("not finished: stage $stage job ${J.active} wrecked ${GameState.wrecked} black ${GameState.black}"); true } else stage == 5 && t - at0 > 1f } }
+        return l }
+    private fun pair(second: Boolean = false, third: Boolean = false, /** ashore, and the launch blown up */ fourth: Boolean = false, /** what the owner and his friend ran into on 31 Dec 2026 */ fifth: Boolean = false, /** hands at full speed, the sat-nav, a passenger's keys: 1 Jan 2027 */ sixth: Boolean = false): List<Step> {
         val l = ArrayList<Step>(); val PR = com.blazebaal.venice.jobs.PoliceRun; val CR = com.blazebaal.venice.jobs.CrewRun; val CL = com.blazebaal.venice.jobs.CrewLink; val RR = com.blazebaal.venice.jobs.RaidRun; val AR = com.blazebaal.venice.jobs.ArmedRun; val A = com.blazebaal.venice.jobs.Armory; val W = com.blazebaal.venice.core.net.Wire; val D = com.blazebaal.venice.core.net.CrewDo.values().associateBy { it.name }; val Arms = com.blazebaal.venice.core.Arm.values(); val L = com.blazebaal.venice.online.Lobby; val V = com.blazebaal.venice.core.PatrolCheck.Verdict.ARREST
         var bot: com.blazebaal.venice.core.CrewBot? = null; var n = 0; var at0 = 0f; var stage = 0; var h0 = 0f; var b0 = 0f; val base = at(45.43150, 12.33800)
         fun look(a: Float) { Controls.camYawDelta = a / Settings.cameraSensitivity }; fun pic(q: String, every: Float, most: Int): Boolean { if (t - at0 < every || n >= most) return false; at0 = t; n++; shot("coppia-$q-$n"); return true }
@@ -771,6 +787,20 @@ object SelfTest {
             if (t > 14f && bot == null && com.blazebaal.venice.jobs.JobPoints.points != null) { A.drawn = true; RR.film(90); com.blazebaal.venice.jobs.Jobs.credit(60000f); for (q in Arms) A.buy(q.id); for (q in com.blazebaal.venice.core.Weapons.atts) A.buy(q.id); bot = com.blazebaal.venice.core.CrewBot("Marco", L.wsUrl("coppia"), world, com.blazebaal.venice.jobs.JobPoints.points!!, W.build, Look("mhp_mateo").encode()).also { it.x = base[0] + 12f; it.y = base[1] + 6f; it.h = 0.3f } }
             bot?.let { b -> b.net.online && b.mates().isNotEmpty() && W.others().any { it.name == "Marco" } } == true }
         step("sale", 60f, { bot!!.v = 4f; bot!!.turn = 0.11f; CR.tapAsk = bot!!.me }) { if (!CR.riding && t > 25f && stage == 0) { stage = 1; CR.tapAsk = bot!!.me }; CR.riding && CR.walk == null && t > 8f }
+        if (sixth) {
+            val MB = com.blazebaal.venice.core.net.MateBody; val S = com.blazebaal.venice.core.Spot.values().associateBy { it.name }; fun tilt(a: Float) { Controls.camPitchDelta = a / (Settings.cameraSensitivity * 1.4f) }
+            fun w(x: Float, y: Float, z: Float) = floatArrayOf(boat.x + cos(boat.heading) * x - sin(boat.heading) * y, boat.y + sin(boat.heading) * x + cos(boat.heading) * y, z)
+            // his guest: on deck, in the cabin on your feet, in the seat; then the sat-nav as he goes flat out and turns
+            step("g-ponte", 40f, { bot!!.v = 12f; bot!!.turn = 0.05f; val q = at(45.41700, 12.34500); bot!!.x = q[0]; bot!!.y = q[1] }) { if (t > 3f) pic("g-ponte", 1f, 2); n >= 2 }
+            step("g-cabina", 60f, { CR.tapCabin = true }) { if (stage == 0 && CR.indoors && CR.deck?.going == false) { stage = 1; at0 = t }; if (stage == 1) { pic("g-cabina", 1f, 2); if (n >= 2) { stage = 2; val d = CR.deck; if (d != null) CR.tapFeet = true } }; if (stage == 2 && !CR.seated && t - at0 > 2f) { at0 = t; CR.tapFeet = true }; stage == 2 && CR.seated }
+            step("g-seduto", 90f, { val q = at(45.41700, 12.34500); bot!!.x = q[0]; bot!!.y = q[1]; bot!!.v = 27f; bot!!.turn = 0.12f; look(-CR.lookNow - 0.62f); tilt(0.55f) }) { val b = bot!!; if (t > 3f) pic("g-seduto", 0.3f, 24); if (n == 12) b.turn = -0.35f; n >= 24 }
+            step("g-scende", 40f, { bot!!.v = 0f; CR.tapOff = true; tilt(-0.62f) }) { !CR.riding && t > 6f }
+            step("g-lui", 80f, { bot!!.let { it.v = 0f; it.x = boat.x + 10f; it.y = boat.y; it.crews.leave() }; Controls.cameraMode = 0; val q = water(-330f, 380f); go(q[0], q[1], 0.7f) }) { val b = bot!!; if (stage == 0 && t > 8f) { stage = 1; b.crews.ask(W.me) }; if (CR.knock.isNotEmpty() && t > 9f) CR.tapYes = true; b.crews.state == com.blazebaal.venice.core.net.Crews.State.SEATED && CR.aboard.isNotEmpty() }
+            // you steer flat out: him with each gun and grip, low and up, and your own sat-nav
+            step("g-armato", 120f, { val q = at(45.41700, 12.34500); go(q[0], q[1], 0.7f); helm(1f, 0.1f) }) { val b = bot!!; boat.surge = 27f; val a = listOf(0.4f, 1.6f, -1.4f, 2.8f)[n % 4]; val g = n / 4; b.gun = Arms[if (g < 3) 1 else 2]; b.fit = com.blazebaal.venice.core.Weapons.mask(listOfNotNull(com.blazebaal.venice.core.Weapons.att(listOf("optic_scope4", "under_grip", "under_angled", "optic_scope8")[g.coerceAtMost(3)]))); b.yaw = a; b.up = if (n % 4 == 3) 0.1f else 1f; b.body = com.blazebaal.venice.core.net.MateBody(S["FEET"], -1.95f, 0.1f, 0.36f, com.blazebaal.venice.render.LiveBoats.wrap(a + 0.9f), a, 0f, 0)
+                RR.watch = w(-1.95f + 1.9f * cos(a + 0.9f), 0.1f + 1.9f * sin(a + 0.9f), 1.95f) + w(-1.95f + 0.25f * cos(a), 0.1f + 0.25f * sin(a), 1.55f); if (t > 4f) pic("g-armato", 1.4f, 16); if (n >= 16) { b.up = 0f; b.gun = null; RR.watch = null; boat.surge = 0f }; n >= 16 }
+            step("g-mappa", 90f, { val q = at(45.41700, 12.34500); go(q[0], q[1], 0.7f); Controls.cameraMode = 2; helm(1f, 0.25f); tilt(0.5f) }) { boat.surge = 27f; if (stage == 0 && t > 1f) { stage = 1; look(0.25f) }; if (t > 3f) pic("g-mappa", 0.3f, 24); if (n == 12) helm(1f, -0.6f); n >= 24 }
+            step("g-basta", 20f, { helm(0f, 0f); bot!!.stop(); GameState.jobRequest = "-"; Settings.online = false }) { t > 5f }; return l }
         if (fifth) {
             val SR = com.blazebaal.venice.jobs.StationRun; val MB = com.blazebaal.venice.core.net.MateBody; val S = com.blazebaal.venice.core.Spot.values().associateBy { it.name }; val WL = com.blazebaal.venice.core.WindscreenLife
             fun w(x: Float, y: Float, z: Float) = floatArrayOf(boat.x + cos(boat.heading) * x - sin(boat.heading) * y, boat.y + sin(boat.heading) * x + cos(boat.heading) * y, z)
@@ -989,6 +1019,8 @@ object SelfTest {
         if (only == "coppiab") return pair(true)
         if (only == "coppiac") return pair(false, true)
         if (only == "coppiae") return pair(fifth = true)
+        if (only == "coppiag") return pair(sixth = true)
+        if (only == "scafi") return ownHulls()
         if (only == "coppiaf") return pair(fifth = true).filter { q -> listOf("e-cabina", "e-mira", "e-vetro", "e-scoppio", "e-panca", "e-ferito", "e-falco", "e-ambulanza").none { q.name == "coppia-$it" } }
         if (only == "armerie") return armoury()
         if (only == "coppiad") return pair(false, true, true)
